@@ -65,7 +65,7 @@ var { cathedral, lighthouse, savior, kantIsland } = (() => {
     m.flat(x,.018,z+.32,3.31,.76,0xa7a4a0,2);
   }
   function cathedral(m) {
-    const brick=0xb06c55, roof=0x6e514b, edging=0xe1c4a0;
+    const brick=0xb06c55, roof=0x48565e, edging=0xe1c4a0;
     // Paired circular arcs are swept over a stepped brick profile. Each rib
     // has a return on its inner side, so the door remains recessed and visible.
     function portalRibs(f,r,w,spring,rise){
@@ -130,9 +130,19 @@ var { cathedral, lighthouse, savior, kantIsland } = (() => {
       const at=(x,t)=>[x,10.58+t*8.15,side*(7.88-7.88*t)];
       const band=(l,r,b,t,k,tex)=>m.quad(at(l,b),at(r,b),at(r,t),at(l,t),k,tex,(r-l)/2.5,4*(t-b));
       band(-22.86,23,0,.13,snow,3);
-      band(-22.86,23,.13,.96,roof,15);
+      band(-22.86,23,.13,.96,roof,10);
+      for(let x=-15.3;x<22.6;x+=1.16){
+        f.arch(x,9.52,1.08,.94,.181,0x733727,true)
+        f.arch(x,9.55,.88,.811,.192,0xd7b88c,true)
+        f.arch(x,9.56,.229,.59,.198,0x56372e,true)
+      }
+      for(let x of [-10.6,1.2,12.7]){
+        const v=side*5.48
+        m.tri([x-.76,13.07,v],[x+.76,13.07,v],[x,13.95,v],0x37393b)
+        for(let k of [-1,1])m.tri([x+k*.89,13.04,v],[x,14.04,v],[x,14.36,side*4.32],0x8e999b)
+      }
       band(-22.86,23,.96,1,snow,3);
-      for(let x=-16;x<23;x+=3.14) m.beam(at(x,0),at(x,1),.093,0x96786a);
+      for(let x=-16;x<23;x+=1.38) m.beam(at(x,0),at(x,1),.048,0x778389);
       for(let i=0;i<30;i++) {
         const x=-16+1.29*i, t=.16+.045*(1+sin(i*47));
         const a=at(x,.13),b=at(x+.86,.13),c=at(x+.52,t);
@@ -171,7 +181,18 @@ var { cathedral, lighthouse, savior, kantIsland } = (() => {
           f.arch(u,10.4,.99,3.21,.029,0x553f38);
         }
         if(side===1) {
-          f.panel(0,15.29,4.19,4.19,.037,0xeed6aa,18);
+          const gold=0xe6b660
+          const hand=(a,r,d)=>f.p(r*sin(a),17.39+r*cos(a),d)
+          for(let i=0;i<60;i++){
+            const t=i*PI/30,n=(i+1)*PI/30
+            m.tri(f.p(0,17.39,.069),hand(t,2.117,.069),hand(n,2.117,.069),0x212b31)
+            for(const r of [1.32,2.07])m.beam(hand(t,r,.108),hand(n,r,.108),.077,gold)
+            m.beam(hand(t,i%5?1.87:1.47,.112),hand(t,1.977,.112),i%5?.038:.103,gold)
+          }
+          for(const [a,r] of [[PI*13/30,1.82],[PI*(1+13/360),1.214]]){
+            m.beam(hand(a,-.42,.208),hand(a,r,.208),.109,gold)
+            m.tri(hand(a-.103,.76*r,.239),hand(a+.103,.76*r,.239),hand(a,r,.239),gold)
+          }
           for(const u of [-2.64,2.64])f.panel(u,14.26,.14,6.43,.04,edging);
         }
       }
@@ -482,3 +503,197 @@ var { cathedral, lighthouse, savior, kantIsland } = (() => {
   }
   return { cathedral, lighthouse, savior, kantIsland };
 })();
+
+// Survey markers 4372073997 and 4372055904. Local +Z points towards
+// the river side of each sculpture. Keep camera, strokes and walls aligned.
+function islandFrame(x,z,a){
+ const c=cos(a),s=sin(a)
+ return {x,z,a,point:(u,h,v)=>[x+c*u+s*v,h,z-s*u+c*v],
+   local:(X,Z)=>[(X-x)*c-(Z-z)*s,(X-x)*s+(Z-z)*c]}
+}
+const creation=islandFrame(-8.17,23.99,.972),rupp=islandFrame(-20,-1.87,.54)
+const parade=islandFrame(-97.79,-12.33,-.205)
+function islandGarden(x,z){
+ if(x>1||x< -176||z>40||z< -37)return false
+ if(hypot(x-creation.x,z-creation.z)<4.9||hypot(x-rupp.x,z-rupp.z)<2.79)return true
+ if(x< -68&&x> -79.3&&z< -9&&z> -31)return true
+ const [u,v]=parade.local(x,z)
+ return u<1&&u> -78&&abs(v)<5.5||x< -29&&x> -169&&z>30+.024*(x+35)
+}
+function islandWalk({job,lineWall,wall,spots,light,tree},nearby){
+ for(const [frame,model,detail,id] of [[creation,creationStone,creationFaces,'creation'],[rupp,ruppStone,ruppDetail,'rupp']]){
+   const {x,z,a}=frame
+   job(x,z,model,false,a);job(x,z,detail,true,a)
+   spots.push({x,z,kind:'inspect',id})
+ }
+ wall(rupp.x,rupp.z,1.063,.81,2.261)
+ light(...rupp.point(.04,1.31,1.21),2.3,0xffdda7)
+ for(let s of [-1,1]){
+   const x=s*1.418
+   const [u,,v]=creation.point(x,0,-.335),[U,,V]=creation.point(x,0,.335)
+   lineWall(u,v,U,V,.996,3.319)
+   light(...creation.point(x,.661,s*1.1),3.3,0xf5c49e)
+ }
+ job(creation.x,creation.z,m=>{
+   m.flat(0,.044,0,5.28,5.15,0x958e83,2,1.481)
+   m.flat(0,.058,0,2.41,5.09,0xd4d8da,3,1.762)
+   for(let s of [-1,1]){
+     m.cone(s*1.418,.043,s*.774,.134,.119,.052,0x3e3732,16)
+     m.cone(s*1.418,.095,s*.774,.091,.091,.015,0xffdc99,14,-1)
+   }
+ },false,creation.a)
+ job(rupp.x,rupp.z,m=>{
+   const r=rng(6184)
+   m.box(0,.164,-1.47,3.434,.291,.289,0x887969,21)
+   for(let j=0;j<20;j++){
+     const x=(j-9.5)*.167
+     m.cone(x,.27,-1.476,.24,.21,.227+.109*r(),tint(0x656135,.76+.44*r()),8,8)
+     for(let i=0;i<8;i++)m.beam([x,.379,-1.38],[x+r()*.217-.119,.629+.11*r(),-1.42+.2*r()],.014,0x644428)
+   }
+ },false,rupp.a)
+ // Reddish flags in a pale grid at the west doors, then a long axial
+ // walk with nine square, flush lawn panels in groups of three.
+ job(-74.02,-20.4,m=>{
+   m.flat(0,.055,0,9.28,21.32,0xc0ad8e,2)
+   for(let i=-3;i<=3;i++)for(let j=-7;j<=7;j++)
+     m.flat(i*1.32,.06,j*1.42,1.237,1.34,tint(0xa56756,.81+.159*cos(i+9*j)),2,1.42)
+ })
+ for(let j=0;j<9;j++){
+   const [x,,z]=parade.point(-4-j*8.15,0,0)
+   job(x,z,m=>{
+     m.flat(0,.048,0,8.15,9.51,0xbeb9aa,2)
+     for(let i=0;i<7;i++)for(let k=-3;k<=3;k++)
+       m.flat((i-3)*8.15/7,.054,k*1.35,1.075,1.266,tint(0x777570,.88+.124*sin(i+6*k)),2,1.28)
+     const u=(j%3-1)*1.62
+     m.flat(u,.059,0,4.47,4.47,0x504b40,21)
+     m.flat(u,.062,0,4.22,4.22,0x8a9270,8)
+     for(let s of [-1,1])m.flat(u,.066,s*1.865,4.22,.46,0xd0d5d4,3)
+   },false,parade.a)
+ }
+ // Southern embankment, two rows of lindens and paired pale lamp arms.
+ for(let i=0;i<25;i++){
+   const x=-33.3-i*5.49,z=38.33+.023*(x+36)
+   job(x,z-1.82,m=>{
+     m.flat(0,.037,0,5.49,3.26,0xb3ada4,2,2.79)
+     for(let j=-2;j<=2;j++)m.flat(j*1.098,.041,0,.024,3.241,0x666667)
+   },false,-.023)
+   if(i%3===1){
+     const Z=z-3.57
+     wall(x,Z,.137,.137,4.617)
+     job(x,Z,m=>{
+       const col=0xb9c2c1
+       m.cone(0,.014,0,.126,.061,4.331,col,10,10)
+       for(let s of [-1,1]){
+         m.beam([0,4.052,0],[s*.919,4.72,0],.062,col)
+         m.beam([s*.919,4.72,0],[s*1.479,4.723,0],.074,col)
+         m.cushion(s*1.572,4.681,0,.568,.143,.236,col,.064)
+         m.flat(s*1.572,4.606,0,.48,.194,0xffefcb,-1)
+         m.glow(s*1.572,4.56,0,.681,0xffe6bc)
+       }
+     })
+     light(x,4.317,Z,6.18,0xffe3be)
+   }
+   for(const v of [4.97,9.64]){
+     if(nearby(x,z-v).some(([u,b,w,d])=>abs(u-x)<w/2+.63&&abs(b-z+v)<d/2+.63))continue
+     tree(x,z-v,1.21+.176*sin(i*3+v))
+   }
+ }
+}
+
+// This is the only person who looks back at Ilya.
+function winterWave(m,t){
+ const ivory=0xefe3c9,red=0xc51b23,wine=0x8e111d,coat=0xbd8038,
+       skin=0xe6b18b,coffee=0x512d25,boots=0x473431
+ const ease=x=>(x=clamp(x),x*x*(3-2*x))
+ const raise=ease((t-11.94)/.86)*(1-ease((t-14.69)/.73))
+ const wave=sin((t-12.72)*7.29)*raise,sway=.02*sin(t*3)-.013*raise
+ const P=(x,y,z)=>[x+sway*y,y,z]
+ function hoop(o,w,d,n=12){
+  return Array.from({length:n},(_,i)=>[o[0]+w*sin(i*2*PI/n),o[1],o[2]+d*cos(i*2*PI/n)])
+ }
+ function seam(a,b,c,tex=0){
+  for(let i=0;i<a.length;i++){
+   const j=(i+1)%a.length
+   m.quad(a[i],a[j],b[j],b[i],c,tex)
+  }
+ }
+ function oval(o,w,h,d,c,n=10){
+  let prev
+  for(let i=-3;i<=3;i++){
+   const a=i*PI/6
+   const next=hoop([o[0],o[1]+h*sin(a),o[2]],w*cos(a),d*cos(a),n)
+   if(prev)seam(prev,next,c)
+   prev=next
+  }
+ }
+ function tube(a,b,r,s,c){
+  const u=Math.atan2(b[1]-a[1],b[0]-a[0])
+  const ring=(o,r)=>Array.from({length:9},(_,i)=>{
+   const v=i*2*PI/9,k=cos(v)*r
+   return [o[0]-sin(u)*k,o[1]+cos(u)*k,o[2]+r*sin(v)]
+  })
+  seam(ring(a,r),ring(b,s),c)
+ }
+ m.shadow(0,.022,0,.962,.568)
+ for(const s of [-1,1]){
+  const x=s*.089
+  oval([x,.061,.022],.074,.06,.139,boots)
+  seam(hoop([x,.051,0],.067,.096),hoop([x,.271,0],.071,.078),boots)
+  seam(hoop([x,.241,0],.063,.068),hoop(P(x*.9,.568,0),.079,.077),0x364556,5)
+  seam(hoop([x,.238,0],.078,.087),hoop([x,.275,0],.078,.087),ivory,5)
+  const lift=s<0?raise:0,o=P(s*.172,.865,0)
+  const a=-1.291+1.026*lift,e=P(s*(.172+.236*cos(a)),.865+.236*sin(a),.038)
+  const b=-1.507+lift*(2.834+.51*wave)
+  const pt=(d,z)=>[e[0]+s*d*cos(b),e[1]+d*sin(b),e[2]+z]
+  const w=pt(.232,.055)
+  tube(o,e,.08,.066,coat);oval(e,.066,.066,.067,coat)
+  oval(o,.081,.078,.081,coat);tube(e,w,.066,.054,coat)
+  tube(pt(.201,.05),w,.058,.06,0x683c27)
+  tube(w,pt(.291,.059),.044,.053,wine)
+  oval(pt(.298,.059),.053,.066,.047,red)
+  oval(pt(.275,.091),.03,.038,.029,wine)
+ }
+ const hem=hoop(P(0,.436,0),.218,.164),waist=hoop(P(0,.676,0),.168,.14)
+ const shoulder=hoop(P(0,.873,0),.208,.133)
+ seam(hem,waist,0xa96a2d,5);seam(waist,shoulder,coat,5)
+ seam(shoulder,hoop(P(0,.97,0),.118,.113),coat,5)
+ for(let j=0;j<4;j++)oval(P(-.018,.507+j*.103,.158),.014,.016,.009,boots,7)
+ // Fringe, two braids and wool cap.
+ const nod=.012*sin(3.88*t)
+ oval(P(0,1.079+nod,-.022),.154,.167,.139,coffee,14)
+ oval(P(0,1.069+nod,.023),.135,.145,.126,skin,16)
+ for(const s of [-1,1]){
+  const x=s*.053
+  const blink=1-.92*Math.exp(-((t-13.067)**2)*238)
+  oval(P(x,1.079+nod,.141),.016,.009*blink,.007,0xf5dbc3)
+  oval(P(x-.003,1.079+nod,.146),.01,.011*blink,.005,0x302529)
+  m.beam(P(x-s*.015,1.106+nod,.143),P(x+s*.022,1.101+nod,.132),.006,coffee)
+  for(let i=0;i<4;i++){
+    const u=s*(.038+i*.022),y=1.153+nod,z=.147-.552*u*u*10
+    m.tri(P(u-.024,y,z),P(u+.019,y,z),P(u+s*.013,y-.041-.027*sin(i+1),z+.003),coffee)
+  }
+  oval(P(s*.079,1.044+nod,.116),.028,.018,.009,0xcf886f)
+  oval(P(s*.129,1.078+nod,.013),.032,.084,.085,coffee)
+  for(let j=0;j<6;j++)oval(P(s*(.147+j*.003),1.03-j*.029+nod,.016),.034,.036,.034,coffee,7)
+  oval(P(s*.164,.886+nod,.031),.038,.017,.041,red)
+ }
+ oval(P(0,1.043+nod,.149),.016,.016,.015,0xe2a581)
+ oval(P(0,1.006+nod,.134),.027,.007,.006,0x913e37)
+ oval(P(.011,1.19+nod,-.014),.16,.124,.164,ivory,16)
+ seam(hoop(P(0,1.125+nod,0),.162,.166,16),hoop(P(0,1.182+nod,0),.164,.168,16),0xe2ccb0,5)
+ for(let i=-9;i<=9;i++){
+   const x=.164*sin(i*.158),z=.167*cos(i*.158)
+   m.beam(P(x,1.133+nod,z),P(x+.003,1.179+nod,z),.009,ivory)
+ }
+ oval(P(.03,1.334+nod,-.013),.052,.052,.052,ivory)
+ // Two loops and a trailing end of red wool, caught in the west wind.
+ for(let j=0;j<2;j++)oval(P(0,.919+j*.047,.018),.179,.059,.172,j?red:wine,16)
+ let prev
+ for(let i=0;i<=15;i++){
+  const u=i/15,y=.94-.24*u+.05*sin(6*t-8*u)*u
+  const p=P(.098+(.493-.377*ease((t-14.74)/.677))*u,y,.164-.244*u+.045*u*cos(7*t-5*u))
+  const q=[p[0]-.009,y-.088,p[2]+.01]
+  if(prev)m.quad(prev[1],q,p,prev[0],i===13?0xf08b69:red,5)
+  prev=[p,q]
+ }
+}

@@ -329,7 +329,10 @@ function textures(gl){
      rect('#0c0c0b9e',x-1.6,y-1.1,3.3,4);rect(color,x-1,y-1,2.1,2.2)
    }}
    rect(bg)
-   if(type==='plate'){
+   if(type==='rupp'){
+     word(text,128,26,38,235,fg,'bold','Georgia')
+     word('1809 – 1884',128,64,26,178,fg,'normal','Georgia')
+   }else if(type==='plate'){
      const n=text.replace(/\s/g,''),ink='#161a20'
      rect('#dcdcd7');box(2,3,252,78,ink,3);rect(191,3,2,76,ink)
      word(n[0],22,51,46,26,ink);word(n.slice(1,4),80,43,73,88,ink)

@@ -232,7 +232,7 @@ function buildCity(){
  },13,false,true))
  function bank(x,z,u,v,bridge){
   const midX=(x+u)/2,midZ=(z+v)/2
-  const fenced=bridge||x>4&&z>-100&&z<195||[[0,0],[1,0],[-1,0],[0,1],[0,-1]].some(([i,j])=>districtContains(district.island,midX+i,midZ+j))
+  const fenced=bridge||x>4&&z>-100&&z<195||!(midX< -28&&midX> -171&&midZ>30)&&[[0,0],[1,0],[-1,0],[0,1],[0,-1]].some(([i,j])=>districtContains(district.island,midX+i,midZ+j))
   const honey=bridge&&x>-3&&x<25&&abs(z-11)<6
   lineWall(x,z,u,v,.095,1.08)
   strip(x,z,u,v,(m,L)=>{
@@ -340,7 +340,8 @@ function buildCity(){
  }
  // Run the seeded layout once. Reserve its footprint while planning, then
  // replace generic planting and furniture only inside hand-built parks.
- const landscaped=(x,z)=>exchange.plaza(x,z)
+ let planning=true
+ const landscaped=(x,z)=>exchange.plaza(x,z)||planning&&islandGarden(x,z)
  const placeholders=new Set()
  function tree(x,z,size=1){
   if(!plant(x,z,.21*size))return
@@ -735,7 +736,9 @@ function buildCity(){
  for(const list of [planted,additions])for(let i=list.length-1;i>=0;i--)
    if(landscaped(list[i][0],list[i][1]))list.splice(i,1)
  for(let i=walls.length-1;i>=0;i--)if(placeholders.has(walls[i]))walls.splice(i,1)
+ planning=false
  exchange.square(ctx)
+ islandWalk(ctx,nearby)
  winterStreets({...ctx,job:projected,roads,near:roadsAt})
  table.clear()
  for(const b of walls)indexWall(b)

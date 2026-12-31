@@ -414,3 +414,156 @@ function dukeDetail(m){
  for(const s of [-1,1])cord([[.457,.028,.266,.003],[.43+s*.034,1.274,.396,.007],[.43,1.321,.408,.003]],rub,7,1)
  for(let i=0;i<3;i++)for(let j=0;j<4;j++)egg(.488,.055+.113*i,-.323+.092*j,.059,.061,.012,cast,9)
 }
+
+// Kneiphof. A continuous relief cut into a surface, not a row of heads
+// floating above it. Coordinates are fractions of a half-face, chin to brow.
+function islandPortrait(m,x,y,z,w,h,depth,side,index){
+ const bronze=index<0,n=bronze?48:20,rows=bronze?58:25
+ const beard=bronze?0:[.05,.29,.45,.12,.34,.06,.24][index]
+ const turn=bronze?.13:.26*sin(index*3.86+1)
+ const hair=bronze?.91:.58+.36*cos(index*2.7)
+ const material=bronze?313:314
+ const metal=bronze?0x5c5145:0xb47968
+ let prev
+ for(let j=0;j<=rows;j++){
+   const row=[]
+   for(let i=0;i<=n;i++){
+     const U=i*2/n-1,V=j*2/rows-1
+     const u=U-turn*(1-U*U)*(.69-.4*V*V),a=abs(u)
+     const bump=(x,y,b,d)=>Math.exp(-((x/b)**2+(y/d)**2))
+     const r=U*U+V*V
+     const border=clamp(7*(1-r))
+     const forehead=bump(u,V-.33,.59,.56)
+     const orbit=bump(a-.283,V-.069,.187,.109)
+     const ridge=bump(a-.275,V-.188+.096*a,.223,.071)
+     const nose=bump(u,V+.044,.1,.325)+.79*bump(u,V+.172,.156,.085)
+     const cheek=bump(a-.387,V+.145,.205,.226)
+     const mouth=bump(u,V+.398-.18*u*u,.25,.022)
+     const chin=bump(u,V+.591,.285,.157)
+     const curl=bump(abs(U)-.64+.26*max(0,V),V-.21,.155,.48)
+     const lock=sin(57*U+7*sin(8*V)+4*V)
+     const fringe=hair*curl+.39*bump(U,V-.69-.085*sin(6*U),.57,.14)
+     const whisker=beard*bump(u,V+.599,.48,.29)
+     let relief=.32*bump(u,V,.666,.81)+.24*forehead+.113*ridge-.126*orbit+.2*nose+.124*cheek+.17*chin
+     relief+=.088*bump(u,V+.331,.32,.115)-.076*mouth-.042*bump(a-.12,V+.216,.04,.027)
+     relief+=.066*bump(a-.276,V-.059,.149,.034)+(.31+.055*lock)*fringe+(.69+.085*lock)*whisker
+     relief+=.086*bump(abs(U)-.699,V+.08,.094,.185)
+     if(bronze)relief+=.139*bump(U,V+.73+.19*cos(2.4*U),.82,.094)
+     const k=clamp(.66+relief*.57-.41*orbit-.39*mouth-.12*fringe)
+     row.push([[x+w*U,y+h*V,z+side*(depth*border*relief-.018*(1-border))],tint(metal,k+.06)])
+   }
+   if(j)for(let i=0;i<n;i++){
+     const A=prev[i][0],B=prev[i+1][0],C=row[i][0]
+     const dx=(A[2]-B[2])/(B[0]-A[0]),dy=(A[2]-C[2])/(C[1]-A[1]),l=side/hypot(dx,dy,1)
+     const normal=[dx*l,dy*l,l]
+     for(const [p,col] of [prev[i],prev[i+1],row[i],row[i],prev[i+1],row[i+1]])m.smooth(p,normal,col,material)
+   }
+   prev=row
+ }
+}
+
+function creationStone(m){
+ const rock=0xa36b5e,edge=0xb98270,shadow=0x875648
+ const {loft,cord,egg}=carving(m,314)
+ const square=v=>Math.sign(v)*Math.pow(abs(v),.27)
+ // Two monoliths retain flat outer backs. The figures emerge from the
+ // inner faces, their forearms taking the weight of the crosspiece.
+ for(const s of [-1,1]){
+   const X=s*1.418
+   m.cushion(X,.176,0,.972,.294,1.057,rock,.064,314)
+   m.cushion(X+s*.211,1.433,0,.528,2.44,.986,rock,.052,314)
+   m.shadow(X,.071,0,1.97,1.73)
+   for(const k of [-1,1]){
+     const z=.207*k
+     loft([[.27,.259,.203,1.26,z],[.36,.24,.188,1.25,z],[.471,.139,.142,1.336,z],
+       [.773,.161,.172,1.367,z],[.995,.149,.161,1.32,z],[1.046,.171,.172,1.315,z],
+       [1.32,.219,.205,1.32,z*.91],[1.518,.236,.227,1.36,z*.86]],rock,14,2,
+       ([x,y,v])=>[x*s,y,v*s])
+   }
+   const waist=s<0?.308:.267
+   loft([[1.286,.166,.289,1.334,0],[1.475,.251,.387,1.339,0],
+     [1.647,.206,waist,1.332,0],[1.819,.251,.35,1.337,0],
+     [1.998,.311,.427,1.318,0],[2.116,.267,.43,1.336,0],[2.225,.176,.24,1.332,0],
+     [2.351,.176,.179,1.305,0]],edge,22,3,([x,y,z])=>[s*x,y,z*s])
+   for(const k of [-1,1]){
+     cord([[s*1.278,1.978,k*.308,.153],[s*1.35,2.157,k*.347,.151],
+       [s*1.463,2.36,k*.369,.123],[s*1.422,2.504,k*.341,.112],
+       [s*1.189,2.613,k*.273,.112]],rock,12,3)
+     egg(s*1.14,2.627,k*.255,.178,.088,.118,edge,12)
+     for(let j=0;j<4;j++)cord([[s*1.154,2.594,k*(.18+.043*j),.027],
+       [s*1.032,2.606,k*(.163+.043*j),.022],[s*(.981+.012*j),2.638,k*(.16+.043*j),.021]],edge,6,2)
+     if(s>0)egg(s*1.164,1.948,k*.162,.152,.151,.166,edge,12)
+   }
+   egg(s*1.265,2.362,0,.218,.268,.224,rock,18)
+   egg(s*1.122,2.316,0,.119,.172,.158,edge,14)
+   egg(s*1.012,2.326,0,.061,.061,.052,edge,10)
+   for(const k of [-1,1]){
+     egg(s*1.082,2.384,.088*k,.044,.024,.056,shadow,10)
+     cord([[s*1.025,2.44,k*.025,.026],[s*1.055,2.438,k*.105,.028],[s*1.124,2.427,k*.163,.021]],edge)
+   }
+ }
+ // Roughly dressed ends and a scalloped, snow-covered top. Keep the
+ // river side plain. The frieze faces visitors coming from the cathedral.
+ loft([[2.597,.002,.002,0,0],[2.606,1.782,.424,0,0],[2.65,1.891,.502,0,0],
+  [2.829,1.932,.518,0,0],[3.123,1.911,.518,0,0],[3.267,1.815,.45,0,0],
+  [3.302,1.62,.36,0,0],[3.316,.001,.001,0,0]],rock,44,1,
+  ([x,y,z],a,j)=>[square(sin(a))*[0,1.782,1.891,1.932,1.911,1.815,1.62,0][j],
+    y+.018*sin(7*x)*clamp((y-2.6)*2),square(cos(a))*[0,.424,.502,.518,.518,.45,.36,0][j]])
+ m.cushion(0,3.285,0,3.61,.086,.838,0xd7d5ca,.04,314)
+}
+function creationFaces(m){
+ for(let i=0;i<7;i++)islandPortrait(m,(i-3)*.471,2.945,-.515,.243,.291,.154,-1,i)
+}
+
+function ruppStone(m){
+ const granite=0xa7a08a
+ const outline=[[.045,-.541,.543,.341],[.516,-.497,.482,.321],[1.19,-.485,.396,.308],
+  [1.537,-.467,.334,.296],[1.882,-.421,.209,.242],[2.127,-.256,.11,.169],[2.263,-.112,.067,.067]]
+ const face=(j,k)=>{
+   const [y,l,r,d]=outline[j]
+   const [x,z]=[[l+.083,.277],[r-.076,.277],[r,.077],[r-.04,-d],[l+.092,-d*.89],[l,.105]][k]
+   return [x,y,z]
+ }
+ for(let i=1;i<outline.length;i++)for(let k=0;k<6;k++){
+   const j=(k+1)%6
+   m.quad(face(i-1,k),face(i-1,j),face(i,j),face(i,k),k?0x918a79:granite,1,.531,.43)
+ }
+ for(let k=1;k<5;k++)m.tri(face(6,0),face(6,k),face(6,k+1),0xcfd1c5,3)
+ // The cast includes the stand-up collar, cravat, brows and swept hair.
+ const bronze=carving(m,313)
+ bronze.egg(-.039,1.452,.266,.231,.281,.079,0x383c35,22)
+ for(let j=0;j<3;j++)bronze.cord([[-.249,1.367,.306,.022],[-.206,1.277-j*.024,.342,.028],
+  [-.053,1.219-j*.025,.364,.023],[.115,1.249-j*.024,.344,.024],[.162,1.356,.303,.019]],0x50483d,9,3)
+ m.label(-.018,.842,.28,.753,.226,'JULIUS RUPP','#292827','#a49e8c',0,'rupp')
+ m.shadow(0,.068,.07,2.24,1.27)
+ for(let i=0;i<100;i++){
+   const a=i*PI/50,r=1.81
+   const p=(j,d,y)=>[d*sin(j*PI/50),y,d*.764*cos(j*PI/50)]
+   m.tri([0,.063,0],p(i,r,.063),p(i+1,r,.063),0x897f73,2)
+   if(i%4===0){
+    m.quad(p(i,r,.119),p(i+3.98,r,.119),p(i+3.98,r+.17,.119),p(i,r+.17,.119),0xc6b9a2,21)
+    for(const d of [r,r+.17])m.quad(p(i,d,0),p(i,d,.119),p(i+3.98,d,.119),p(i+3.98,d,0),0x877f71,21)
+   }
+ }
+ for(const s of [-1,1]){
+  const x=s*1.034
+  m.box(x,.116,.752,.124,.186,.12,0x292f34,10)
+  m.beam([x,.217,.782],[x-s*.075,.246,.737],.159,0x414446,10)
+  m.glow(x-.105*s,.283,.71,.192,0xffd69a)
+ }
+ m.cushion(1.026,.108,.086,.621,.119,.798,0x968872,.027,314)
+}
+function ruppDetail(m){
+ islandPortrait(m,-.041,1.477,.328,.237,.271,.246,1,-1)
+ const r=rng(5921)
+ for(let i=0;i<370;i++){
+   const a=r()*2*PI,d=Math.sqrt(r())*1.8,X=sin(a)*d,Z=cos(a)*d*.76
+   const size=.027+.039*r(),col=[0x696363,0x9a8673,0xcac0ad,0x807e76,0xb7af9b][i%5]
+   m.cone(X,.057,Z,size,size*.59,.012+.028*r(),col,5)
+ }
+ for(let j=0;j<4;j++)for(let i=0;i<9;i++){
+   const w=.026+r()*.048
+   m.box(-.318+i*.072,.59-j*.072,.279,w,.016,.005,0x544e43)
+ }
+ for(let i=0;i<7;i++)m.flat(1.026,.17,-.094+i*.065,.296+.114*r(),.016,0x585143)
+}

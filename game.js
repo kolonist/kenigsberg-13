@@ -123,7 +123,7 @@ function createGame(){
   if(k=='KeyC'){manualT=4;pan=pitch=0;cam=null;camA=P.a}
  }
  function begin(fresh){
-  street.reset();courts.reset()
+  street.reset();courts.reset();traceAtArch=null
   thought=null;customer=-1;take=null;effort=breathWait=0;tired=false
   if(memory.resonance&&memory.measure===undefined)memory.cloakNote=true
   showChart()
@@ -500,6 +500,58 @@ function createGame(){
    if(icon)icon.hidden=!memory.chart
  }
  // The approach goes through walk() so a chair or a rail still stops the actor.
+ let traceAtArch=null
+ function threshold(side){
+   const call=memory.sms&&allFound
+   if(!call&&events.has('creation')){
+     say('Две фигуры держат один камень. А я тогда с кем прошёл?',3.1)
+     return
+   }
+   direct(call?'archCall':'creation',creation.x,creation.z,call?
+     'Слышишь? Это там, под мостом. Подожди меня…':
+     'Под этой аркой загадывают желание. Только идти надо вдвоём…',call?5.5:6.37)
+   if(!take)return
+   take.side=side
+   take.angle=side>0?-creation.a:PI-creation.a
+   if(!call){
+     rememberLook('creation')
+     traceAtArch={at:time+1.94,side}
+   }
+ }
+ function archTracks(m,lights){
+   const side=take?.side||1,t=take?.t||0
+   if(take?.id==='archCall'){
+     const [x,,z]=creation.point(0,0,-side*1.94)
+     m.at(x,z,creation.a+(side<0?PI:0),.059)
+     winterWave(m,11.43+t)
+     lights.unshift([x,1.535,z+side*.38,4.2,0xffd092])
+     m.shadow(0,.01,0,1.23,.81)
+   }
+   if(memory.sms&&allFound){
+     for(const s of [-1,1]){
+       const [x,,z]=creation.point(s*1.13,0,0)
+       m.at(x,z).glow(0,2.52,0,.4+.16*sin(4*time),0xffbd66)
+     }
+   }
+   if(!traceAtArch)return
+   const age=time-traceAtArch.at,dir=traceAtArch.side
+   if(age>27){traceAtArch=null;return}
+   // Children's prints catch up beside a longer stride, then carry on alone.
+   for(const small of [false,true])for(let i=0;i<(small?10:4);i++){
+     const life=age-(small?i*.317:-.87)
+     if(life<0)continue
+     const foot=i%2?1:-1
+     const [x,,z]=creation.point(dir*((small?.327:-.192)+foot*(small?.067:.103)),0,dir*(1.843-i*(small?.411:.572)))
+     m.at(x,z,creation.a+(dir<0?PI:0)+foot*.095,.068)
+     const w=(small?.081:.116)*clamp(life*10)*clamp((27-age)*.4)
+     if(w<.002)continue
+     for(const [d,b,h] of [[-.48,1,1.29],[.54,.79,.64]]){
+       m.shadow(0,.003,d*w,2.41*w,2.836*w)
+       m.flat(0,.004,d*w,b*w,w*h,0x64605a,2)
+       for(let j=-1;j<2;j++)m.flat(0,.005,(d+.243*j)*w,b*w*.93,.081*w,0x9b9e99)
+     }
+   }
+ }
  let take=null
  function direct(id,x,z,line,duration=4.26){
    if(take||busy||scene!=='play')return
@@ -518,7 +570,7 @@ function createGame(){
    const flinch=startled?clamp((t-3.03)/1.44):0
    // Retreat through the normal movement solver. Never slide through a
    // wall or over a kerb to hit a predetermined camera mark.
-   const pace=flinch>0&&flinch<.34?-1.28*sin(PI*flinch/.34):q.id!=='catfish'&&t>.28&&t<1.17?clamp((dist(q.x,q.z)-margin)*3,0,1.24):0
+   const pace=q.id==='creation'||q.id==='archCall'||q.id==='rupp'?0:flinch>0&&flinch<.34?-1.28*sin(PI*flinch/.34):q.id!=='catfish'&&t>.28&&t<1.17?clamp((dist(q.x,q.z)-margin)*3,0,1.24):0
    walk(dt,pace)
    const f=smooth((t-.75)/1.53)
    reaction=wire?null:{t:clamp((t-.74)/(q.duration-.74)),side:q.side||-1,focus:house?.418:q.id==='chart'?-.56:q.id==='break'?-.41:0,brink:q.id==='break',fall:q.fall}
@@ -576,6 +628,29 @@ function createGame(){
      cam=view.cam;look=view.look
      if(cue(1.43))sound.fx('splash',-.38,.65)
      if(cue(4.62))sound.fx('splash',.32,1)
+   }else if(q.id==='rupp'){
+     cam=rupp.point(-.532+.734*f,1.59,2.62-.91*f)
+     look=rupp.point(-.03,1.176+.13*f,.323)
+     shot={fov:1.75+.277*f,macro:true}
+   }else if(q.id==='creation'){
+     const side=q.side,follow=smooth((t-1.6)/4.21)
+     cam=creation.point(.57*side,1.74,side*5.49)
+     look=creation.point(0,1.549,0)
+     shot={fov:1.61}
+     if(t>1.59){
+       cam=creation.point(-.41*side,1.49,side*(2.91-2.27*follow))
+       look=creation.point(.17*side,.044,side*(1.69-3.46*follow))
+       shot.fov=1.664
+     }
+     for(let i=0;i<10;i++)if(cue(1.94+i*.317))sound.fx('smallstep',.31*side,.63)
+     if(cue(3.92))say('Стой… А чьи это следы рядом с моими?',3.5)
+   }else if(q.id==='archCall'){
+     const side=q.side,advance=smooth((t-.72)/4.24)
+     cam=creation.point(.164*side,1.589,side*(4.94-5.784*advance))
+     look=creation.point(0,1.226,-side*1.94)
+     shot={fov:1.796,fog:60-45*advance}
+     if(cue(.25)||cue(3.48))sound.fx('ring',.14,.86)
+     if(cue(4.44))$('black').style.opacity=1
    }else if(q.id==='homlin'&&t>=1.13){
      const a=q.yaw+.38-.47*smooth((t-1.13)/4.42)
      const X=q.who===2?-.038:0
@@ -609,6 +684,10 @@ function createGame(){
    if(cue(speech))say(q.line,q.duration-speech+.88)
    if(t>=q.duration){
      shot=null
+     if(q.id==='archCall'){
+       setPose(callX,callZ+2.02,0)
+       stream(true);lastRing=time;sound.fx('ring',0,.91);$('black').style.opacity=0
+     }
      take=reaction=null;scene='play';stop();camA=P.a;cam=null;camera(0);nearest()
    }
  }
@@ -668,6 +747,14 @@ function createGame(){
    }
    earlyUse=0
    const {kind,id}=target
+   if(kind==='inspect'&&id==='rupp'){
+     direct('rupp',rupp.x,rupp.z,'Юлиус Рупп… На камне иней, а бронза тёплая.',4.39)
+     return
+   }
+   if(kind==='inspect'&&id==='creation'){
+     threshold(creation.local(P.x,P.z)[1]<0?-1:1)
+     return
+   }
    if(target.homlin){
      const {x,z,y,yaw,who}=target.homlin
      direct('homlin',x,z,target.line,5.67)
@@ -948,6 +1035,8 @@ function createGame(){
     if(target.kind==='intercom')label='Вызвать дежурного'
     if(target.kind==='notice')label=({lostMitten:'Прочесть объявление',flats:'Рассмотреть фотографию',register:'Рассмотреть классный снимок',recital:'Прочесть афишу',hands:'Рассмотреть плакат'})[target.id]||'Изучить расписание'
     if(target.kind==='timetable')label='Посмотреть схему'
+    if(target.id==='creation')label=memory.sms&&allFound?'Пройти на звонок':'Осмотреть арку'
+    if(target.id==='rupp')label='Рассмотреть барельеф'
     if(target.id==='Качели')label='Осмотреть шарф'
     if(target.kind==='phone'&&((memory.lines.length>1&&memory.lines.includes(target.id))||(target.id!=='Остров Канта'&&memory.found.includes('hall'))))label='Сохранить · Набрать номер'
     if(target.kind==='exhibit')label='Рассмотреть картину'
@@ -1774,6 +1863,7 @@ function createGame(){
     bulbsNear(23,bulb=>{if(lightDistance(bulb)<529)lights.push(bulb)})
     lights.sort((a,b)=>lightDistance(a)-lightDistance(b))
     if(lights.length>8)lights.length=8
+    if(dist(creation.x,creation.z)<33)archTracks(m,lights)
     if(gallery)gallery.view.lights(m,lights)
     const ring=time-bellTime
     if(take?.id==='catfish'&&take.t>=1.13)wharf.catfish(take.t,m,lights)
@@ -1865,7 +1955,9 @@ function createGame(){
     }
    }
    if(!ending)animateThings(m,P,time,room,inside)
-   if(take?.id==='homlin'&&take.t>=1.13){
+   if(take?.id==='archCall'||take?.id==='creation'&&take.t>1.59){
+     // The second shot is from Ilya's eyes.
+   }else if(take?.id==='rupp'||take?.id==='homlin'&&take.t>=1.13){
      lights.unshift([cam[0],cam[1]+.51,cam[2],1.46,0xf6d8b8])
    }else if(!gallery){
    let y=room?.026:scene==="intro"?P.y+.045:max(P.y+.023,city.locate(P.x,P.z,P.y)[2])
@@ -1987,7 +2079,15 @@ function createGame(){
        sound.update(dt,'market',0);paint(dt);return
       }
     }
+    const oldX=P.x,oldZ=P.z
     walk(dt);camera(dt);nearest()
+    if(!room&&!memory.sms&&!events.has('creation')&&dist(creation.x,creation.z)<1){
+      const [u,v]=creation.local(P.x,P.z),[,prev]=creation.local(oldX,oldZ)
+      if(abs(u)<.781&&prev*v<=0&&prev!==v){
+        threshold(prev>0?1:-1)
+        if(take){paint(dt);return}
+      }
+    }
     if(room&&target?.kind==='exit'&&wallMemory[room]&&memory.found.includes(room)&&!memory.found.includes(room+'+')&&lineT<.15&&!events.has('leaving-'+room)){
       events.add('leaving-'+room);say(wallMemory[room],4.3)
     }
