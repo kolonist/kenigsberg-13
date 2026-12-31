@@ -106,6 +106,8 @@ function gardens(ctx,nearby,safe){
      if(pad>2)edge(-1,-.96,1,-.96,.55,.72)
      edge(1.48,0,1.52,0,.36,.78)
      draw(m=>{
+       const foot=min(0,relief.grade(...at(1.5,0))-relief.grade(x,z))-.04
+       m.cone(1.5,foot,0,.195,.162,.13-foot,iron,10)
        m.cone(1.5,.075,0,.176,.218,.574,0x384343,9,10)
        m.cone(1.5,.65,0,.22,.21,.03,iron)
        m.flat(1.5,.684,0,.25,.14,0xbfb59e)
@@ -256,8 +258,11 @@ function gardens(ctx,nearby,safe){
      job(x,z,m=>{
       for(const j of [-1,1]){
        const u=1.46*j
-       m.box(u,1.17,-3.44,.107,2.47,.112,blue,10)
-       for(const k of [-1,1])m.beam([u,1.7,-3.44],[u,2.27,-3.44+k*.67],.075,blue,10)
+       m.box(u,1.21,-3.44,.107,2.55,.112,blue,10)
+       for(const k of [-1,1]){
+        m.beam([u,1.7,-3.44],[u,2.286,-3.44+k*.67],.075,blue,10)
+        m.beam([u,2.486,-3.44],[u,2.209,-3.44+k*.94],.09,blue,10)
+       }
        const h=-3.44+j*.94
        for(let i=0;i<14;i++){
          const p=-1.87+i*.268

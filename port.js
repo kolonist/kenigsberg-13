@@ -1,6 +1,33 @@
 'use strict'
 // Floating museum exhibits. The x axis follows the keel and points to the bow.
 // The two ships occupy their OSM berths. Height zero is the river surface here.
+// Interpolate between actual hull stations, including the raised bow.
+function onHull(frames,at,x){
+ for(let i=1;i<frames.length;i++){
+   const d=at(i)
+   if(d[0]<x)continue
+   const a=at(i-1),k=(x-a[0])/(d[0]-a[0])
+   return [x,mix(a[1],d[1],k),mix(a[2],d[2],k)]
+ }
+}
+// Mount the enamel board on two brackets. Its face follows the local
+// direction of the hull and clears the flare above the waterline.
+function nameBoard(m,side,skin,x,y,w,h,title,fg,bg,style){
+ const slope=(skin(x+w/2,y)-skin(x-w/2,y))/w
+ const yaw=(side<0?PI:0)-Math.atan(slope)
+ const z=skin(x,y)+side*.096
+ for(const u of [-.36*w,.36*w]){
+   const X=x+u*cos(yaw),Z=z-u*sin(yaw)
+   for(const H of [y-h*.31,y+h*.31])m.beam([X,H,skin(X,H)-side*.024],[X,H,Z],.058,0x44484a)
+ }
+ const edge=(u,v,t)=>[x+u*cos(yaw),y+v,z-u*sin(yaw)-side*t]
+ const corners=[[-w/2,-h/2],[w/2,-h/2],[w/2,h/2],[-w/2,h/2]]
+ for(let j=0;j<4;j++){
+   const a=corners[j],b=corners[(j+1)%4]
+   m.quad(edge(...a,0),edge(...b,0),edge(...b,.046),edge(...a,.046),0x535756)
+ }
+ m.label(x,y,z,w,h,title,fg,bg,yaw,style)
+}
 function moored(m,lightship){
  const blue=0x203142,red=0xc22d20,rust=0x874737,cream=0xece7d9,rail=0xabadac,
        hull=lightship?red:0x1a232f,len=lightship?12.41:10.91,b=lightship?2.48:1.93
@@ -10,6 +37,12 @@ function moored(m,lightship){
    const [u,w,lift]=edge[i],Y=[-.5,.116,deck-.355,deck,cap][j]
    return [len*u*[.834,.899,.979,.987,1][j],Y+lift*[0,.04,.897,1,1.05][j],s*b*w*[.64,.883,.985,1,1][j]]
  }
+ const rim=(x,s)=>onHull(edge,i=>point(i,s,4),x)
+ const {cord}=carving(m,302)
+ function stay(start,end,color){
+   m.box(...end,.135,.099,.151,rail)
+   m.beam(start,end,.029,color)
+ }
  for(let s of [-1,1]){
   const pt=(i,j)=>point(i,s,j)
   for(let i=1;i<edge.length;i++){
@@ -17,20 +50,41 @@ function moored(m,lightship){
     for(let j of [3,4])m.beam(pt(i-1,j),pt(i,j),.063,lightship?0x802623:0x11151c)
     const a=pt(i-1,4),d=pt(i,4),n=Math.ceil((d[0]-a[0])/1.28)
     const railAt=(u,y)=>[mix(a[0],d[0],u),mix(a[1],d[1],u)+y,mix(a[2],d[2],u)]
-    for(let j=0;j<n;j++)m.beam(railAt(j/n,0),railAt(j/n,.37),.026,rail)
-    for(let y of [.17,.37])m.beam(railAt(0,y),railAt(1,y),.021,rail)
+    const spans=s<0&&a[0]<4.45&&d[0]>5.55?
+      [[0,(4.45-a[0])/(d[0]-a[0])],[(5.55-a[0])/(d[0]-a[0]),1]]:[[0,1]]
+    for(const [l,r] of spans){
+      const count=Math.ceil(n*(r-l))
+      for(let j=0;j<count;j++){
+       const t=mix(l,r,j/count)
+       m.beam(railAt(t,0),railAt(t,.37),.026,rail)
+      }
+      if(r<1||i===edge.length-1)m.beam(railAt(r,0),railAt(r,.37),.026,rail)
+      for(let y of [.17,.37])m.beam(railAt(l,y),railAt(r,y),.021,rail)
+    }
     m.quad(pt(i-1,3),pt(i,3),[pt(i,3)[0],pt(i,3)[1],0],[pt(i-1,3)[0],pt(i-1,3)[1],0],0x948b81,10)
   }
   for(let u of [-.692,-.431,.232,.603]){
-   let z=s*b*(u>.6?.925:1.033),x=u*len
-   m.beam([x,cap+.034,z],[x+.28,deck-.75,z],.05,rust)
-   for(let j=0;j<10;j++){
-    const at=i=>[x+.19+.29*sin(i*.2*PI),deck-.45+.29*cos(i*.2*PI),z]
+   const x=u*len,y=deck-.45
+   // The tyre hangs outside the shell, from a loop over its upper rim.
+   const z=X=>rim(X,s)[2]+s*.099
+   for(let j=0;j<14;j++){
+    const at=i=>{
+     const X=x+.29*sin(i*PI/7)
+     return [X,y+.29*cos(i*PI/7),z(X)]
+    }
     m.beam(at(j),at(j+1),.157,0x151820)
    }
+   const hook=rim(x,s)
+   m.box(...hook,.173,.077,.101,rail)
+   cord([[...hook,.023],[x,y+.43,z(x)+s*.076,.021],[x,y+.29,z(x)+s*.114,.021],
+    [x,y+.181,z(x),.021],[x,y+.29,z(x)-s*.09,.021],[...hook,.023]],0xa38458,7,3)
   }
-  if(lightship)m.label(-1.32,1.066,s*(b+.011),5.86,.646,'И Р Б Е Н С К И Й','#f4e3d2','#ad291c',s>0?0:PI,'glass')
-  else m.label(3.92,1.082,s*(b*.966),2.27,.494,'СРТ-129','#ffffff','#18222b',s>0?.16:PI-.16,'glass')
+  const skin=(x,y)=>{
+   const lo=onHull(edge,i=>pt(i,1),x),hi=onHull(edge,i=>pt(i,2),x)
+   return mix(lo[2],hi[2],(y-lo[1])/(hi[1]-lo[1]))
+  }
+  if(lightship)nameBoard(m,s,skin,-1.32,1.066,5.86,.646,'И Р Б Е Н С К И Й','#f4e3d2','#ad291c','glass')
+  else nameBoard(m,s,skin,3.92,1.082,2.27,.494,'СРТ-129','#ffffff','#18222b','glass')
  }
  for(let j=0;j<4;j++)m.quad(point(0,-1,j),point(0,1,j),point(0,1,j+1),point(0,-1,j+1),hull)
  function wheelhouse(x,y,w,d,h,n){
@@ -51,8 +105,8 @@ function moored(m,lightship){
    for(const [x,r,h] of [[-5.46,.16,8.52],[1.07,.41,9.41]]){
     m.cone(x,y+1.36,0,r,r*.75,h-y-1.36,red,16,10)
     for(let j of [-1,1]){
-     m.beam([x,h-.28,0],[x-.2,y+1.51,j*1.72],.024,0x76504b)
-     m.beam([x,h-.78,0],[x+(x<0?-4.24:5.82),cap,j*.37],.027,0x675654)
+     stay([x,h-.28,0],[x-.2,y+(x<0?1.55:2.89),j*(x<0?1.62:1.39)],0x76504b)
+     stay([x,h-.78,0],rim(x+(x<0?-4.24:5.82),j),0x675654)
     }
     const R=x<0?1.32:.836
     m.cone(x,h-.41,0,r,R,.36,red,18)
@@ -84,21 +138,26 @@ function moored(m,lightship){
     m.cone(x,y,0,.139,.054,h-y,0xbd9139,9)
     m.box(x,h-.96,0,.081,.067,2.67,0xd4c59b)
     for(let side of [-1,1]){
-     m.beam([x,h-.94,side*1.33],[x-.94,cap,side*1.42],.031,0x3e3832)
-     m.beam([x,h-.06,0],[x+(x>0?2.99:-4.38),cap,side*.26],.03,0x303337)
+     stay([x,h-.94,side*1.33],x<0?[x-.94,y+2.68,side*1.37]:rim(x-.94,side),0x3e3832)
+     stay([x,h-.06,0],rim(x+(x>0?2.99:-4.38),side),0x303337)
     }
    }
    m.beam([-2.67,7.47,0],[4.92,8.3,0],.024,rail)
    m.beam([4.94,y+.45,.82],[.8,5.02,.65],.125,0xb88a42)
    m.beam([.8,5.02,.65],[4.92,7.46,0],.031,0x474747)
  }
- // Gangway from the north quay.
- for(let s of [-.483,.483]){
-  m.beam([5+s,1.83,-b-1.47],[5+s,cap,-b+.22],.083,rail)
-  m.beam([5+s,2.48,-b-1.47],[5+s,cap+.66,-b+.22],.043,rail)
-  for(let j=0;j<3;j++)m.box(5+s,2.15+(cap-1.83)*j*.5,-b-1.47+.842*j,.034,.69,.034,rail)
+ // The sill sits on the stone coping. Land inside the gap in the rails.
+ const shore=-b-(lightship?.36:.84),height=1.81+.238
+ const end=rim(5,-1)
+ const ramp=(s,f,h=0)=>[5+s,mix(height,end[1]+.093,f)+h,mix(shore,end[2]+.036,f)]
+ for(const s of [-.483,.483]){
+  m.beam(ramp(s,0),ramp(s,1),.083,rail)
+  m.beam(ramp(s,0,.66),ramp(s,1,.66),.043,rail)
+  for(const f of [0,.5,1])m.beam(ramp(s,f),ramp(s,f,.66),.034,rail)
  }
- m.quad([4.52,1.83,-b-1.47],[5.48,1.83,-b-1.47],[5.48,cap,-b+.22],[4.52,cap,-b+.22],rail,10)
+ m.quad(ramp(-.48,0),ramp(.48,0),ramp(.48,1),ramp(-.48,1),rail,10)
+ if(lightship)for(let i=1;i<=4;i++)m.box(...ramp(0,i/4),.952,.061,.163,rail,10)
+ m.box(5,end[1]+.045,end[2],1.012,.118,.165,rail)
 }
 // Exposition sphere over the glazed wave canopy. 42 m full-size diameter.
 function oceanGlobe(m){
@@ -420,11 +479,15 @@ function oceanLiner(m){
     for(let v of [.31,.59])line(p(0,v),p(1,v),.044,white)
     for(let j=0;j<d[0]-a[0];j+=1.17)line(p(j/(d[0]-a[0]),0),p(j/(d[0]-a[0]),.6),.045,white)
    }
-   for(let i=-22;i<16;i++){
-    const x=i+.21
-    b(x,3.02,s*4.449,.36,.346,.04,steel);b(x,3.02,s*4.478,.253,.251,.032,glass)
+   const skin=(x,y)=>{
+    const lo=onHull(frames,k=>pt(k,2),x),hi=onHull(frames,k=>pt(k,3),x)
+    return mix(lo[2],hi[2],(y-lo[1])/(hi[1]-lo[1]))
    }
-   m.label(20.85,3.64,s*3.956,4.293,.76,'ВИТЯЗЬ','#19283b','#ece7da',s<0?PI-.164:.164)
+   for(let i=-22;i<16;i++){
+    const x=i+.21,z=skin(x,3.02)
+    b(x,3.02,z,.36,.346,.087,steel);b(x,3.02,z+s*.048,.253,.251,.032,glass)
+   }
+   nameBoard(m,s,skin,20.85,3.64,4.293,.76,'ВИТЯЗЬ','#19283b','#ece7da')
    for(let x of [-10.2,-3.3]){
     for(let u of [-1,1]){
      line([x+u*2.54,5.73,s*3.16],[x+u*2.2,8.185,s*4.12],.14,white)
@@ -445,12 +508,19 @@ function oceanLiner(m){
  }
  for(let [y,h,c] of [[8.24,2.53,ochre],[10.77,.59,white],[11.36,.42,0x4681a8],[11.78,1.04,black]])m.cone(-4.3,y,0,1.63,1.63,h,c,22)
  for(let x of [-20,15.77]){
-  m.cone(x,4.18,0,.316,.125,13.18,ochre)
+  const deckAt=u=>onHull(frames,i=>[frames[i][0],4.12+frames[i][2],frames[i][1]],u)
+  const foot=deckAt(x)[1]-.02
+  m.cone(x,foot,0,.316,.125,17.36-foot,ochre)
   for(let y of [11.77,15.37,16.367])b(x,y,0,.121,.13,4.48,ochre)
   for(let s of [-1,1]){
-   line([x,16.93,0],[x+s*6.37,4.49,s*3.72],.036,black)
-   line([x,6.31,0],[x+7.385*s,11.23,s*1.32],.21,ochre)
-   line([x,15.96,0],[x+7.385*s,11.23,s*1.32],.039,black)
+   const [u,y,w]=deckAt(x+s*6.37)
+   const cleat=x*s>0?[u,y,s*(w-.29)]:x<0?[u,6.35,3.67]:[u,11.96,-3.41]
+   b(...cleat,.213,.134,.184,steel)
+   line([x,16.93,0],cleat,.036,black)
+   // Swing the forward derrick outside the bridge wing.
+   const tip=x>0&&s<0?[11.62,11.23,-4.55]:[x+7.385*s,11.23,s*1.32]
+   line([x,6.31,0],tip,.21,ochre)
+   line([x,15.96,0],tip,.039,black)
   }
   m.glow(x,17.39,0,.872,0xd78f58)
  }
@@ -514,9 +584,12 @@ function maritimeWalk({job,wall,spots,light,bench,projected}){
     for(let s of [-1,1])m.beam([j,.71+s*.398,13.49],[j+2,.71-s*.398,13.49],.059,white)
    }
    for(let y of [.244,1.153,1.27])m.box(0,y,13.49,10,.072,.088,white)
-   m.cone(3,.21,13.37,.197,.179,.37,black)
-   m.cone(3,.54,13.37,.246,.239,.088,black)
+   if(i===0)m.box(5,.692,13.49,.117,1.22,.13,white)
+   m.cone(3,.021,13.09,.254,.251,.075,black)
+   m.cone(3,.091,13.09,.197,.179,.414,black)
+   m.cone(3,.496,13.09,.246,.239,.088,black)
    if(i%2===0){
+    for(const s of [-1,1])m.box(.406*s,1.183,13.42,.09,.116,.184,metal)
     for(let j=0;j<20;j++){
      const p=k=>[.414*cos(k*PI/10),1.19+.414*sin(k*PI/10),13.348]
      m.beam(p(j),p(j+1),.137,j%5===0?white:0xe54020)
@@ -537,7 +610,7 @@ function maritimeWalk({job,wall,spots,light,bench,projected}){
     if(i%3===0){
      for(let k of [-1,1]){
       const x=k*.93
-      m.cone(x,.383,0,.386,.47,.216,black)
+      m.cone(x,.383,0,.386,.47,.29,black)
       for(let j=-5;j<5;j++)m.cone(x,1.196+.578*sin(j*PI/10),0,.578*cos(j*PI/10),.578*cos((j+1)*PI/10),.578*(sin((j+1)*PI/10)-sin(j*PI/10)),green,16)
       for(let j=0;j<9;j++){
        const p=r=>[x+cos(j*2.4)*r,1.196+sin(j*2.4)*r,r*.49]
@@ -574,7 +647,7 @@ function maritimeWalk({job,wall,spots,light,bench,projected}){
    const x=-405-5.62*i
    wall(x,7,.48,.48,6)
    job(x,7,m=>{
-     m.cone(0,.079,0,.334,.14,5.63,0x453832,9,8)
+     m.cone(0,-.074,0,.334,.14,5.783,0x453832,9,8)
      for(let j=0;j<27;j++){
       const a=j*2.4,h=2+j%7*.43
       m.beam([0,h,0],[cos(a)*1.14,h+1.86,sin(a)*1.14],.114,0x443630)

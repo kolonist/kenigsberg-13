@@ -309,7 +309,10 @@ function buildCity(){
     m.box(dx*.5,h+.13,0,dx+.13,.066,.08,iron);m.box(dx,h,0,.43,.12,.38,iron)
     m.box(dx,h-.19,0,.246,.28,.23,0xffe6bc,-1);m.glow(dx,h-.19,0,1.65,0xffcb84)
     m.box(dx,h-.37,0,.3,.065,.3,iron)
-    if(!modern){
+    if(modern){
+     m.box(dx,h+.08,0,.112,.14,.121,iron)
+     m.box(dx,h-.334,0,.164,.065,.158,iron)
+    }else{
      m.cone(dx,h+.045,0,.32,.06,.24,iron,8)
      m.beam([0,h-.6,0],[dx*.7,h+.13,0],.045,iron)
      for(let y of [.6,.74,2.69,h+.26])m.cone(0,y,0,.142,.12,.09,iron,7)
@@ -425,7 +428,13 @@ function buildCity(){
  }
  function bench(x,z,a=0){
    wall(x,z,abs(cos(a))*1.45+.49,abs(sin(a))*1.45+.49,.77)
-   job(x,z,m=>{for(let s of [-.8,.8]){m.box(s,.22,0,.095,.46,.54,iron);m.box(s,.66,-.25,.069,.6,.072,iron)}
+   job(x,z,m=>{
+    for(const s of [-.8,.8]){
+     const foot=v=>grade(x+s*cos(a)+v*sin(a),z-s*sin(a)+v*cos(a))
+     const low=min(foot(-.27),foot(.27),grade(x,z))-grade(x,z)-.024
+     m.box(s,(low+.45)/2,0,.095,.45-low,.54,iron)
+     m.box(s,.66,-.25,.069,.6,.072,iron)
+    }
     for(let i=0;i<4;i++){m.box(0,.469,.204-i*.137,2.14,.075,.123,0x77523e,8);m.box(0,.515,.204-i*.137,2.12,.024,.12,ice,3)}
     for(let i=0;i<3;i++)m.box(0,.657+i*.126,-.239,2.14,.119,.078,0x705543,8)
     m.shadow(0,.04,0,3,1.5)
