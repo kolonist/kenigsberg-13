@@ -323,7 +323,7 @@ function createGame(){
  }
  function key(k,down){
   if(!down){keys.delete(k);return}
-  if(take)return
+  if(take){if(k==='Space')command('skip');return}
   if(scene!='play'){if(['Space','Enter','KeyE'].includes(k))command('skip');return}
   if(busy||customer>=0||pulling>0||extending>0||page!='world')return
   keys.add(k)
@@ -520,12 +520,12 @@ function createGame(){
   }
   return true
  }
- function readItem(id,from){
+ function readItem(id,from,discovery){
   const [title,place,type,body]=archive[id]
   if(type=='Тайник'&&from=='world'&&memory.pocket&&!memory.pocket.includes(id)){
    memory.pocket.push(id);write(saveKey,memory)
   }
-  let fresh=!memory.found.includes(id),saved=record(id);returnPage=from
+  const fresh=discovery!==undefined||!memory.found.includes(id),saved=discovery??record(id);returnPage=from
   if(type==='Открытка'&&fresh)thought={line:['На штемпеле обратный адрес. Эпроновская, 33. Чердак.'],until:time+10}
   if(id==='console')sound.playTape()
   else if(id==='tram'&&from==='world')sound.fx('ticket')
@@ -574,8 +574,8 @@ function createGame(){
   stop()
   turnLock=passageLock(id,()=>{
    memory.passages.push(id);const saved=write(saveKey,memory)
-   sound.cue('open',9);sound.fx('locked');turnLock=null;resume()
-   say(saved?'Засов отщёлкнулся.':'Засов открыт до перезагрузки.',2.5)
+   sound.cue('open',9);turnLock=null
+   insert(id,{},()=>say(saved?'Засов отщёлкнулся.':'Засов открыт до перезагрузки.',2.5))
   })
  }
  function outsideDoor(door,d){
@@ -874,9 +874,49 @@ function createGame(){
    shot=take=reaction=null;scene='play';stop();camA=P.a;cam=null;camera(0);nearest()
    if(!basin&&!wet)waterworks.valves(q.index)
  }
+ // A close-up never teleports Ilya or owns the save. Commit the discovery
+ // at the successful input, then use one exit for playback and skip.
+ function insert(kind,data={},done){
+   const [duration,...cues]=mechanisms.scenes[kind]
+   direct('mechanism',P.x,P.z,'',duration)
+   const location=kind==='church'||kind==='bunker'||kind==='loft'
+   Object.assign(take,{kind,data,cues,done,location})
+   resume();$('cinema').hidden=false
+ }
+ function finishInsert(){
+   const {done}=take
+   take=shot=reaction=null;scene='play';stop()
+   $('cinema').hidden=true;$('hud').hidden=false
+   cam=null;camera(0);nearest()
+   done?.()
+ }
  function directFrame(dt){
    const q=take,t=q.t+=dt,before=t-dt
    const cue=n=>before<n&&t>=n
+   if(q.id==='mechanism'){
+     for(const [at,...fx] of q.cues)if(cue(at))sound.fx(...fx)
+     if(q.location){
+       const f=smooth(t/q.duration)
+       if(q.kind==='loft'){
+         cam=[-1.6+2.56*f,2.87-.46*f,2.47+.12*f]
+         look=[-.79+1.54*f,1.18,.34];shot={fov:1.75*min(1,innerWidth/innerHeight*1.21)}
+       }else if(q.kind==='bunker'){
+         // Relay closes at the airlock. Follow the row of ceiling lamps.
+         cam=[.44-.32*f,1.43+.07*f,-11.91+.89*f]
+         look=[0,2.4,-5.7+1.6*f]
+         const row=inside.powerRow
+         const i=Math.floor((t-.24)/.32)
+         shot={fov:1.55,blackout:i<0?100:-100,powerFront:i<0?-17:i>=row.length-1?100:(row[i]+row[i+1])*.5}
+       }else{
+         const [x,y,z]=inside.spots.find(s=>s.kind==='down').pos
+         cam=[x+.44-.48*f,1.14+.21*f,z+1.29-.53*f]
+         look=[x-.09,1.12-.33*f,z-.4*f]
+         shot={fov:1.97}
+       }
+     }
+     if(t>=q.duration)finishInsert()
+     return
+   }
    if(q.id==='basin'||q.id==='valves'){waterFrame(q,dt,cue);return}
    if(q.id==='tackle'){
      const {x,z}=q
@@ -1191,6 +1231,12 @@ function createGame(){
    }
    if(kind==='inspect'){say(target.line,4.4);sound.fx(target.effect||'paper',.14,.53);return}
    if(kind==='story'){
+     if(id==='loft'&&!memory.modelLit&&Object.keys(errands).every(k=>memory.found.includes(k+'+'))){
+       memory.modelLit=true
+       const fresh=!memory.found.includes(id)
+       const saved=fresh?record(id):write(saveKey,memory)
+       insert('loft',{},()=>readItem(id,'world',fresh?saved:undefined));return
+     }
      const quest=id===room+'+'&&errands[room]
      if(!quest||memory.found.includes(id)){readItem(id,'world');return}
      if(!memory.found.includes(quest[0])){
@@ -1299,9 +1345,13 @@ function createGame(){
    }else readItem(id||room+(kind=='detail'?'+':''),'world')
  }
  function command(a){
+  if(take?.id==='mechanism'){
+    if(a==='skip'&&take.t>.15)finishInsert()
+    return
+  }
   if(a==='water-note'){waterworks.read(true);return}
   if(page==='valves'&&a.startsWith('wheel-')){waterworks.turn(+a.slice(6),inside.spots.find(s=>s.id==='valves'),startWater);return}
-  if(a.startsWith('tenant-')){nightShift.command(a);return}
+  if(a.startsWith('tenant-')){nightShift.command(a,insert);return}
   if(page==='errand'&&a.startsWith('attempt-')){
     const quest=errands[room]
     resume()
@@ -1309,8 +1359,8 @@ function createGame(){
       sound.fx('locked')
       say('Не вышло. Что там было в записи «'+archive[quest[0]][0]+'»?',3.1)
     }else{
-      sound.fx(quest[5])
-      readItem(room+'+','world')
+      const id=room+'+',saved=record(id)
+      insert(room,{},()=>readItem(id,'world',saved))
     }
     return
   }
@@ -1393,9 +1443,8 @@ function createGame(){
       $('rejection').textContent='Не подходит. Здесь другой след.';sound.fx('locked');return
     }
     if(!memory.slots.includes(room))memory.slots.push(room)
-    write(saveKey,memory);sound.cue('open',9);sound.fx('key')
-    if(room==='lab')sound.fx('breath')
-    resume();say(socket[3]);return
+    write(saveKey,memory);sound.cue('open',9)
+    insert(room,{},()=>say(socket[3]));return
   }
   if(a=='skip'&&scene=='intro')skipIntro()
   if(a==='skip'&&scene==='monitor'&&timer>.32){endMonitor();return}
@@ -2584,7 +2633,7 @@ function createGame(){
    }
  }
  function paint(dt){
-   if(!cam&&scene!=='lift')return
+   if(!cam&&scene!=='lift'&&take?.id!=='mechanism')return
    const factor=resolution(),post=factor>.78
    // Scale the pixel-density ceiling too. A fixed 1.5x made several steps
    // identical on phones. Never exceed native density or the step's pixel budget.
@@ -2596,6 +2645,14 @@ function createGame(){
      else fpsMeter.reset()
    }
    let buffers=[],casters=[],m=frameMesh.reset(),lights,horizon
+   if(take?.id==='mechanism'&&!take.location){
+     const view=mechanisms.draw(m,take)
+     dynamic=gpu.upload(m,dynamic)
+     const aspect=w/h,fov=view.fov*min(1,aspect/1.49)/min(1,aspect*1.08)
+     gpu.draw([dynamic],view.eye,view.aim,{x:0,z:.6,a:0,lamp:false},time,true,view.lights,
+       {fov,macro:!view.distant,post,radio:0,snow:0,snowTime:0,interiorRange:view.distant?110:29})
+     return
+   }
    function cached(key,build){
      if(!props.has(key)){
        const mesh=new Mesh();build(mesh);props.set(key,gpu.upload(mesh))
@@ -2646,12 +2703,35 @@ function createGame(){
       m.box(x,y+.357,z+.064,.103,.08,.037,colour,-1)
       m.glow(x,y+.357,z+.107,.34,colour)
       if(!powered)lights=[[x,y+.357,z+.21,1.61,colour]]
+      else{
+        const t=take?.kind==='bunker'?take.t:Infinity
+        const lit=z=>t>=.24+.32*inside.powerRow.indexOf(z)&&!(z===-3.46&&t>.96&&t<1.06)
+        if(t<1.6)lights=inside.sources.filter(([,,z])=>inside.powerRow.includes(z)&&lit(z))
+        for(const z of inside.powerRow)if(lit(z)){
+          const c=z===-6.89?0xf66b45:0xffe6bc
+          m.cone(0,2.625,z,.058,.052,.11,c,16,-1)
+          m.glow(0,2.58,z,.43,c)
+        }
+      }
+    }
+    if(room==='church'){
+      const [x,y,z]=inside.spots.find(s=>s.kind==='down').pos
+      const t=take?.kind==='church'?take.t:memory.slots.includes('church')?Infinity:0
+      const pull=smooth((t-.24)/.54)
+      m.box(x+.505+.89*pull,1.137,z+.007,1.51,.062,.061,0x726958,23)
+      for(let j=0;j<3;j++)m.box(x+.231+j*.206,1.137,z+.026,.059,.127,.097,0x473d30,10)
+      if(t>.72){
+        const f=smooth((t-.72)/.39)
+        m.glow(x-.141,1.12,z-3.686,.67*f,0xff8d48)
+        lights=[[x-.141,.814,z-1.6,.1+4.14*f,0xff9348],...lights.slice(0,7)]
+      }
     }
     if(room==='loft'){
-      const cards=Object.keys(errands)
+      const cards=Object.keys(errands),tour=take?.kind==='loft',elapsed=tour?take.t:Infinity
       let total=0
       for(const [j,key] of cards.entries())if(memory.found.includes(key+'+')){
         total++
+        if(elapsed<.27+j*.239)continue
         for(let a of [-1,1]){
           const x=(j*2-5)*.4,z=a*1.119+.155
           for(let u of [-.09,0,.09])m.box(x+u,1.11,z,.039,.079,.005,0xffda73,-1)
@@ -2660,7 +2740,15 @@ function createGame(){
       }
       if(total===cards.length){
         m.glow(1.43,1.589,.126,.52,0xffec94)
-        const x=2.5*sin(time*.45)
+        const x=tour?-2.41+4.57*smooth((elapsed-.24)/3.76):2.5*sin(time*.45)
+        for(const z of [.728,.829])m.box(0,1.018,z,5.91,.013,.012,0x483e30,10)
+        m.box(x,1.14,.786,.348,.022,.118,0xf2d193,8)
+        m.box(x,1.06,.841,.335,.014,.006,0xf1c263)
+        for(const s of [-1,1]){
+          m.box(x+s*.115,1.034,.786,.05,.034,.099,0x1e1a16)
+          m.box(x+s*.17,1.086,.786,.008,.044,.086,0xffd48a,-1)
+        }
+        m.glow(x+.172,1.079,.8,.14,0xffca71)
         m.box(x,1.071,.786,.339,.126,.106,0xb72c1b)
         for(let j=-2;j<=2;j++)m.box(x+j*.061,1.09,.842,.053,.041,.009,0xffd27a,-1)
       }
@@ -2848,12 +2936,12 @@ function createGame(){
      }
     }
    }
-   if(!ending)animateThings(m,P,time,room,inside)
+   if(!ending)animateThings(m,P,time,room,inside,take?.location)
    if(take?.id==='tackle'){
      const {x,z}=take
      lights=[[x-.49,1.43,z+.96,2.24,0xffdbac],[x+.37,1.87,z-.18,1.86,0xaac7e6],...lights.slice(0,6)]
    }
-   if(take?.id==='basin'&&take.t>=1.38||take?.id==='archCall'||take?.id==='creation'&&take.t>1.59){
+   if(take?.location||take?.id==='basin'&&take.t>=1.38||take?.id==='archCall'||take?.id==='creation'&&take.t>1.59){
      // The second shot is from Ilya's eyes.
    }else if(take?.id==='rupp'||take?.id==='homlin'&&take.t>=1.13){
      lights.unshift([cam[0],cam[1]+.51,cam[2],1.46,0xf6d8b8])

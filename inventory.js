@@ -90,7 +90,7 @@ function putThings(area,site){
  for(const a of things)if(a.site===site)area.spots.push({...a,kind:'pickup'})
  if(site==='cellar')area.walls.push([2.44,-1.873,1.07,.72,1.025])
 }
-function animateThings(m,P,time,room,inside){
+function animateThings(m,P,time,room,inside,closeup=false){
  for(const a of inside?.lostKeys||[]){
    if(collected(a.id))continue
    placeModel(m,a.id,...a.pos,.41,time,-.19)
@@ -123,7 +123,8 @@ function animateThings(m,P,time,room,inside){
    if(room==='lab')placeModel(m,'reel',x,y,z+.04,.418,time,-time*1.6,PI*.5)
    else if(room==='bunker')placeModel(m,'fuse',x,y,z+.017,.21,time,PI/2,PI/2)
    else placeModel(m,'key',x,y,z+.082,.186,time,PI/2)
-   m.at().glow(x+.128,y+.095,z+.156,.254,0x58ffbc)
+   m.at()
+   if(!closeup)m.glow(x+.128,y+.095,z+.156,.254,0x58ffbc)
  }
 }
 function evidence(gpu){

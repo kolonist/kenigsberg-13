@@ -1328,7 +1328,7 @@ function drawActor(m, phase, speed, time, turn=0, crouch=0, phoneTime=-1, ending
   // same shoulder frames and IK, emitting only the arms into the frame.
   if(armsOnly)m.used=bodyStart;
   for(const s of [-1,1]){
-    if(armsOnly&&s<0&&!reaction.left.weight)continue;
+    if(armsOnly&&!(s<0?reaction.left:reaction.contact)?.weight)continue;
     // Drive the upper arm from the opposite leg. The forearm trails
     // through the reversal, folds towards the ribs and crosses inward.
     const beat=p+(s>0?0:PI)+.37*run;

@@ -1341,7 +1341,7 @@ function renderer(canvas){
  uniform vec4 silverRect;
  uniform float silverZ;
  uniform bool hasField;
- uniform float storey,blackout,lowest;
+ uniform float storey,blackout,lowest,powerFront;
  uniform highp samplerCube carMap;
  uniform vec4 carCentre;
  uniform highp sampler2DArray detailMap;
@@ -2080,6 +2080,13 @@ function renderer(canvas){
        varnish=(.12+.48*wear)*(m==21.?.42:1.);
      }
    }
+   // The precomputed light map shows all lamps on. Reveal each pool
+   // of bounced light when its overhead relay closes.
+   if(powerFront<30.){
+     float litPart=1.-smoothstep(powerFront-1.6,powerFront+1.6,v.z);
+     lit=mix(vec3(.091,.109,.133)*ao,lit,litPart);
+     shine*=litPart;
+   }
    // Mapped diffuse surfaces need no runtime point lights. Retain the
    // view-dependent highlight on polished wood, tiles and metal.
    if(directWeight>0.||varnish>0.)for(int i=0;i<8;i++){
@@ -2264,6 +2271,7 @@ function renderer(canvas){
  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE)
  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(4))
  gl.activeTexture(gl.TEXTURE0)
+ const powerFrontLocation=gl.getUniformLocation(city.p,"powerFront")
  const blackoutLocation=gl.getUniformLocation(city.p,"blackout")
  const lowestLocation=gl.getUniformLocation(city.p,"lowest")
  const storeyLocation=gl.getUniformLocation(city.p,"storey")
@@ -3008,6 +3016,7 @@ function renderer(canvas){
   gl.uniform1f(roomDim,1-(opts.vision||0)*(.46+.17*sin(time*4)))
   gl.uniform1i(mapped,opts.room&&buffers[0].mapped?1:0)
   gl.uniform1f(blackoutLocation,opts.blackout??-100)
+  gl.uniform1f(powerFrontLocation,opts.powerFront??100)
   gl.uniform1f(lowestLocation,opts.room?.lowest||0)
   gl.uniform1f(silverZ,lastGlass?.z??-100)
   if(lastGlass){

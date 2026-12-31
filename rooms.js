@@ -206,6 +206,7 @@ function makeRoom(m,id,items={},saved={}){
       if(Y>.32)fleck(x+(axis?d*axis:u),Y,z+(axis?u:d),.008,0x89969f,-1.8);
     }
   }
+  const powerRow=id==='bunker'?[-11.23,-6.89,-3.46,.68,5.26]:null
   function light(x,y,z,r,c,size=.45){
     lights.push([x,y+base,z,r,c]);
     if(size)m.glow(x,y,z,size,c);
@@ -326,9 +327,7 @@ function makeRoom(m,id,items={},saved={}){
     hoop(x-.192,1.029,f+.094,.093,brass,.019,10);
     b(x-.192,1.137,f+.07,.063,.071,.11,brass);
     // Luminous reflection from the submerged landing, warm practical above.
-    b(x,1.204,z-3.37,.427,.071,.07,0xff9f58,-1);
-    m.glow(x,1.12,z-3.29,.87,0xff752b);
-    light(x,1.04,z-1.56,4.24,0xff8144,0);
+    b(x,1.204,z-3.37,.427,.071,.07,0x492c1f,10);
     for(let i=-5;i<=5;i++){
       const U=x+i*.142,V=x+i*.213-.37;
       shaft([U,.029,f+.07],[U+.102,.029,f+.07],[V+.162,.029,f+2.18],[V,.029,f+2.18],0x592711);
@@ -657,6 +656,10 @@ function makeRoom(m,id,items={},saved={}){
     m.cone(x,y+.256,z,.047,.039,.037,iron);
     turned(x,z,[[y+.053,.26],[y+.068,.264],[y+.079,.249],[y+.169,.115],[y+.209,.089],[y+.21,.043],[y+.267,.041]],green,16,306);
     m.cone(x,y+.045,z,.254,.251,.008,0xe7d2ab,16);
+    if(id==='bunker'){
+      light(x,y-.067,z,r,c,0)
+      return
+    }
     turned(x,z,[[y-.083,.005],[y-.073,.036],[y-.048,.061],[y+.008,.064],[y+.054,.035]],c,12,-1);
     light(x,y-.067,z,r,c,.39);
   }
@@ -4250,7 +4253,7 @@ function makeRoom(m,id,items={},saved={}){
         for(let z=6.9;z>N;z-=2.35)b(u,2.796,z,.187,.187,.116,0x534539,23);
       }
     }
-    for(let z of [5.26,.68,-3.46,-6.89,-11.23]){
+    for(const z of powerRow){
       bulb(0,z,2.647,z===-6.89?0xf66b45:0xffe6bc,z===-6.89?2.23:4.84);
     }
     // A wall-size field map and a disused telephone switchboard exhibition.
@@ -5482,7 +5485,7 @@ function makeRoom(m,id,items={},saved={}){
     return latest=lights.slice().sort((a,b)=>dist(a)-dist(b)).slice(0,8);
   }
   const acoustics=visits[id]?(roomsWithFlats.has(id)?'study':id==='berth'||id==='trains'?'hall':id==='beacon'?'tower':id==='gilding'?'cellar':'school'):id;
-  return {walls,mirrors,frames:frames.concat(featured,shots),acoustics,doors,lostKeys,...(residential?{surface,onStairs,stairView,storey,lowest}:{}),sources:lights,lights:lightsAt({x:0,z:5}),lightsAt,spots,camera,lensSpace,tread,visible};
+  return {walls,mirrors,powerRow,frames:frames.concat(featured,shots),acoustics,doors,lostKeys,...(residential?{surface,onStairs,stairView,storey,lowest}:{}),sources:lights,lights:lightsAt({x:0,z:5}),lightsAt,spots,camera,lensSpace,tread,visible};
 }
 
 

@@ -88,12 +88,18 @@ const nightShift=(()=>{
    write(saveKey,memory)
    render()
  }
- function finish(){
+ function finish(insert,index){
    const t=stories[current]
    if(!done(current))memory.items.push(current)
+   const path=state(current).work
+   const mask=current==='ships'?path[0]^(((1<<index)*7>>1)&31):0
    delete state(current).work
    const ok=write(saveKey,memory)
-   sound.fx(t.fx)
+   insert(current,{path,mask,switch:index},()=>{
+     reward(t,ok)
+   })
+ }
+ function reward(t,ok){
    const extra=full()?'\n\nВсе пять вещей у меня. В блокноте появилась запись «Ночная смена». Надо найти таксофон.':''
    sheet(`${address(current)}  /  ${count()} из 5  ·  ${ok?'В блокноте':'До перезагрузки'}`,t.title,t.finish+extra,
      button('tenant-see','Осмотреть · '+instruments[current][0])+button('back','Отойти'))
@@ -110,7 +116,6 @@ const nightShift=(()=>{
    }else if(!dial){
      sheet('Пять квартир  /  Таксофон',line,'На всех пяти вещах крошечные латунные пластинки. Мелкая цифра задаёт место в номере. Надо перевернуть каждую вещь в сумке и набрать крупные цифры у любого таксофона.\n\nВырисовывается номер   '+marks(),button('back','В блокнот'))
    }else if(digits===number()){
-     sound.fx('relay13')
      sheet('Соединение установлено  /  06:13',line,connection,button('tenant-speak','«Я здесь»')+button('tenant-tap','Постучать по трубке'))
    }else{
      sheet('Городская АТС  /  Внутренняя связь',line,(failed?'Короткие гудки. Попробую ещё раз.':'Номер с обратной стороны пяти находок.')+'\n\nВ блокноте   '+marks()+'\n\nНабрано   '+digits.padEnd(5,'_').split('').join(' '),
@@ -125,7 +130,7 @@ const nightShift=(()=>{
    if(fromBook)game.book()
    else resume()
  }
- function command(a){
+ function command(a,insert){
    const op=a.slice(7)
    if(page==='book'){
      if((ids.includes(op)&&memory.tenants?.[op])||(op==='line'&&full()))read(op,true)
@@ -140,7 +145,8 @@ const nightShift=(()=>{
        digits=op==='erase'?digits.slice(0,-1):digits+op
        failed=digits.length===5&&digits!==number()
        if(failed)digits=''
-       sound.fx(failed?'locked':'dial');exchange(true)
+       if(digits===number())insert('line',{},()=>exchange(true))
+       else{sound.fx(failed?'locked':'dial');exchange(true)}
      }
      return
    }
@@ -151,7 +157,7 @@ const nightShift=(()=>{
    if(op==='reset')s.work=p.start()
    else if(/^\d$/.test(op)&&+op<p.keys.length){
      const msg=p.move(s.work,+op)
-     if(p.won(s.work)){finish();return}
+     if(p.won(s.work)){finish(insert,+op);return}
      if(msg)sound.fx('locked')
      else sound.fx(p.sound||'select')
      write(saveKey,memory);render(msg,+op);return
@@ -163,7 +169,17 @@ const nightShift=(()=>{
    const keys=p.keys.map((k,i)=>button('tenant-'+i,k)).join('')
    const content=`<article class="shift bench ${current}"><header>${address(current)}  /  ${t.place}</header>
      <h2>${t.title}</h2><p>${t.task}</p>
-     <svg class="study" viewBox="0 0 540 210" role="img" aria-label="${p.status(w)}">${p.draw(w)}${targets(w)}</svg>
+     <svg class="study" viewBox="0 0 540 210" role="img" aria-label="${p.status(w)}">${p.draw(w)}
+       <g pointer-events="none">
+         <defs>
+           <radialGradient id="rim"><stop offset=".54" stop-color="#110b03" stop-opacity="0"/><stop offset="1" stop-color="#110b03" stop-opacity=".35"/></radialGradient>
+           <linearGradient id="sheen" x2=".6" y2="1"><stop stop-color="#ffedbd" stop-opacity=".17"/><stop offset=".6" stop-color="#fff" stop-opacity="0"/></linearGradient>
+         </defs>
+         <rect width="540" height="210" fill="url(#rim)"/>
+         <path d="M0 0H401L96 210H0Z" fill="url(#sheen)"/>
+         <rect x="2" y="2" width="536" height="206" fill="none" stroke="#cfac78" stroke-opacity=".5"/>
+         ${[9,531].map(x=>[9,201].map(y=>circle(x,y,4,'#291c14')+circle(x,y-1,3,'#b39971')+path('M'+(x-2)+' '+(y+1)+'l4 -4','#25180f',1)).join('')).join('')}
+       </g>${targets(w)}</svg>
      <output aria-live="polite">${message||p.status(w)}</output>
      <nav>${keys}</nav><div class="foot">${button('tenant-hint',state(current).letter?'Из записки':'Подсказка')}${button('tenant-reset','Сначала')}${button('back','Отойти')}</div></article>`
    overlay('tenant',content)
