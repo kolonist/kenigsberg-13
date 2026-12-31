@@ -112,8 +112,45 @@ function turnInPlace(pose,heading,turn,dt){
   return landed;
 }
 
+// Weight changes run on their own clock. A look lasts a couple of seconds,
+// with longer, uneven pauses between the two kinds of hand gesture.
+function idleMotion(state,dt,waiting,outside,random=Math.random){
+  if(!waiting||state?.leaving){
+    if(!state)return null;
+    state.leaving=true;
+    state.blend-=dt/.32;
+    return state.blend>0?state:null;
+  }
+  if(!state){
+    const side=random()<.5?-1:1;
+    state={blend:1,age:0,side,from:0,to:side*.86,shift:-.72,nextShift:4+2*random(),
+      action:'look',t:-1.9-random()*1.5,scarf:outside&&random()<.7};
+  }
+  state.age+=dt;
+  state.shift+=dt;
+  if(state.age>=state.nextShift){
+    state.from=state.to;
+    state.to=-Math.sign(state.from)*(.72+.28*random());
+    state.shift=0;
+    state.nextShift+=3.8+random()*3.7;
+  }
+  state.t+=dt;
+  if(state.t>=3.3){
+    if(state.action==='look'){
+      state.action=outside&&state.scarf?'scarf':'bag';
+      state.scarf=!state.scarf;
+      state.t=-1.9-3.1*random();
+    }else{
+      state.action='look';
+      state.side*=-1;
+      state.t=-3.2-5*random();
+    }
+  }
+  return state;
+}
+
 // The rig faces -Z. Distances are in metres, phase zero is the right heel strike.
-function drawActor(m, phase, speed, time, turn=0, crouch=0, phoneTime=-1, ending=null, reaction=null, distance=0, floorAt=null, stairs=0, brake=0, held, feet, pivotPose) {
+function drawActor(m, phase, speed, time, turn=0, crouch=0, phoneTime=-1, ending=null, reaction=null, distance=0, floorAt=null, stairs=0, brake=0, held, feet, pivotPose, idle) {
   const far=distance>2.65;
   const {sin, cos, abs, max, min, sqrt, PI} = Math, tau = PI * 2;
   const sat = x => max(0, min(1, x)), ease = x => sat(x) ** 2 * (3 - 2*sat(x));
@@ -290,21 +327,40 @@ function drawActor(m, phase, speed, time, turn=0, crouch=0, phoneTime=-1, ending
   const shift=turning*(pivotPose?.shift||0),bendTurn=turning*(pivotPose?.bend||0);
   const lead=turning*(pivotPose?.lead||0);
   const lagYaw=turning?(pivotPose.feet[0].yaw+pivotPose.feet[1].yaw)*.5*turning:0;
-  const side=(.039-.016*run)*weight*walk+.006*look+.013*twist-.027*wary*sideLook+.055*shift;
+  // Lead with the eyes, settle onto one leg, and let the shoulders follow.
+  const quiet=idle?ease(idle.blend):0;
+  const transfer=idle?ease(idle.shift/1.26):0;
+  const balance=idle?quiet*mix(idle.from,idle.to,transfer):0;
+  const settle=quiet*sin(PI*transfer);
+  const gesture=(name,a,b,c,d)=>idle?.action===name?
+    quiet*ease((idle.t-a)/(b-a))*(1-ease((idle.t-c)/(d-c))):0;
+  const eyeLead=(idle?.side||0)*gesture('look',0,.14,1.73,2.1);
+  const lookAside=(idle?.side||0)*gesture('look',.08,.76,1.93,2.81);
+  const shoulderTurn=(idle?.side||0)*gesture('look',.23,1.01,2.11,3.06);
+  const wrapHand=gesture('scarf',.14,.94,2.03,2.91);
+  const snug=gesture('scarf',1.01,1.44,1.85,2.45);
+  const huddle=gesture('scarf',.01,.71,2.14,3.18);
+  const slingHand=gesture('bag',.14,.85,1.84,2.64);
+  const tug=gesture('bag',.91,1.24,1.49,1.96);
+  const bagLift=gesture('bag',1,1.35,1.58,2.22)-.2*gesture('bag',2,2.24,2.27,2.72);
+  const side=(.039-.016*run)*weight*walk+.006*look+.013*twist-.027*wary*sideLook+.055*shift+.059*balance;
   const hipY=driver?driver.y:mix(.48,.937-walk*(.032+.012*run+(.021+.019*run)*bob),stand)
-    -.468*kneel-.098*slump-.045*fear-.067*shock-.024*rest-.018*startle-.033*brake-.034*bendTurn;
+    -.468*kneel-.098*slump-.045*fear-.067*shock-.024*rest-.018*startle-.033*brake-.034*bendTurn
+    -.013*abs(balance)-.022*settle-.012*huddle;
   const hipZ=-.057*kneel+.106*slump+.083*fear+.069*shock;
-  const hipYaw=walk*(.132-.041*run)*cos(p+.24+.28*run)-.095*twist*(1-turning)+.76*lagYaw;
-  const hips=frame([side,hipY,hipZ],hipYaw,0,walk*(.046-.018*run)*sin(p-.54)+.055*shift);
+  const hipYaw=walk*(.132-.041*run)*cos(p+.24+.28*run)-.095*twist*(1-turning)+.76*lagYaw+.077*balance-.055*shoulderTurn;
+  const hips=frame([side,hipY,hipZ],hipYaw,0,walk*(.046-.018*run)*sin(p-.54)+.055*shift+.082*balance);
   // Counter-rotation reaches the shoulder girdle after the hips. The
   // right arm has less freedom on the side of the satchel.
   const chest=walk*((.096+.079*run)*cos(p-.12+.27*run)+.013*sin(2*p-.3));
   const torsoYaw=(driver?.shoulders||0)-chest-.18*twist*(1-turning)-.19*lead+.16*lagYaw+.028*look-.16*grip*(1-listen)+.12*recoil
-    +scan*.32+.121*fear-.172*shock-(reaction?.alarm?.105:.32)*wary*sideLook;
+    +scan*.32+.121*fear-.172*shock-(reaction?.alarm?.105:.32)*wary*sideLook
+    -.27*shoulderTurn-.053*balance+.112*wrapHand-.127*slingHand;
   const lean=driver?driver.lean+.009*breath:-.038-.052*walk-.143*run-walk*(.014+.014*run)*sin(impact-.52)+.012*breath-.14*crouch-.117*grip*(1-listen)+.142*recoil
-    -.311*kneel-.467*slump+.157*upward+.188*fear+.233*shock+.067*rest+.073*startle-.061*wary+.165*brake;
+    -.311*kneel-.467*slump+.157*upward+.188*fear+.233*shock+.067*rest+.073*startle-.061*wary+.165*brake
+    -.069*huddle-.047*slingHand+.052*tug;
   const tilt=(driver?.roll||0)+walk*(.024*sin(p-.87)-.011-.013*run*cos(p))-(.09+.085*run-.075*turning)*twist-.035*shift-.01*look+.043*grip-.127*recoil+.083*fear-.16*shock+.043*sideLook*wary;
-  const body=frame([side,hipY+.004*breath,hipZ],torsoYaw,lean,tilt);
+  const body=frame([side,hipY+.004*breath,hipZ],torsoYaw,lean,tilt+.046*balance-.087*tug+.042*snug);
 
   // Leather upper, welt, stacked heel and a worn tread. The sections are
   // shared with the eyelets and the laces. Only build each boot once.
@@ -403,7 +459,8 @@ function drawActor(m, phase, speed, time, turn=0, crouch=0, phoneTime=-1, ending
     const sink=lost?cue(2.27+s*.098,3.76):0;
     const stepBack=hell?cue(s>0?4.22:5.86,s>0?4.87:6.62):0;
     const foot=driver?.foot[(s+1)/2];
-    const footPitch=foot?foot.pitch||0:walk*sole-.17*crouch-1.024*sink+.12*rest+turning*(planted?.pitch||0);
+    const heelRaise=max(0,-s*balance)*(.096+.037*breath)*(1-walk);
+    const footPitch=foot?foot.pitch||0:walk*sole-.17*crouch-1.024*sink+.12*rest+turning*(planted?.pitch||0)-heelRaise;
     const heel=max(.084*sin(footPitch),-.188*sin(footPitch))-.102*(1-cos(footPitch));
     const pivot=(footPitch<0?-.188:.084)*(1-cos(footPitch))+.102*sin(footPitch);
     const advance=reach*(off-.414+.064*run-ease(swing))
@@ -422,6 +479,14 @@ function drawActor(m, phase, speed, time, turn=0, crouch=0, phoneTime=-1, ending
       ankle[0]+=(planted.x-s*.106-side*.13)*turning;
       ankle[1]+=planted.lift*turning;
       ankle[2]+=(planted.z-s*.044)*turning;
+    }
+    if(quiet){
+      // Roll the unloaded heel around the ball of the foot without
+      // dragging the loaded boot along with the pelvis.
+      const yaw=-s*.105+(planted?.yaw||0);
+      const roll=-.188*(1-cos(heelRaise))-.102*sin(heelRaise);
+      ankle[0]+=roll*sin(yaw)-side*.13*(1-turning)*(1-walk)*quiet*ease(idle.age/.72);
+      ankle[2]+=roll*cos(yaw);
     }
     const pin=feet?.[(s+1)/2];
     if(pin){
@@ -563,8 +628,11 @@ function drawActor(m, phase, speed, time, turn=0, crouch=0, phoneTime=-1, ending
     // The longer skirt gathers at the hips when he sits or kneels.
     const skirt=(1-ease((y+.103)/.18))*(1-crouch)*(1-kneel);
     const split=rear*max(0,1-abs(u)*7);
-    return body(lateral+.016*skirt*u,b+.303*seated+walkUp-skirt*(.123-.049*walk-.036*run-.022*split),
-      depth+skirt*v*(.013+.022*walk+.037*run-.021*split));
+    // Let the coat drape over the bent knee on the unloaded side.
+    const drape=skirt*(.035*max(0,-balance*u)+.014*settle+.012*huddle
+      +chest*(.031*abs(balance)+.018*settle+.023*huddle));
+    return body(lateral+(.016*skirt+drape)*u,b+.303*seated+walkUp-skirt*(.123-.049*walk-.036*run-.022*split),
+      depth+skirt*v*(.013+.022*walk+.037*run-.021*split)-drape*chest);
   }
   const leather=shell(breadth,body,coat,waxed,crease,(i,j)=>{
     const a=tau*j/breadth,u=sin(a),v=cos(a),y=coat[i][0];
@@ -678,16 +746,18 @@ function drawActor(m, phase, speed, time, turn=0, crouch=0, phoneTime=-1, ending
   const ribs=far?23:34;
   shell(ribs,scarf,wrap,cloth,(x,y,z,a,i)=>{
     const rib=.0041*sin(6*a+y*26)+.0021*sin(11*a-y*14);
-    return scarf(.92*x+rib*sin(a),y+.022*cos(a)+.015*sin(a*2+1.13+y*14)+.006*sin(a*3-.53)-.011*i*sin(a)/16,
-      .93*z+rib*cos(a)+.017*max(0,-cos(a))*(1-ease((y+.03)/.035)));
+    const pull=snug*max(0,-cos(a-.19))**2;
+    return scarf(.92*x+rib*sin(a)+.009*pull,y+.022*cos(a)+.015*sin(a*2+1.13+y*14)+.006*sin(a*3-.53)-.011*i*sin(a)/16+.039*pull,
+      .93*z+rib*cos(a)+.017*max(0,-cos(a))*(1-ease((y+.03)/.035))-.016*pull);
   },(i,j)=>tint(dye(wrap[i][4],0x361c29,.32),.81+.11*cos(2.94*j+.38*i)+.074*sin(1.33*j)));
   // Face, ears and swept hair are rigid. Build their smooth local surface once,
   // then carry it with the head joint. Eyelids and gaze remain independent.
   const nod=driver?driver.nod+.025*breath:-.069+.025*breath-.24*crouch-walk*(.013+.011*run)*cos(impact-.75)+.176*recoil
     -(lost?.26+.451*kneel+.513*slump:0)+1.046*upward+.336*fear+.342*shock+.255*rest
-    +.14*startle+(.083+(reaction?.focus||0))*wary;
-  const headYaw=torsoYaw+.84*chest+.021*walk*sin(p-.54)-(.49-.14*turning)*twist-.113*look-.226*recoil+.68*scan+(driver?.glance||0)-glance;
-  const headRoll=tilt*.3+.012*look+.138*grip*listen+.476*rest-.048*sideLook*wary;
+    +.14*startle+(.083+(reaction?.focus||0))*wary-.141*huddle+.106*snug-.203*slingHand+.102*tug+.073*lookAside;
+  const headYaw=torsoYaw+.84*chest+.021*walk*sin(p-.54)-(.49-.14*turning)*twist-.113*look-.226*recoil+.68*scan+(driver?.glance||0)-glance
+    -.81*lookAside+.155*slingHand+.105*huddle;
+  const headRoll=tilt*.3+.012*look+.138*grip*listen+.476*rest-.048*sideLook*wary-.063*lookAside+.091*huddle;
   const head=frame(body(.009*walk*sin(p-.84),.693-.011*crouch+(.006+.006*run)*walk*bob,-.043-.011*walk),headYaw,nod,headRoll);
   function faceMesh(){
     record=[];
@@ -905,7 +975,7 @@ function drawActor(m, phase, speed, time, turn=0, crouch=0, phoneTime=-1, ending
   const closed=rest||crouch*(driver?1-ease((time-2.25)/.66):1);
   const blink=max(closed,still*max(0,1-abs(blinkTime-1.83)*11));
   for(const s of [-1,1]){
-    const gaze=.225*sideLook*startle+.079*look+(driver?.eyes||0);
+    const gaze=.225*sideLook*startle+.079*look+(driver?.eyes||0)+.29*eyeLead-.106*lookAside;
     // The upper lid sweeps over a fixed iris. Sample its circular outline
     // inside the visible opening so the pupil also disappears on a blink.
     const eye=(u,h,depth=0)=>{
@@ -927,8 +997,8 @@ function drawActor(m, phase, speed, time, turn=0, crouch=0, phoneTime=-1, ending
 
   // Rounded gussets and a turned top flap on the old leather field bag.
   const swingBag=walk*(.66+.6*run)*sin(impact-.84)+.52*lead-.27*shift;
-  const bag=frame(body(.132+.033*stand+.019*walk*sin(p-.96),-.028+.046*crouch+.016*swingBag,.162+.015*walk*sin(impact-.54)+.012*run-.072*crouch),
-    torsoYaw+.67-.16*crouch+.089*walk*cos(p-.63),lean-.119-.117*swingBag,tilt-.086-.106*walk*sin(p-.27));
+  const bag=frame(body(.132+.033*stand+.019*walk*sin(p-.96)-.022*bagLift,-.028+.046*crouch+.016*swingBag+.065*bagLift,.162+.015*walk*sin(impact-.54)+.012*run-.072*crouch+.029*bagLift),
+    torsoYaw+.67-.16*crouch+.089*walk*cos(p-.63)+.079*bagLift,lean-.119-.117*swingBag-.123*bagLift,tilt-.086-.106*walk*sin(p-.27));
   const gusset=[[0,.05],[.068,.049],[.104,.044],[.115,.035],[.118,.019],[.119,-.018],
     [.114,-.037],[.102,-.043],[0,-.045],[-.102,-.043],[-.114,-.037],[-.119,-.018],
     [-.118,.019],[-.115,.035],[-.104,.044],[-.068,.049]];
@@ -982,7 +1052,8 @@ function drawActor(m, phase, speed, time, turn=0, crouch=0, phoneTime=-1, ending
   for(const [x,y,h] of [[-.129,.51,.035],[-.1,.469,.036],[-.074,.435,.032],[-.052,.408,.033],
     [-.026,.374,.035],[.001,.335,.027],[.026,.302,.034],[.053,.267,.04],
     [.079,.23,.033],[.109,.192,.026],[.138,.153,.025],[.161,.123,.024],[.184,.101,.024]]){
-    band((k,d)=>front(x+.017*k,y+.012*k,h+d));
+    const lift=tug*max(0,1-abs(y-.394)/.163);
+    band((k,d)=>front(x+.017*k-.015*lift,y+.012*k+.042*lift,h+d+.029*lift));
   }
   for(const [x,y,z] of [[.205,.078,-.084],[.211,.064,-.037],[.213,.058,.021]]){
     band((k,d)=>body(x+d,y+.021*k,z-.006*k));
@@ -1013,7 +1084,8 @@ function drawActor(m, phase, speed, time, turn=0, crouch=0, phoneTime=-1, ending
     const swingArm=(.246+.34*run)*(s>0?.94:1.04);
     const drive=walk*(-swingArm*wave+.046*sin(2*beat-.24)-.041*s+.034*twist*s)+s*(.108*lead-.066*shift);
     let upper=mix(-.158-.108*run+drive,driver ? .24 : .55,crouch)+.3*recoil
-      +fear*(.64+.16*s)-.635*shock+.051*rest+.029*look+.046*startle+.037*wary;
+      +fear*(.64+.16*s)-.635*shock+.051*rest+.029*look+.046*startle+.037*wary
+      +s*(.047*balance+.067*shoulderTurn)-.071*settle;
     if(driver && s===1)upper-=.094*driver.balance;
     const fold=walk*(.023+1.178*run-(.113+.036*run)*wave-(.129+.044*run)*lag+.037*s)+.105*bendTurn;
     let fore=mix(upper+.416+fold,driver?1.27:1.99,crouch)+.71*recoil
@@ -1029,7 +1101,8 @@ function drawActor(m, phase, speed, time, turn=0, crouch=0, phoneTime=-1, ending
     const aroundBag=s>0?walk*ease((wave+.18)/1.07)*(.026+.038*run):0;
     let wrist=link(elbow,aroundBag+s*(-.018+.016*stand*(1-run)*(1-grip)+.016*(driver?.balance||0)-.071*run+walk*(.033*wave-.012*lag-.009+.018*run*wave)+drop+.008*look+.013*wary),
       -(.257-.031*rest)*cos(fore),-(.257-.031*rest)*sin(fore));
-    const catchStrap=s===sideLook?clutch:0;
+    const adjust=s>0?wrapHand:slingHand;
+    const catchStrap=adjust+(1-adjust)*(s===sideLook?clutch:0);
     const grab=lost?cue(2.56+s*.119,4.104+s*.142):catchStrap||(s>0?shield:0);
     const restFore=fore,contact=driver?.hand[(s+1)/2];
     if(contact && contact.weight>0) {
@@ -1052,13 +1125,18 @@ function drawActor(m, phase, speed, time, turn=0, crouch=0, phoneTime=-1, ending
     }
     if(grab>0) {
       // Bend at the elbow as the wrists approach the temples or the brow.
-      const target=catchStrap?body(.107*s,.353+.018*startle,-.196):
+      let target=catchStrap?body(.107*s,.353+.018*startle,-.196):
         lost?head(s*.117,.019,-.046):head(.105,.129,-.177);
+      if(adjust){
+        const hold=s>0?body(.128+.009*snug,.506+.039*snug,-.195-.016*snug):
+          body(-.142-.015*tug,.332+.042*tug,-.224-.029*tug);
+        target=lerp(target,hold,adjust/catchStrap);
+      }
       wrist=lerp(wrist,target,grab);
       wrist[2]-=(catchStrap?.173:.319)*sin(grab*PI);
       const ray=wrist.map((v,i)=>v-shoulder[i]);
       const len=Math.hypot(...ray), n=ray.map(v=>v/len);
-      const pole=catchStrap?[s*.61,-1,-.38]:[s*(lost ? .796:.466),-.94,mix(.337,-.872,ease((grab-.28)/.59))];
+      const pole=catchStrap?[s*(.61+.28*adjust),-1,-.38]:[s*(lost ? .796:.466),-.94,mix(.337,-.872,ease((grab-.28)/.59))];
       const projection=n.reduce((a,v,i)=>a+v*pole[i],0);
       const perp=pole.map((v,i)=>v-projection*n[i]);
       const x=(len*len+.302**2-.257**2)/(2*len);
@@ -1218,7 +1296,8 @@ function drawActor(m, phase, speed, time, turn=0, crouch=0, phoneTime=-1, ending
     // Fingerless riding gloves. The web of the hand narrows towards the
     // wrist. Offset the knuckles, then articulate the three phalanges
     // independently so that a clenched hand keeps its finger lengths.
-    const curl=sat(.265+walk*(.059-.037*lag)+.329*run+.69*grasp-.233*grab-.24*rest);
+    const curl=sat(.265+walk*(.059-.037*lag)+.329*run+.69*grasp-.233*grab-.24*rest
+      +adjust*(s>0?.24+.114*snug:.34+.174*tug));
     const close=mix(curl,contact?.curl??.88,contact?.weight||0);
     const palm=shell(12,hand,[
       [-.095,.014,.036,.001,0x29211f],[-.086,.021,.044,.001,0x422f28],
@@ -1282,6 +1361,7 @@ function drawActor(m, phase, speed, time, turn=0, crouch=0, phoneTime=-1, ending
     ],skin);
     cap(thumb[0],hand(-.031*s,-.109,-.047+pull),0xbe7e67);
   }
+  return head;
 }
 
 // The same gait on the pavement and through a gap in the shop shelves.

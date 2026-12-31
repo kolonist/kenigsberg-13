@@ -75,7 +75,7 @@ function createGame(){
  let bellTime=-100,weatherZone='street',snowTime=0,echoT=0,vision=0,encounter='',traces=-100,footTick=-1,fromEast=false,tramLight=-100,pager=-100
  let steam=-100
  const bootPlants=[]
- let pivotPose=null
+ let pivotPose=null,idle=null
  let strideSpeed=0,climbing=0,boom=1,angleZone=null
  let signalTime=0,time=0,timer=0,phase=0,speed=0,turn=0,crouch=0,door=0,camA=0,pan=0,pitch=0,viewT=0,manualT=0,cam=null,look=null
  let titleT=0,lineT=0,tutorial=0,lastPlace='',stick=null,drag=null,mx=0,my=0,phone=null,dropped=new Set(),phoneOK=false,quality=1,samples=0,fpsTime=0
@@ -85,6 +85,7 @@ function createGame(){
  function stop(){
   bootPlants.length=0
   pivotPose=null
+  idle=null
   braking=0;earlyUse=0;keys.clear();resetStick();drag=null;strideSpeed=speed=turn=0;run.classList.remove('active')
  }
  touch.onpointerdown=e=>{const b=touch.getBoundingClientRect();touch.setPointerCapture(e.pointerId);stick={x:b.x+b.width/2,y:b.y+b.height/2};touch.onpointermove(e)}
@@ -2031,8 +2032,8 @@ function createGame(){
      return h===null?0:clamp(h-P.y,-.072,.207)
    }:null
    const listening=take?.id==='wireDesk'?1.76*smooth((take.t-.586)/1.33)*(1-smooth((take.t-3.18)/1.186)):-1
-   drawActor(m,phase,scene==="play"||take?strideSpeed:speed,time,turn,crouch,phone?timer:listening,ending,scene==='play'||take?reaction:null,hypot(cam[0]-P.x,cam[2]-P.z),support,support?climbing:0,sin(PI*braking/.58),listening>=0?deskPose(take.t):undefined,scene==="play"||take?bootPlants:null,scene==="play"&&!take?pivotPose:null)
-   if(!room&&scene=='play')frostBreath(m,P,time)
+   const head=drawActor(m,phase,scene==="play"||take?strideSpeed:speed,time,turn,crouch,phone?timer:listening,ending,scene==='play'||take?reaction:null,hypot(cam[0]-P.x,cam[2]-P.z),support,support?climbing:0,sin(PI*braking/.58),listening>=0?deskPose(take.t):undefined,scene==="play"||take?bootPlants:null,scene==="play"&&!take?pivotPose:null,scene==='play'&&!take?idle:null)
+   if(!room&&scene=='play')frostBreath(m,P,time,head)
    }
    dynamic=gpu.upload(m,dynamic);buffers.push(dynamic)
    snowTime+=dt*(encounter=='snow'?1-vision*2.7:1)
@@ -2165,6 +2166,8 @@ function createGame(){
       }
     }
     hauntings(dt);tutorial-=dt
+    const waiting=!speed&&!strideSpeed&&abs(turn)<.015&&!pivotPose?.step&&!reaction&&!take&&!crouch&&!ending
+    idle=idleMotion(idle,dt,waiting,!room)
     if(!take&&smsDelay>0&&(smsDelay-=dt)<=0){
      memory.sms=true;write(saveKey,memory);say('');sound.fx('sms');showSMS(false);return
     }

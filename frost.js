@@ -169,14 +169,16 @@ function winterStreets({roads,job,near,walks,parking}){
  return near
 }
 // A few drifting ice crystals of breath close to the jaw, expanding in the wind.
-function frostBreath(m,p,time){
+function frostBreath(m,p,time,head){
  let k=time%4.17
  if(k>2.31)return
  m.at(p.x,p.z,-p.a,p.y??bunkerLevel(p.x,p.z))
  for(let i=0;i<7;i++){
    let f=(k-i*.112)/1.62
    if(f<=0||f>=1)continue
-   m.glow(.135*f+.036*sin(i+6*f),1.655+.254*f+.071*f*sin(3*i),-.22-f*.68,.108+.38*f,tint(0xa6c0d0,.023*sin(PI*f)))
+   // Follow the mouth at first, then let the wind carry the vapour away.
+   const [x,y,z]=head?head(0,.036,-.174-.26*f):[0,1.655,-.22-.26*f]
+   m.glow(x*(1-f)+.135*f+.036*sin(i+6*f),y+.254*f+.071*f*sin(3*i),z-.42*f,.108+.38*f,tint(0xa6c0d0,.023*sin(PI*f)))
  }
 }
 // Footprints advance on their own across the pedestrian bridge. They stop at
