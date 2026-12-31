@@ -21,6 +21,7 @@
 
 ## Авторы и лицензии
 
+- **[Alexander Zubakov](https://github.com/kolonist)** — идея и реализация.
 - Код игры распространяется по [лицензии MIT](LICENSE).
 - Геоданные © [участники OpenStreetMap](https://www.openstreetmap.org/copyright), ODbL 1.0. Рельеф по данным Mapzen Terrain Tiles. [Описание данных и лицензий](OSM.txt).
 - Шрифт Oswald распространяется по [SIL Open Font License](OFL.txt).
