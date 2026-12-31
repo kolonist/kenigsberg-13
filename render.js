@@ -1187,6 +1187,21 @@ function renderer(canvas){
       albedo*=1.+(fibre-.63)*(m==302.?.46:.31)*(1.-smoothstep(2.5,6.,dist));
       shine+=rim*vec3(.033,.039,.045);
     }
+    if(m==318.){
+      // Waxed coat. Orient the grain with the player and soften the
+      // wet highlights at a distance, retaining the cold rim on folds.
+      vec2 p=v.xz-man.xz;
+      vec2 local=vec2(dot(p,vec2(-aim.z,aim.x)),dot(p,aim.xz));
+      vec2 uv=local*vec2(1.7,1.3)+groundY*vec2(.61,1.93);
+      vec2 across=vec2(local.y*1.72+groundY*.39,local.x*1.14-groundY*1.81);
+      float wear=.56*texture(tiles,vec3(uv,1.)).g+.44*texture(tiles,vec3(across,1.)).g;
+      float grain=texture(tiles,vec3(across*3.7,3.)).r;
+      float close=1.-smoothstep(2.6,6.,dist);
+      float mottling=(wear-.56)*.62+(grain-.75)*.46;
+      albedo*=1.+mottling*(.46+.54*close);
+      float damp=smoothstep(.55,.79,wear+.13*(grain-.71));
+      shine+=vec3(.69,.81,.98)*(.065*rim+(.028+.086*damp)*sheen+.011*damp);
+    }
     if(m==306.){
       vec3 r=reflect(dir,norm);
       float shoulder=smoothstep(-.2,.39,r.y);
@@ -1298,6 +1313,10 @@ function renderer(canvas){
     // Lamp halos beyond the eight live lights, broken up by snow and thaw.
     lit+=pools*(.57+.66*smoothstep(8.,22.,dist));
     shine+=pools*refl*.47;
+   }
+   if(m==300.){
+     // Preserve the planes of the face in the headlamps.
+     lit=lit/(1.+.56*max(vec3(0.),lit-1.04));
    }
    col=albedo*lit+shine+refl*vec3(.45,.5,.56);
    if(indoors==0.){
