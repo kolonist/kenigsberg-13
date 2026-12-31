@@ -11,7 +11,13 @@ var {propModel,propHeight}=(()=>{
   const mixPt=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t);
   const shade=(k,v)=>(min(255,(k>>16)*v)<<16)|(min(255,(k>>8&255)*v)<<8)|min(255,k%256*v);
   const glyph={
-    '0':[[1,0,4,0,5,1,5,8,4,9,1,9,0,8,0,1,1,0]],
+    'И':[[0,0,0,9,5,0,5,9]],
+    'К':[[0,0,0,9],[5,0,0,4.5,5,9]],
+    'Л':[[0,9,1,8,1.5,0,5,0,5,9]],
+    'Ь':[[0,0,0,9,4,9,5,8,5,5.5,4,4.5,0,4.5]],
+    'Е':[[5,0,0,0,0,9,5,9],[0,4.5,4,4.5]],
+    '9':[[5,4,4,5,1,5,0,4,0,1,1,0,4,0,5,1,5,7,3,9,1,9]],
+    '0':[[ 1,0,4,0,5,1,5,8,4,9,1,9,0,8,0,1,1,0]],
     '1':[[0,2.4,2.9,.1,2.9,9],[.5,9,5.4,9]],
     '2':[[0,1.3,1.4,0,4.2,0,5,1,5,3.2,0,9,5.4,9]],
     '3':[[.1,.9,1.5,0,3.9,0,5,1,5,3.1,3.3,4.3,1.9,4.3,3.3,4.3,5.3,5.2,5.3,7.6,4,9,1.1,9,0,8]],
@@ -93,7 +99,58 @@ var {propModel,propHeight}=(()=>{
         tri([X,y,Z],[X+w,y,Z+w*.83],[X+size*(rand()-.5),y,Z-size*rand()],shade(k,.63+rand()*.59));
       }
     }
-    if(id==='key'){
+    if(id==='sprat'){
+      const tomato=0xc3311e,navy=0x14394a,gold=0xffce70;
+      turned(0,0,64,[[.012,0],[.012,.41,zinc],[.019,.438,steel],[0,.465,zinc],[0,.487,iron],
+        [.012,.5,zinc],[.036,.5,steel],[.047,.486,ivory],[.068,.486,navy],[.082,.486,gold],
+        [.284,.486,tomato],[.298,.486,gold],[.319,.486,navy],[.331,.5,zinc],[.352,.5,steel],
+        [.361,.489,ivory],[.359,.463,zinc],[.342,.451,iron],[.339,.436,gold],[.339,0,tomato]]);
+      rim(0,0,.341,.39,.404,.341,gold,64);
+      text('КИЛЬКА',-.292,-.083,.013,.98,ivory,flat(.344));
+      // Two silver sprats on the lithographed lid.
+      for(const s of [-1,1]){
+        const fish=(x,z,h=.346)=>[s*x,h,.159*s+z];
+        for(let j=0;j<20;j++){
+          const p=(i,q)=>fish(-.235+i*.02,.034*cos(i*.16)+q*.061*sin(PI*i/20));
+          for(const k of [-1,1])quad(p(j,0),p(j+1,0),p(j+1,k),p(j,k),k<0?navy:ivory);
+        }
+        tri(fish(.145,-.033),fish(.235,-.098),fish(.235,.025),gold);
+        rim(-s*.166,.159*s+.013,.348,0,.014,.348,gold,12);
+        rim(-s*.166,.159*s+.013,.35,0,.008,.35,ink,10);
+      }
+      for(let j=0;j<3;j++)rim(0,0,.01,.231+j*.043,.246+j*.043,.006,steel,48);
+      text('02',-.113,-.077,.018,1,iron,(x,z)=>[x,.009,-z]);
+      marks(0,0,.351,.32,.44,76,zinc);
+    }else if(id==='watch'){
+      const patina=0x28645b,dial=0xf2dfa8;
+      turned(0,0,64,[[0,0],[0,.29,brass],[.006,.31,light],[.008,.324,brown],[.018,.366,brass],
+        [.037,.388,light],[.056,.393,brown],[.066,.389,brass],[.086,.39,brass,23],
+        [.098,.381,brown],[.115,.384,light],[.126,.367,brass],[.128,.332,light],
+        [.118,.322,brown],[.117,.312,patina],[.117,0,dial]]);
+      tile(0,-.394,.082,.062,.04,.09,brown);
+      for(let j=-3;j<=3;j++)tile(j*.015,-.434,.015,.045,.032,.097,j%2?light:brass);
+      turned(0,-.504,32,[[.055,.061],[.068,.058,brown],[.077,.068,light],[.073,.08,brass],
+        [.047,.08,brass],[.044,.065,light],[.055,.061,brown]]);
+      for(let i=0;i<60;i++){
+        const a=i*tau/60,mark=(r,h)=>point(circle(0,0,r,a),h);
+        stroke([.298*cos(a),.298*sin(a),(i%5?.28:.257)*cos(a),(i%5?.28:.257)*sin(a)],i%5?.006:.014,ink,flat(.119));
+        if(i%5===0)tri(mark(.332,.129),mark(.364,.129),point(circle(0,0,.345,a+.025),.13),patina);
+      }
+      for(const [str,x,z] of [['12',-.044,-.234],['3',.196,-.03],['6',-.018,.17],['9',-.229,-.03]])
+        text(str,x,z,.0066,1.37,ink,flat(.12));
+      const hand=(minute,r,w,y)=>{
+        const a=tau*minute/60,at=(d,b)=>[d*sin(a)+b*cos(a),y,-d*cos(a)+b*sin(a)];
+        quad(at(-.056,0),at(.036,w),at(r,0),at(.036,-w),ink);
+      };
+      hand(30+13/12,.176,.024,.122);hand(13,.253,.015,.125);
+      turned(0,0,16,[[.121,.022],[.136,.022,brown],[.14,0,light]]);
+      stroke([-.204,.229,-.146,.149,-.159,.117,-.101,.051],.004,steel,flat(.132));
+      stroke([-.146,.149,-.084,.124,-.068,.136],.003,iron,flat(.132));
+      marks(0,0,.12,.233,.31,90,patina);
+      for(let i=0;i<3;i++)rim(0,0,-.001,.226+.015*i,.232+.015*i,-.002,brown,56);
+      text('ИЛЬЕ',-.17,-.05,.0118,.91,ink,(x,z)=>[x,-.002,-z]);
+      marks(0,0,-.003,.125,.287,108,patina);
+    }else if(id==='key'){
       const x=-.313;
       // Wrought Gothic bow. Its lancet, quatrefoil and twin lights echo the west portal.
       const outline=[[-.506,0],[-.475,-.066],[-.432,-.114],[-.383,-.144],[-.312,-.163],
@@ -589,6 +646,11 @@ var {propModel,propHeight}=(()=>{
     for(const [a,b,c,d,k,f] of item.faces){
       if(d)m.quad(a,b,c,d,k,f);
       else m.tri(a,b,c,k,f);
+    }
+    if(id==='watch'){
+      const a=-tau*Math.floor(t)/60,p=item.offset,r=item.scale;
+      const at=(d,b)=>[(d*sin(a)+b*cos(a)-p[0])*r,(.129-p[1])*r,(-d*cos(a)+b*sin(a)-p[2])*r];
+      m.quad(at(-.076,-.005),at(.276,-.004),at(.276,.004),at(-.076,.005),red);
     }
     if(id==='lens'){
       const p=item.offset,r=item.scale;

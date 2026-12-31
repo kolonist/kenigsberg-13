@@ -1534,7 +1534,7 @@ function makeRoom(m,id,items={}){
   }else if(id==='market'){
     shell(6.46,-10.3,4.25,0xd2cbb8,11,0xe2dbbd,0x7d9168,6,11,4.6);
     shot(-6.4,6.4,2.48,S,[.81,1.188,7.243],[-1.53,2.04,7.18]);
-    shot(-1.7,1.7,-4.51,2.48,[.82,2.14,-5.63],[-.85,1.59,4.53]);
+    shot(-1.7,1.7,-4.51,2.48,[-.93,1.87,5.21],[.82,2.14,-5.63]);
     shot(-6.4,6.4,N,-4.51,[.94,2.83,-4.26],[4.92,1.31,-8.61]);
     // The chilled cases, security gates and conveyor form an offset till lane.
     for(let i of [-1,1]){
@@ -1595,6 +1595,9 @@ function makeRoom(m,id,items={}){
       overhead.push([-1.48,1.48,4.785,4.981,2.55]);
       for(let i of [-1,1])line([i,3.17,4.889],[i,H,4.889],.027,iron);
     }
+    // Third rack on the right. The otherwise empty middle shelf holds the last tin.
+    sign(2.05,2.05,-2.688,1.31,.188,'РЫБНЫЕ КОНСЕРВЫ','#fff8dc','#375c51');
+    sign(1.79,1.013,-2.687,.398,.086,'КИЛЬКА  13,00','#362a26','#ffe4a3',0,'paper');
     for(let x of [-2.18,2.18])for(let z of [4.05,-1.69,-7.9])tube(x,z,z!==-1.69||x<0,3.56);
     for(let z of [1.9,-.55,-3])for(let s of [-1,1])rack(s*3.13,z,3.52,4,true);
     for(let s of [-1,1]){

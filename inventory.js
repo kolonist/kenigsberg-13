@@ -1,5 +1,7 @@
 'use strict'
 const instruments={
+ sprat:['Килька в томате','Балтийская, в томатном соусе. На донышке нацарапано «02». Банка целая, а пахнет речной тиной.'],
+ watch:['Карманные часы','Из-под стекла вытекает вода. Шесть тринадцать. Секундная стрелка идёт назад. На крышке знакомая надпись.'],
  key:['Латунный ключ','Бородка сточена с одной стороны. В навершии — четырёхлистник, как в окне собора. Зубцы разной высоты.'],
  fuse:['Фарфоровая вставка','На глазури две синие полосы и клеймо «6 А». Между колпачками натянута тонкая серебряная нить.'],
  reel:['Магнитная лента','На ракорде видна надпись «Обратная связь». Отверстие со скошенным краем. На коробке штамп «Университетская, 2А».']
@@ -9,7 +11,10 @@ const sockets={
  bunker:['Аварийный щит','Между двумя зажимами остались осколки фарфора. Две синие полосы. На крышке написано от руки «Резерв у кочегара».','fuse','Вентилятор под полом снова заработал.'],
  lab:['Узел обратной связи','Мотор включён. Скошенный шпиндель вращается вхолостую. Под ним пустой конверт из-под фонограммы.','reel','Лента натянулась. В наушниках чьё-то дыхание.']
 }
+// The watch replaces the tin in one save. Neither goes into the ending pairs.
+const collected=id=>memory.items.includes(id)||id==='sprat'&&memory.items.includes('watch')
 const things=[
+ {id:'sprat',site:'market',x:1.75,z:-2.69,pos:[1.79,1.044,-2.826],scale:.207},
  {id:'key',site:'',x:73.95,z:84.37,pos:[73.97,1.306,84],scale:.396},
  {id:'fuse',site:'',x:-269.74,z:-449.92,pos:[-269.74,1.074,-450.356],scale:.34},
  {id:'reel',site:'cellar',x:2.31,z:-1.6,pos:[2.44,1.018,-1.873],scale:.47}
@@ -22,14 +27,17 @@ function pockets(){
  memory.pocket??=memory.found.filter(id=>relics.some(r=>r[0]===id))
 }
 function remaining(){pockets();return [...memory.items.filter(id=>!memory.slots.some(r=>sockets[r]?.[2]===id)),...memory.pocket]}
-function placeModel(m,id,x,y,z,scale,t,angle=0,tilt=0){
+function placeModel(m,id,x,y,z,scale,t,angle=0,tilt=0,yaw=0){
  const start=m.v.length
  propModel(m.at(),id,t)
  const v=m.v,h=tilt?propHeight(id)/2:0
  for(let i=start;i<v.length;i+=9){
   let X=v[i],Y=v[i+1]-h,Z=v[i+2]
   let a=X*cos(angle)-Z*sin(angle),b=Z*cos(angle)+X*sin(angle)
-  v[i]=x+a*scale;v[i+1]=y+(Y*cos(tilt)-b*sin(tilt))*scale;v[i+2]=z+(b*cos(tilt)+Y*sin(tilt))*scale
+  const depth=b*cos(tilt)+Y*sin(tilt)
+  v[i]=x+(a*cos(yaw)+depth*sin(yaw))*scale
+  v[i+1]=y+(Y*cos(tilt)-b*sin(tilt))*scale
+  v[i+2]=z+(depth*cos(yaw)-a*sin(yaw))*scale
  }
 }
 function putThings(area,site){
@@ -53,7 +61,7 @@ function animateThings(m,P,time,room,inside){
      m.box(0,.979,0,1.07,.071,.72,0xaf9983,21)
      m.flat(0,1.017,0,.76,.53,0x694331,8)
    }
-   if(memory.items.includes(a.id))continue
+   if(collected(a.id))continue
    placeModel(m,a.id,x,y,z,a.scale,time,-.22)
    const flare=.34+.17*sin(time*2.7)
    m.at().glow(x,y+.066,z+.044,flare,0xffd18c)
@@ -80,9 +88,9 @@ function evidence(gpu){
   const title=objectName(id)+(other?' · '+objectName(other):'')
   const choice=get?button('take-'+id,'Взять'):other?button('connect','Сблизить')+button('compare','Сменить предмет'):
     (pairable?button('compare','Сопоставить'):'')+(extra?button('read-'+id,'Прочитать запись'):'')
-  overlay('inspect','<article class="exam"><p class="examTop">'+(get?'Осмотр предмета':other?'На одной частоте':'В сумке')+'</p>'+
+  overlay('inspect','<article class="exam"><p class="examTop">'+(get?'Осмотр предмета':mode==='gift'?'Со дна Преголи  ·  В сумке':other?'На одной частоте':'В сумке')+'</p>'+
    '<h2>'+title+'</h2><div class="turntable" aria-label="Вращение предмета"></div><footer><div class="examHelp">Тянуть — повернуть &nbsp; · &nbsp; колесо — приблизить</div><p id="pairNote" aria-live="polite">'+(other?'В наушнике шорох. А если поднести их друг к другу?':note(id))+'</p><nav>'+
-   choice+button('flip','Перевернуть')+(other?'':button('zoom','Приблизить'))+button('back',get?'Оставить':'Назад')+'</nav></footer></article>')
+   choice+button('flip','Перевернуть')+(other?'':button('zoom','Приблизить'))+button('back',get?'Оставить':mode==='gift'?'Закрыть':'Назад')+'</nav></footer></article>')
   const pad=panel.querySelector('.turntable')
   pad.onpointerdown=e=>{drag=[e.clientX,e.clientY];spin=false;pad.setPointerCapture(e.pointerId)}
   pad.onpointermove=e=>{if(!drag)return;twist-=(e.clientX-drag[0])*.012;pitch+=(e.clientY-drag[1])*.016;drag=[e.clientX,e.clientY];hold=Infinity}
@@ -176,8 +184,8 @@ function bag(){
   hell:'От узла и печати слышны шаги. Линия отвечает на последнюю пару.',
   sky:'Сквозь линзу и диск слышна улица. Линия отвечает на последнюю пару.'
  })[memory.heardPair===kind?kind:'lost']:''
- const prints=['key','reel','fuse','lens','orbit','veil','bone']
- const things=list.map(id=>'<button data-act="inspect-'+id+'"><i aria-hidden="true" style="--at:'+prints.indexOf(id)/6*100+'%"></i><span>'+objectName(id)+'</span></button>').join('')
+ const prints=['key','reel','fuse','lens','orbit','veil','bone','sprat','watch']
+ const things=list.map(id=>'<button data-act="inspect-'+id+'"><i aria-hidden="true" style="--at:'+prints.indexOf(id)/(prints.length-1)*100+'%"></i><span>'+objectName(id)+'</span></button>').join('')
  if(page!=='inspect'&&page!=='pair')sound.fx('satchel')
  overlay('bag','<article class="satchel"><h2>Сумка</h2><div class="leather"><div class="strap" aria-hidden="true"></div>'+
    '<div class="flap" aria-hidden="true"><i></i><b>СВЯЗЬ</b><i></i></div>'+

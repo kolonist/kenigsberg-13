@@ -886,6 +886,12 @@ const sound = (() => {
           hit(pitch,pitch*1.72,.085,.025*strength,side+rnd(-.32,.32),.004,.17+i*.043)
         }
         break;
+      case 'gulp':
+        for(const [d,f] of [[0,340],[.09,221],[.23,465]]){
+          hit(f,f*.34,.16,.17,side,.006,d,1.3)
+          hit(f*1.6,f*2.7,.08,.043,side,.01,d+.054)
+        }
+        break;
       case 'ship':
         // First the small brass bell. A much larger one answers through the fog.
         for (const [f,n] of [[728,.087],[1105,.051],[1942,.062],[2778,.031]]) {

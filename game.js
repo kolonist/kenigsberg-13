@@ -628,10 +628,16 @@ function createGame(){
        }
      }
    }else if(q.id==='catfish'&&t>=1.13){
-     const view=wharf.catfish(t)
+     const view=wharf.catfish(t,null,null,q.feed)
      cam=view.cam;look=view.look
      if(cue(1.43))sound.fx('splash',-.38,.65)
      if(cue(4.62))sound.fx('splash',.32,1)
+     if(q.feed){
+       if(cue(1.21))sound.fx('click')
+       if(cue(3.43))sound.fx('gulp')
+       if(cue(6.88)){sound.fx('splash',-.21,.72);say('Ещё? Постой… Что это у тебя?',2.6)}
+       if(cue(9.84))sound.fx('key')
+     }
    }else if(q.id==='rupp'){
      cam=rupp.point(-.532+.734*f,1.59,2.62-.91*f)
      look=rupp.point(-.03,1.176+.13*f,.323)
@@ -685,7 +691,7 @@ function createGame(){
    }
    if(startled&&cue(1.71))say(q.id==='bell'?'Так… Стоп.':'А кто там за рулём?..',1.33)
    const speech=startled?3.12:wire?2.45:q.id==='catfish'?3.03:1.12
-   if(cue(speech))say(q.line,q.duration-speech+.88)
+   if(cue(speech))say(q.line,q.feed?2.94:q.duration-speech+.88)
    if(t>=q.duration){
      shot=null
      if(q.id==='archCall'){
@@ -693,6 +699,13 @@ function createGame(){
        stream(true);lastRing=time;sound.fx('ring',0,.91);$('black').style.opacity=0
      }
      take=reaction=null;scene='play';stop();camA=P.a;cam=null;camera(0);nearest()
+     if(q.feed){
+       // A reload mid-dive leaves the unopened tin available for a retry.
+       memory.items[memory.items.indexOf('sprat')]='watch'
+       const saved=write(saveKey,memory)
+       examine.show('watch','gift')
+       say(saved?'Мои… Я же оставил их дома.':'Часы в сумке только до перезагрузки.',4)
+     }
    }
  }
  function deskPose(t){
@@ -725,6 +738,20 @@ function createGame(){
     m.glow(0,1.16,.104,.39,0x977435)
     lights.unshift([8.87,1.42,-11.25,1.61,0xfab768])
    }
+ }
+ function ringBell(feed=false){
+   const repeat=bellTime>=0
+   bellTime=time;sound.fx('ship')
+   if(!repeat){
+     say(memory.items.includes('key')?'На ключе выбито название этого катера.':'На верёвке вмятина. Здесь что-то висело.',2.5)
+     return
+   }
+   const line=feed?'Держи, усатый. С Новым годом.':
+     memory.items.includes('watch')?'Всё, усатый. Больше нет.':
+     memory.items.includes('sprat')?'Чуешь, что у меня в сумке?':
+     memory.found.includes('whiskers')?'На обед приплыл… У меня и кильки-то нет.':'Так вот кто водолазов у Высокого моста пугал…'
+   direct('catfish',...wharf.at(-13,12.5),line,feed?10.35:6.68)
+   take.feed=feed
  }
  function interact(){
    if(customer>=0){customer=-1;if(target?.kind==='note')return}
@@ -842,14 +869,10 @@ function createGame(){
    else if(kind=='final')readItem('console','world')
    else if(kind==='yard'&&id==='Причал № 2'){
      if(time-bellTime<5)return
-     const repeat=bellTime>=0
-     bellTime=time;sound.fx('ship')
-     if(repeat){
-       direct('catfish',...wharf.at(-13,12.5),memory.found.includes('whiskers')?
-         'На обед приплыл… У меня и кильки-то нет.':'Так вот кто водолазов у Высокого моста пугал…',6.68)
-       return
-     }
-     say(memory.items.includes('key')?'На ключе выбито название этого катера.':'На верёвке вмятина. Здесь что-то висело.',2.5)
+     if(bellTime>=0&&memory.items.includes('sprat')){
+       simple('supper','Причал № 2','<p>В сумке звякнула банка. Под катером расходятся круги.</p><nav>'+
+         navigation([['feed','Ударить в рынду и покормить сома'],['bell','Только ударить в рынду']])+back+'</nav>')
+     }else ringBell()
    }
    else if(kind==='yard'&&id==='Качели'){
      pinAddress('school')
@@ -909,6 +932,9 @@ function createGame(){
     return
   }
   if(page==='passage'&&a.startsWith('dial-')){turnLock?.(a);return}
+  if(page==='supper'&&(a==='feed'||a==='bell')){
+    resume();ringBell(a==='feed');return
+  }
   if(a==='bag'||a==='satchel'){bag();return}
   if(page==='inspect'&&a==='compare'){examine.compare();return}
   if(page==='pair'&&a.startsWith('pair-')){examine.pair(a.slice(5));return}
@@ -985,7 +1011,8 @@ function createGame(){
        (s.x-P.x)*sin(P.a)-(s.z-P.z)*cos(P.a)<-.12))continue
     if(s.kind==='blocked'&&s.id==='river'&&s.x>0&&memory.winch)continue
     if(s.kind==='blocked'&&s.id==='river'&&s.x<0&&bridgeOpen()&&P.x> -195)continue
-    if(s.kind=='pickup'&&memory.items.includes(s.id))continue
+    if(s.kind=='pickup'&&collected(s.id))continue
+    if(s.id==='sprat'&&P.z< -3)continue // solid back of the supermarket rack
     if(s.kind=='relic'&&(memory.pocket||memory.found).includes(s.id))continue
     // Both instruments are on the visitor side of the duty desk.
     if((s.kind==='intercom'||s.kind==='handset')&&(P.z<2.33||r>1.46))continue
@@ -1051,7 +1078,7 @@ function createGame(){
     if(target.id==='Причал № 2')label=bellTime<0?'Ударить в рынду':time-bellTime<5?'Прислушаться…':'Ударить ещё раз'
     if(target.kind==='detail')label=({bunker:'Открыть папку',cellar:'Снять оттиск',hospital:'Рассмотреть перфокарту'})[room]||label
     if(target.kind=='relic')label='Открыть тайник'
-    if(target.kind=='pickup')label='Рассмотреть предмет'
+    if(target.kind=='pickup')label=target.id==='sprat'?'Рассмотреть банку':'Рассмотреть предмет'
     if((target.kind=='down'||target.kind=='final')&&!memory.slots.includes(room))label='Осмотреть · '+sockets[room][0]
     if(target.kind=='paper')label=({tram:'Осмотреть кабину',lightbox:'Отклеить афишу',boat:'Снять афишу «Ласточки»',medic:'Проверить дверь',plate:'Сверить номер',letter:'Достать открытку'})[target.id]||label
     if(buttonHint.dataset.label!=label){buttonHint.dataset.label=label;buttonHint.innerHTML='<kbd>E</kbd>'+label}
@@ -1899,7 +1926,7 @@ function createGame(){
     if(dist(creation.x,creation.z)<33)archTracks(m,lights)
     if(gallery)gallery.view.lights(m,lights)
     const ring=time-bellTime
-    if(take?.id==='catfish'&&take.t>=1.13)wharf.catfish(take.t,m,lights)
+    if(take?.id==='catfish'&&take.t>=1.13)wharf.catfish(take.t,m,lights,take.feed)
     else if(ring>2.42&&ring<6.57&&dist(38,59)<36){
      const glow=sin(PI*(ring-2.42)/4.15)**2
      lights.unshift([16,-.4,32,12*glow,0x86dadd])

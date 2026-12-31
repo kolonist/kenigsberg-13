@@ -84,7 +84,7 @@ function goBack(){
  if(page==='slip'){game.command('close-slip');return}
  if(page=='inspect')game.examine.back()
  else if(page==='pair')game.command('bag')
- else if(['cloakNote','piano','score','fit','bag','passage','exhibit','directory','west'].includes(page))resume()
+ else if(['cloakNote','piano','score','fit','bag','passage','exhibit','directory','west','supper'].includes(page))resume()
  else if(page=='error')mainMenu()
  else if(page=='pause')resume()
  else if((page=='read'||page=='sms')&&returnPage=='book')game.book()

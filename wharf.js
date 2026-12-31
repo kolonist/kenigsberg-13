@@ -205,18 +205,25 @@ const wharf=(()=>{
  // A second bell brings the High Bridge legend up beside the bow.
  // Coordinates follow the landing. The nose leads the turn and dive, with
  // progressively more lateral travel and a delayed downstroke at the tail.
- function catfish(t,m,lights){
+ function catfish(time,m,lights,feed=false){
+   // During the pause underwater the fish circles back below the bow.
+   const returning=feed&&time>=5.56,t=returning?time-5.56:time
    const ease=x=>(x=clamp(x),x*x*(3-2*x))
    const rise=ease((t-1.6)/1.31),dive=ease((t-4.05)/1.34)
+   const close=feed?ease((time-5.1)/3.12):0,toss=returning?clamp((t-3.98)/.81):0
    const u=-14.84+rise*1.83+dive*1.54,v=12.49+.18*sin(2*t)+.47*dive
    const aim=(u,v,h)=>{const [x,z]=at(u,v);return [x,h,z]}
-   if(!m)return {
-     cam:aim(-10.52-.43*rise,9.21+.53*rise,.38-.61*rise),
-     look:aim(-13.94+.72*rise+.48*dive,12.46,-1.81+.22*rise*(1-dive))
+   if(!m){
+     // Stay on the first ripple until it settles, then follow the return.
+     const hold=returning?1-ease(t/1.82):0,follow=rise+hold
+     return {
+       cam:aim(-10.52-.43*follow-.97*close,9.21+.53*follow+1.6*close,.38-.61*follow-.44*close),
+       look:aim(-13.94+.72*follow+.48*(dive+hold)+.18*close,12.46,-1.81+.22*rise*(1-dive)+.19*close+.4*toss)
+     }
    }
    const sea=-1.81
    m.at(X,Z,a,sea)
-   const lift=d=>-.87+1.052*ease((t-1.6-.13*d)/1.31)-1.21*ease((t-4.05-.23*d)/1.34)
+   const lift=d=>-.87+(1.052+.29*close)*ease((t-1.6-.13*d)/1.31)-1.21*ease((t-4.05-.23*d)/1.34)
    const drift=d=>(.021+.042*d*d)*sin(4.36*t-d*1.7)
    const point=(d,y,z)=>[u-d,lift(d)+y-.086*d,v+drift(d)+z]
    lights.unshift([...aim(u+.6,v-1.62,-.52),4.14,0xd3aa86],[...aim(u-1.7,v+.91,-.62),4.1,0x5395aa])
@@ -237,10 +244,31 @@ const wharf=(()=>{
      const k=(i+1)%N,A=rings[j-1],B=rings[j]
      for(const q of [A[i],A[k],B[k],A[i],B[k],B[i]])m.smooth(...q,306)
    }
+   // The scattered sprats converge as the mouth opens.
+   const bite=feed&&!returning?ease((t-2.85)/.34)*(1-ease((t-3.43)/.28)):0
+   if(feed&&!returning)for(let i=0;i<5;i++){
+     const f=(t-2.28-i*.079)/.91
+     if(f<=0||f>=1)continue
+     const [x,y,z]=point(0,0,0),r=1-f
+     const tip=[x+r*(2.14+.52*sin(i*7)),y+r*(.66+3.2*f),z-r*(1.46+.47*cos(i*9))]
+     const angle=3.6*f+.74*i,dx=cos(angle),dy=sin(angle)
+     const fin=(d,h=0,w=0)=>[tip[0]+d*dx-h*dy,tip[1]+h*dx+d*dy,tip[2]+w]
+     for(const side of [-1,1]){
+       const mid=fin(.064,0,.022*side)
+       for(const k of [-1,1]){
+         const edge=fin(.058,.034*k)
+         m.tri(tip,edge,mid,k<0?0xe5d7ad:0x557c84)
+         m.tri(mid,edge,fin(.139),k<0?0xffdda1:0x6a8b94)
+       }
+       m.tri(fin(.122),fin(.174,.031),fin(.174,-.031),0xc88b4b)
+       m.tri(fin(.013),fin(.04,.008,.02*side),fin(.067,-.03),0xcf421b)
+     }
+   }
    // Ochre lips, two long maxillary barbels and four shorter chin barbels.
    for(const s of [-1,1]){
      for(let j=0;j<4;j++){
-       const lip=(k,y)=>point(sections[k][0]-.013,y+.034-.009*k,(k?sections[k][1]:0)*s)
+       const lip=(k,y)=>point(sections[k][0]-.013,y+.034-.009*k+(y?.023:-.074)*bite*(1-k/3),(k?sections[k][1]:0)*s)
+       if(bite)m.quad(lip(j,0),lip(j,.016),lip(j+1,.016),lip(j+1,0),0x241512)
        m.beam(lip(j,0),lip(j+1,0),.049,0xb89963)
        m.beam(lip(j,.016),lip(j+1,.016),.036,0x1d1b14)
      }
@@ -260,6 +288,13 @@ const wharf=(()=>{
    }
    const crest=point(1.45,.484,0)
    for(let j=0;j<6;j++)m.tri(crest,point(1.12+.09*j,.289,0),point(1.21+.09*j,.289,0),0x6c6d47)
+   // The fish holds the watch by its bow, then flicks it towards the landing.
+   if(returning&&t>1.3&&toss<1){
+     const [x,y,z]=point(0,.04,0)
+     const [wx,wy,wz]=aim(x+.10+.85*toss, z-.085-1.11*toss,sea+y-.118+1.04*toss+1.39*toss*(1-toss))
+     placeModel(m,'watch',wx,wy,wz,.31,time,PI+.12*sin(5*t),-1.09+3*toss,-1.57)
+     m.at(X,Z,a,sea)
+   }
    // Broken rings travel out from the impact sites, independent of the fish.
    for(const [start,x,z] of [[1.32,-14,12.35],[2.29,-13.7,12.46],[3.13,-13.53,12.6],[4.61,-12.56,12.53],[5.16,-12.66,12.7]]){
      const age=t-start
