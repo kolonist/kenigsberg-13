@@ -1,7 +1,8 @@
 'use strict';
 // The plate is shared between openings. The pencil layer is rebuilt from the
 // current save only. No undiscovered entrances, passages or items are indexed.
-function cityMap(city,player,roomId,memory) {
+async function cityMap(city,player,roomId,memory) {
+  const cold=cityMap.plate?.data!==district||!cityMap.plate.base;
   const d=district,pi=Math.PI,TAU=2*pi;
   const {min,max,sin,cos,hypot}=Math;
   const clamp=(x,l,h)=>max(l,min(x,h));
@@ -55,8 +56,41 @@ function cityMap(city,player,roomId,memory) {
       #foldmap .mp-read strong,#foldmap .mp-read span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
     }
     @media(max-height:520px) and (min-width:651px){#foldmap{width:96vw}#foldmap .mp-read{padding-left:12px}}
+    #foldmap[aria-busy] .mp-sheet,#foldmap[aria-busy] .mp-tools{visibility:hidden}
+    #foldmap .unfold{position:absolute;inset:0 0 58px;display:grid;align-content:center;justify-items:center;gap:clamp(12px,4vh,36px);color:#e4dac0;font:400 clamp(17px,2.4vh,26px) Oswald,sans-serif;letter-spacing:.06em}
+    #foldmap .unfold svg{width:min(68vw,47vh,350px);height:auto;stroke:none;filter:drop-shadow(3px 14px 10px #0009);transform:rotate(-5deg)}
+    #foldmap .unfold i{display:block;width:min(45vw,32vh,230px);height:2px;background:#d6ccac33;overflow:hidden}
+    #foldmap .unfold i:after{content:'';display:block;width:40%;height:100%;background:#df7357;animation:mp-scan 1.15s ease-in-out infinite alternate}
+    @keyframes mp-scan{from{transform:translateX(-20%)}to{transform:translateX(170%)}}
+    @media(prefers-reduced-motion:reduce){#foldmap .unfold i:after{animation:none;width:100%}}
   </style>
-  <div id="foldmap" class="map" tabindex="-1">
+  <div id="foldmap" class="map" tabindex="-1" ${cold?'aria-busy="true"':''}>
+    ${cold?`<div class="unfold" role="status">
+      <svg viewBox="0 0 300 183" aria-hidden="true">
+        <defs>
+          <pattern id="blocks" width="31" height="24" patternTransform="rotate(-24)" patternUnits="userSpaceOnUse">
+            <path fill="#706753" d="M1 2h13v9H1zM17 1h12v10H17zM1 14h8v8H1zM12 14h17v8H12z"/>
+          </pattern>
+          <clipPath id="folds"><path d="M3 19 78 3 150 23 222 3 297 20V179L222 162 150 181 78 161 3 177Z"/></clipPath>
+        </defs>
+        <g clip-path="url(#folds)">
+          <path fill="#e1d3b0" d="M0 0h300v183H0z"/>
+          <path fill="url(#blocks)" opacity=".54" d="M0 0h300v183H0z"/>
+          <path fill="#91a37e" d="M11 46 62 19 72 43 23 69ZM202 147l30-20 23 33-27 21Z"/>
+          <path stroke="#f7e9c2" stroke-width="6" d="M4 20 270 186M-2 86 301 33M204 0 68 184"/>
+          <path fill="#72969a" d="M0 144Q54 108 88 118C126 95 160 85 213 99L300 75V99L222 114Q157 171 87 134Q55 126 0 165Z"/>
+          <path fill="#b8bc8e" d="M107 125Q148 102 201 111Q158 146 107 125"/>
+          <path stroke="#f6e5bb" stroke-width="5" d="m88 111 6 36m95-49 10 31M239 82l9 31"/>
+          <path fill="#eadfc1" d="M76 11 222 9V86H76Z"/>
+          <text x="150" y="58" text-anchor="middle" fill="#453e33" font-family="Oswald,sans-serif" font-size="18" letter-spacing="1">КАЛИНИНГРАД</text>
+          <text x="150" y="75" text-anchor="middle" fill="#8d3526" font-family="monospace" font-size="9" letter-spacing="2">ПЛАН ГОРОДА</text>
+          <path fill="#422e1e" opacity=".21" d="M78 0h72v183H78zM222 0h78v183h-78z"/>
+          <path stroke="#fff4d8" opacity=".6" d="M78 0v180M150 0v183M222 0v180"/>
+          <path stroke="#97271f" stroke-width="2.4" d="M144 111l17 20m1-18-20 17"/>
+        </g>
+      </svg>
+      Разворачиваю карту…<i></i>
+    </div>`:''}
     <aside class="gazette" hidden aria-label="Указатель улиц">
      <header>Указатель улиц<button aria-label="Убрать указатель" type="button">×</button></header>
      <input type="search" placeholder="Улица, площадь или мост" autocomplete="off" aria-label="Название на карте">
@@ -75,6 +109,15 @@ function cityMap(city,player,roomId,memory) {
     </div>
   </div>`);
   const root=document.getElementById('foldmap'),canvas=root.querySelector('canvas'),out=root.querySelector('output');
+  // Let the browser present the folded sheet before drawing the city.
+  // A second M, Escape or J must invalidate this opening, even on a quick reopen.
+  const active=()=>root.isConnected&&!root.parentElement.hidden;
+  const frameReady=()=>new Promise(resolve=>requestAnimationFrame(resolve));
+  if(cold){
+    root.focus({preventScroll:true});
+    await frameReady();await frameReady();
+    if(!active())return;
+  }
   const btn=id=>root.querySelector('#mp-'+id);
   const sheet=canvas.parentElement;
   const ink=document.createElement('canvas'),ruler=document.createElement('canvas');
@@ -464,7 +507,14 @@ function cityMap(city,player,roomId,memory) {
     wear(g,pad.width,pad.height);
     return {pad,s};
   }
-  const {pad,s:printScale}=plate.base||(plate.base=engrave());
+  if(!plate.base){
+    await frameReady();
+    if(!active())return;
+    plate.base=engrave();
+    await frameReady();
+    if(!active())return;
+  }
+  const {pad,s:printScale}=plate.base;
   pad.className=ink.className='moving';
   sheet.prepend(pad,ink);sheet.append(ruler);
   function rect(x,y,w,h,color){c.fillStyle=color;c.fillRect(x,y,w,h)}
@@ -987,6 +1037,10 @@ function cityMap(city,player,roomId,memory) {
   function paint(ms){
     scheduled=0;
     if(!canvas.isConnected||panel.hidden||!W||!H)return;
+    if(root.hasAttribute('aria-busy')){
+      root.querySelector('.unfold').remove();
+      root.removeAttribute('aria-busy');
+    }
     if(tween){
       const {scale,x,y,last}=tween;
       // Smooth a notched wheel only. Direct manipulation is always 1:1.

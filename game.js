@@ -871,8 +871,7 @@ function createGame(){
   if(a=='map'){
     if(!memory.chart){if(page==='world')say('У меня нет плана города.');return}
     sound.fx('paper');stop()
-    if(typeof cityMap=='function')cityMap(city,room?outside:P,room,memory)
-    else loadScript('map').then(()=>cityMap(city,room?outside:P,room,memory)).catch(problem)
+    cityMap(city,room?outside:P,room,memory).catch(problem)
   }
   if(a=='lamp'&&gallery){gallery.view.toggle();sound.fx('click');return}
   if(a=='lamp'){P.lamp=!P.lamp;sound.fx('lamp');$('torch').classList.toggle('active',P.lamp)}
