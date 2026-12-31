@@ -423,8 +423,11 @@ function createGame(){
   const portal=target?.portal
   busy=true;reaction=null;stop();$('black').style.opacity=1;sound.fx('door');say('')
   try{
-   preparePlate(id)
-   await Promise.all([loadScript(id==='museum'?'museum':'rooms'),new Promise(r=>setTimeout(r,405))])
+   const delay=ms=>new Promise(r=>setTimeout(r,ms))
+   // Overlap decoding with the fade and room construction. Give slow images
+   // at most 300 ms beyond the normal fade, shared by all three textures.
+   const ready=id&&Promise.race([gpu.prepareRoom(id).ready,delay(705)])
+   await Promise.all([id&&loadScript(id==='museum'?'museum':'rooms'),delay(405)])
    // A through building returns to the chosen threshold, even from the crypt.
    if(exit&&portal&&room){
     outside=outsideDoor(city.spots.find(s=>s.id===room&&s.portal===portal),1.92)
@@ -446,13 +449,20 @@ function createGame(){
    let from=room;room=id
    freeInterior()
    if(room){
-    let m=new Mesh();inside=room==='museum'?museumHall(m):makeRoom(m,room,visits[room]?{}:{note:atlas.paper(room),detail:atlas.paper(room+'+')},memory);putThings(inside,room);roomBuffer=gpu.upload(m)
+    // Typed storage avoids growing and collecting a multi-million-element
+    // JS array just as the player takes the first steps.
+    const m=new FrameMesh()
+    inside=room==='museum'?museumHall(m):makeRoom(m,room,visits[room]?{}:{note:atlas.paper(room),detail:atlas.paper(room+'+')},memory)
+    putThings(inside,room);roomBuffer=gpu.upload(m)
+    m.v=new Float32Array(0) // Room callbacks can retain the builder.
     if(exit){
      let p=trailReturn
      setPose(p.x,p.z,p.a,p.y)
     }else if(via==='reverse')setPose(...crossings[id].entry)
     else if(portal)setPose(...inside.spots.find(s=>s.portal===portal).entry)
     else setPose(0,5,0)
+    await ready
+    gpu.mapRoom(roomBuffer,true)
     flashPlace(names[id])
    }else{
     setPose(outside.x,outside.z,outside.a);inside=null;stream(true);lastPlace=''
@@ -487,7 +497,13 @@ function createGame(){
     if(from=='church'&&memory.found.includes('cellar'))haunt('snow','Снег… Он летит вверх.',7)
     if(from=='tower'&&memory.found.includes('tower'))haunt('light','Под водой что-то мигает. Как в книге сигналов.',5)
    }
-   target=null;buttonHint.hidden=true;signal=0;busy=false;$('black').style.opacity=0
+   target=null;buttonHint.hidden=true;signal=0
+   if(room){
+    // Build the light field, doors, shadow and first camera shot under black.
+    camera(1/60);paint(0)
+    await new Promise(requestAnimationFrame)
+   }
+   busy=false;$('black').style.opacity=0
   }catch(e){problem(e)}
  }
  async function balcony(){
@@ -1224,8 +1240,10 @@ function createGame(){
   if(a=='lamp'){P.lamp=!P.lamp;sound.fx('lamp');$('torch').classList.toggle('active',P.lamp)}
   if(a=='interact')interact()
  }
+ let approaching=null
  function nearest(){
-   let near=2.06;target=null;signal=0
+   let near=2.06,door=null,range=6
+   target=null;signal=0
    for(let s of (inside||city).spots){
     let r=distanceTo(s)
     if(r<5.3&&inside?.visible&&!inside.visible(P,s))continue
@@ -1261,6 +1279,7 @@ function createGame(){
       if(s.kind==='exit'&&r<2.88)r=max(0,r-.87)
     }
     if(s.kind==='enter'){
+      if(r<range){door=id;range=r}
       active=id==='museum'?['lions','flood'].some(k=>!memory.found.includes(k)):
        active||!memory.found.includes(id+'+')||
        id==='church'&&!memory.passages.includes('cellar')||
@@ -1285,6 +1304,13 @@ function createGame(){
     if(s.kind==='locker'&&active&&cos(P.a)>-.33)rank-=1.46
     if(s.kind==='monitor'&&sin(P.a)<.39)rank-=.88
     if(rank<near){target=s;near=rank}
+   }
+   if(door!==approaching){
+     approaching=door
+     if(door){
+       gpu.prepareRoom(door)
+       loadScript(door==='museum'?'museum':'rooms').catch(()=>{}) // Retry on entry.
+     }
    }
    if(!target&&!room&&abs(strideSpeed)<2.4)target=viaduct.overlook(P)
    if(target){

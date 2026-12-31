@@ -1020,17 +1020,23 @@ function streetMaterials(gl,program){
  gl.activeTexture(gl.TEXTURE0)
 }
 
-// Decode during the door fade. Retain at most the current image, and let
-// missing or stale plates fall back to the procedural room field.
+// Decode on approach. Only the renderer may commit these images to WebGL.
+function decodePlate(source){
+ const image=new Image(),plate={image}
+ plate.ready=graphics.then(async files=>{
+   const url=source(files)
+   if(!url)return
+   image.src=url
+   await image.decode()
+   plate.decoded=true
+ }).catch(()=>{plate.failed=true}) // Retry failed files on another visit.
+ return plate
+}
 let roomPlate
 function preparePlate(id){
  if(!id||roomPlate?.id===id)return
- const image=new Image()
- roomPlate={id,image}
- graphics.then(files=>{
-   const url=location.protocol==='file:'?files.lighting?.[id]:'light-'+id+'.webp'+assetQuery
-   if(url)image.src=url
- })
+ roomPlate=decodePlate(files=>location.protocol==='file:'?files.lighting?.[id]:'light-'+id+'.webp'+assetQuery)
+ roomPlate.id=id
 }
 // Fixed 3x3 cache, with a one-texel border around each 192x176 metre
 // section. A delayed decode can never overwrite a reassigned slot.
@@ -1521,7 +1527,10 @@ function renderer(canvas){
       if(band<.039)albedo*=vec3(.39,.46,.54)+.73*step(.41,cos(379.*band));
     }
   }
-  if(m==270.)albedo=c*texture(pantry,tex.xy,-.54).rgb*1.13;
+  if(m==270.){
+    vec3 goods=textureSize(pantry,0).x>1?texture(pantry,tex.xy,-.54).rgb:texture(detailMap,vec3(tex.xy,4.)).rgb;
+    albedo=c*goods*1.13;
+  }
   if(m==271.){
     vec2 edge=min(tex.xy,1.-tex.xy);
     float dirt=texture(tiles,vec3(tex.xy*vec2(1.7,.49),1.)).g;
@@ -2171,10 +2180,16 @@ function renderer(canvas){
  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR)
  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(4))
  gl.activeTexture(gl.TEXTURE0)
- function mapRoom(buff){
-   if(!buff.uv||buff.mapped||roomPlate?.id!==buff.id)return
-   const image=roomPlate.image
-   if(!image.complete||!image.naturalWidth||buff.height!==image.naturalHeight||buff.width!==image.naturalWidth)return
+ function mapRoom(buff,force=false){
+   const set=buff.plates
+   if(!set||!force&&!set.done)return
+   // Freeze this visit, even if a slow response arrives after the deadline.
+   buff.plates=null
+   if(preparing===set)preparing=null
+   if(set.light.failed&&roomPlate===set.light)roomPlate=null
+   for(const material of set.materials)material.upload()
+   const {image,decoded}=set.light
+   if(!decoded||buff.height!==image.naturalHeight||buff.width!==image.naturalWidth)return
    gl.activeTexture(gl.TEXTURE13);gl.bindTexture(gl.TEXTURE_2D,irradiance)
    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,image)
    gl.activeTexture(gl.TEXTURE0)
@@ -2259,8 +2274,8 @@ function renderer(canvas){
    gl.generateMipmap(gl.TEXTURE_2D);gl.activeTexture(gl.TEXTURE0)
  }
  graphics.then(({tabby})=>{if(tabby)portrait.src=tabby})
- // Keep the sign array independent of the interior plates. Delay large uploads
- // until entering a building, and leave the street renderer on a neutral pixel.
+ // Shared materials stay resident after their first upload. A late decode
+ // can be picked up at the next doorway without changing the current shot.
  const plates={}
  for(const [name,index] of [['finishes',10],['pantry',11]]){
    const texture=gl.createTexture(),unit=gl.TEXTURE0+index
@@ -2268,17 +2283,32 @@ function renderer(canvas){
    gl.activeTexture(unit);gl.bindTexture(gl.TEXTURE_2D,texture)
    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array([184,179,164,255]))
    gl.activeTexture(gl.TEXTURE0)
-   plates[name]=()=>{
-     plates[name]=null
-     const image=new Image()
-     image.onload=()=>{
-       if(backdrop)backdrop.key=null
+   let pending,uploaded=false
+   plates[name]={
+     load(){
+       if(uploaded)return
+       pending??=decodePlate(files=>files[name])
+       return pending.ready
+     },
+     upload(){
+       if(pending?.failed)pending=null
+       if(!pending?.decoded)return
        gl.activeTexture(unit);gl.bindTexture(gl.TEXTURE_2D,texture)
-       gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,image)
+       gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,pending.image)
        gl.generateMipmap(gl.TEXTURE_2D);gl.activeTexture(gl.TEXTURE0)
+       uploaded=true;pending=null
      }
-     graphics.then(files=>{if(files[name])image.src=files[name]})
    }
+ }
+ let preparing
+ function prepareRoom(id){
+   preparePlate(id)
+   if(preparing?.light===roomPlate)return preparing
+   const materials=[plates.finishes]
+   if(id==='market'||id==='pantry'||id==='sweet')materials.push(plates.pantry)
+   const set=preparing={light:roomPlate,materials}
+   set.ready=Promise.all([set.light.ready,...materials.map(m=>m.load())]).then(()=>{set.done=true})
+   return set
  }
  const silverRect=gl.getUniformLocation(city.p,'silverRect'),silverZ=gl.getUniformLocation(city.p,'silverZ')
  gl.uniform1i(gl.getUniformLocation(city.p,'silver'),12)
@@ -2632,7 +2662,7 @@ function renderer(canvas){
   if(!m.packed&&scratch.length<size)scratch=new Float32Array(max(size,scratch.length*2))
   const data=m.packed?a:scratch
   Object.assign(buff,m.packed||packMesh(a,data))
-  buff.cars=m.cars;buff.dynamic=m instanceof FrameMesh||!!previous
+  buff.cars=m.cars;buff.dynamic=m instanceof FrameMesh&&!m.interior||!!previous
   gl.bindBuffer(gl.ARRAY_BUFFER,buff.buf)
   // WebGL interprets a zero length as the remainder of the source buffer.
   if(!size)gl.bufferData(gl.ARRAY_BUFFER,0,gl.STATIC_DRAW)
@@ -2643,7 +2673,7 @@ function renderer(canvas){
    gl.bindVertexArray(buff.vao)
    for(let i=0;i<3;i++){gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,3,gl.FLOAT,false,36,i*12)}
    if(m.interior){
-     preparePlate(m.interior)
+     buff.plates=prepareRoom(m.interior)
      const {charts,width,height}=roomCharts(data,buff.n),uv=new Uint16Array(size/9*2)
      for(const {j,x,y,w,h} of charts){
        const l=Math.round(x/width*65535),r=Math.round((x+w)/width*65535)
@@ -2772,10 +2802,6 @@ function renderer(canvas){
   let W=canvas.width,H=canvas.height,post=opts.post&&attach(W,H);gl.viewport(0,0,W,H)
   let d=look.map((k,i)=>k-cam[i]),dist=hypot(...d),len=hypot(d[0],d[2])||.001
   let f=d.map(k=>k/dist),r=[-d[2]/len,0,d[0]/len],u=[-f[1]*r[2],len/dist,f[1]*r[0]]
-  if(opts.room){
-    plates.finishes?.()
-    if(opts.room.groceries)plates.pantry?.()
-  }
   if(lastGlass||opts.room?.mirrors?.length){
     reflectRoom(opts.room,cam,f,r,u,opts.fov*min(1,W/H*1.08),W/H,post,buffers)
     gl.viewport(0,0,W,H)
@@ -2868,5 +2894,5 @@ function renderer(canvas){
    gl.activeTexture(gl.TEXTURE0)
   }
  }
- return {upload,updateParts,draw,bake,free(b){if(backdrop?.room===b)backdrop.room=null;if(b.uv)gl.deleteBuffer(b.uv);gl.deleteVertexArray(b.vao);gl.deleteBuffer(b.buf)}}
+ return {upload,updateParts,draw,bake,prepareRoom,mapRoom,free(b){if(backdrop?.room===b)backdrop.room=null;if(b.uv)gl.deleteBuffer(b.uv);gl.deleteVertexArray(b.vao);gl.deleteBuffer(b.buf)}}
 }
