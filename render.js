@@ -1042,7 +1042,7 @@ function renderer(canvas){
     gl.attachShader(p,sh)
   }
   gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(p))
-  return {p,u:Object.fromEntries('eye rightV upV front man aim size t fov indoors lamp visibility distortion day fire macro lamps hues'.split(' ').map(k=>[k,gl.getUniformLocation(p,k)]))}
+  return {p,u:Object.fromEntries('eye rightV upV front man aim size t fov indoors lamp visibility distortion day fire macro lamps hues joints'.split(' ').map(k=>[k,gl.getUniformLocation(p,k)]))}
  }
  const project=`vec4 project(vec3 v){vec3 a=v-eye;float d=dot(a,front);
  return vec4(dot(a,rightV)*fov*size.y/size.x,dot(a,upV)*fov,d*1.00035-.14,d);}`
@@ -1104,25 +1104,50 @@ function renderer(canvas){
    centre.xy=floor(centre.xy*32.)/32.;
    return (p*basis-centre)/vec3(32.,32.,94.);
  }`
- const winterSun=program(sunGrid+`
+ // Materials 325–329 are the stationary pipework, risers, wheel paint,
+ // rotating hardware and stationary stem hardware, respectively.
+ const plumbing=`
+ uniform vec4 joints[5];
+ void articulate(inout vec3 p,inout vec3 n,float k){
+   if(k<326.||k>329.)return;
+   int i=clamp(int(round((p.x-joints[2].x)/.72))+2,0,4);
+   vec4 joint=joints[i];
+   if(k==327.||k==328.){
+     float c=cos(joint.z),s=sin(joint.z);
+     mat2 turn=mat2(c,-s,s,c);
+     p.xy=joint.xy+turn*(p.xy-joint.xy);
+     n.xy=turn*n.xy;
+   }
+   // The pipe flexes between the two fixed clamps.
+   p.x+=joint.w*(1.-smoothstep(.38,.82,abs(p.y-joint.y)));
+ }`
+ const winterSun=program(sunGrid+plumbing+`
  layout(location=0)in vec3 pos;layout(location=1)in vec3 color;layout(location=2)in vec3 uvw;
  out vec3 spray;
  void main(){
    float k=round(uvw.z);
    spray=vec3(uvw.xy,k-285.);
-   gl_Position=indoors>0.?torchClip(pos):color.r>1.5||k==310.?vec4(2.,2.,2.,1.):vec4(sunClip(pos),1.);
+   vec3 p=pos,n=uvw;
+   articulate(p,n,k);
+   gl_Position=indoors>0.?torchClip(p):color.r>1.5||k==310.?vec4(2.,2.,2.,1.):vec4(sunClip(pos),1.);
  }`,`
  in vec3 spray;
  uniform highp sampler2DArray detailMap;
  void main(){
    if((spray.z==1.||spray.z==2.)&&texture(detailMap,spray).a<.32)discard;
  }`)
- const city=program(project+`
+ const city=program(project+plumbing+`
  layout(location=0)in vec3 pos;layout(location=1)in vec3 color;layout(location=2)in vec3 uvw;
  layout(location=3)in vec2 chart;
  out vec2 atlasUV;
  out vec3 v,c,tex;flat out int groundLayer;
  void main(){atlasUV=chart;v=pos;c=color;tex=uvw;groundLayer=int(c.r>1.5);if(groundLayer==1)c.r-=2.;
+ // These smooth parts have no irradiance charts. Project the wear
+ // coordinates before turning the wheel so the chips stay on its rim.
+ if(round(uvw.z)>=325.&&round(uvw.z)<=329.){
+   atlasUV=pos.xy+vec2(.73,-.59)*pos.z;
+   articulate(v,tex,round(uvw.z));
+ }
  if(round(uvw.z)== -2.){
    // Positive fractional codes distinguish the tiny moving particles and
    // candle halos from regular glow cards in the same additive pass.
@@ -1729,9 +1754,36 @@ function renderer(canvas){
      refl*=1.-cover*.77;
    }
    float varnish=0.;
+   bool plumbing=m>=325.&&m<=329.;
+   if(plumbing){
+     bool bare=m>=328.;
+     vec2 uv=atlasUV;
+     // Moisture trails, islands of loose enamel and the pale primer
+     // around their edges. Fine oxide pits break up the reflection.
+     vec2 reverseUV=uv+vec2(-1.41,.84)*v.z;
+     float run=texture(tiles,vec3(reverseUV*vec2(5.4,.62),1.),1.4).r;
+     float patchiness=texture(tiles,vec3(uv*1.67,1.),1.5).g;
+     float flake=texture(tiles,vec3(reverseUV*6.7,1.),.48).r;
+     float pit=texture(tiles,vec3(uv*13.,3.)).g;
+     float loss=.52*patchiness+.28*run+.2*flake+.13*(pit-.76);
+     float limit=bare?.454:m==327.?.51:.536;
+     float edge=clamp(.24*fwidth(loss),.005,.03);
+     float rust=1.-smoothstep(limit-edge,limit+edge,loss);
+     float lip=1.-smoothstep(.002,.021,abs(loss-limit-.012));
+     vec3 oxide=mix(vec3(.129,.058,.032),vec3(.69,.29,.085),smoothstep(.34,.81,flake));
+     oxide*=.35+.8*pit;
+     albedo*=.41+.38*run+.28*flake+.31*pit;
+     albedo=mix(albedo,vec3(.84,.71,.51),lip*(bare?.19:.54));
+     albedo=mix(albedo,oxide,rust);
+     varnish=(bare?1.45:.86)*(1.-.94*rust);
+     vec3 r=reflect(dir,norm);
+     float band=exp(-19.*abs(r.y-.53))+.64*exp(-37.*abs(r.x+.46));
+     float rim=pow(max(0.,1.-abs(dot(norm,dir))),3.);
+     shine+=vec3(.79,.88,1.)*varnish*(.47*band+.25*rim);
+   }
    float directWeight=1.;
    if(hasField){
-     if(mapped&&atlasUV.x>0.&&!dark){
+     if(mapped&&atlasUV.x>0.&&!dark&&!plumbing){
        lit=textureLod(irradiance,atlasUV,0.).rgb*(255./115.)*roomDim;
        directWeight=0.;
      }else{
@@ -1815,8 +1867,13 @@ function renderer(canvas){
      // Preserve the planes of the face in the headlamps.
      lit=lit/(1.+.56*max(vec3(0.),lit-1.04));
    }
+   if(plumbing){
+     // Curved fittings fall away from the beam sooner than the plaster.
+     lit*=.44+.5*max(0.,dot(norm,-normalize(beam)));
+     lit/=1.+.33*max(lit-1.,vec3(0.));
+   }
    col=albedo*lit+shine+refl*vec3(.45,.5,.56);
-   if(hasField&&(m<300.||m==320.||m==307.||m==306.)){
+   if(hasField&&(plumbing||m<300.||m==320.||m==307.||m==306.)){
      // Soften the shoulder of overlapping light pools on plaster and glaze.
      vec3 peak=max(col-.73,vec3(0.));
      col+=peak/(1.+2.9*peak)-peak;
@@ -2494,7 +2551,7 @@ function renderer(canvas){
   for(let i=0;i<min(8,lights.length);i++){
     let [x,y,z,rad,k]=lights[i];lamps.set([x,y,z,rad],i*4);hues.set([(k>>16&255)/193,(k>>8&255)/193,(k&255)/193],i*3)
   }
-  let slope=-.18
+  let slope=opts.lampSlope??-.18
   if(opts.room?.surface&&player.lamp&&player.x>6.75){
     const y=opts.room.surface(player.x+sin(player.a)*1.3,player.z-cos(player.a)*1.3,player.y)
     if(y!==null&&abs(y-player.y)<.96)slope+=.69*(y-player.y)
@@ -2502,6 +2559,7 @@ function renderer(canvas){
   const lampScale=opts.room?1/Math.hypot(1,slope):.98
   function use(shader){
     gl.useProgram(shader.p);let a=shader.u
+    if(opts.valves&&a.joints)gl.uniform4fv(a.joints,opts.valves)
     gl.uniform3fv(a.eye,cam);gl.uniform3fv(a.front,f);gl.uniform3fv(a.rightV,r);gl.uniform3fv(a.upV,u)
     gl.uniform2f(a.size,W,H);gl.uniform1f(a.t,shader===flakes?opts.snowTime:time);gl.uniform1f(a.indoors,+inside);gl.uniform1f(a.distortion,opts.radio)
     gl.uniform1f(a.fov,opts.fov*min(1,W/H*1.08));gl.uniform1f(a.visibility,inside?(opts.interiorRange||29):opts.fog)

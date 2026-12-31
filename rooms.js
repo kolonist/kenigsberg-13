@@ -2239,15 +2239,107 @@ function makeRoom(m,id,items={},saved={}){
       for(const z of [n-.1,S+.1])partition(0,z,W*2,.2,0x988679,0,7);
       partition(-W-.1,middle,.2,d,0x88796b,0,7);
       partition(W+.1,(jamb+n)/2,.2,jamb-n,0x937961,0,7);
+      // The header, hangers and anchors stay put. The renderer moves the five
+      // valve assemblies and their flashlight shadows from the same pivots.
+      const enamel=0x63817c,wheelRed=0xb3331b,steel=0x867969,gunmetal=0x544e43;
+      const pipeZ=n+.34,handZ=n+.82,hub=1.57,header=2.69;
+      function axial(x,y,z,rows,c,t=325,count=24,alongX=false){
+        loft(rows,count,([h,r],a)=>alongX?[x+h,y+r*cos(a),z-r*sin(a)]:[x+r*cos(a),y-r*sin(a),z+h],
+          r=>tint(c,r[2]??1),t);
+      }
+      function nut(x,y,z,r,h,c,t,up=false){
+        // Flat facets with a bevel on the front and a recessed stud.
+        const point=(a,d,k)=>up?[x+r*k*cos(a),y+d,z+r*k*sin(a)]:[x+r*k*cos(a),y-r*k*sin(a),z+d];
+        for(let i=0;i<6;i++){
+          const a=i*pi/3,b=a+pi/3;
+          for(const [d,k,e,l,f] of [[0,1,.8*h,1,1],[.8*h,1,h,.84,1.3],[h,.84,h,.43,.93]]){
+            const A=point(a,d,k),B=point(b,d,k),C=point(b,e,l),D=point(a,e,l);
+            const u=Math.atan2(r*(k-l)*.866,e-d),X=cos(u)*cos(a+pi/6),Y=cos(u)*sin(a+pi/6);
+            const normal=up?[X,sin(u),Y]:[X,-Y,sin(u)];
+            for(const p of [A,B,C,A,C,D])m.smooth(p,normal,tint(c,f),t);
+          }
+        }
+        const rows=[[h*.86,r*.48],[h*1.16,r*.48],[h*1.2,r*.39],[h*1.2,.0002]];
+        if(up)turned(x,z,rows.map(([d,w])=>[y+d,w]),gunmetal,10,t);
+        else axial(x,y,z,rows,gunmetal,t,12);
+      }
+      function riser(x,index){
+        const c=index%2?0x99624a:enamel,z=pipeZ;
+        const vertical=(y,rows,col=c,t=326,count=24)=>turned(x,z,rows.map(([d,r,f])=>[y+d,r,r,f]),col,count,t);
+        const front=(rows,col,t=326,count=28)=>axial(x,hub,z,rows,col,t,count);
+        vertical(0,[[0,.079],[.24,.079,.55],[.35,.078],[1.18,.078],[1.24,.078,.55],
+          [1.32,.078],[1.37,.093],[1.42,.093],[1.47,.125],[1.53,.145],[1.61,.145],
+          [1.67,.125],[1.72,.093],[1.77,.093],[1.82,.078],[1.91,.078,.55],[2.46,.078],[2.62,.078,.56]]);
+        vertical(0,[[0,.154],[.034,.151],[.042,.14],[.044,.106],[.105,.098],[.11,.079]],gunmetal,325);
+        for(const y of [.29,2.4]){
+          axial(x,y,n,[[0,.096],[.029,.096],[.036,.084],[.039,.028],[.295,.025]],gunmetal,325,16);
+          vertical(y,[[-.032,.078],[-.029,.095],[.029,.095],[.032,.078]],steel,325,18);
+        }
+        axial(x,header,z,[[-.156,.098],[-.15,.122],[-.132,.126],[-.124,.117],[.124,.117],[.132,.126],[.15,.122],[.156,.098]],c,325,18,true);
+        vertical(header,[[-.191,.078],[-.187,.101],[-.16,.101],[-.155,.095],[0,.095]],c,325,18);
+        // Paired flanges, seam gasket, six studs with washers on each joint.
+        for(const y of [1.26,1.88]){
+          vertical(y,[[-.086,.078],[-.081,.095],[-.043,.108],[-.039,.15],[-.032,.158],
+            [-.008,.158],[-.004,.152,.7],[-.003,.146,.24],[.003,.146,.24],[.004,.152,.7],
+            [.008,.158],[.032,.158],[.039,.15],[.043,.108],[.081,.095],[.086,.078]]);
+          for(let j=0;j<6;j++){
+            const a=j*pi/3,u=x+.13*sin(a),v=z+.13*cos(a);
+            turned(u,v,[[y-.06,.001],[y-.06,.018],[y-.057,.021],[y-.038,.021]],gunmetal,6,329);
+            turned(u,v,[[y+.039,.025],[y+.044,.025],[y+.045,.016]],gunmetal,10,329);
+            nut(u,y+.044,v,.021,.022,steel,329,true);
+          }
+        }
+        front([[.02,.119],[.143,.106],[.169,.101],[.178,.128],[.185,.132],[.204,.132],
+          [.209,.127,.4],[.211,.124,.21],[.214,.127,.4],[.218,.132],[.235,.132],[.241,.124],
+          [.245,.099],[.269,.092],[.291,.076],[.3,.063],[.301,.045]],c);
+        for(let j=0;j<6;j++){
+          const a=j*pi/3+.26;
+          nut(x+.11*sin(a),hub+.11*cos(a),z+.239,.015,.017,steel,329);
+        }
+        nut(x,hub,z+.294,.066,.049,0xb38a51,329);
+        front([[.338,.027],[.455,.027]],steel,329,16);
+        for(let j=0;j<8;j++){
+          const d=.354+j*.009;
+          front([[d,.027],[d+.003,.031],[d+.007,.027,.53]],steel,329,14);
+        }
+        // Six cast spokes flare into a continuous rounded grip. The pale
+        // witness stripe rotates with the top spoke under Ilya's fingers.
+        const ring=Array.from({length:73},(_,j)=>j*pi/36);
+        loft(ring,12,(a,b)=>{
+          const r=.2+(.024+.002*cos(12*a))*cos(b);
+          return [x+r*sin(a),hub+r*cos(a),handZ-.025*sin(b)];
+        },(a,b)=>tint(cos(a)>.987?0xffe6a3:wheelRed,.92+.08*cos(b)),327);
+        for(let j=0;j<6;j++){
+          const a=j*pi/3;
+          loft([[.038,.029,0],[.072,.018,.004],[.133,.014,.008],[.172,.017,.004],[.195,.029,0]],10,
+            ([r,w,d],u)=>[x+r*sin(a)+w*cos(u)*cos(a),hub+r*cos(a)-w*cos(u)*sin(a),handZ-d+.015*sin(u)],
+            ([r])=>j===0&&r>.08?0xffdea1:wheelRed,327);
+        }
+        front([[.409,.038],[.419,.049],[.451,.052],[.457,.059],[.492,.059],[.501,.053],[.502,.035]],wheelRed,327);
+        front([[.502,.046],[.508,.046],[.51,.041],[.51,.022]],gunmetal,328);
+        nut(x,hub,z+.51,.037,.028,0xd1a66b,328);
+      }
+      axial(4.07,header,pipeZ,[[-2.1,.1],[2.1,.1]],enamel,325,24,true);
+      for(const side of [-1,1]){
+        const end=4.07+side*2.1;
+        // Quarter bend returning through the back wall.
+        loft(Array.from({length:13},(_,j)=>j*pi/24),20,(a,b)=>{
+          const r=.214+.1*cos(b);
+          return [end+side*r*sin(a),header+side*.1*sin(b),pipeZ-.214+r*cos(a)];
+        },()=>enamel,325);
+        axial(end+side*.214,header,n,[[0,.153],[.044,.153],[.05,.113],[.114,.113],[.127,.1]],steel,325);
+        axial(end,header,pipeZ,[[-.044,.099],[-.04,.119],[.04,.119],[.044,.099]],steel,325,20,true);
+      }
+      for(let j=0;j<5;j++)riser(2.63+j*.72,j);
       // A pipe chase between two banks of slatted storage cells.
       for(const a of [-1,1]){
         for(let i=0;i<2;i++){
           const x=a*(.82+.31*i);
-          b(x,2.89,middle,.196,.183,d,i?rust:iron,23);
+          axial(x,2.89,0,[[n,.095],[S,.095]],i?0x96533b:enamel,325,16);
           for(let j=0;j<7;j++){
             const z=n+.84+j*2.31;
-            b(x,2.89,z,.237,.222,.098,black);
-            b(x,3.126,z,.043,.341,.033,iron);
+            axial(x,2.89,z,[[-.052,.095],[-.045,.116],[.045,.116],[.052,.095]],gunmetal,325,16);
+            turned(x,z,[[2.993,.026],[3.032,.026],[3.036,.013],[H,.013]],steel,8,325);
           }
         }
         const u=a*1.63;
@@ -2275,9 +2367,6 @@ function makeRoom(m,id,items={},saved={}){
         block(x,-1.21,.873,.82,.92,oak,8);
         for(const a of [-1,1])b(x+a*.312,.422,-.747,.082,.828,.053,walnut,8);
       }
-      // The risers and wheels move together during the pressure surge.
-      for(let j=0;j<5;j++)for(const y of [.23,2.88])
-        b(2.63+j*.72,y,n+.24,.244,.114,.28,iron,23);
       wall(4.07,n+.47,3.38,.88,1.84);
       sign(4.07,2.18,n+.52,1.71,.32,'ВОДА   ·   КВ. 13','#eee3c5','#284345',0,'enamel');
       Object.assign(spot('inspect',4.07,n+1.04,[4.07,1.57,n+.82]),{

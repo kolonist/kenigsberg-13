@@ -682,7 +682,7 @@ function createGame(){
      const f=smooth((t-1.06)/1.62)
      cam=[x+.83-.24*f,P.y+1.81+.28*f,z+.88+2.31*f]
      look=[x-.09+(.21*(2-q.index))*f,P.y+1.56-.165*f,z+.14+.26*f]
-     shot={fov:1.93-.54*f}
+     shot={fov:1.93-.54*f,lampSlope:.24-.42*f}
      if(wet&&cue(2.18))say(q.line,3.31)
    }
    if(t<q.duration)return
@@ -2282,7 +2282,7 @@ function createGame(){
     }
     if(visits[room]){
       for(const s of inside.spots){
-        if((s.id==='basin'||s.id==='valves'||s.id==='tackle')&&dist(s.x,s.z)<10&&abs(P.y-(s.y||0))<.32)
+        if((s.id==='basin'||s.id==='tackle')&&dist(s.x,s.z)<10&&abs(P.y-(s.y||0))<.32)
           waterworks.draw(m,s,time,take)
         const note=s.tenant,station=keepsakes[s.souvenir]
         if((note&&!memory.tenants?.[note]?.letter||station&&!collected(s.souvenir))&&inside.visible(P,s)){
@@ -2490,7 +2490,8 @@ function createGame(){
    dynamic=gpu.upload(m,dynamic);buffers.push(dynamic)
    snowTime+=dt*(encounter=='snow'?1-vision*2.7:1)
    if(post)casters.push(dynamic)
-   gpu.draw(buffers,cam,look,P,time,!!room,lights,{casters,horizon,room:inside,vision,blackout:blackoutHeight(),interiorRange:room==='museum'?51:29,post,snowTime,snow:Math.round((1-(shot?.day||0))*(factor<.6?1050:post?3700:1750)),radio:signal,fov:gallery?gallery.view.fov():scene=='call'?1.79:room?(cam.aim?1.27:1.43):1.81,fog:fog(),...shot})
+   const valves=room==='postbox'?waterworks.valvePose(inside.spots.find(s=>s.id==='valves'),time,take):null
+   gpu.draw(buffers,cam,look,P,time,!!room,lights,{casters,horizon,valves,room:inside,vision,blackout:blackoutHeight(),interiorRange:room==='museum'?51:29,post,snowTime,snow:Math.round((1-(shot?.day||0))*(factor<.6?1050:post?3700:1750)),radio:signal,fov:gallery?gallery.view.fov():scene=='call'?1.79:room?(cam.aim?1.27:1.43):1.81,fog:fog(),...shot})
  }
  function frame(dt){
    if(pref.quality==='auto'&&!document.hidden&&!busy&&(scene==='play'||scene==='intro'))

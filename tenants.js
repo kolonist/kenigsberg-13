@@ -378,10 +378,31 @@ const waterworks=(()=>{
  function valves(index=0){
    const wheels=names.map((name,i)=>button('wheel-'+i,`
      <span>${i+1}</span><svg viewBox="-42 -42 84 84" aria-hidden="true">
-     <circle r="33" fill="none" stroke="currentColor" stroke-width="9"/>
-     <path d="M0 -33V33 M-29 -16.5L29 16.5 M-29 16.5L29 -16.5" stroke="currentColor" stroke-width="5"/>
-     <path d="M-5 -39H5V-17H-5Z" fill="#ffdfa1"/>
-     <path d="M-11 0L-6 -10H6L11 0L6 10H-6Z" fill="#ac946d" stroke="#38271e" stroke-width="2"/>
+     <defs>
+       <radialGradient id="rim-${i}">
+         <stop offset=".72" stop-color="#130c09" stop-opacity=".85"/>
+         <stop offset=".81" stop-color="#fff3cc" stop-opacity=".38"/>
+         <stop offset=".88" stop-color="#fff" stop-opacity="0"/>
+         <stop offset="1" stop-color="#1b100d" stop-opacity=".84"/>
+       </radialGradient>
+       <linearGradient id="brass-${i}" x2=".4" y2="1">
+         <stop stop-color="#fff1b6"/><stop offset=".4" stop-color="#bd965a"/><stop offset="1" stop-color="#664124"/>
+       </linearGradient>
+     </defs>
+     <g stroke="#27170f" stroke-width="1" fill="currentColor">
+       ${Array.from({length:6},(_,j)=>`<g transform="rotate(${60*j})">
+         <path d="M-5 -6Q-1 -22 -4 -33H4Q1 -22 5 -6Z"/>
+         <path d="M-2 -10V-29" stroke="#fff1bc" opacity=".39"/>
+       </g>`).join('')}
+       <circle r="33" fill="none" stroke="currentColor" stroke-width="11"/>
+       <path d="M-4 -38H4L3 -15H-3Z" fill="#ffe4a3" stroke="none"/>
+       <circle r="33" fill="none" stroke="url(#rim-${i})" stroke-width="11"/>
+       <circle r="33" fill="none" stroke="#522c1b" stroke-width="3" opacity=".82"
+         stroke-dasharray="2 2 4 14 1 4 2 36 2 1 1 20" stroke-dashoffset="${i*21}"/>
+       <circle r="11"/><circle r="9" fill="#342920" stroke="#8d7c61"/>
+       <path d="M-7 0L-3.5 -6H3.5L7 0L3.5 6H-3.5Z" fill="url(#brass-${i})"/>
+       <circle r="3" fill="#524739" stroke="#baa276"/>
+     </g>
      </svg>${name}<small></small>`)).join('')
    overlay('valves',`<article class="shift plumbing"><header>Эпроновская, 33　/　Подвал</header>
      <h2>Записка слесаря</h2><p>${note}</p>
@@ -479,29 +500,22 @@ const waterworks=(()=>{
      m.data[i+6]=a*v[j+6]-b*v[j+7];m.data[i+7]=b*v[j+6]+a*v[j+7]
    }
  }
+ // The mesh stays in the room buffer, including the shadow pass. Per
+ // wheel send only its pivot, angle and the sideways travel of the pipe.
+ const joints=new Float32Array(20)
+ function valvePose(s,time,take){
+   const q=take?.id==='valves'?take:null
+   const surge=q?.wet?clamp((q.t-.93)*9)*clamp((3.4-q.t)/1.94):0
+   for(let i=0;i<5;i++){
+     joints[i*4]=s.pos[0]+(i-2)*.72
+     joints[i*4+1]=s.y+s.pos[1]
+     joints[i*4+2]=q?.index===i&&q.motion?q.motion.angle:mask()&(1<<i)?0:PI/2
+     joints[i*4+3]=surge*.027*sin(43*time-i*2.7)
+   }
+   return joints
+ }
  function draw(m,s,time,take){
    const [x,y,z]=s.pos
-   if(s.id==='valves'){
-     const q=take?.id==='valves'?take:null
-     const surge=q?.wet?clamp((q.t-.93)*9)*clamp((3.4-q.t)/1.94):0
-     for(let i=0;i<5;i++){
-       const a=q?.index===i?q.motion.angle:mask()&(1<<i)?0:PI/2
-       const shake=surge*.033*sin(43*time-i*2.7)
-       m.at(x+(i-2)*.72+shake,z,sin(i)*shake,s.y)
-       const pipe=i%2?0xa35032:0x626468
-       m.box(0,1.62,-.48,.15,3.24,.15,pipe,23)
-       for(const y of [.53,1.27,1.88,2.58])m.box(0,y,-.48,.186,.094,.186,0x443d36,23)
-       m.beam([0,1.57,-.48],[0,1.57,0],.073,0xb18457)
-       const p=(u,r)=>[r*sin(u),1.57+r*cos(u),0]
-       for(let j=0;j<24;j++){
-         const u=a+j*PI/12
-         m.beam(p(u,.207),p(u+PI/12,.207),.043,0xba4626)
-         if(j%4===0)m.beam([0,1.57,0],p(u,.207),.029,j?0xb74928:0xffe6a2)
-       }
-       m.box(0,1.57,0,.082,.082,.078,0xc79959)
-     }
-     m.at();return
-   }
    if(s.id==='tackle'){
      const t=take?.id==='tackle'?take.t:memory.water?.open?4:0
      if(t>0&&t<1.17){
@@ -563,5 +577,5 @@ const waterworks=(()=>{
      if(!q)m.glow(x+.063,h+.04,z,.045*rise,0xffd393)
    }
  }
- return {label,use,read,turn,draw,valves,motion}
+ return {label,use,read,turn,draw,valves,motion,valvePose}
 })()
