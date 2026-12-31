@@ -74,6 +74,7 @@ function createGame(){
  const bridgeOpen=()=>memory.sms&&memory.passages?.includes('cellar')
  let bellTime=-100,weatherZone='street',snowTime=0,echoT=0,vision=0,encounter='',traces=-100,footTick=-1,fromEast=false,tramLight=-100,pager=-100
  let steam=-100
+ const bootPlants=[]
  let strideSpeed=0,climbing=0,boom=1,angleZone=null
  let time=0,timer=0,phase=0,speed=0,turn=0,crouch=0,door=0,camA=0,pan=0,pitch=0,viewT=0,manualT=0,cam=null,look=null
  let titleT=0,lineT=0,tutorial=0,lastPlace='',stick=null,drag=null,mx=0,my=0,phone=null,dropped=new Set(),phoneOK=false,quality=1,samples=0,fpsTime=0
@@ -81,6 +82,7 @@ function createGame(){
  const touch=$('stick'),run=$('sprint')
  function resetStick(){mx=my=0;stick=null;touch.firstElementChild.style.transform=''}
  function stop(){
+  bootPlants.length=0
   braking=0;earlyUse=0;keys.clear();resetStick();drag=null;strideSpeed=speed=turn=0;run.classList.remove('active')
  }
  touch.onpointerdown=e=>{const b=touch.getBoundingClientRect();touch.setPointerCapture(e.pointerId);stick={x:b.x+b.width/2,y:b.y+b.height/2};touch.onpointermove(e)}
@@ -1488,6 +1490,11 @@ function createGame(){
   // Input continues to press into a wall, but the skeleton and camera obey
   // actual displacement. Settle both feet on the ground over a few frames.
   const real=dt>0&&moved>dt*.085?Math.sign(speed)*moved/dt:0
+  if(real&&!strideSpeed){
+    // Start from a passing pose with one foot beneath the pelvis.
+    // Alternate the leading leg according to the last completed step.
+    phase=last=PI*(floor(phase/PI)+.46)
+  }
   strideSpeed=mix(strideSpeed,real,1-Math.exp(-dt*(real?19:31)))
   if(!real&&abs(strideSpeed)<.035)strideSpeed=0
   let ground=inside?null:city.locate(P.x,P.z,P.y)
@@ -1500,14 +1507,16 @@ function createGame(){
   if(brakingNow){
     if(real)phase=brakePhase+2*PI*clamp((.58-braking)/.53)
     else braking=0
-  }else phase+=moved*PI/mix(.72+.644*clamp((abs(strideSpeed)-1.7)/2.9),.337,climbing)
+  }else phase+=moved*PI/stepLength(strideSpeed,climbing)
+  if(strideSpeed)plantBoots(bootPlants,P,phase,strideSpeed,climbing,sin(PI*braking/.58))
+  else bootPlants.length=0
   if(floor(phase/PI)!=floor(last/PI)){
    const floorType=inside?inside.tread?.(P.x,P.z)||'stone':
      ground[1]===1?'asphalt':ground[1]===3?'wood':ground[1]?'stone':'snow'
    sound.step(floorType,abs(strideSpeed)>2.7,room)
    if(!inside&&!ground[1]){
-    let s=floor(phase/PI)%2?.117:-.117
-    footprints.push([P.x+cos(P.a)*s,P.z+sin(P.a)*s,-P.a,P.y])
+    const boot=bootPlants[1-floor(phase/PI)%2]
+    if(boot?.down)footprints.push([boot.x,boot.z,-P.a,P.y])
     if(footprints.length>35)footprints.shift()
    }
   }
@@ -1971,7 +1980,7 @@ function createGame(){
      return h===null?0:clamp(h-P.y,-.072,.207)
    }:null
    const listening=take?.id==='wireDesk'?1.76*smooth((take.t-.586)/1.33)*(1-smooth((take.t-3.18)/1.186)):-1
-   drawActor(m,phase,scene==="play"||take?strideSpeed:speed,time,turn,crouch,phone?timer:listening,ending,scene==='play'||take?reaction:null,hypot(cam[0]-P.x,cam[2]-P.z),support,support?climbing:0,sin(PI*braking/.58),listening>=0?deskPose(take.t):undefined)
+   drawActor(m,phase,scene==="play"||take?strideSpeed:speed,time,turn,crouch,phone?timer:listening,ending,scene==='play'||take?reaction:null,hypot(cam[0]-P.x,cam[2]-P.z),support,support?climbing:0,sin(PI*braking/.58),listening>=0?deskPose(take.t):undefined,scene==="play"||take?bootPlants:null)
    if(!room&&scene=='play')frostBreath(m,P,time)
    }
    dynamic=gpu.upload(m,dynamic);buffers.push(dynamic)

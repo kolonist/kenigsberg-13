@@ -1,5 +1,61 @@
+// Metres per footfall. The controller advances this same cycle by actual
+// travel, including short steps on stairs and slow analogue-stick movement.
+function stepLength(speed,stairs=0){
+  const v=Math.abs(speed);
+  const step=.39+.376*Math.min(1,v/1.81)+.674*Math.max(0,Math.min(1,(v-1.81)/2.84));
+  // Step over multiple treads at speed, keeping cadence below five
+  // footfalls a second without changing the speed of the controller.
+  const stairStep=Math.max(.337,step*.73);
+  return step+(stairStep-step)*stairs;
+}
+
+function locomotion(phase,speed,stairs,brake){
+  const v=Math.abs(speed);
+  const blend=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t)};
+  const walk=blend(v/1.29),run=blend((v-1.86)/2.48);
+  const step=stepLength(speed,stairs),stride=step+(.455-step)*brake;
+  // Double support gives way to a flight phase. Limit distance under
+  // load, including in the middle of the walk-to-run transition.
+  const stance=Math.min(.574-.276*run,.444/stride);
+  const p=speed<0?Math.PI*2*stance-phase:phase;
+  return {walk,run,stance,stride,p};
+}
+
+// Keep the point under each sole fixed in the world while the body
+// turns or changes pace. Release that correction during the next swing.
+// Only the controller owns this history. Drawing twice never advances it.
+function plantBoots(feet,position,phase,speed,stairs,brake){
+  const {walk,run,stance,stride,p}=locomotion(phase,speed,stairs,brake);
+  const c=Math.cos(position.a),s=Math.sin(position.a);
+  const limit=(v,d)=>Math.min(d,Math.max(-d,v));
+  for(let i=0;i<2;i++){
+    const u=p/(Math.PI*2)+(i?0:.5),t=u-Math.floor(u);
+    const foot=feet[i]??={dx:0,dz:0};
+    if(t<=stance&&walk>.05){
+      const x=(i?1:-1)*(.106-.035*walk-.016*run);
+      const z=2*stride*(t-stance*(.414-.064*run))*walk+.044*(i?1:-1)*(1-walk);
+      if(!foot.down){
+        foot.x=position.x+c*x-s*z;
+        foot.z=position.z+s*x+c*z;
+      }
+      const dx=foot.x-position.x,dz=foot.z-position.z;
+      // Let the sole slip a little on a tight pivot instead of pulling
+      // the leg across the other knee or beyond its reach.
+      foot.dx=limit(c*dx+s*dz-x,.049);
+      foot.dz=limit(c*dz-s*dx-z,.069);
+      foot.down=true;
+      foot.release=1;
+    }else{
+      const swing=(speed<0?1-t:t-stance)/(1-stance);
+      const f=Math.max(0,Math.min(1,1-swing*1.65));
+      foot.release=f*f*(3-2*f);
+      foot.down=false;
+    }
+  }
+}
+
 // The rig faces -Z. Distances are in metres, phase zero is the right heel strike.
-function drawActor(m, phase, speed, time, turn=0, crouch=0, phoneTime=-1, ending=null, reaction=null, distance=0, floorAt=null, stairs=0, brake=0, held) {
+function drawActor(m, phase, speed, time, turn=0, crouch=0, phoneTime=-1, ending=null, reaction=null, distance=0, floorAt=null, stairs=0, brake=0, held, feet) {
   const far=distance>2.65;
   const {sin, cos, abs, max, min, sqrt, PI} = Math, tau = PI * 2;
   const sat = x => max(0, min(1, x)), ease = x => sat(x) ** 2 * (3 - 2*sat(x));
@@ -160,24 +216,32 @@ function drawActor(m, phase, speed, time, turn=0, crouch=0, phoneTime=-1, ending
   const wary=envelope(.054,.34,.67,.99);
   const glance=(reaction?.alarm?.045:reaction?.focus ? .085 : 1)*sideLook*(envelope(0,.224,.52,.9)*.91-.158*envelope(.54,.65,.82,.99));
   const clutch=envelope(.035,.31,.674,.991);
-  const stand=1-crouch, velocity=abs(speed);
+  const stand=1-crouch;
   const reach=ease((phoneTime-.04)/.76), listen=ease((phoneTime-.8)/.65);
   const grip=reach*(1-ease((phoneTime-2.55)/.49));
   const recoil=ease((phoneTime-2.4)/.15)*(1-ease((phoneTime-2.55)/.74));
-  const walk=ease(velocity/1.35)*stand, run=ease((velocity-1.6)/3)*stand;
-  const p=phase*(speed<0?-1:1), cycle=cos(p), bob=cos(2*p-.66-run*.94);
+  const gait=locomotion(phase,speed,stairs,brake);
+  const {stride,stance,p}=gait,cycle=cos(p);
+  const walk=gait.walk*stand,run=gait.run*stand;
+  const weight=sin(p+.19+.42*run),impact=2*p-.78-.98*run;
+  const bob=cos(impact)+.13*sin(2*impact);
   const twist=turn*stand, breath=sin(time*2.35+.3*sin(time*.8))*still, look=sin(time*1.1)*cos(.41*time)*still;
-  const side=(.027-.01*run)*sin(p+.33)*walk+.006*look+.013*twist-.027*wary*sideLook;
-  const hipY=driver?driver.y:mix(.48, .937-.026*walk+.011*run-(.022*walk+.015*run)*bob,stand)
+  // The pelvis travels over the supporting boot. The free hip drops as
+  // that knee passes, then comes forward ahead of the next heel strike.
+  const side=(.039-.016*run)*weight*walk+.006*look+.013*twist-.027*wary*sideLook;
+  const hipY=driver?driver.y:mix(.48,.937-walk*(.032+.012*run+(.021+.019*run)*bob),stand)
     -.468*kneel-.098*slump-.045*fear-.067*shock-.024*rest-.018*startle-.033*brake;
   const hipZ=-.057*kneel+.106*slump+.083*fear+.069*shock;
-  const hipYaw=(.135-.048*run)*cycle*walk-.095*twist;
-  const hips=frame([side,hipY,hipZ],hipYaw,0,.032*walk*sin(p));
-  const torsoYaw=(driver?.shoulders||0)-.145*cycle*walk-.015*run*cycle-.18*twist+.028*look-.16*grip*(1-listen)+.12*recoil
+  const hipYaw=walk*(.132-.041*run)*cos(p+.24+.28*run)-.095*twist;
+  const hips=frame([side,hipY,hipZ],hipYaw,0,walk*(.046-.018*run)*sin(p-.54));
+  // Counter-rotation reaches the shoulder girdle after the hips. The
+  // right arm has less freedom on the side of the satchel.
+  const chest=walk*((.096+.079*run)*cos(p-.12+.27*run)+.013*sin(2*p-.3));
+  const torsoYaw=(driver?.shoulders||0)-chest-.18*twist+.028*look-.16*grip*(1-listen)+.12*recoil
     +scan*.32+.121*fear-.172*shock-(reaction?.alarm?.105:.32)*wary*sideLook;
-  const lean=driver?driver.lean+.009*breath:-.038-.04*walk-.097*run+.012*breath-.14*crouch-.117*grip*(1-listen)+.142*recoil
+  const lean=driver?driver.lean+.009*breath:-.038-.052*walk-.143*run-walk*(.014+.014*run)*sin(impact-.52)+.012*breath-.14*crouch-.117*grip*(1-listen)+.142*recoil
     -.311*kneel-.467*slump+.157*upward+.188*fear+.233*shock+.067*rest+.073*startle-.061*wary+.165*brake;
-  const tilt=(driver?.roll||0)+.035*walk*sin(p-.35)-.09*twist-.01*look+.043*grip-.127*recoil+.083*fear-.16*shock+.043*sideLook*wary;
+  const tilt=(driver?.roll||0)+walk*(.024*sin(p-.87)-.011-.013*run*cos(p))-(.09+.085*run)*twist-.01*look+.043*grip-.127*recoil+.083*fear-.16*shock+.043*sideLook*wary;
   const body=frame([side,hipY+.004*breath,hipZ],torsoYaw,lean,tilt);
 
   // Leather upper, welt, stacked heel and a worn tread. The sections are
@@ -264,26 +328,39 @@ function drawActor(m, phase, speed, time, turn=0, crouch=0, phoneTime=-1, ending
   }
   for(const s of [-1,1]) {
     const step=p+(s===1?0:PI), t=step/tau-Math.floor(step/tau);
-    // The stride length matches the distance integrator in walk(). Move the
-    // ankle around a grounded heel, then a grounded toe, before lifting off.
-    const stance=.597-.263*run, stride=mix(mix(.72+.644*sat((velocity-1.7)/2.9),.337,stairs),.455,brake);
-    const swing=sat((t-stance)/(1-stance));
-    const off=sat(t/stance), reach=2*stance*stride;
-    const lift=sin(PI*swing), toeRoll=ease((off-.692)/.308)*(1-ease((swing-.1)/.657));
+    // During support the sole rolls on the heel, rests flat and pivots
+    // on the toe. In flight, match ground velocity at both ends of a
+    // cubic sweep. The heel folds up early and clears the floor late.
+    const swing=sat((t-stance)/(1-stance)),off=sat(t/stance);
+    const reach=2*stance*stride,travel=2*(1-stance)*stride;
+    const arc=sin(PI*swing),lift=arc*arc;
+    const toeRoll=ease((off-.64+.13*run)/(.36+.13*run))*(1-ease((swing-.08)/.61));
     const plant=sin(time*9.4+s*PI/2)*twist*(1-walk);
-    const sole=(.202-.103*run)*(1-ease(off/.241)+ease((swing-.647)/.252))-(.66+.448*run)*toeRoll;
+    const sole=(.238-.148*run)*(1-ease(off/.238)+ease((swing-.54)/.31))
+      -(.72+.34*run)*toeRoll-.213*run*lift*(1-ease((swing-.32)/.4));
     const sink=lost?cue(2.27+s*.098,3.76):0;
     const stepBack=hell?cue(s>0?4.22:5.86,s>0?4.87:6.62):0;
     const foot=driver?.foot[(s+1)/2];
     const footPitch=foot?foot.pitch||0:walk*sole-.17*crouch-1.024*sink+.12*rest;
     const heel=max(.084*sin(footPitch),-.188*sin(footPitch))-.102*(1-cos(footPitch));
     const pivot=(footPitch<0?-.188:.084)*(1-cos(footPitch))+.102*sin(footPitch);
-    const advance=(off-.444-ease(swing))*reach+1.79*stride*(1-stance)*swing*(1-swing)*(1-2*swing);
-    const ankle=[s*(.106-.036*walk-.025*run+.014*lift+.052*stepBack+.048*rest)+side*.13,
-      .104+heel+(.074+.266*run)*walk*lift*(1.12-.63*swing)+.032*max(0,plant)+.216*crouch
+    const advance=reach*(off-.414+.064*run-ease(swing))
+      +travel*swing*(1-swing)*(1-2*swing)-(.017+.017*run)*lift
+      +run*lift*(.19*ease((swing-.57)/.27)-.078*(1-ease(swing/.38)));
+    // Ground falls away fastest after push-off. Hold some knee flexion
+    // through the forward reach, until the heel is ready to take weight.
+    const clearance=lift*(.051+.245*run)*(1.57-1.54*swing)
+      +arc*(.012+run*(.07+.104*ease((swing-.55)/.34)));
+    const ankle=[s*(.106-.035*walk-.016*run+.018*lift*walk+.052*stepBack+.048*rest)+side*.13*(1-walk),
+      .104+heel+walk*clearance+.032*max(0,plant)+.216*crouch
          +.079*sin(stepBack*PI)+.086*shock*(s>0?1:.21),
       mix(mix((advance+pivot)*walk+.044*s*(1-walk)+.06*plant,-.58,crouch)
         +stepBack*(s>0 ? .179:.053),.139,sink)];
+    const pin=feet?.[(s+1)/2];
+    if(pin){
+      ankle[0]+=pin.dx*pin.release*walk;
+      ankle[2]+=pin.dz*pin.release*walk;
+    }
     if(rest) ankle[2]=mix(ankle[2],.085,rest);
     if(foot) for(let j=0;j<3;j++)ankle[j]=mix(ankle[j],foot.p[j],driver.active);
     // Both shoes sample support independently before solving the knee.
@@ -298,7 +375,10 @@ function drawActor(m, phase, speed, time, turn=0, crouch=0, phoneTime=-1, ending
     const along=axis(ankle,hip),ray=hip.map((x,i)=>x-ankle[i]);
     const pole=foot?(foot.pole||[.123*s-.38*sin(yaw),.88,-1]):[.143*s-.12*s*run,.17,-1];
     const hinge=normal(...cross(pole,along)),forward=cross(along,hinge);
-    const bend=sqrt(max(.00059,.422**2-.25*dot(ray,ray)));
+    // Round off the extension limit so the knee never snaps straight
+    // as the pelvis rises past the planted foot.
+    const flex=.422**2-.25*dot(ray,ray);
+    const bend=sqrt(mix(max(.00059,flex),.00048+.5*(flex+sqrt(flex*flex+.000013)),walk));
     const knee=hip.map((x,i)=>(x+ankle[i])*.5+bend*forward[i]);
     if(lost) {
       const down=cue(3.19,3.8);
@@ -536,12 +616,12 @@ function drawActor(m, phase, speed, time, turn=0, crouch=0, phoneTime=-1, ending
   },(i,j)=>tint(dye(wrap[i][4],0x361c29,.32),.81+.11*cos(2.94*j+.38*i)+.074*sin(1.33*j)));
   // Face, ears and swept hair are rigid. Build their smooth local surface once,
   // then carry it with the head joint. Eyelids and gaze remain independent.
-  const nod=driver?driver.nod+.025*breath:-.069+.025*breath-.24*crouch-.022*walk*bob+.176*recoil
+  const nod=driver?driver.nod+.025*breath:-.069+.025*breath-.24*crouch-walk*(.013+.011*run)*cos(impact-.75)+.176*recoil
     -(lost?.26+.451*kneel+.513*slump:0)+1.046*upward+.336*fear+.342*shock+.255*rest
     +.14*startle+(.083+(reaction?.focus||0))*wary;
-  const headYaw=torsoYaw+.105*cycle*walk+.059*run*cycle-.49*twist-.113*look-.226*recoil+.68*scan+(driver?.glance||0)-glance;
+  const headYaw=torsoYaw+.84*chest+.021*walk*sin(p-.54)-.49*twist-.113*look-.226*recoil+.68*scan+(driver?.glance||0)-glance;
   const headRoll=tilt*.3+.012*look+.138*grip*listen+.476*rest-.048*sideLook*wary;
-  const head=frame(body(0,.693-.011*crouch,-.043),headYaw,nod,headRoll);
+  const head=frame(body(.009*walk*sin(p-.84),.693-.011*crouch+(.006+.006*run)*walk*bob,-.043-.011*walk),headYaw,nod,headRoll);
   function faceMesh(){
     record=[];
     const mm=(x,y,z)=>[x*.001,y*.001,z*.001];
@@ -779,9 +859,9 @@ function drawActor(m, phase, speed, time, turn=0, crouch=0, phoneTime=-1, ending
   }
 
   // Rounded gussets and a turned top flap on the old leather field bag.
-  const swingBag=walk*sin(2*p-.48);
-  const bag=frame(body(.132+.033*stand+.014*walk*sin(p-.73),-.028+.046*crouch+.016*swingBag,.162+.021*walk*sin(p*2)-.072*crouch),
-    torsoYaw+.67-.16*crouch+.081*walk*cycle,lean-.119-.117*swingBag,tilt-.086-.106*walk*sin(p-.27));
+  const swingBag=walk*(.66+.6*run)*sin(impact-.84);
+  const bag=frame(body(.132+.033*stand+.019*walk*sin(p-.96),-.028+.046*crouch+.016*swingBag,.162+.015*walk*sin(impact-.54)+.012*run-.072*crouch),
+    torsoYaw+.67-.16*crouch+.089*walk*cos(p-.63),lean-.119-.117*swingBag,tilt-.086-.106*walk*sin(p-.27));
   const gusset=[[0,.05],[.068,.049],[.104,.044],[.115,.035],[.118,.019],[.119,-.018],
     [.114,-.037],[.102,-.043],[0,-.045],[-.102,-.043],[-.114,-.037],[-.119,-.018],
     [-.118,.019],[-.115,.035],[-.104,.044],[-.068,.049]];
@@ -859,19 +939,28 @@ function drawActor(m, phase, speed, time, turn=0, crouch=0, phoneTime=-1, ending
   line(buckle(.44,.16),buckle(.56,.16),buckle(.44,.59),buckle(.56,.59),0x8e7866);
 
   for(const s of [-1,1]){
-    const wave=s*cos(p-.21), bend=walk*.327+run*.33;
-    let upper=mix(-.158-.11*run-bend*wave,driver ? .24 : .55,crouch)+.3*recoil
+    // Drive the upper arm from the opposite leg. The forearm trails
+    // through the reversal, folds towards the ribs and crosses inward.
+    const beat=p+(s>0?0:PI)+.37*run;
+    const wave=cos(beat-.11),lag=sin(beat-.19);
+    const swingArm=(.246+.34*run)*(s>0?.94:1.04);
+    const drive=walk*(-swingArm*wave+.046*sin(2*beat-.24)-.041*s+.034*twist*s);
+    let upper=mix(-.158-.108*run+drive,driver ? .24 : .55,crouch)+.3*recoil
       +fear*(.64+.16*s)-.635*shock+.051*rest+.029*look+.046*startle+.037*wary;
     if(driver && s===1)upper-=.094*driver.balance;
-    let fore=mix(upper+.416+.064*walk+.87*run-.13*wave*walk,driver?1.27:1.99,crouch)+.71*recoil
+    const fold=walk*(.023+1.178*run-(.113+.036*run)*wave-(.129+.044*run)*lag+.037*s);
+    let fore=mix(upper+.416+fold,driver?1.27:1.99,crouch)+.71*recoil
       +fear*(1.691+.312*s)-.774*shock-.323*rest;
-    const shoulder=body(.204*s,.456+.006*breath+.012*startle,-.005);
+    const shoulder=body(.204*s,.456+.006*breath+.012*startle+walk*(.009*wave-.006*lag),-.005+.012*walk*wave);
     const flail=.142*shock+.122*rest, drop=.113*rest+.11*shock;
     const yaw=torsoYaw;
     const link=(a,x,y,z)=>[a[0]+x*cos(yaw)+z*sin(yaw),a[1]+y,a[2]+z*cos(yaw)-x*sin(yaw)];
-    let elbow=link(shoulder,s*(.079-.018*stand*(1-run)*(1-grip)+.017*(driver?.balance||0)-.022*run+.01*walk*wave+.026*startle+.029*crouch+.1*recoil+flail),
+    let elbow=link(shoulder,s*(.079-.018*stand*(1-run)*(1-grip)+.017*(driver?.balance||0)-.014*run+walk*(.013*wave+.013*lag+.012*run)+.026*startle+.029*crouch+.1*recoil+flail),
       -(.297-.074*rest)*cos(upper),-(.297-.074*rest)*sin(upper));
-    let wrist=link(elbow,s*(-.018+.016*stand*(1-run)*(1-grip)+.016*(driver?.balance||0)-.078*run+.018*wave*walk+drop+.008*look+.013*wary),
+    // Clear the satchel on the backswing, tuck the hand towards the
+    // sternum as the elbow comes forward.
+    const aroundBag=s>0?walk*ease((wave+.18)/1.07)*(.026+.038*run):0;
+    let wrist=link(elbow,aroundBag+s*(-.018+.016*stand*(1-run)*(1-grip)+.016*(driver?.balance||0)-.071*run+walk*(.033*wave-.012*lag-.009+.018*run*wave)+drop+.008*look+.013*wary),
       -(.257-.031*rest)*cos(fore),-(.257-.031*rest)*sin(fore));
     const catchStrap=s===sideLook?clutch:0;
     const grab=lost?cue(2.56+s*.119,4.104+s*.142):catchStrap||(s>0?shield:0);
@@ -1027,8 +1116,8 @@ function drawActor(m, phase, speed, time, turn=0, crouch=0, phoneTime=-1, ending
     };
     cap(Array.from({length:8},(_,j)=>stud(sin(PI*j/4),cos(PI*j/4))),stud(0,0),0x796e68);
     const grasp=s<0?grip:0;
-    let hand=frame(wrist,mix(torsoYaw+.2*s,lost ? .307*s:PI/2,catchStrap?0:grab),
-      mix(mix(fore-.07,1.87+1.53*listen,grasp),lost?PI+nod:PI/2,grab),
+    let hand=frame(wrist,mix(torsoYaw+s*(.2+walk*(.079*lag+.16*run)),lost ? .307*s:PI/2,catchStrap?0:grab),
+      mix(mix(fore-.07-.105*walk*lag,1.87+1.53*listen,grasp),lost?PI+nod:PI/2,grab),
       mix(-s*.02-.39*grasp*listen+s*.426*rest,lost ? .37*s:1.04,grab));
     if(grasp>0){
       const free=hand,{X,Y,Z}=receiverGrip(min(2.55,phoneTime),held);
@@ -1062,7 +1151,7 @@ function drawActor(m, phase, speed, time, turn=0, crouch=0, phoneTime=-1, ending
     // Fingerless riding gloves. The web of the hand narrows towards the
     // wrist. Offset the knuckles, then articulate the three phalanges
     // independently so that a clenched hand keeps its finger lengths.
-    const curl=sat(.265+.072*walk+.389*run+.69*grasp-.233*grab-.24*rest);
+    const curl=sat(.265+walk*(.059-.037*lag)+.329*run+.69*grasp-.233*grab-.24*rest);
     const close=mix(curl,contact?.curl??.88,contact?.weight||0);
     const palm=shell(12,hand,[
       [-.095,.014,.036,.001,0x29211f],[-.086,.021,.044,.001,0x422f28],
