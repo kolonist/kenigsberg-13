@@ -159,26 +159,26 @@ function makeRoom(m,id,items={},saved={}){
   }
   // Reject a boom crossing the centre rail or going through the soffit of
   // the flight overhead. Sample along the boom, including at the landings.
-  function stairView(x,z,y,c){
+  function stairView(x,z,y,c,fit=false){
     if(x<W&&c[0]<W)return true;
-    let foot=y;
+    let foot=y,low=-Infinity,high=Infinity;
     for(let i=1;i<=12;i++){
       const t=i/12,u=mix(x,c[0],t),v=mix(z,c[2],t);
       if(u>W&&(v<-.77||v<start&&v>turn&&abs(u-spine)<.13))return false;
-      const next=surface(u,v,foot),h=y+mix(1.12,c[1],t);
-      if(next===null||abs(next-foot)>.51||h<next+.24||h>next+3.01)return false;
+      const next=surface(u,v,foot);
+      if(next===null||abs(next-foot)>.51)return false;
+      // The lens can travel up/down with the slope instead of losing a
+      // metre of reach at once when Ilya climbs a single riser.
+      low=Math.max(low,1.12+(next-y-.88)/t);
+      high=Math.min(high,1.12+(next-y+1.89)/t);
       foot=next;
     }
-    return true;
+    if(fit)c[1]=Math.max(low,Math.min(high,c[1]));
+    return c[1]>=low&&c[1]<=high;
   }
-  function boundLens(p,c){
-    const rel=[c[0],c[1]-p.y,c[2]];
-    if(stairView(p.x,p.z,p.y,rel))return;
-    for(let f=.93;f>0;f-=.07){
-      const v=[mix(p.x,rel[0],f),mix(1.85,rel[1],f),mix(p.z,rel[2],f)];
-      if(!stairView(p.x,p.z,p.y,v))continue;
-      c[0]=v[0];c[1]=v[1]+p.y;c[2]=v[2];return;
-    }
+  // Camera geometry is floor-relative, including on the half landing.
+  function lensSpace(y){
+    return residential?levels[Math.round(y/storey)]:{occluders,overhead};
   }
   const rand=()=>((seed=seed*16807%2147483647)/2147483647);
   const b=(...a)=>m.box(...a),line=(...a)=>m.beam(...a),q=(...a)=>m.quad(...a);
@@ -5115,8 +5115,8 @@ function makeRoom(m,id,items={},saved={}){
   }
   if(wing)buildWing();
 
-  // A camera cut is legal only if the lens can see the shoulders through the
-  // open parts of a doorway. Hysteresis prevents spinning at zone boundaries.
+  // Authored views are targets. The game moves the lens between them
+  // and handles clearance for the entire transition, including manual pans.
   const ceiling=Math.min(id==='lab'?3.19:id==='hall'?3.5:id==='mall'?3.74:3.58,H-.72);
   // The keyway, fuse holder and empty spindle each get an over-shoulder cut.
   const closeups=({
@@ -5136,25 +5136,39 @@ function makeRoom(m,id,items={},saved={}){
     {l:1.034,r:3.83,n:-2.36,s:.6,views:[[-.87,1.81,.49],[.18,2.35,.49]]}
   );
   if(id==='hospital')featured.push({l:-.734,r:1.743,n:N,s:-8.88,views:[[-2.034,1.721,-7.028],[1.293,1.586,-6.786]]});
-  let zone=null,current=null,aisleSide=0,heading=null,tracking=null;
+  let zone=null,current=null,aisleSide=0;
   function camera(x,z,yaw,dt=.016,y=0){
-    if(residential){
-      const floor=levels[Math.round(y/storey)];
-      occluders=floor.occluders;overhead=floor.overhead;
-    }
+    const {occluders,overhead}=lensSpace(y);
     function contains(s,pad=0){return x>=s.l-pad&&x<=s.r+pad&&z>=s.n-pad&&z<=s.s+pad}
-    // At the narthex the tracking camera used to run into the entrance
-    // and jump to a reverse view. Dolly sideways as the aisle runs out.
-    // Choose the side once on approach so crossing the rug cannot flip it.
-    if(id==='church'&&z> -6.21&&Math.abs(x)<4.41&&(!Number.isFinite(yaw)||cos(yaw)>-.26)){
-      zone=current=null;
+    function tripod(c){
+      c.tripod=true;
+      return c;
+    }
+    // Hold the model, chest and exit aisle in the same frame while the
+    // player turns. The high corner leaves the catwalk clear of the rafters.
+    if(id==='loft'&&z>1.41&&z<5.53&&abs(x)<4.12){
+      const c=[-1.48,3.33,7.13];
+      if(abs(x)<1.76&&z<3.42)c.frame=[0,1.02,2.1];
+      if(clear(c,1.66))return tripod(c);
+    }
+    // From the corner above the basins, a turn between the stalls
+    // and the door does not need to squeeze past the partitions.
+    if(id==='school'&&x>6.55&&x<12.36&&z>4.22){
+      const c=[7.13,2.67,7.18];
+      if(clear(c,1.64))return tripod(c);
+    }
+    // Along the crypt the three arches share a sightline. Run the lens
+    // on that axis, independent of turns in the passage.
+    if(id==='cellar'&&abs(x)<1.07&&z<4.96&&z>-7.44)
+      return [0,2.13,Math.min(7.21,z+4.38)];
+    // The nave opens into the narthex. Ease sideways near the entrance.
+    if(id==='church'&&z> -6.21&&Math.abs(x)<3.08){
       const u=Math.max(0,Math.min(1,(z-3.21)/3.43)),ease=u*u*(3-2*u);
       if(!u)aisleSide=0;
       else if(!aisleSide)aisleSide=x>1?-1:1;
-      const track=.167*x-.38,side=Math.max(-4.33,Math.min(4.33,x+3.62*aisleSide));
-      const lens=[track+(side-track)*ease,3.15+.64*Math.min(1,Math.abs(x)/3)-.87*ease,
-        Math.min(7.21,z+4.747)-1.143*ease];
-      if(!u||clear(lens,1.96))return lens;
+      const side=Math.max(-4.33,Math.min(4.33,x+3.62*aisleSide));
+      const lens=[mix(-.38,side,ease),3.15-.87*ease,Math.min(7.21,z+4.747)-1.143*ease];
+      if(clear(lens,1.96))return lens;
     }
     const preferred=featured.find(s=>contains(s));
     if(preferred&&zone!==preferred||!zone||!contains(zone,.23)){
@@ -5180,45 +5194,15 @@ function makeRoom(m,id,items={},saved={}){
       const dx=c[0]-x,dz=c[2]-z,t=Math.min(.966,6.51/(hypot(dx,dz)||1));
       return [x+t*dx,c[1],z+t*dz];
     };
-    // Keep an open sightline along the direction of travel. At a jamb the
-    // boom can shorten or pivot sideways, but cannot cross the lintel.
-    if(Number.isFinite(yaw)&&!preferred){
-      const angle=a=>Math.atan2(sin(a),cos(a));
-      const turn=1-Math.exp(-dt*5.7);
-      heading=heading==null?yaw:heading+turn*angle(yaw-heading);
-      const forward=[sin(heading),-cos(heading)];
-      const lineOfTravel=c=>((x-c[0])*forward[0]+(z-c[2])*forward[1])/Math.max(.1,hypot(x-c[0],z-c[2]));
-      // Keep the authored wide views unless they'd hide the destination.
-      if(!visits[id]&&zone){
-        const c=pan(current||zone.views[0]);
-        if(clear(c)&&lineOfTravel(c)>(tracking?.69:.17)){tracking=null;return c}
+    if(Number.isFinite(yaw)){
+      if(zone&&featured.includes(zone)){
+        for(const view of zone.views)if(clear(view))return tripod(view.slice());
       }
-      const last=tracking?Math.atan2(x-tracking[0],tracking[2]-z):heading;
-      let best=-Infinity,lens=null;
-      for(const offset of [.153,-.18,0,.47,-.47,.89,-.89,1.35,-1.35,1.87,-1.87,2.52,-2.52,pi]){
-        const a=heading+offset;
-        if(best>3.1&&Math.abs(offset)>.53)break;
-        for(const d of [3.73,3.06,2.48,2.01,1.61,1.25]){
-          const model=id==='loft'&&z>1.41&&z<5.35&&abs(x)<3.42&&cos(heading)>.54;
-          const c=[x-d*sin(a),model?3.29:Math.min(ceiling,1.87+.157*d),z+d*cos(a)];
-          if(!clear(c,d-.01))continue;
-          const score=cos(offset-.153)*2.36+.32*d+.32*cos(a-last);
-          if(score>best){best=score;lens=c}
-          break;
-        }
-      }
-      if(lens){
-        if(tracking&&hypot(lens[0]-tracking[0],lens[2]-tracking[2])<4.2){
-          const c=lens.map((p,i)=>mix(tracking[i],p,1-Math.exp(-dt*10)));
-          if(clear(c,1.24))lens=c;
-        }
-        tracking=lens;
-        const lead=Math.max(0,lineOfTravel(lens))*.91;
-        lens.aim=[x+lead*forward[0],1.19,z+lead*forward[1]];
-        return lens;
-      }
+      const c=[x-3.73*sin(yaw+.105),Math.min(ceiling,2.46),z+3.73*cos(yaw+.105)];
+      c.aim=[x+.91*sin(yaw),1.19,z-.91*cos(yaw)];
+      return c;
     }
-    tracking=null;heading=null;
+    // Static survey views without a player heading.
     if(current&&clear(pan(current)))return pan(current);
     if(zone)for(const c of zone.views)if(clear(pan(c))){current=c;return pan(c)}
     // When the actor gets behind a prop, prefer a high lateral cut from the
@@ -5279,7 +5263,7 @@ function makeRoom(m,id,items={},saved={}){
     return latest=lights.slice().sort((a,b)=>dist(a)-dist(b)).slice(0,8);
   }
   const acoustics=visits[id]?(roomsWithFlats.has(id)?'study':id==='berth'||id==='trains'?'hall':id==='beacon'?'tower':id==='gilding'?'cellar':'school'):id;
-  return {walls,mirrors,groceries:id==='market'||id==='pantry'||id==='sweet',acoustics,doors,lostKeys,...(residential?{surface,onStairs,boundLens,storey,lowest}:{}),sources:lights,lights:lightsAt({x:0,z:5}),lightsAt,spots,camera,tread,visible};
+  return {walls,mirrors,groceries:id==='market'||id==='pantry'||id==='sweet',acoustics,doors,lostKeys,...(residential?{surface,onStairs,stairView,storey,lowest}:{}),sources:lights,lights:lightsAt({x:0,z:5}),lightsAt,spots,camera,lensSpace,tread,visible};
 }
 
 

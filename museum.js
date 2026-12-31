@@ -502,7 +502,7 @@ function museumHall(m){
  // Fixed lenses are chosen with some overlap between neighbouring bays.
  // Reject a shot if a column would hide the actor or clip the lens.
  let last=-1,active=null
- function camera(x,z){
+ function camera(x,z,yaw){
   const sign=x<0?-1:1,ax=abs(x)
   const id=z< -5.133&&ax>2.066?sign*3:z< -3.155&&ax<2.066?4:
    ax>2.449?sign*2:z>3?1:z>-.934?0:5
@@ -523,6 +523,22 @@ function museumHall(m){
    }
    return true
   }
+  if(Number.isFinite(yaw)){
+   // From the centre of the bay both the painting and the visitor stay in
+   // view. Turning in front of the canvas must not reverse the shot.
+   if(z< -16.35&&ax>4.49){
+    const c=[sign*6.19,2.38,-13.12]
+    c.frame=[sign*6.19,1.29,-18.1]
+    if(clear(c,2)){c.tripod=true;return c}
+   }
+   if(ax<2.8&&z>-.84&&z<5.19){
+    const c=[-1.47,2.38,7.02]
+    if(clear(c,2.1)){c.tripod=true;return c}
+   }
+   const c=[x-3.73*sin(yaw+.105),2.18,z+3.73*cos(yaw+.105)]
+   c.aim=[x+.91*sin(yaw),1.19,z-.91*cos(yaw)]
+   return c
+  }
   if(last===id&&active&&clear(active,2.144))return active.slice()
   last=id
   for(let c of views)if(clear(c,2.206)){active=c;return c.slice()}
@@ -537,5 +553,7 @@ function museumHall(m){
  // The counter and dedicated exhibit lights also contribute to the bake.
  const lightsAt=p=>lights.slice().sort((a,b)=>distance(a,p)-distance(b,p)).slice(0,8)
  const distance=(a,p)=>((p.x-a[0])**2+(p.z-a[2])**2+1)/(a[3]*a[3])
- return {walls,spots,sources:lights,lights:lightsAt({x:0,z:5}),lightsAt,camera}
+ const occluders=walls.filter(b=>b[4]>1.08).map(([x,z,w,d,h])=>[x-w/2,x+w/2,z-d/2,z+d/2,h])
+ const space={occluders,overhead:[]}
+ return {walls,spots,sources:lights,lights:lightsAt({x:0,z:5}),lightsAt,camera,lensSpace:()=>space}
 }

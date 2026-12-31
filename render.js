@@ -1030,7 +1030,7 @@ function renderer(canvas){
  precision highp float;
  uniform vec3 eye,rightV,upV,front,man,aim;
  uniform vec2 size;
- uniform float t,fov,indoors,lamp,visibility,distortion,day,fire,macro;
+ uniform float t,fov,indoors,lamp,visibility,grainStrength,day,fire,macro;
  uniform vec4 lamps[8];uniform vec3 hues[8];
  float hash(vec2 p){vec3 q=fract(p.xyx*vec3(.1031,.11369,.13787));q+=dot(q,q.yzx+19.19);return fract((q.x+q.y)*q.z);}
  `
@@ -1042,7 +1042,7 @@ function renderer(canvas){
     gl.attachShader(p,sh)
   }
   gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(p))
-  return {p,u:Object.fromEntries('eye rightV upV front man aim size t fov indoors lamp visibility distortion day fire macro lamps hues joints'.split(' ').map(k=>[k,gl.getUniformLocation(p,k)]))}
+  return {p,u:Object.fromEntries('eye rightV upV front man aim size t fov indoors lamp visibility grainStrength day fire macro lamps hues joints'.split(' ').map(k=>[k,gl.getUniformLocation(p,k)]))}
  }
  const project=`vec4 project(vec3 v){vec3 a=v-eye;float d=dot(a,front);
  return vec4(dot(a,rightV)*fov*size.y/size.x,dot(a,upV)*fov,d*1.00035-.14,d);}`
@@ -1063,7 +1063,7 @@ function renderer(canvas){
    c=mix(c,vec3(dot(c,vec3(.24,.65,.11))),.045);
    c=(c-.28)*1.105+.269;
    c*=1.015-dot(p,p)*1.18;
-   c+=vec3((n-.5)*(.013+distortion*.048))*(1.-day*.68);
+   c+=vec3((n-.5)*grainStrength)*(1.-day*.68);
    return c;
  }`
  const cloud=`
@@ -2082,6 +2082,7 @@ function renderer(canvas){
      plates[name]=null
      const image=new Image()
      image.onload=()=>{
+       if(backdrop)backdrop.key=null
        gl.activeTexture(unit);gl.bindTexture(gl.TEXTURE_2D,texture)
        gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,image)
        gl.generateMipmap(gl.TEXTURE_2D);gl.activeTexture(gl.TEXTURE0)
@@ -2233,7 +2234,8 @@ function renderer(canvas){
    // Soft toe for the blue hour, with amber highlights on tungsten lights.
    vec3 graded=ink*(.9+.23*smoothstep(.03,.64,ink)) + vec3(.005,.015,.021);
    graded+=vec3(.066,.018,-.025)*smoothstep(.41,.89,ink.r);
-   result=vec4(mix(ink,graded,(1.-indoors)*(1.-day)),1.);
+   float grain=(hash(gl_FragCoord.xy+floor(t*24.)*15.)-.5)*grainStrength;
+   result=vec4(mix(ink,graded,(1.-indoors)*(1.-day))+grain,1.);
  }`)
  // A single channel holds the strip of failed ground. Build from the true
  // playable polygon so the outer bank never eats into walkable pavement at
@@ -2532,6 +2534,38 @@ function renderer(canvas){
    for(const b of buffers)if(b.n){gl.bindVertexArray(b.vao);gl.drawArrays(gl.TRIANGLES,0,b.n)}
    gl.bindVertexArray(null);gl.bindFramebuffer(gl.FRAMEBUFFER,post?target:null)
  }
+ // One reusable colour + depth plate, allocated only for settled fixed
+ // views. Match the postprocessing target so a blit preserves depth exactly.
+ let backdrop=null
+ function drawBackdrop(W,H,room,cam,look,lights){
+   if(!backdrop)backdrop={fbo:gl.createFramebuffer(),color:gl.createRenderbuffer(),depth:gl.createRenderbuffer()}
+   const b=backdrop
+   if(W!==b.w||H!==b.h){
+     b.w=W;b.h=H;b.key=null
+     gl.bindFramebuffer(gl.FRAMEBUFFER,b.fbo)
+     for(const [buffer,format,point] of [[b.color,gl.RGBA8,gl.COLOR_ATTACHMENT0],[b.depth,gl.DEPTH_COMPONENT24,gl.DEPTH_ATTACHMENT]]){
+       gl.bindRenderbuffer(gl.RENDERBUFFER,buffer)
+       gl.renderbufferStorage(gl.RENDERBUFFER,format,W,H)
+       gl.framebufferRenderbuffer(gl.FRAMEBUFFER,point,gl.RENDERBUFFER,buffer)
+     }
+     gl.bindRenderbuffer(gl.RENDERBUFFER,null)
+     b.ready=gl.checkFramebufferStatus(gl.FRAMEBUFFER)===gl.FRAMEBUFFER_COMPLETE
+     gl.bindFramebuffer(gl.FRAMEBUFFER,target)
+   }
+   if(!b.ready)return false
+   const key=[...cam,...look,cam.fov,...lights.slice(0,8).flat()].join()
+   if(b.room!==room||b.key!==key){
+     b.room=room;b.key=key
+     gl.bindFramebuffer(gl.FRAMEBUFFER,b.fbo)
+     gl.clear(gl.DEPTH_BUFFER_BIT)
+     gl.bindVertexArray(room.vao)
+     gl.drawArrays(gl.TRIANGLES,0,room.n)
+     gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,target)
+   }else gl.bindFramebuffer(gl.READ_FRAMEBUFFER,b.fbo)
+   gl.blitFramebuffer(0,0,W,H,0,0,W,H,gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT,gl.NEAREST)
+   gl.bindFramebuffer(gl.READ_FRAMEBUFFER,target)
+   return true
+ }
  function draw(buffers,cam,look,player,time,inside,lights,opts){
   if(opts.room)mapRoom(buffers[0])
   if(opts.room&&baked!==opts.room)bakeRoom(opts.room)
@@ -2561,7 +2595,9 @@ function renderer(canvas){
     gl.useProgram(shader.p);let a=shader.u
     if(opts.valves&&a.joints)gl.uniform4fv(a.joints,opts.valves)
     gl.uniform3fv(a.eye,cam);gl.uniform3fv(a.front,f);gl.uniform3fv(a.rightV,r);gl.uniform3fv(a.upV,u)
-    gl.uniform2f(a.size,W,H);gl.uniform1f(a.t,shader===flakes?opts.snowTime:time);gl.uniform1f(a.indoors,+inside);gl.uniform1f(a.distortion,opts.radio)
+    gl.uniform2f(a.size,W,H);gl.uniform1f(a.t,shader===flakes?opts.snowTime:time);gl.uniform1f(a.indoors,+inside);// Apply indoor grain once, after compositing the live and cached layers.
+    const grainPass=inside&&post?shader===grade:shader!==grade
+    gl.uniform1f(a.grainStrength,grainPass?.013+opts.radio*.048:0)
     gl.uniform1f(a.fov,opts.fov*min(1,W/H*1.08));gl.uniform1f(a.visibility,inside?(opts.interiorRange||29):opts.fog)
     gl.uniform3f(a.man,player.x,1.32+(player.y||0),player.z);gl.uniform3f(a.aim,sin(player.a)*lampScale,opts.room?slope*lampScale:-.18,-cos(player.a)*lampScale)
     gl.uniform1f(a.day,opts.day||0);gl.uniform1f(a.fire,opts.fire||0);gl.uniform1f(a.macro,opts.macro?1:0)
@@ -2599,7 +2635,11 @@ function renderer(canvas){
   }
   if(post&&probe&&face===6)gl.uniform4f(cubePos,probe[0],probe[1],probe[2],1)
   else gl.uniform4f(cubePos,0,0,0,0)
-  for(let b of buffers)batch(b,b.n,0)
+  // Only opaque, static geometry is reusable. Draw Ilya, his shadow,
+  // props, glows and film grain live. A flashlight needs the full scene.
+  const reuse=post&&cam.backdrop&&!player.lamp&&!opts.vision&&!lastGlass&&buffers[0].mapped&&
+    drawBackdrop(W,H,buffers[0],cam,look,lights)
+  for(let i=reuse?1:0;i<buffers.length;i++)batch(buffers[i],buffers[i].n,0)
   if(opts.horizon){
    const {mesh,sight}=opts.horizon
    gl.uniform1f(city.u.visibility,sight)
@@ -2625,5 +2665,5 @@ function renderer(canvas){
    gl.activeTexture(gl.TEXTURE0)
   }
  }
- return {upload,updateParts,draw,bake,free(b){if(b.uv)gl.deleteBuffer(b.uv);gl.deleteVertexArray(b.vao);gl.deleteBuffer(b.buf)}}
+ return {upload,updateParts,draw,bake,free(b){if(backdrop?.room===b)backdrop.room=null;if(b.uv)gl.deleteBuffer(b.uv);gl.deleteVertexArray(b.vao);gl.deleteBuffer(b.buf)}}
 }

@@ -169,8 +169,8 @@ function createGame(){
   if(k=='KeyI')bag()
   if(k=='KeyM')command('map')
   if(k=='KeyF')command('lamp')
-  if(k=='KeyX'){P.a+=PI;camA=P.a;pan=pitch=0;cam=arrival=null}
-  if(k=='KeyC'){manualT=4;pan=pitch=0;cam=null;camA=P.a}
+  if(k=='KeyX'){P.a+=PI;camA=P.a;pan=pitch=0;arrival=null;if(!inside)cam=null}
+  if(k=='KeyC'){manualT=4;pan=pitch=0;if(!inside)cam=null;camA=P.a}
  }
  function begin(fresh){
   street.reset();courts.reset();traceAtArch=null
@@ -1906,11 +1906,143 @@ function createGame(){
    dest[0]=P.x+k*vx;dest[2]=P.z+k*vz
    dest[1]=1.56+dy*k+(inside?.51:.78)*(1-smooth(k/.47))
  }
+ // Resolve the desired shot in polar coordinates about Ilya. Interpolating
+ // two world positions would take the camera through him on a half turn.
+ let orbit=null
+ function indoorCamera(dest,focus,dt){
+   const {x,z,y}=P,space=inside.lensSpace(y)
+   const bearing=Math.atan2(x-dest[0],dest[2]-z),reach=dist(dest[0],dest[2])
+   const fov=dest.aim?1.27:1.43
+   const fresh=!cam||!orbit||orbit.room!==inside
+   if(fresh)orbit={room:inside,x,z,a:bearing,d:reach,h:dest[1],floor:y,rate:0,fov,
+     lead:focus[0]-x,lift:focus[1],ahead:focus[2]-z}
+   const o=orbit,k=1-Math.exp(-dt*8),vx=dt?(x-o.x)/dt:0,vz=dt?(z-o.z)/dt:0
+   // Keep a settled tripod in world space even as the actor walks across
+   // the frame. Only the aim follows him. A drag can always take over.
+   const locked=dest.tripod&&o.locked&&hypot(cam[0]-dest[0],cam[2]-dest[2])<.36
+   if(locked){
+     o.a=Math.atan2(x-cam[0],cam[2]-z)
+     o.d=dist(cam[0],cam[2])
+   }
+   let error=delta(bearing-o.a)
+   if(abs(error)>2.94&&o.rate*error<0)error-=Math.sign(error)*2*PI
+   const speedLimit=min(2.52,9/max(1,o.d))
+   const rate=clamp(error*8,-speedLimit,speedLimit)
+   o.rate=locked?0:mix(o.rate,rate,1-Math.exp(-dt*19))
+   const start=o.a
+   o.a+=locked?error*k:o.rate*dt
+   o.x=x;o.z=z
+   o.floor=mix(o.floor,y,1-Math.exp(-dt*12))
+   if(locked&&dest.frame){o.lead-=vx*dt;o.ahead-=vz*dt}
+   o.lead=mix(o.lead,focus[0]-x,k);o.ahead=mix(o.ahead,focus[2]-z,k)
+   o.lift=mix(o.lift,focus[1],k);o.fov=mix(o.fov,fov,k)
+   let dx=-sin(o.a),dz=cos(o.a)
+   // Test the whole arm, including intermediate angles between two shots.
+   // Look ahead along the actual walk and turn so a grazing column starts
+   // drawing the camera in before it can hide the actor.
+   function distance(X,Z,u,v){
+     let d=7.8
+     const ix=1/(u||1e-8),iz=1/(v||1e-8)
+     for(const [l,r,n,s,h] of space.occluders){
+       if(h<1.17||X<l-d-.13||X>r+d+.13||Z<n-d-.13||Z>s+d+.13)continue
+       const a=(l-.13-X)*ix,b=(r+.13-X)*ix,c=(n-.13-Z)*iz,e=(s+.13-Z)*iz
+       const lo=max(min(a,b),min(c,e),0)
+       if(lo<=min(max(a,b),max(c,e),d))d=lo
+     }
+     if(inside.stairView){
+       const blocked=t=>inside.doors?.blocked(X,Z,y,u*t,v*t)||
+         !inside.stairView(X,Z,y,[X+u*t,o.h,Z+v*t],true)
+       if(blocked(d)){
+         let lo=0
+         for(let j=0;j<10;j++){
+           const t=(lo+d)/2
+           if(blocked(t))d=t
+           else lo=t
+         }
+         d=lo
+       }
+     }
+     return d
+   }
+   let limit=distance(x,z,dx,dz),goal=min(reach,limit)
+   if(!locked&&abs(o.rate)+abs(vx)+abs(vz)>.02){
+     for(let i=1;i<=14;i++){
+       const t=i*.055
+       const allowance=max(0,t-.11)*5.5
+       if(allowance>=goal)break
+       const a=o.a+o.rate*t
+       goal=min(goal,distance(x+vx*t,z+vz*t,-sin(a),cos(a))+allowance)
+     }
+   }
+   // If a corner still catches the arm, slide along its near face while
+   // retracting. Slow this turn instead of snapping to the shorter radius.
+   if(!fresh&&limit<o.d-6*dt){
+     const needed=o.d-6*dt
+     // Walking across a jamb can obstruct even the previous bearing.
+     // In that case the nearest clear angle may be on the other side.
+     let safe=start
+     if(distance(x,z,-sin(start),cos(start))<needed){
+       for(const side of [-1,1]){
+         const a=start+side*speedLimit*dt
+         if(distance(x,z,-sin(a),cos(a))>=needed){safe=a;break}
+       }
+     }
+     let lo=0,hi=1
+     for(let j=0;j<9;j++){
+       const t=(lo+hi)/2,a=mix(safe,o.a,t)
+       if(distance(x,z,-sin(a),cos(a))>=needed)lo=t
+       else hi=t
+     }
+     o.a=mix(safe,o.a,lo)
+     dx=-sin(o.a);dz=cos(o.a)
+     limit=distance(x,z,dx,dz)
+   }
+   const change=goal-o.d
+   o.d=max(.06,min(limit,o.d+clamp(change*(change<0?1-Math.exp(-dt*22):k),-7*dt,4*dt)))
+   if(fresh)o.d=max(.06,min(reach,limit))
+   o.locked=dest.tripod&&abs(error)<.035&&abs(o.d-reach)<.09
+   const d=o.d,close=1-smooth((d-.4)/1.8)
+   // Duck under lintels instead of pulling the camera back through the
+   // opening. Ease down before the lens reaches the edge of the soffit.
+   let height=mix(dest[1],2.34,close),top=Infinity
+   for(const [l,r,n,s,h] of space.overhead){
+     const u=x+dx*d,v=z+dz*d
+     const gap=max(l-u,u-r,n-v,v-s,0)
+     height=min(height,h-.16+max(0,gap-.62)*.39)
+     const a=(l-.12-x)/(dx||1e-8),b=(r+.12-x)/(dx||1e-8)
+     const c=(n-.12-z)/(dz||1e-8),e=(s+.12-z)/(dz||1e-8)
+     const end=min(d,max(a,b),max(c,e))
+     if(end>max(0,min(a,b),min(c,e)))top=min(top,1.12+(h-1.25)*d/end)
+   }
+   if(inside.stairView){
+     const c=[x+dx*d,height+o.floor-y,z+dz*d]
+     inside.stairView(x,z,y,c,true)
+     height=c[1]+y-o.floor
+   }
+   o.h=min(top,fresh?height:o.h+clamp((height-o.h)*k,-3*dt,3*dt))
+   const previous=cam,aim=look
+   cam=[x+dx*d,o.floor+o.h,z+dz*d]
+   cam.fov=o.fov
+   look=[x+mix(o.lead,-dx*.72,close),o.floor+mix(o.lift,1.31,close),z+mix(o.ahead,-dz*.72,close)]
+   // Filter the viewing direction as well as the lens. Close to a wall,
+   // a few centimetres of movement would otherwise cause a sharp tilt.
+   if(!fresh){
+     const u=1-Math.exp(-dt*20)
+     const length=hypot(...look.map((v,i)=>v-cam[i]))/max(.001,hypot(...aim.map((v,i)=>v-previous[i])))
+     look=look.map((v,i)=>mix(cam[i]+(aim[i]-previous[i])*length,v,u))
+   }
+   if(dest.frame&&o.locked&&cam.every((v,i)=>abs(v-dest[i])<.003)&&look.every((v,i)=>abs(v-focus[i])<.003)){
+     cam=dest.slice();cam.fov=fov;cam.backdrop=true
+     look=focus
+   }
+ }
  function camera(dt){
    let dest,focus=[P.x,1.02,P.z],fixed=inside&&manualT<=0
    if(fixed){
+    camA=P.a
     dest=inside.camera(P.x,P.z,P.a,dt,P.y)
-    if(dest.aim)focus=dest.aim
+    if(dest.frame)focus=dest.frame
+    else if(dest.aim)focus=dest.aim
    }
    else{
     camA+=delta(P.a-camA)*(1-Math.exp(-dt*(abs(strideSpeed)>3?5:7)))
@@ -1945,8 +2077,7 @@ function createGame(){
       }
      }
     }
-    if(!fixed){
-     if(!inside){
+    if(!fixed&&!inside){
       const back=city.surface(dest[0],dest[2],P.y)
       const dip=back-P.y
       dest[1]+=clamp(dip,-.46,.65)
@@ -1955,25 +2086,10 @@ function createGame(){
         if(lift!=null)dest[1]=max(dest[1],lift-P.y+1.33)
       }
       if(viaduct.lens)viaduct.lens(P,dest,focus)
-     }
-     traceLens(dest,dt)
+      traceLens(dest,dt)
     }
    }
-   if(inside?.surface){
-    // Leave the cached tracking lens in player-relative coordinates.
-    const aim=dest.aim
-    dest=dest.slice();dest.aim=aim
-    focus=focus.slice()
-    dest[1]+=P.y;focus[1]+=P.y
-    if(P.x>6.2){
-      inside.boundLens(P,dest)
-      if(cam&&look&&abs(focus[1]-look[1])<.56){
-        const blend=1-Math.exp(-dt*12)
-        focus[1]=mix(look[1],focus[1],blend)
-        if(abs(dest[1]-cam[1])<.45)dest[1]=mix(cam[1],dest[1],blend)
-      }
-    }
-   }
+   if(inside)return indoorCamera(dest,focus,dt)
    if(!room){
     dest[1]+=P.y;focus[1]+=P.y
     if(!fixed&&cam&&look&&climbing>.02&&abs(look[1]-focus[1])<.56){
@@ -2491,7 +2607,7 @@ function createGame(){
    snowTime+=dt*(encounter=='snow'?1-vision*2.7:1)
    if(post)casters.push(dynamic)
    const valves=room==='postbox'?waterworks.valvePose(inside.spots.find(s=>s.id==='valves'),time,take):null
-   gpu.draw(buffers,cam,look,P,time,!!room,lights,{casters,horizon,valves,room:inside,vision,blackout:blackoutHeight(),interiorRange:room==='museum'?51:29,post,snowTime,snow:Math.round((1-(shot?.day||0))*(factor<.6?1050:post?3700:1750)),radio:signal,fov:gallery?gallery.view.fov():scene=='call'?1.79:room?(cam.aim?1.27:1.43):1.81,fog:fog(),...shot})
+   gpu.draw(buffers,cam,look,P,time,!!room,lights,{casters,horizon,valves,room:inside,vision,blackout:blackoutHeight(),interiorRange:room==='museum'?51:29,post,snowTime,snow:Math.round((1-(shot?.day||0))*(factor<.6?1050:post?3700:1750)),radio:signal,fov:gallery?gallery.view.fov():scene=='call'?1.79:room?(cam.fov??1.43):1.81,fog:fog(),...shot})
  }
  function frame(dt){
    if(pref.quality==='auto'&&!document.hidden&&!busy&&(scene==='play'||scene==='intro'))
