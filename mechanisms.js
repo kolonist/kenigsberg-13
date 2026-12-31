@@ -36,7 +36,7 @@ const mechanisms=(()=>{
    const [length,...fx]=scenes[id]
    scenes[id]=[length*f,...fx.map(([at,...sound])=>[at*f,...sound])]
  }
- const labels=['КБ','6 А','РЕЗЕРВ','ОБР. СВЯЗЬ','I      II      III','ПАЛАТА 13','ВИТЯЗЬ','АТС • 13',
+ const labels=['КБ','6 А','РЕЗЕРВ','ОБР. СВЯЗЬ','ЧЁТНЫЕ','ПАЛАТА 13','ВИТЯЗЬ','АТС • 13',
    'КГЦ','КАНАЛ','ПРИЁМ','СЕТЬ','Ж','РЕЧНОЙ','ПЛ. 2','СЕВЕРНЫЙ','СЕМЬ МОСТОВ','НЕЧЁТНЫЕ','ПРОГРАММА','ЭПРОНОВСКАЯ',
    'ВКЛ','ТРОС','ТРАП','ПУСК','06  13','ФЭД','13','КИЛЬКА','С МОРЯ','1','2','3']
  // Four small atlas layers for all inserts, independent of how often the
@@ -150,7 +150,8 @@ const mechanisms=(()=>{
      const local=([x,y,z])=>[x,y+1.23,z-.59]
      hands.push([s,{weight:1,curl,wrist:local(wrist),target:local(p),
        elbow:local([wrist[0]+s*.116,wrist[1]-.127,wrist[2]+.187]),
-       back:kind==='film'?[0,0,-1]:[-.3*s*cos(a),-.3*sin(a),1],pole:[s,-.79,.32],sleeve:local([wrist[0]+s*.44,wrist[1]-.364,wrist[2]+.486])}])
+       back:kind==='film'?[0,0,-1]:[-.3*s*cos(a),-.3*sin(a),1],pole:[s,-.79,.32],
+       sleeve:local([wrist[0]+s*.44,wrist[1]-.364,wrist[2]+(kind==='lecture'?.91:.486)])}])
    }
    function knob(x,y,z,r,a,colour=black){
      disc(x,y,z,r*1.32,.014,0x161311)
@@ -226,9 +227,10 @@ const mechanisms=(()=>{
        pts([[x,1,-.087],[x,.041*i,-.087],[x-a*.125,-.163+.021*i,-.081],[0,-.183+.021*i,-.075]],.011,i===1?0x6a3927:black)
      }
    }else{
+     const z=kind==='lecture'?-.311:-.216
      for(let j=-5;j<=5;j++){
-       box(j*.214,0,-.216,.212,2.4,.09,j%2?0x593e32:0x654332,307)
-       for(const a of [-1,1])screw(j*.214,a*.235,-.168)
+       box(j*.214,0,z,.212,2.4,.09,j%2?0x593e32:0x654332,307)
+       for(const a of [-1,1])screw(j*.214,a*.235,z+.048)
      }
    }
    box(0,-.306,.126,2.7,.085,2,shelf?0x48433a:0x674331)
@@ -531,29 +533,56 @@ const mechanisms=(()=>{
      grip(...pivot(-.233,.007+.039*left,.242),beat(0,.27,.68,1.04),-1)
      grip(...pivot(.233,.007+.039*right,.242),beat(.41,.86,2.45,2.83))
    }else if(kind==='lecture'){
-     const slide=ease(.16,.82)-ease(1.47,1.96),drop=ease(.61,1.54),note=ease(2.14,3.01)
-     eye=[.16-.266*u,.29-.17*note,.77-.076*note]
-     panel(0,.031,-.072,.743,.449,0x794731)
+     const travel=.234,slide=travel*beat(.16,.82,1.47,1.96),drop=ease(.86,1.38),note=ease(2.14,3.01)
+     const lean=beat(.16,.93,1.47,2.14)
+     eye=[.16-.266*u,.33+.15*lean-.21*note,.83-.136*note]
+     aim=[.105*lean,0,.025+slide*.5]
+     // Leave the drawer bays open all the way to the back of the cabinet.
+     panel(0,.14,-.048,.743,.226,0x794731)
+     box(0,-.177,-.143,.744,.043,.218,0x593321)
+     for(const i of [-1,0,1])box(i*.349,-.065,-.143,.035,.186,.218,0x623923)
      for(const s of [-1,1]){
-       const z=s===1?slide*.165:0
-       box(.174*s,.04,-.042,.317,.353,.016,0x1f1916)
+       const z=s===1?slide:0
+       box(.174*s,-.067,-.257,.314,.181,.012,0x1f1916)
+       box(.174*s,-.132,z-.138,.288,.012,.214,0x62402a)
+       for(const i of [-1,1])box(.174*s+i*.138,-.068,z-.138,.012,.116,.214,0x925c37)
+       box(.174*s,-.068,z-.239,.264,.116,.012,0x78462c)
        box(.174*s,-.067,z,.308,.162,.062,0x935835)
        box(.174*s,-.067,z+.036,.284,.138,.012,0x573321)
-       box(.174*s,-.067,z+.048,.261,.115,.013,0x874c29)
+       box(.174*s,-.073,z+.048,.261,.133,.013,0x874c29)
        for(let i of [-1,1])screw(.174*s+i*.088,-.098,z+.057)
-       box(.174*s,-.098,z+.071,.128,.021,.027,brass,317)
-       if(s===1)tag(.174,-.033,z+.058,.165,17)
-       else tag(-.174,-.033,.058,.074,4)
+       box(.174*s,-.098,z+.069,.128,.021,.031,brass,317)
+       box(.174*s,-.128,z+.055,.197,.01,.004,black,307,.001)
+       tag(.174*s,-.033,z+.058,.165,s===1?17:4)
      }
-     const x=-.21+.379*ease(.08,1.09),y=.143-.181*drop
-     box(x,y,.035,.215,.062,.14,0x31534a,308)
-     box(x,y,.103,.207,.039,.008,cream,308)
-     for(let j=0;j<5;j++)m.box(x,y-.014+.007*j,.108,.186,.001,.001,0xb49565)
-     tag(x,y,.113,.132,16)
-     grip(x-.091,y,.121,1-ease(1.24,1.71),-1)
-     const Y=-.117+note*.156
-     if(note)paper(.005,Y,.137+.063*note,.18,.192,2)
-     grip(.174-.088*note,-.104+.117*note,.086+.165*slide+.112*note,1-ease(3.55,4.05))
+     // Release above the rim. Once seated, even the brass title plate
+     // stays behind the moving front, with the cover resting on the base.
+     const x=mix(-.21,.174,ease(.08,.95)),y=mix(.143,-.095,drop)
+     const bookZ=(t<.82?travel:slide)-.132
+     box(x,y,bookZ,.215,.062,.14,0x31534a,308)
+     box(x,y,bookZ+.068,.207,.039,.008,cream,308)
+     for(let j=0;j<5;j++)m.box(x,y-.014+.007*j,bookZ+.073,.186,.001,.001,0xb49565)
+     tag(x,y,bookZ+.078,.132,16)
+     const release=ease(1.02,1.52)
+     if(release<1)grip(x-.091-.57*release,max(y,.086)-.29*release*release,
+       bookZ+.086+.29*release,1,-1,.41-.29*release)
+
+     // Feed the slip through the slot below the pull. The hand follows
+     // its leading corner until the whole page is clear and can turn up.
+     const feed=ease(1.96,2.52),lift=ease(2.52,3.01),reach=ease(1.93,2.14)
+     const X=mix(.174,.005,lift),Y=mix(-.128,-.057,lift)
+     const Z=.057+.192*feed+.05*ease(2.42,2.52)-.099*lift
+     const a=lift*PI/2
+     if(feed){
+       const layer=prints()
+       for(const [i,j] of [[0,1],[0,0],[1,0],[0,1],[1,0],[1,1]]){
+         const v=j*feed,d=.192*v
+         m.point([X+.18*(i-.5),Y+d*sin(a),Z-d*cos(a)],0xf5e4bd,layer,
+           (.013+i*.974)/2,(1.965-v*.93)/2)
+       }
+     }
+     grip(mix(.174,X+.084,reach),mix(-.104,Y+.015*lift,reach),
+       mix(.092+slide,Z+.012,reach),1,1,.47-.18*reach)
    }else if(kind==='trains'){
      const wound=ease(.45,1.63),tick=ease(1.94,2.21),out=ease(2.23,3.12)
      eye=[-.102+.25*u,.079,.764];aim=[-.014,.01,.03]
