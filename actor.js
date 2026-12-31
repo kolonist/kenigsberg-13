@@ -367,6 +367,7 @@ function stairPose(path,phase,motion){
 
 // The rig faces -Z. Distances are in metres, phase zero is the right heel strike.
 function drawActor(m, phase, speed, time, turn=0, crouch=0, phoneTime=-1, ending=null, reaction=null, distance=0, floorAt=null, stairs=0, pace, held, feet, pivotPose, idle, flight) {
+  const armsOnly=reaction?.armsOnly,bodyStart=armsOnly?m.used:0;
   const far=distance>2.65;
   const {sin, cos, abs, max, min, sqrt, PI} = Math, tau = PI * 2;
   const sat = x => max(0, min(1, x)), ease = x => sat(x) ** 2 * (3 - 2*sat(x));
@@ -1323,7 +1324,11 @@ function drawActor(m, phase, speed, time, turn=0, crouch=0, phoneTime=-1, ending
   }
   line(buckle(.44,.16),buckle(.56,.16),buckle(.44,.59),buckle(.56,.59),0x8e7866);
 
+  // In first-person inserts the camera is inside the scarf. Keep the
+  // same shoulder frames and IK, emitting only the arms into the frame.
+  if(armsOnly)m.used=bodyStart;
   for(const s of [-1,1]){
+    if(armsOnly&&s<0&&!reaction.left.weight)continue;
     // Drive the upper arm from the opposite leg. The forearm trails
     // through the reversal, folds towards the ribs and crosses inward.
     const beat=p+(s>0?0:PI)+.37*run;
@@ -1366,7 +1371,7 @@ function drawActor(m, phase, speed, time, turn=0, crouch=0, phoneTime=-1, ending
       const plane=pole.map((v,i)=>v-dot*n[i]);
       const x=(len*len+.302**2-.257**2)/(2*len);
       const h=sqrt(max(0,.302**2-x*x))/Math.hypot(...plane);
-      elbow=lerp(elbow,shoulder.map((v,i)=>v+x*n[i]+h*plane[i]),ease(a*4));
+      elbow=lerp(elbow,contact.elbow||shoulder.map((v,i)=>v+x*n[i]+h*plane[i]),ease(a*4));
       upper=Math.atan2(shoulder[2]-elbow[2],shoulder[1]-elbow[1]);
       fore=Math.atan2(elbow[2]-wrist[2],elbow[1]-wrist[1]);
     }
@@ -1478,21 +1483,31 @@ function drawActor(m, phase, speed, time, turn=0, crouch=0, phoneTime=-1, ending
       0x4e4743,0x302c29,0x433d3a,0x534c48,0x49423f,0x534c48,0x35302e,0x615853,
       0x49423f,0x3d3735,0x49433f,0x4d4642,0x423c39,0x4f4744,0x534c48,0x59514d,
       0x514945,0x211f20,0x605854,0x4e4541,0x393330];
-    skinRows(sleeves,(i,j)=>{
+    // Continue the sleeve beyond the first-person view on tall screens.
+    // The usual shoulder seam terminates inside the camera in this shot.
+    if(armsOnly){
+      const anchor=contact.sleeve||[.429*s,.89,.07];
+      const axis=normal(...anchor.map((k,i)=>k-elbow[i]));
+      for(let j=19;j<=26;j++){
+        const f=(j-18)/8;
+        sleeves[j]=armRing(lerp(elbow,anchor,f),lerp(lower,axis,min(1,f*3)),.076+.008*f,.081,.009);
+      }
+    }
+    skinRows(armsOnly?sleeves.slice(0,27):sleeves,(i,j)=>{
       const u=s*sin(j*tau/around);
       return tint(shades[i],.92+.094*cos(2.4*j+i*.45)+.072*u-.17*max(0,-u)*ease((i-12)/12));
     },waxed);
     cap(sleeves[0],wrist,0x151312);
-    stitch(sleeves[33],sleeves[34],0x928576,.13);
+    if(!armsOnly)stitch(sleeves[33],sleeves[34],0x928576,.13);
     const seam=s>0?around/4-1:around*3/4;
     function sleeveLine(row,f){
       const p=lerp(row[seam],row[seam+1],f);
       p[0]+=.0017*s*cos(torsoYaw);p[2]-=.0017*s*sin(torsoYaw);
       return p;
     }
-    const panels=sleeves.slice(6,31);
+    const panels=sleeves.slice(6,armsOnly?27:31);
     binding(panels.map(a=>sleeveLine(a,.03)),panels.map(a=>sleeveLine(a,.241)),0x312c2a,0x6e645f);
-    for(let j=0;j<(far?9:35);j++){
+    if(!armsOnly)for(let j=0;j<(far?9:35);j++){
       const i=28+j%6,k=(around+(s>0?around/4:3*around/4)+Math.round(around*.18*sin(j*71+s)))%around;
       const flake=(u,v)=>lerp(lerp(sleeves[i][k],sleeves[i][(k+1)%around],u),lerp(sleeves[i+1][k],sleeves[i+1][(k+1)%around],u),v);
       const u=.47+.39*sin(13.71*j),v=.41+.29*cos(j*7.71);
@@ -1607,6 +1622,15 @@ function drawActor(m, phase, speed, time, turn=0, crouch=0, phoneTime=-1, ending
       [-.029,.015,.017,-.023,0x3f3129,-.009*s]
     ],skin);
     cap(thumb[0],hand(-.031*s,-.109,-.047+pull),0xbe7e67);
+    if(armsOnly&&!far){
+      const nail=(j,f)=>{
+        const k=s>0?6:2;
+        const p=lerp(thumb[j][k],thumb[j][k+Math.sign(f)],abs(f)*.72);
+        return lerp(thumb[j][(k+4)%8],p,1.037);
+      };
+      skinRows([2,1,0].map((j,i)=>[-1,0,1].map(f=>nail(j,f*(i===0?.73:1)))),
+        [0xac6f5c,0xcf9980,0xe4b89d],skin,true,true);
+    }
   }
   return head;
 }

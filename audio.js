@@ -822,6 +822,33 @@ const sound = (() => {
         hit(136,49,.249,.23,side,.004,0)
         hit(788,197,.105,.17,side,.002,.045,1.27)
         break
+      case 'cork':
+        hit(441,177,.121,.094,side,.002)
+        hit(1270,366,.16,.122,side,.002,.006,1.6)
+        hit(601,318,.062,.047,side,.004,.087,1.3)
+        break;
+      case 'rustle':
+      case 'unfold': {
+        // Sliding fibres, small crackles as the crease resists, then
+        // a low papery snap when the two hands pull the sheet taut.
+        const open=name==='unfold',length=open?1.08:.38
+        const strokes=open?[.01,.18,.52,.73]:[.015,.15]
+        for(const beat of strokes){
+          const d=beat+rnd(0,.044),v=rnd(.75,1.1)*strength
+          hit(rnd(1280,1930),rnd(3400,5050),rnd(.38,.57),.22*v,side,.046,d,.72)
+          hit(rnd(2700,4200),rnd(650,1010),.35,.17*v,side,.034,d+.067,1.31)
+          hit(790,370,.24,.185*v,side,.006,d+.058,1.24)
+          for(let i=0;i<5;i++){
+            const start=d+rnd(.02,.175)
+            hit(rnd(2750,7310),rnd(950,3230),rnd(.044,.12),rnd(.04,.137)*v,side,.002,start,1.15)
+          }
+        }
+        if(open){
+          hit(1720,464,.233,.22*strength,side,.006,length-.081,.94)
+          hit(562,238,.159,.29*strength,side,.004,length-.054,1.91)
+        }
+        break;
+      }
       case 'lidStop':
         // The cover hits its stop, then the loose hardware settles.
         hit(161,96,.31,.16*strength,side,.003)

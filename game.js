@@ -750,7 +750,8 @@ function createGame(){
    if(s.id==='tackle'){
      const offset=-.19,stand=.993,lamp=P.lamp
      setPose(s.pos[0]+offset,s.pos[2]+stand,0,s.y)
-     direct('tackle',s.pos[0],s.pos[2],'',6.08)
+     direct('tackle',s.pos[0],s.pos[2],'',19.29)
+     if(memory.water?.open)take.t=4.37
      Object.assign(take,{s,offset,stand,lamp})
      P.lamp=false
      return
@@ -805,7 +806,11 @@ function createGame(){
    if(q.id==='basin'||q.id==='valves'){waterFrame(q,dt,cue);return}
    if(q.id==='tackle'){
      const {x,z}=q
-     q.motion=waterworks.unlock(q)
+     if(t>=4.37&&!q.reading){
+       q.reading=true;q.offset=.012;q.stand=.805
+       setPose(x+q.offset,z+q.stand,0)
+     }
+     q.motion=q.reading?waterworks.letterMotion(q):waterworks.unlock(q)
      reaction=q.motion.pose
      if(t<2.38){
        const f=smooth(t/1.53)
@@ -817,16 +822,40 @@ function createGame(){
        cam=[x-1.42-.21*f,1.18+.41*f,z+.62+.07*f]
        look=[x-.176,.802+.23*f,z+.392-.081*f]
        shot={fov:1.75*min(1,innerWidth/innerHeight*1.04)}
+     }else if(t<7.64){
+       const f=smooth((t-4.37)/2.93)
+       cam=[x+.07+.044*f,1.213-.05*f,z+.378+.023*f]
+       look=[x+.078-.119*sin(f*PI)+.077*f,.634,z+.188]
+       shot={fov:1.58*min(1,innerWidth/innerHeight*1.29),macro:true}
+     }else if(t<9.21||t>=17.61){
+       const f=smooth((t-7.64)/1.57)
+       cam=[x-1.06,1.286+.239*f,z-.14+.08*f]
+       look=[x,1.03+.272*f,z+.49]
+       shot={fov:1.85*min(1,innerWidth/innerHeight*1.07)}
      }else{
-       const f=smooth((t-4.37)/1.62)
-       cam=[x+.21,1.92-.24*f,z+.511-.123*f]
-       look=[x,.655,z+.008]
-       shot={fov:1.96*min(1,innerWidth/innerHeight*.95)}
+       // A view from just in front of Ilya's eyes. Keep the whole sheet
+       // in the frame even on a narrow portrait screen.
+       const {point,c,b,turn,spread}=q.motion.paper
+       const focus=point(.32*(1-spread),.36*(1-turn))
+       const D=.342+.037*(1-turn)+.064*sin(PI*turn)+.004*sin(t)
+       look=[x+focus[0],focus[1],z+focus[2]]
+       cam=[look[0]-.009,look[1]+D*c,look[2]+D*b]
+       shot={fov:1.88*min(1,innerWidth/innerHeight*(1.44-.23*sin(PI*turn))),macro:true}
      }
      if(cue(.71))sound.fx('key')
      if(cue(1.55))sound.fx('latch',.15,.59)
      if(cue(2.8))sound.fx('hinge',-.19,.52)
      if(cue(4.21))sound.fx('lidStop',-.24,.79)
+     if(cue(5.24))sound.fx('rustle',.24,.47)
+     if(cue(6.45))sound.fx('cork',-.38)
+     if(cue(7.33))sound.fx('rustle',.26,.91)
+     if(cue(8.37))sound.fx('rustle',.04,.43)
+     if(cue(9.22))sound.fx('unfold',-.43)
+     if(cue(10.68))sound.fx('rustle',-.36,.49)
+     if(cue(11.06))sound.fx('unfold',.19,.92)
+     if(cue(12.49))sound.fx('rustle',-.29,.68)
+     if(cue(15.7))sound.fx('rustle',.31,.24)
+     if(cue(17.86))sound.fx('rustle',.09,.57)
      if(t>=q.duration){
        memory.water.open=true;write(saveKey,memory)
        P.lamp=q.lamp
@@ -2564,7 +2593,7 @@ function createGame(){
     if(visits[room]){
       for(const s of inside.spots){
         if((s.id==='basin'||s.id==='tackle')&&dist(s.x,s.z)<10&&abs(P.y-(s.y||0))<.32)
-          waterworks.draw(m,s,time,take)
+          waterworks.draw(m,s,time,take,cam)
         const note=s.tenant,station=keepsakes[s.souvenir]
         if((note&&!memory.tenants?.[note]?.letter||station&&!collected(s.souvenir))&&inside.visible(P,s)){
           const d=note?.079:.177

@@ -354,7 +354,102 @@ const nightShift=(()=>{
 const waterworks=(()=>{
  const names=['Ввод','Слив','Верх','Низ','Кв. 13']
  const note='«Коля, нижнюю трубу прихватило, шов разошёлся. До сварки дай воду на кухню в тринадцатую по целой ветке. Проследи, чтобы в подвал ни капли».'
- const letter='На дне лежат тринадцать поплавков. На каждом выжжено имя. Под последним — сложенный вчетверо листок.\n\n«Илюша, когда потеряешься в тумане, стучи по трубе. Два раза коротко, потом один длинный. Я услышу с чердака. Папа».\n\nСтучу костяшками по трубе. Из пустой кухни этажами ниже отвечают два коротких и один длинный.'
+ // Pen strokes on a baseline in the father's hand. Width includes the
+ // connection to the next letter. Keep the notebook and the ink in sync.
+ const linesOfInk=['Илюша,','когда потеряешься в тумане,','стучи по трубе. Два раза коротко,',
+   'потом один длинный.','Я услышу с чердака.','Папа']
+ function stationery(){
+   const script={
+     И:[25,'M-4 -18 Q6 -32 5 -19 C3 0 0 11 15 -13 Q26 -33 22 -21 C18 -4 15 7 26 -6'],
+     П:[24,'M-3 -18 Q0 -26 10 -24 Q24 -23 27 -26 M5 -23 L3 1 M21 -23 C19 -6 15 6 25 -6'],
+     Д:[26,'M-2 2 C7 3 9 -20 12 -23 L23 -25 L21 0 M-1 6 L-1 0 Q11 -2 26 0 L26 6'],
+     Я:[23,'M-3 0 C4 3 10 -12 16 -12 C-4 -8 -2 -26 19 -24 C18 -15 12 9 24 -6'],
+     а:[15,'M0 -5 C0 -11 9 -19 11 -12 C12 -7 5 1 2 0 Q-2 -2 0 -6 M12 -15 C10 -3 8 5 16 -6'],
+     б:[14,'M0 -5 C1 -24 9 -16 13 -25 M0 -5 C0 -15 12 -18 11 -9 C10 1 0 4 0 -5 M10 -10 Q10 -5 15 -6'],
+     в:[14,'M0 -5 C0 -17 5 -28 9 -22 C12 -17 3 -9 1 -9 C18 -21 11 3 2 0 Q-1 -2 0 -6 M11 -8 Q11 -5 15 -6'],
+     г:[13,'M0 -6 C3 -18 15 -17 7 -9 C-3 1 6 3 14 -6'],
+     д:[15,'M0 -6 C2 -14 11 -18 11 -11 C9 -4 1 5 0 -6 M12 -15 C9 3 12 15 5 11 Q-1 8 16 -6'],
+     е:[12,'M0 -6 C11 -7 11 -18 4 -13 C-4 -7 -1 8 13 -6'],
+     з:[13,'M0 -9 C2 -16 13 -17 9 -10 Q6 -6 3 -6 C18 -11 6 18 2 9 Q0 5 14 -6'],
+     и:[16,'M0 -6 Q5 -21 3 -10 C-1 6 6 3 13 -14 C11 0 10 3 17 -6'],
+     й:[16,'M0 -6 Q5 -21 3 -10 C-1 6 6 3 13 -14 C11 0 10 3 17 -6 M4 -21 Q7 -14 13 -22'],
+     к:[15,'M0 -6 L3 -14 L1 0 M2 -6 C13 -19 9 -15 14 -15 M6 -9 Q10 5 16 -6'],
+     л:[16,'M-2 -1 C2 5 6 -8 9 -14 C10 -5 9 6 17 -6'],
+     м:[21,'M-1 -2 Q1 3 6 -14 L9 -1 L17 -14 C15 1 16 2 22 -6'],
+     н:[16,'M0 -6 L3 -14 L1 0 M2 -6 L12 -8 M14 -15 C12 -7 9 6 17 -6'],
+     о:[14,'M1 -6 C3 -19 16 -17 11 -6 C8 1 -1 3 1 -6 M10 -12 Q10 -5 15 -6'],
+     п:[16,'M0 -6 L3 -14 L2 0 C5 -11 15 -23 12 -8 Q9 5 17 -6'],
+     р:[15,'M0 -6 L3 -15 L0 11 M2 -5 C6 -17 14 -19 12 -8 C11 -2 7 2 4 -1 M11 -6 Q13 -4 16 -6'],
+     с:[12,'M9 -11 C10 -20 0 -13 0 -5 Q-1 6 13 -6'],
+     т:[23,'M0 -6 L3 -14 L2 0 C5 -12 14 -23 10 0 C13 -12 23 -21 19 -6 Q17 4 24 -6 M5 -18 L20 -19'],
+     у:[15,'M0 -7 Q5 -21 3 -9 C0 3 5 2 12 -13 C10 -5 12 15 3 11 Q-2 9 16 -6'],
+     ч:[15,'M0 -6 Q4 -18 3 -11 Q0 -3 12 -8 M13 -15 Q9 6 16 -6'],
+     ш:[23,'M0 -6 Q5 -21 3 -10 C0 3 5 5 11 -14 C7 5 13 4 20 -14 Q16 6 24 -6'],
+     ь:[14,'M0 -7 L3 -14 Q-3 6 8 -1 C16 -8 10 -11 2 -7 M11 -6 Q12 -4 15 -6'],
+     ы:[21,'M0 -6 L3 -14 Q-3 6 8 -1 C16 -8 10 -11 2 -7 M12 -6 L18 -14 Q14 6 22 -6'],
+     ю:[21,'M0 -6 L3 -14 L2 0 M2 -6 L8 -7 C10 -19 23 -16 17 -5 C13 3 6 1 8 -7 M17 -11 Q17 -4 22 -6'],
+     я:[15,'M-1 1 L7 -7 C-4 -6 2 -15 12 -14 C10 -5 9 4 16 -6'],
+     ',':[8,'M1 -2 Q4 0 0 5'],'.':[7,'M1 -1 L2 0'],' ':[12,'']
+   }
+   function ink(ctx,text,x,y,size,limit,seed){
+     const random=rng(seed),width=[...text].reduce((w,k)=>w+script[k][0],0)
+     ctx.save();ctx.translate(x,y);ctx.scale(min(size,limit/width),size)
+     ctx.transform(1,-.011,-.21,1,0,0)
+     ctx.lineCap=ctx.lineJoin='round'
+     let u=0
+     for(const k of text){
+       const [advance,path]=script[k]
+       ctx.save();ctx.translate(u,1.3*sin(.039*u)+random()*1.1)
+       ctx.rotate((random()-.5)*.11);ctx.scale(1,.95+.12*random())
+       ctx.strokeStyle='rgba(28,38,53,'+(.82+.16*random())+')'
+       ctx.lineWidth=1.48+random()*.61
+       ctx.stroke(new Path2D(path));ctx.restore();u+=advance
+     }
+     ctx.restore()
+   }
+   function stock(ctx,index){
+     const rand=rng(613+index),w=256
+     ctx.fillStyle='#e1c692';ctx.fillRect(0,0,w,w)
+     for(let i=0;i<56;i++){
+       const x=rand()*w,y=rand()*w,r=9+rand()*74,g=ctx.createRadialGradient(x,y,0,x,y,r)
+       g.addColorStop(0,i%2?'#78401921':'#fff6d72e');g.addColorStop(1,'#ab762c00')
+       ctx.fillStyle=g;ctx.fillRect(x-r,y-r,2*r,2*r)
+     }
+     for(let i=0;i<12500;i++){
+       ctx.fillStyle=rand()<.44?'#56381a22':'#fffade32'
+       ctx.fillRect(rand()*w,rand()*w,.3+rand()*2.2,.3+rand())
+     }
+     for(let i=0;i<67;i++){
+       ctx.fillStyle=i%4?'#8f5a2a3b':'#73340e49'
+       ctx.beginPath();ctx.arc(w*rand(),w*rand(),.35+1.6*rand()**3,0,2*PI);ctx.fill()
+     }
+     for(let i=0;i<4;i++){
+       const fold=index<4&&(i===0?index>1:i===1?!(index%2):i===2?index<2:index%2)
+       const g=ctx.createLinearGradient(0,0,0,fold?7:22)
+       g.addColorStop(0,fold?'#fff8dd9e':'#553417a3')
+       g.addColorStop(.22,fold?'#78421760':'#8a571730');g.addColorStop(1,'#92632600')
+       ctx.fillStyle=g;ctx.fillRect(0,0,w,w);ctx.translate(w,0);ctx.rotate(PI/2)
+     }
+   }
+   return Array.from({length:6},(_,i)=>atlas.art?.('floatLetter'+i,(ctx,w)=>{
+     stock(ctx,i)
+     if(i===4)return
+     if(i===5){
+       ink(ctx,'Илюше',56,128,1.72,156,29)
+       ctx.strokeStyle='#4b4339';ctx.lineWidth=1.7
+       ctx.stroke(new Path2D('M47 150 Q102 137 207 141 M96 155 Q144 145 179 146'))
+       return
+     }
+     ctx.translate(2-252*(i%2),2-252*(i>>1));ctx.scale(504/720,504/500)
+     ctx.fillStyle='#57748455'
+     for(const y of [83,145,207,298,360,422])ctx.fillRect(0,y,720,1.3)
+     ctx.fillStyle='#90401e72';ctx.fillRect(47,0,1.9,500)
+     linesOfInk.forEach((v,j)=>ink(ctx,v,[97,68,68,72,68,483][j],[78,140,202,293,355,417][j],j===5?1.99:1.55,595,613+j))
+     ctx.lineWidth=2;ctx.strokeStyle='#343341cf'
+     ctx.stroke(new Path2D('M457 432 Q533 416 639 423 Q607 424 582 437'))
+   })??14)
+ }
+ const letter='На дне лежат тринадцать поплавков. На каждом выжжено имя. Под последним — сложенный вчетверо листок.\n\n«'+linesOfInk.join(' ')+'».\n\nСтучу костяшками по трубе. Из пустой кухни этажами ниже отвечают два коротких и один длинный.'
  const initial=10 // Drain and lower branch open after winter shutdown.
  const mask=()=>memory.water?.mask??initial
  const running=()=>mask()===21
@@ -447,8 +542,8 @@ const waterworks=(()=>{
      else start(s,null,running(),running()?'Из слива всплыл поплавок. На кольце что-то блеснуло.':'Нет воды.')
    }else{
      w.lock=true
-     if(!w.open&&collected('floatKey')){start(s);return}
-     else sound.fx(w.open?'paper':'locked')
+     if(w.open||collected('floatKey')){start(s);return}
+     sound.fx('locked')
      write(saveKey,memory);read(false)
    }
  }
@@ -604,14 +699,135 @@ const waterworks=(()=>{
      left:{weight:grip*(1-release),target:finger,wrist:leftWrist,pole:[-.88,-.75,.28],
        back:[-.89,.43*cos(a),-.43*sin(a)],curl:.29+.54*ease(2.54,2.8)-.5*release}}}
  }
- function draw(m,s,time,take){
+ // Coordinates in the sheet run from -1 to 1, with the origin at the
+ // crossing of the two folds. Turn the top half in, then fold left under
+ // right. Carry thickness, curl and both fingertip contacts through the folds.
+ function paperPose(t){
+   const ease=(a,b)=>{const u=clamp((t-a)/(b-a));return u*u*(3-2*u)}
+   const lift=ease(7.43,8.86),spread=ease(9.27,10.48),turn=ease(11.04,12.37)
+   const read=ease(12.37,13.13),relax=ease(17.76,19.12)
+   const tilt=.98*lift+.06*turn+.032*sin(3*t)*lift-.16*relax
+   const c=cos(tilt),b=sin(tilt)
+   const x=.104-.153*lift+.071*spread+.004*sin(2*t)*read
+   const y=.553+.661*lift-.063*turn+.011*lift*sin(2.4*t)-.071*relax
+   const z=.087+.229*lift+.054*turn+.006*lift*cos(2*t)
+   function point(u,v){
+     const f=u<0?(PI-.032)*(1-spread):0
+     const g=v<0?(PI-.029)*(1-turn):0
+     const V=.122*v,U=.179*u
+     let h=-V*sin(g),d=V*cos(g)
+     const r=U*cos(f)-h*sin(f)
+     h=h*cos(f)+U*sin(f)
+     // A loose corner lags behind the hand, then the paper straightens.
+     h+=lift*(.009*u*u+.0035*v*v+.003*sin(4*abs(u)+2*t)*abs(v))
+       +.012*sin(PI*spread)*min(u,0)*abs(v)+.014*sin(PI*turn)*min(v,0)*u
+       +.0015*(Math.exp(-16*abs(u))+Math.exp(-15*abs(v)))
+     d+=.005*r*lift*sin(t)+.0011*sin(u*17+v*3)*v*v
+     return [x+r,y+c*h-b*d,z+b*h+c*d]
+   }
+   return {lift,spread,turn,point,c,b}
+ }
+ function letterMotion(q){
+   const t=q.t,paper=paperPose(t),{point,c,b,lift,spread,turn}=paper
+   const ease=(a,b)=>{const u=clamp((t-a)/(b-a));return u*u*(3-2*u)}
+   const raise=ease(5.23,5.63),move=ease(5.49,6.23),place=ease(6.11,6.51)
+   const cork=[.194-.333*move,.562+.207*raise-.222*place,.159+.093*move]
+   const local=([u,h,v])=>[u-q.offset,h-.026,v-q.stand]
+   function pinch(side,edge){
+     const target=local(edge)
+     target[1]-=.026*c;target[2]-=.026*b
+     const wrist=[target[0]+side*.084,target[1]-.008*b+.049*(1-lift),target[2]+.008*c]
+     return {wrist,target,weight:1,curl:0,back:[0,-c,-b],pole:[.82*side,-.84,.4]}
+   }
+   const right=pinch(1,point(1,.56))
+   const swap=ease(6.53,7.36),arch=.214*sin(PI*swap)
+   const grip=local([cork[0]+.038,cork[1]+.051,cork[2]+.004])
+   const hand=[grip[0]+.012+.033*move,grip[1]+.043,grip[2]+.075]
+   for(let j=0;j<3;j++){
+     const off=j===1?arch:0
+     right.target[j]=mix(grip[j],right.target[j],swap)+off
+     right.wrist[j]=mix(hand[j],right.wrist[j],swap)+off
+   }
+   right.weight=ease(4.44,5.14)
+   right.back=[1-swap,-swap*c,-swap*b]
+   right.curl+=.74*(ease(5.02,5.26)-ease(6.34,6.63))
+   right.pole=[.89,-.53-.26*lift,.43]
+   if(t<7.64){
+     right.sleeve=[.396,.91,.097]
+     const [u,h,v]=right.wrist
+     right.elbow=[u+.075+.068*move*(1-swap),h+.104+.053*swap,v+.228]
+   }
+   // Take the free edge from below, change grip at the crease, then
+   // lift the top corner. Regrip lower down for reading.
+   const takeTop=ease(10.47,11.02),settle=ease(12.32,12.96)
+   const edge=point(-.26-.74*spread,.56-1.17*takeTop+1.17*settle)
+   const left=pinch(-1,edge)
+   left.weight=ease(8.42,9.23)
+   const slide=.094*sin(PI*takeTop)+.016*sin(PI*settle)
+   // Follow the normal of the moving flap, with the thumb on the ink
+   // side and the other fingers supporting the back of the paper.
+   const roll=(PI-.029)*takeTop*(1-turn),sn=sin(roll),cs=cos(roll)
+   left.back=[0,-c*cs+b*sn,-b*cs-c*sn]
+   for(const p of [left.target,left.wrist]){
+     p[0]-=slide
+     p[1]+=.026*(c*(1-cs)+b*sn)
+     p[2]+=.026*(b*(1-cs)-c*sn)
+   }
+   const follow=ease(12.21,17.42),scan=sin(2*PI*follow*4)
+   return {lid:openAngle,paper,cork,pose:{t:0,armsOnly:t<7.64||t>=9.21&&t<17.61,kneel:.69-.57*lift,lean:-.66+.46*lift,
+     nod:-1.07+.58*lift-.17*follow,glance:-.32+.51*move-.24*swap+.043*scan,
+     contact:right,left}}
+ }
+ // Pick the visible face per quad. Keep the ink in material coordinates
+ // as the flaps turn over and the four quarters meet at the central crease.
+ function tintPaper(lift){
+   return (255-42*lift<<16)|(249-37*lift<<8)|(236-30*lift)
+ }
+ function drawSheet(m,s,paper,cam){
+   const {point}=paper,[x,,z]=s.pos,n=paper.lift?12:3
+   const eye=[cam[0]-x,cam[1],cam[2]-z],colour=tintPaper(paper.lift)
+   for(let j=0;j<4;j++){
+     const grid=[]
+     for(let v=0;v<=n;v++){
+       const row=[]
+       for(let u=0;u<=n;u++){
+         const a=u/n,b=v/n
+         row.push([point(a-1+j%2,b-1+(j>>1)),a,b])
+       }
+       grid.push(row)
+     }
+     for(let u=0;u<n;u++)for(let v=0;v<n;v++){
+       const A=grid[v][u],B=grid[v][u+1],C=grid[v+1][u+1],D=grid[v+1][u]
+       const [p]=A,[r]=B,[d]=D
+       const dx=d[0]-p[0],dy=d[1]-p[1],dz=d[2]-p[2],rx=r[0]-p[0],ry=r[1]-p[1],rz=r[2]-p[2]
+       const face=(dy*rz-dz*ry)*(eye[0]-p[0])+(dz*rx-dx*rz)*(eye[1]-p[1])+(dx*ry-dy*rx)*(eye[2]-p[2])>0
+       const tex=s.sheet[face?j:j===1?5:4]
+       for(const [pos,a,b] of [A,B,C,A,C,D])
+         m.point(pos,colour,tex,(2+a*252)/256,(2+(face?b:1-b)*252)/256)
+     }
+   }
+ }
+ function contents(m,s,motion,cam){
+   const [x,,z]=s.pos
+   const [u,h,v]=motion?.cork||[.194,.562,.159]
+   m.at(x,z)
+   m.cone(u,h,v,.026,.033,.039,0xcb9153,26)
+   m.cone(u,h+.039,v,.033,.033,.006,0xffe6bc,26)
+   m.cone(u,h+.045,v,.033,.031,.032,0xad321b,26)
+   m.cone(u,h+.077,v,.031,.026,.005,0x952517,26)
+   m.cone(u,h+.082,v,.005,.003,.008,0xb89c62,12)
+   drawSheet(m,s,motion?.paper||paperPose(0),cam)
+   m.at()
+ }
+ function draw(m,s,time,take,cam){
    const [x,y,z]=s.pos
    if(s.id==='tackle'){
      const motion=take?.id==='tackle'?take.motion:null
-     if(motion){
+     if(motion?motion.lid>0:memory.water?.open)contents(m,s,motion,cam)
+     if(motion?.key){
        const [u,h,v]=motion.key
        closeKey(m,x+u,h,z+v,motion.twist)
-     }else if(!memory.water?.open)m.at().glow(x,y,z+.462,.099+.017*sin(time*3),0xffcf80)
+     }else if(!motion&&!memory.water?.open)m.at().glow(x,y,z+.462,.099+.017*sin(time*3),0xffcf80)
      m.at();return
    }
    const q=take?.id==='basin'?take:null
@@ -650,5 +866,5 @@ const waterworks=(()=>{
      if(!q)m.glow(x+.063,h+.04,z,.045*rise,0xffd393)
    }
  }
- return {label,use,read,turn,draw,valves,motion,valvePose,unlock,lidPose}
+ return {label,use,read,turn,draw,valves,motion,valvePose,unlock,lidPose,stationery,letterMotion}
 })()

@@ -2725,38 +2725,10 @@ function makeRoom(m,id,items={},saved={}){
       }
       plank(-.023,.579,0,.022,.075,.601,0x895738);
       for(let j=0;j<4;j++)plank(-.231,.573,(j-1.5)*.136,.396,.052,.011,0x704126);
-      const paper=0xe6cf9e;
-      for(let i=0;i<3;i++)plank(.218,.55+i*.003,.056,.326,.003,.382-i*.009,tint(paper,.78+.11*i),307,.001);
-      // The note on the tray carries the same message as the notebook.
-      const sheet=atlas.art?.('floatLetter',(ctx,w)=>{
-        const grain=rng(613)
-        ctx.fillStyle='#e2cba0';ctx.fillRect(0,0,w,w);
-        for(let i=0;i<6300;i++){
-          ctx.fillStyle=grain()<.47?'#5c352119':'#fffad02a';
-          ctx.fillRect(grain()*w,grain()*w,2,1);
-        }
-        ctx.fillStyle='#72574a82';ctx.fillRect(23,0,1,w);
-        for(let y=32;y<w;y+=25){
-          ctx.fillStyle='#79848399';ctx.fillRect(0,y,w,1);
-        }
-        for(const v of [0,1]){
-          ctx.save();if(v)ctx.transform(0,1,1,0,0,0);
-          const fold=ctx.createLinearGradient(118,0,138,0);
-          fold.addColorStop(0,'#80533300');fold.addColorStop(.47,'#8053334a');
-          fold.addColorStop(.51,'#fff6cd80');fold.addColorStop(1,'#ffeeae00');
-          ctx.fillStyle=fold;ctx.fillRect(118,0,20,w);ctx.restore();
-        }
-        ctx.fillStyle='#3c3631';ctx.font='italic 19px Georgia, serif';ctx.textAlign='left';ctx.textBaseline='alphabetic';
-        const words=['Илюша,','когда потеряешься','в тумане, стучи по трубе.','Два раза коротко,','потом один длинный.','Я услышу с чердака.','Папа'];
-        words.forEach((text,j)=>{
-          ctx.save();ctx.translate(j===6?161:31+grain()*8,30+j*25);
-          ctx.rotate((grain()-.63)*.033);ctx.fillText(text,0,0,213);ctx.restore();
-        });
-      })??14;
-      q([.056,.558,.237],[.38,.558,.237],[.38,.558,-.125],[.056,.558,-.125],0xf7eedf,sheet);
-      for(let i=0;i<13;i++){
-        const x=i===12?.197:-.379+.094*(i%4),z=i===12?.17:-.135+.136*Math.floor(i/4);
-        const y=i===12?.56:.547;
+      // The thirteenth float moves with Ilya's hand, exposing the note.
+      const sheet=waterworks.stationery();
+      for(let i=0;i<12;i++){
+        const x=-.379+.094*(i%4),z=-.135+.136*Math.floor(i/4),y=.547;
         spindle(x,y,z,[[0,.023],[.004,.03],[.038,.033],[.043,.032],[.045,.03]],0xd59d60,307,1,22);
         spindle(x,y,z,[[.043,.032],[.047,.032],[.048,.032]],0xf8dba4,307,1,22);
         spindle(x,y,z,[[.048,.032],[.074,.032],[.079,.029],[.081,.021],[.081,.001]],0xa92e1b,307,1,22);
@@ -2764,7 +2736,7 @@ function makeRoom(m,id,items={},saved={}){
       }
       m.at();
       sign(X,.304,Z+.404,.301,.124,'13','#f6dfb4','#2a4944',0,'enamel');
-      Object.assign(spot('inspect',X,Z+.52,[X,keyY,Z]),{id:'tackle',hinge:[top,Z+back],label:'Осмотреть ящик № 13'});
+      Object.assign(spot('inspect',X,Z+.52,[X,keyY,Z]),{id:'tackle',sheet,hinge:[top,Z+back],label:'Осмотреть ящик № 13'});
       picture(0,1.83,-4.5,2);
       lamp(0,4.63);lamp(-2.01,-1.23);lamp(2.82,-2.14);
       // A tiny island between two channels of the Pregolya, with a red
