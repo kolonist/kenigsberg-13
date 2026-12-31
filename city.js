@@ -241,11 +241,10 @@ function buildCity(){
    walls[walls.length-1].segment=segment
   }
  }
- function strip(x,z,u,v,fn,length=14,detail=false,rail=false){
+ function strip(x,z,u,v,fn,length=14,detail=false){
   const l=hypot(u-x,v-z),a=Math.atan2(z-v,u-x),n=Math.ceil(l/length)
   for(let i=0;i<n;i++){
    let k=(i+.5)/n
-   if(rail&&viaduct.road(mix(x,u,i/n),mix(z,v,i/n),mix(x,u,(i+1)/n),mix(z,v,(i+1)/n)))continue
    projected(mix(x,u,k),mix(z,v,k),m=>fn(m,l/n,i),detail,a)
   }
  }
@@ -290,14 +289,8 @@ function buildCity(){
      }
    },19)
  })
- for(let p of district.rail)corners(p,(x,z,u,v)=>strip(x,z,u,v,(m,L)=>{
-   for(let s of [-1,1]){
-    m.flat(0,.046,s*.517,L+.02,.16,0x35312d,10)
-    m.box(0,.049,s*.535,L+.014,.013,.064,0xb4babc)
-   }
-   for(let y of [5.36,5.75])m.box(0,y,0,L+.1,.029,.03,iron)
-   m.box(-L/2,5.56,0,.028,.4,.026,iron)
- },13,false,true))
+ const railPaths=tramPaths()
+ layRails(railPaths,projected)
  function bank(x,z,u,v,bridge){
   const midX=(x+u)/2,midZ=(z+v)/2
   const fenced=bridge||x>4&&z>-100&&z<195||!(midX< -28&&midX> -171&&midZ>30)&&[[0,0],[1,0],[-1,0],[0,1],[0,-1]].some(([i,j])=>districtContains(district.island,midX+i,midZ+j))
@@ -409,7 +402,10 @@ function buildCity(){
    },false,a)
  }
  const planted=[],paths=[],tracks=[],roadsAt=roadIndex(roads)
- for(const line of district.rail)corners(line,(x,z,u,v)=>tracks.push([x,z,u,v,'',0,1.76]))
+ for(const path of railPaths)for(let i=1;i<path.length;i++){
+   const {x,z}=path[i-1],q=path[i]
+   tracks.push([x,z,q.x,q.z,'',0,1.76])
+ }
  const railsAt=roadIndex(tracks)
  const cloverSteps=(x,z)=>abs(x+439.7)<2&&abs(z+721.6)<2
  function plant(x,z,pad){
@@ -789,42 +785,6 @@ function buildCity(){
     lamp(q,b,a+s*PI/2,true)
   }
  }
- // The return wire has to meet a support at both ends. Use a single
- // cantilever from the verge of the tram right-of-way, on the outside
- // of paired tracks. The old 12 m wires ended in thin air.
- const overhead=[]
- for(let [x,z,u,v] of tracks){
-  const n=Math.ceil(hypot(u-x,v-z)/19),a=Math.atan2(z-v,u-x)
-  for(let i=0;i<n;i++){
-    const X=mix(x,u,i/n),Z=mix(z,v,i/n)
-    if(safe(X,Z)||abs(Z+436)<7||overhead.some(([x,z])=>hypot(x-X,z-Z)<14))continue
-    if(X>17&&X<43&&Z> -98&&Z<17)continue
-    let best
-    for(let s of [-1,1])for(let w of [4.3,5.2,6.1]){
-      const q=X+w*s*sin(a),b=Z+w*s*cos(a)
-      if(safe(q,b)||abs(b+436)<4.4||district.wet.some(p=>districtContains(p,q,b)))continue
-      if(walls.some(([x,z,W,D])=>abs(q-x)<W*.5+.67&&abs(b-z)<D*.5+.67))continue
-      let nearest=12
-      for(let [x,z,u,v,,t,r] of roadsAt(q,b)){
-        const dx=u-x,dz=v-z,k=clamp(((q-x)*dx+(b-z)*dz)/(dx*dx+dz*dz))
-        nearest=min(nearest,hypot(q-x-dx*k,b-z-dz*k)-r*.5)
-      }
-      if(!best||best.nearest<nearest)best={nearest,q,b,w:w*s}
-    }
-    if(!best||best.nearest<-.05)continue
-    const {q,b,w}=best
-    overhead.push([X,Z])
-    let h=grade(X,Z)+5.75-grade(q,b)
-    wall(q,b,.173,.173,h)
-    job(q,b,m=>{
-      m.cone(0,-.08,0,.108,.072,h+.63,iron,9)
-      m.beam([0,h,0],[0,h,-w],.066,iron)
-      m.beam([0,h+.5,0],[0,h,-w*.76],.036,iron)
-      m.beam([0,h,-w],[0,h-.388,-w],.028,iron)
-      m.box(0,h,-w*.89,.158,.121,.189,0x857963)
-    },false,a)
-  }
- }
  let vehicle=0
  const letters='АВЕКМНОРСТУХ'
  for(let [x,z,a] of parked){
@@ -852,16 +812,26 @@ function buildCity(){
  const nearby=(x,z)=>table.get(index(x,z))||[]
 
  ctx.landscaped=landscaped
- const {additions,clues,fixtures}=gardens(ctx,nearby,safe)
+ // Keep seeded courtyard choices tied to the survey, independent of
+ // how densely each curve is tessellated. Fit masts after the furniture.
+ const surveyTracks=[]
+ for(const line of district.rail)corners(line,(x,z,u,v)=>surveyTracks.push([x,z,u,v,'',0,1.76]))
+ const gardenPlan={...ctx,tracks:surveyTracks}
+ const {additions,clues,fixtures}=gardens(gardenPlan,nearby,safe)
+ ctx.parking=gardenPlan.parking
  for(const list of [planted,additions])for(let i=list.length-1;i>=0;i--)
    if(landscaped(list[i][0],list[i][1]))list.splice(i,1)
  for(let i=walls.length-1;i>=0;i--)if(placeholders.has(walls[i]))walls.splice(i,1)
  planning=false
  exchange.square(ctx)
  islandWalk(ctx,nearby)
- winterStreets({...ctx,job:projected,roads,near:roadsAt})
+ winterStreets({...ctx,job:projected,roads,near:roadsAt,railsAt})
  table.clear()
  for(const b of walls)indexWall(b)
+ tramWires({railPaths,absolute,nearby,roadsAt,railsAt,safe,post(x,z,h){
+   wall(x,z,.173,.173,h)
+   indexWall(walls.at(-1))
+ }})
  // Shoe contacts use the actual horizontal tops. Keep the existing
  // collision heights for movement, overhead clearance and routing.
  function treadAt(x,z,y){
@@ -902,4 +872,254 @@ function buildCity(){
   return [name,surface,g+.029]
  }
  return {walks,fixtures,walls,additions,clues,steps,stairsAt,treadAt,spots,lights,phones,planted,paths,tracks,blocks,roads,water,buildings,courtWindows,chunks:[...chunks.values()],base,nearby,facesAt,locate,surface,grade}
+}
+
+// The map is compressed, but the rail heads and the tram are full width.
+// Keep the two running lines apart where their surveyed spacing drops below
+// the gauge. Carry adjusted endpoints through the joins between OSM ways.
+function tramPaths(){
+ const links=new Map(),ways=district.rail.map(ringPoints)
+ for(const line of ways)for(const p of [line[0],line.at(-1)]){
+   const key=p.join()
+   if(!links.has(key))links.set(key,[])
+   links.get(key).push(p)
+ }
+ const unit=(x,z)=>{const l=hypot(x,z);return [x/l,z/l]}
+ const dir=(p,q)=>unit(q[0]-p[0],q[1]-p[1])
+ const move=(p,[u,v],r)=>[p[0]+u*r,p[1]+v*r]
+ const blend=(p,q,t)=>[mix(p[0],q[0],t),mix(p[1],q[1],t)]
+ function shift(p,x,z){
+   for(const q of links.get(p.join())||[p]){q[0]=x;q[1]=z}
+ }
+ // Use the west track through the parked car as the reference. On the
+ // bridge centre both tracks between the kerbs. On Chernyakhovskogo the
+ // south track determines the return line.
+ function parallel(start,other,offset){
+   const path=ways.find(p=>p[0][0]===start),back=ways.find(p=>p[0][0]===other)
+   if(!path||!back)return
+   const result=path.map((p,i)=>{
+     const [u,v]=dir(path[max(0,i-1)],path[min(i+1,path.length-1)])
+     const normal=[v,-u],d=offset(p)
+     return [move(p,normal,d),move(p,normal,d+1.62)]
+   })
+   for(const [line,k] of [[path,0],[back,1]]){
+     const pts=result.map(pair=>pair[k])
+     if(k)pts.reverse()
+     shift(line[0],...pts[0]);shift(line.at(-1),...pts.at(-1))
+     line.splice(1,line.length-2,...pts.slice(1,-1))
+   }
+ }
+ parallel(28.44,172.52,([x,z])=>-.58*clamp((-z-32)/20)-.38*clamp((z-10)/20))
+ parallel(-459.22,-99.22,()=>-.38)
+ // Both banks of the raised deck use its own cross section and tangent.
+ const streets=[]
+ for(const line of ways){
+   const start=viaduct.railEnd(...line[0]),end=viaduct.railEnd(...line.at(-1))
+   if(start&&end)continue
+   if(start)line.splice(0,1,...start)
+   if(end)line.splice(-1,1,...end.reverse())
+   // A siding may branch from an interior survey point.
+   let from=0
+   for(let i=1;i<line.length;i++)if(i===line.length-1||links.has(line[i].join())){
+     streets.push(line.slice(from,i+1))
+     from=i
+   }
+ }
+ // Remove artificial cuts between ways, keeping the points at switches.
+ const ends=new Map()
+ for(const line of streets)for(const p of [line[0],line.at(-1)]){
+   const key=p.join()
+   if(!ends.has(key))ends.set(key,[])
+   ends.get(key).push(line)
+ }
+ const paths=[],used=new Set()
+ for(const line of streets){
+   if(used.has(line))continue
+   used.add(line)
+   const path=line.slice()
+   for(let j=0;j<2;j++){
+     path.reverse()
+     for(;;){
+       const end=path.at(-1).join(),list=ends.get(end)
+       const next=list.length===2&&list.find(q=>!used.has(q))
+       if(!next)break
+       used.add(next)
+       path.push(...(next[0].join()===end?next:next.slice().reverse()).slice(1))
+     }
+   }
+   paths.push(path)
+ }
+ // At a turnout all three rail ends must share a tangent. Use the
+ // incoming leg opposite the two diverging branches as the common axis.
+ for(const [key,list] of ends){
+   if(list.length!==3)continue
+   const legs=list.map(line=>line[0].join()===key?line:line.slice().reverse())
+   const directions=legs.map(([a,b])=>dir(a,b))
+   const dot=([x,z],[u,v])=>x*u+z*v
+   const axis=directions.find(d=>directions.every(e=>d===e||dot(d,e)<0))
+   if(!axis)continue
+   for(const path of paths)for(const start of [true,false]){
+     const p=path.at(start?0:-1),q=path.at(start?1:-2)
+     if(p.join()!==key)continue
+     const sign=Math.sign(dot(axis,dir(p,q))),d=min(2.4,.28*hypot(p[0]-q[0],p[1]-q[1]))
+     path.splice(start?1:-1,0,move(p,axis,d*sign))
+   }
+ }
+ // A quadratic fillet starts and ends tangent to its straights. Sample
+ // by change of heading and reuse the exact same cross section at seams.
+ return paths.map(path=>{
+   const points=[]
+   function add([x,z],[u,v]){points.push({x,z,nx:v,nz:-u})}
+   add(path[0],dir(path[0],path[1]))
+   for(let i=1;i<path.length-1;i++){
+     const a=path[i-1],b=path[i],c=path[i+1],u=dir(a,b),v=dir(b,c)
+     const angle=Math.acos(clamp(u[0]*v[0]+u[1]*v[1],-1,1))
+     const trim=min((i===1?.96:.48)*hypot(a[0]-b[0],a[1]-b[1]),
+       (i===path.length-2?.96:.48)*hypot(c[0]-b[0],c[1]-b[1]),max(.5,angle*29))
+     const l=move(b,u,-trim),r=move(b,v,trim),n=Math.ceil(angle/.032)
+     if(n<2){add(b,unit(u[0]+v[0],u[1]+v[1]));continue}
+     for(let j=0;j<=n;j++){
+       const t=j/n
+       add(blend(blend(l,b,t),blend(b,r,t),t),unit(...blend(u,v,t)))
+     }
+   }
+   add(path.at(-1),dir(path.at(-2),path.at(-1)))
+   return points
+ })
+}
+function layRails(paths,projected){
+ for(const path of paths)for(let i=1;i<path.length;i++){
+   const p=path[i-1],q=path[i],n=Math.ceil(hypot(q.x-p.x,q.z-p.z)/13)
+   const at=(t,d,y)=>[mix(p.x+d*p.nx,q.x+d*q.nx,t),y,mix(p.z+d*p.nz,q.z+d*q.nz,t)]
+   for(let j=0;j<n;j++){
+     const a=j/n,b=(j+1)/n
+     projected(mix(p.x,q.x,(a+b)/2),mix(p.z,q.z,(a+b)/2),m=>{
+       m.at()
+       function ribbon(d,D,h,H,k,t=0){
+         m.quad(at(a,d,h),at(b,d,h),at(b,D,H),at(a,D,H),k,t)
+       }
+       for(const s of [-1,1]){
+         const d=s*.535
+         ribbon(d-.08,d+.08,.046,.046,0x35312d,10)
+         ribbon(d-.032,d+.032,.056,.056,0xb4babc)
+         for(const side of [-.032,.032])ribbon(d+side,d+side,.046,.056,0x797a79)
+       }
+     })
+   }
+ }
+}
+
+// Straight spans between fixed hangers. The rail mesh follows every terrain
+// triangle, but neither a tile boundary nor a grade change can bend a wire.
+function tramWires({railPaths,absolute,nearby,roadsAt,railsAt,safe,post}){
+ const {grade}=relief,iron=0x343b42,anchors=new Map(),poles=[]
+ function anchor(x,z,a){
+   const key=x+','+z
+   if(!anchors.has(key))anchors.set(key,{x,z,a,y:grade(x,z)+5.75,drop:.39})
+   return anchors.get(key)
+ }
+ function span(p,q){
+   const x=(p.x+q.x)/2,z=(p.z+q.z)/2
+   absolute(x,z,m=>{
+     for(const i of [0,1])m.beam([p.x-x,p.y-i*p.drop,p.z-z],[q.x-x,q.y-i*q.drop,q.z-z],.03,iron)
+   })
+ }
+ function run(p,q){
+   const a=Math.atan2(p.z-q.z,q.x-p.x),n=Math.ceil(hypot(q.x-p.x,q.z-p.z)/24)
+   let prev=p.portal?p:anchor(p.x,p.z,a)
+   for(let i=1;i<=n;i++){
+     const next=i===n?(q.portal?q:anchor(q.x,q.z,a)):anchor(mix(p.x,q.x,i/n),mix(p.z,q.z,i/n),a)
+     span(prev,next)
+     prev=next
+   }
+ }
+ // Simplify dense OSM bends within the width of the collector shoe.
+ function route(points,i,j){
+   const p=points[i],q=points[j],dx=q.x-p.x,dz=q.z-p.z
+   let split=0,worst=.32
+   for(let k=i+1;k<j;k++){
+     const {x,z}=points[k],t=clamp(((x-p.x)*dx+(z-p.z)*dz)/(dx*dx+dz*dz))
+     const d=hypot(x-p.x-t*dx,z-p.z-t*dz)
+     if(d>worst){worst=d;split=k}
+   }
+   if(split){route(points,i,split);route(points,split,j);return}
+   // Meet the torn ends modelled in crossTown on both lips of the cut.
+   if((p.z+436)*(q.z+436)<0){
+     const lip=s=>({x:mix(p.x,q.x,(-436+s*3.41-p.z)/dz),z:-436+s*3.41})
+     const s=Math.sign(p.z+436)
+     run(p,lip(s));run(lip(-s),q)
+   }else run(p,q)
+ }
+ for(const line of railPaths){
+   const points=line.slice()
+   for(const i of [0,points.length-1]){
+     const p=points[i],end=viaduct.wireAnchor(p.x,p.z)
+     if(end)points[i]=end
+   }
+   route(points,0,points.length-1)
+ }
+ function clear(x,z){
+   for(const [i,j,u,v,,,w] of roadsAt(x,z).concat(railsAt(x,z))){
+     const dx=u-i,dz=v-j,k=clamp(((x-i)*dx+(z-j)*dz)/(dx*dx+dz*dz))
+     if(hypot(x-i-k*dx,z-j-k*dz)<w/2+.42)return false
+   }
+   return !nearby(x,z).some(([i,j,w,d])=>abs(i-x)<w/2+.68&&abs(j-z)<d/2+.68)
+     &&!safe(x,z)&&!district.wet.some(p=>districtContains(p,x,z))
+ }
+ function support({x,z,a},h){
+   function mast(u,v){
+     const pole={x:u,z:v,top:h+.8}
+     poles.push(pole)
+     return pole
+   }
+   const close=poles.find(p=>hypot(p.x-x,p.z-z)<7.8)
+   if(close){
+     close.top=max(close.top,h+.8)
+     return close
+   }
+   // Mount directly on the east parapet of the Wooden Bridge.
+   const bridge=district.bridges[1]
+   if(districtContains(bridge,x,z))return mast(mix(bridge[4],bridge[6],(z-bridge[5])/(bridge[7]-bridge[5])),z)
+   // Look on both verges, fanning out at a junction or a doorway.
+   for(const r of [4.6,5.6,6.6,7.6,9,11,14,17])for(const angle of [0,.28,-.28,.6,-.6,1,-1,1.42,-1.42]){
+     if(r<7&&abs(angle)>.3)continue
+     for(const s of [-1,1]){
+       const u=x+r*s*sin(a+angle),v=z+r*s*cos(a+angle)
+       if(!poles.some(p=>hypot(p.x-u,p.z-v)<4)&&clear(u,v))return mast(u,v)
+     }
+   }
+   throw Error('Missing tram support '+x+','+z)
+ }
+ // Adjacent tracks share an outreach. Short registration arms keep the
+ // two clamps on their own centrelines even on staggered curves.
+ const groups=[]
+ for(const p of anchors.values()){
+   const pair=groups.find(g=>g.length===1&&hypot(g[0].x-p.x,g[0].z-p.z)<2.5)
+   if(pair)pair.push(p)
+   else groups.push([p])
+ }
+ for(const group of groups){
+   const h=max(...group.map(q=>q.y))+.21,pole=support(group[0],h),{x,z}=pole
+   const distance=p=>hypot(p.x-x,p.z-z)
+   group.sort((p,q)=>distance(q)-distance(p))
+   const p=group[0],dx=p.x-x,dz=p.z-z,L=distance(p)
+   pole.top=max(pole.top,h+L*.13)
+   absolute(p.x,p.z,m=>{
+     const root=[-dx,h,-dz]
+     m.beam(root,[0,h,0],L>9?.102:.075,iron)
+     if(L>9)m.beam([-dx,pole.top-.05,-dz],[-dx*.57,h,-dz*.57],.039,iron)
+     m.beam([-dx,pole.top-.05,-dz],[-dx*.26,h,-dz*.26],.039,iron)
+     for(const q of group){
+       const u=q.x-p.x,v=q.z-p.z,t=(u*dx+v*dz)/(L*L)
+       if(hypot(dx*t-u,dz*t-v)>.02)m.beam([dx*t,h,dz*t],[u,h,v],.056,iron)
+       m.beam([u,h,v],[u,q.y-q.drop,v],.034,iron)
+       m.box(u,h-.093,v,.113,.126,.113,0x897b61)
+     }
+   })
+ }
+ for(const {x,z,top} of poles){
+   const base=grade(x,z)
+   post(x,z,top-base)
+   absolute(x,z,m=>m.cone(0,base-.08,0,.112,.072,top-base+.08,iron,9))
+ }
 }

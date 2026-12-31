@@ -83,7 +83,7 @@ function signalSite({x,z,w,a},side){
  const u=side*(w/2+.66),v=side*(zebraHalf+.595)
  return [x+cos(a)*u+sin(a)*v,z-sin(a)*u+cos(a)*v,a+(side<0?PI:0)]
 }
-function winterStreets({roads,job,near,walks,parking}){
+function winterStreets({roads,job,near,walks,parking,railsAt}){
  function closest(x,z,[i,j,u,v]){
    let dx=u-i,dz=v-j,k=clamp(((x-i)*dx+(z-j)*dz)/(dx*dx+dz*dz))
    return [i+k*dx,j+k*dz,hypot(i+k*dx-x,j+k*dz-z)]
@@ -120,6 +120,14 @@ function winterStreets({roads,job,near,walks,parking}){
     let sx=X+sin(a)*side*(w*.5+.09),sz=Z+cos(a)*side*(w*.5+.09)
     if(near(sx,sz).some(s=>s!==seg&&s[5]<4&&closest(sx,sz,s)[2]<s[6]*.5-.07))continue
     let seed=floor(r()*1e7),c=r()<.27
+    // No raised kerb, snowbank or drain inside a running track, even
+    // where two mapped carriageways meet under the tracks.
+    if(railsAt(sx,sz).some(track=>{
+      for(let j=0;j<=5;j++){
+        const d=(j/5-.5)*l
+        if(closest(sx+d*cos(a),sz-d*sin(a),track)[2]<1.24)return true
+      }
+    }))continue
     let spans=[[-l/2,l/2]]
     // Break the raised kerb at both ends of a bay or accessible crossing.
     function cut(x,z,half){
@@ -297,16 +305,6 @@ function bridgeFittings({job,light,wall,lineWall}){
        for(let n=0;n<6;n++)m.beam([f+.14*sin(n*PI/3),y-.157,.14*cos(n*PI/3)],[f+.207*sin(n*PI/3),y+.218,.207*cos(n*PI/3)],.026,iron)
        m.glow(f,y,0,1.17,0xffb978)
      }
-    },false,a)
-  }
-  if(wide)for(let s of [-1,1])for(let j of [-1,1]){
-    let [X,Z]=pos(j*13.4,s*4.305)
-    wall(X,Z,.28,.28,5.48)
-    job(X,Z,m=>{
-     m.cone(0,.05,0,.16,.085,6.21,green,8)
-     m.box(0,5.87,-s*2.2,.049,.045,4.42,iron)
-     m.beam([0,4.69,0],[0,5.87,-s*2.46],.064,green)
-     m.box(0,5.61,-s*3.86,.08,.56,.11,iron)
     },false,a)
   }
   if(!wide)for(let s of [1]){

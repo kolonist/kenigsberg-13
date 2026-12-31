@@ -111,6 +111,20 @@ const viaduct=(()=>{
   const slide=max(0,offset)*side*high*clamp((J-t)/2.3)
   dest[0]-=c*slide;dest[2]+=s*slide
  }
+ // The approaches end on the same crosswires as the deck conductors.
+ const portals=Array.from({length:15},(_,i)=>-38.21+i*23.94)
+ function railEnd(x,z){
+  const u=across(x,z),t=along(x,z)
+  if(abs(u)>2||t<N-1||t>L+1)return
+  const side=u<0?-.651:.651,v=t<T?N:L
+  return [from(side,v),from(side,v+(t<T?-4:4))]
+ }
+ function wireAnchor(x,z){
+  const u=across(x,z),t=along(x,z)
+  if(abs(u)>2||t<N-1||t>L+1)return
+  const v=t<T?portals[0]:portals.at(-1),[X,Z]=from(u<0?-.651:.651,v)
+  return {x:X,z:Z,y:level(v)+5.91,drop:.47,portal:true}
+ }
  function build({job,wall,light,grade}){
   profile[0][1]=grade(...from(0,N))+.055
   profile[profile.length-1][1]=grade(...from(0,L))+.055
@@ -246,7 +260,6 @@ const viaduct=(()=>{
       b(rail-.088,rail+.088,.025,.025,0x292a29,10)
       b(rail-.037,rail+.037,.036,.036,0xc2bdb5,10)
      }
-     for(let y of [5.44,5.91])m.beam(point(.651*side,0,y),point(.651*side,1,y),.027,dark)
      if(solid){
       const U=side*8.061
       m.quad([U,-.72,v],[U,-.72,z],point(U,1,-.434),point(U,0,-.434),0x837f79,21,l/2,1.63)
@@ -335,8 +348,15 @@ const viaduct=(()=>{
    })
   }
   // Traction wire portals and alternating sodium luminaires.
-  for(let n=0;n<15;n++){
-   const v=-38.21+n*23.94,h=level(v)
+  for(const [n,v] of portals.entries()){
+   const h=level(v)
+   if(n){
+    const u=portals[n-1]
+    part(0,(u+v)/2,m=>{
+     for(const x of [-.651,.651])for(const y of [5.44,5.91])
+       m.beam([x,level(u)+y,u],[x,h+y,v],.027,dark)
+    })
+   }
    for(let i of [-1,1]){
     const [x,z]=from(7.92*i,v)
     wall(x,z,.162,.162,7.47,h+.036)
@@ -501,5 +521,5 @@ const viaduct=(()=>{
      lightAt(-.651,d,4.52,10*spark,0x88ceff)
    }
  }
- return {replayStart,replay,build,height,tread,topAt,ceiling,contains,road,stairs,lens,boundLens,canopy,overlook}
+ return {railEnd,wireAnchor,replayStart,replay,build,height,tread,topAt,ceiling,contains,road,stairs,lens,boundLens,canopy,overlook}
 })()
