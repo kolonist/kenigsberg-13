@@ -158,15 +158,6 @@ function gardens(ctx,nearby,safe){
        m.cone(-1,0,0,.128,.116,.92,blue,10)
        m.cone(-1,.216,0,1.061,1.061,.12,0x7d4639,20,8)
        m.cone(-1,.336,0,1.06,1.06,.02,ice,20,3)
-       const P=(j,y,d=.9)=>[-1+d*cos(j),y,d*sin(j)]
-       for(const t of [0,PI]){
-        for(let j=0;j<7;j++){
-         const a=t+j*.331,b=a+.331
-         if(j%3===0)m.beam(P(a,.34),P(a,.978),.048,blue)
-         m.beam(P(a,.968),P(b,.968),.055,red)
-         m.quad(P(a,.6,.93),P(b,.6,.93),P(b,.6,.65),P(a,.6,.65),0xd2a042,8)
-        }
-       }
        m.shadow(-1,.052,0,3.3,3.3)
        for(const j of [-1,1]){
         m.box(1.98,.275,.13*j,.119,.55,.107,blue,10)
@@ -180,6 +171,7 @@ function gardens(ctx,nearby,safe){
      })
    }else if(type==='park'){
      const shape=seed%5,k=[0x4c4948,0x758289,0x7a4036,0x363e4b,0x87857c,0x5b675c][seed%6]
+     additions[additions.length-1].push(shape)
      const plate='В '+(810+additions.filter(t=>t[2]==='park').length)+' ХЕ  39'
      edge(0,-1.38,0,1.38,1.93,coachwork[shape][5])
      draw(m=>winterCar(m,shape,k,plate))

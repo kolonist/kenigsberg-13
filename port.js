@@ -177,7 +177,8 @@ function historicFleet(m){
 function memorialBoat(m){
  const gray=0x9caba8,strip=0xd4dacc,red=0x9e3930,iron=0x41494b
  const f=(x,y,z)=>[x,3.03+.25*x+y,z]
- m.box(0,.141,0,17,.323,5.04,0x806660,6)
+ const fittings=carving(m,314)
+ m.cushion(0,.141,0,17,.323,5.04,0x806660,.047,314)
  m.box(0,.315,0,16.9,.062,5,0xcacdd2,3)
  for(let s of [-1,1]){
   const face=z=>[[-6,.41,z],[-4.8,1.53,z],[1.3,2.86,z],[3.6,2.44,z],[1.8,.4,z]]
@@ -204,8 +205,19 @@ function memorialBoat(m){
      m.box(x,y+.151,z,.026,.325,.026,gray)
     }
   }
-  m.beam(f(-4.37,.757,s*.69),f(1.47,.757,s*.69),.36,0x65706d)
-  m.beam(f(1.466,.76,s*.69),f(1.581,.76,s*.69),.331,red)
+  const tube=(a,b,r,k)=>fittings.cord([[...f(a,.757,s*.69),r],[...f(b,.757,s*.69),r]],k,24,1)
+  tube(-4.37,1.47,.18,0x65706d);tube(1.45,1.58,.173,red)
+  for(const u of [-4.33,-3.47,-1.85,.218,1.438])tube(u-.036,u+.036,.204,iron)
+  fittings.egg(...f(1.578,.76,s*.69),.039,.171,.171,0x454947,20)
+  fittings.egg(...f(-4.37,.757,s*.69),.056,.181,.18,gray)
+  for(let j=0;j<20;j++){
+    const x=-3.89+j*.283
+    fittings.egg(...f(x,.384,s*.998),.017,.017,.024,0x515e58,7)
+  }
+  for(const v of [-1,1]){
+    const center=v*2.35-.483
+    for(const j of [-1,1])fittings.egg(center,1.04+j*.262,s*1.064,.024,.027,.02,0xc69858,9)
+  }
   m.label(2.84,4.019,s*.951,1.035,.373,'123','#e9eccf','#73817e',s>0?.123:PI-.123,'glass')
   m.beam(f(-2.01,.552,.488*s),f(1.517,.552,.488*s),.551,gray)
   m.beam(f(-1.1,.974,.414*s),f(.751,.974,.414*s),.475,gray)
@@ -572,72 +584,19 @@ function maritimeWalk({job,wall,spots,light,bench,projected}){
  }
 }
 function littleCitizens({job,wall,spots}){
- for(const [x,z,y,yaw,remark] of [
-  [1.32,6.08,1.275,0,'У дедушки в ладони кусочек янтаря. С обратной стороны наклейка «Сделано в Польше».'],
-  [-379.44,26.49,1.306,PI,'Рыбачок поймал кильку. Килька держит табличку «Балтийская, не атлантическая».'],
-  [-212.7,99.28,.86,1.41,'У малыша в руках билет на электричку до Зеленоградска. На обороте детским почерком «Море сегодня закрыто. Ветер».']
+ for(const [who,x,z,y,yaw,remark] of [
+  [0,1.306,6.117,1.275,0,'Дедушка Карл. За ночь очки опять запотели.'],
+  [1,-379.44,26.49,1.306,PI,'Витя вышел в море на двойном листочке в клетку.'],
+  [2,-212.7,99.28,.86,1.41,'Папа Лео. Шляпу снял, а так и не решил, с кем поздороваться.']
  ]){
-   const bronze=0x93724a,gold=0xd4a652,patina=0x536e59
-   spots.push({x:x+.37*sin(yaw),z:z+.37*cos(yaw),kind:'inspect',line:remark,homlin:{x,z,y,yaw}})
-   if(y<1)wall(x,z,.51,.51,1.1)
+   spots.push({x:x+.37*sin(yaw),z:z+.37*cos(yaw),kind:'inspect',line:remark,homlin:{x,z,y,yaw,who}})
+   if(who===2)wall(x,z,.51,.51,1.1)
    job(x,z,m=>{
-    if(y<1)m.cone(0,0,0,.34,.29,y,0x888684,12,21)
-    m.cone(0,y,0,.16,.117,.301,bronze,14)
-    m.cushion(0,y+.397,.038,.297,.283,.269,bronze,.123)
-    // Patinated hats. The brim, folds and turn of the tip have separate profiles.
-    const fisherman=y>1&&x<0
-    const cap=fisherman?[[.482,.151,0],[.497,.191,0],[.524,.182,0],[.546,.158,0],[.633,.155,.007],[.672,.131,.013],[.683,.002,.013]]:
-      [[.477,.148,0],[.5,.178,0],[.534,.176,0],[.54,.148,0],[.573,.146,.011],[.661,.108,.038],[.739,.066,.081],[.757,.036,.128],[.729,.003,.164]]
-    const band=(k,i)=>{
-      let [h,r,u]=cap[k],a=PI*i/10
-      return [(y>1?u:-u)+r*sin(a),y+h+.012*sin(2*a+.4*k),.023+r*cos(a)]
+    if(who===2){
+     m.cushion(0,.37,-.135,.49,.74,.34,0x645e58,.018,314)
+     m.cushion(0,.794,-.145,.552,.132,.389,0x878583,.014,314)
     }
-    for(let i=0;i<20;i++)for(let k=1;k<cap.length;k++){
-     const c=tint(k===2?0x47604d:patina,.91+.08*sin(.314*i)+.055*cos(2.51*i))
-     m.quad(band(k-1,i),band(k-1,i+1),band(k,i+1),band(k,i),c)
-     if(k===2&&i%2===0)m.beam(band(k-1,i),band(k,i),.009,gold)
-    }
-    if(fisherman){
-     m.box(0,y+.603,.182,.014,.105,.021,gold)
-     for(let s of [-1,1])m.beam([0,y+.557,.182],[s*.042,y+.586,.178],.014,gold)
-    }
-    m.cone(0,y+.262,.016,.15,.142,.041,patina,14)
-    for(let j=0;j<3;j++)m.cushion(0,y+.052+j*.047,.141,.029,.03,.021,gold,.009)
-    m.cushion(0,y+.382,.199,.092,.069,.083,gold,.031)
-    for(let s of [-1,1]){
-     m.cushion(.064*s,y+.43,.171,.033,.036,.021,0x372c25,.009)
-     m.beam([s*.086,y+.018,0],[s*.12,y+.059,.19],.082,bronze)
-     m.beam([s*.12,y+.059,.19],[s*.11,y-.135,.23],.071,patina)
-     m.cushion(s*.11,y-.128,.267,.098,.084,.144,gold,.033)
-     m.beam([s*.122,y+.244,.027],[s*.148,y+.093,.153],.078,bronze)
-     m.beam([s*.148,y+.093,.153],[s*.046,y+.155,.23],.062,gold)
-     m.cushion(s*.147,y+.39,.061,.071,.084,.048,bronze,.019)
-     if(y>1)for(let k=0;k<4;k++){
-       m.beam([s*.016,y+.357-k*.009,.187],[s*(.158-k*.009),y+.362-k*.021,.193],.018,k%2?bronze:gold)
-     }
-    }
-    if(x>0){
-     // Grandfather's round brass spectacles, drooping moustache and amber.
-     m.cushion(0,y+.187,.235,.12,.081,.074,0xe8a141,.032)
-     for(let s of [-1,1]){
-       let p=i=>[s*.061+.052*cos(i*PI/6),y+.423+.05*sin(i*PI/6),.195]
-       for(let i=0;i<12;i++)m.beam(p(i),p(i+1),.009,gold)
-       m.beam([s*.01,y+.349,.185],[s*.078,y+.282,.197],.046,bronze)
-     }
-     m.box(0,y+.428,.196,.03,.008,.01,gold)
-    }else if(y>1){
-     const hook=[-.295,y+.129,.329]
-     m.beam([.078,y+.157,.224],[-.293,y+.734,.324],.019,bronze)
-     m.beam([-.293,y+.734,.324],hook,.005,gold)
-     m.cushion(-.295,y+.083,.329,.064,.175,.038,gold,.021)
-     m.tri([-.295,y+.025,.329],[-.359,y-.046,.329],[-.24,y-.067,.329],bronze)
-     m.box(-.295,y+.135,.355,.019,.019,.013,0x291e16)
-     m.box(-.295,y+.052,.362,.246,.059,.013,bronze)
-    }else{
-     m.box(0,y+.178,.231,.197,.089,.009,gold)
-     for(let i=0;i<3;i++)m.box(-.009,y+.161+i*.015,.24,.14,.006,.003,patina)
-     m.cushion(-.164,y+.725,.022,.092,.084,.085,gold,.041)
-    }
+    castCitizen(m,y,who)
    },false,yaw)
  }
 }

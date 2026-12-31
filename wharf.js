@@ -21,9 +21,55 @@ const wharf=(()=>{
    return abs(u)<10.65&&v>=4.57?top:null
  }
  const dark=0x32383e,sea=0x2a545a,red=0xc44a38,ivory=0xe1dbcb,ice=0xd6dae1
+ const berth=10.06,freeboard=.23,post=9.161,postV=7.44
+ // A single rope with a spliced eye. Both bitts share the line's frame,
+ // including the difference between deck and pontoon heights.
+ function mooring(m,side,u,h,v){
+   const {cord}=carving(m,302),hemp=0x947f58,lay=0x806a43
+   const x=side*post,z=postV-berth,y=.183-freeboard
+   m.cushion(u,h+.019,v,.351,.049,.294,dark,.014,306)
+   m.cone(u,h+.025,v,.084,.076,.212,dark,20,10)
+   m.cone(u,h+.22,v,.135,.129,.048,dark,20,10)
+   const start=h+.155
+   const wrap=(X,Y,Z,r,a)=>[X+side*r*sin(a),Y,Z+r*cos(a),.024]
+   const angle=Math.atan2(abs(z-v),abs(x-u))
+   const path=[]
+   // Two turns on the deck fitting, then the short slack tail on deck.
+   path.push([u-side*.33,h+.024,v+.18,.003],[u-side*.284,h+.024,v+.17,.023],[u-side*.159,h+.042,v+.074,.024])
+   for(let i=0;i<=36;i++)path.push(wrap(u,start-.094*(1-i/36),v,.101,angle+4*PI*(i/36-1)))
+   const root=path[path.length-1],eye=wrap(x,y,z,.127,angle)
+   const ropePoint=t=>[mix(root[0],eye[0],t),mix(start,y,t)-.56*t*(1-t),mix(root[2],eye[2],t),.024]
+   for(let i=1;i<22;i++)path.push(ropePoint(i/22))
+   for(let i=0;i<=19;i++)path.push(wrap(x,y+.019*sin(i*PI/19),z,.127,angle+PI*1.35*i/19))
+   path.push(ropePoint(.774),ropePoint(.68))
+   cord(path,hemp,10,2)
+   // Three laid strands twist together along the sagging span. Fade the
+   // ridges into the turns at the bitt and into the serving on the eye.
+   const span=hypot(root[0]-eye[0],root[2]-eye[2])
+   for(let k=0;k<3;k++){
+     const points=[]
+     for(let i=0;i<=162;i++){
+       const t=.654*i/162,[U,H,V]=ropePoint(t)
+       const b=2*PI*(t*span/.117+k/3),r=.012*min(1,i/6,(162-i)/6)
+       points.push([U+cos(b)*r*(root[2]-eye[2])/span,H+r*sin(b),V+cos(b)*r*(eye[0]-root[0])/span,.0148])
+     }
+     cord(points,k?hemp:lay,6,1)
+   }
+   // Short serving where the eye rejoins the standing part.
+   for(let i=0;i<8;i++){
+     const t=.647+i*.007
+     cord([ropePoint(t),ropePoint(t+.006)].map(([X,Y,Z])=>[X,Y,Z,.031]),i%2?lay:hemp,10,1)
+   }
+ }
  function ship(m){
    // Flared bow, rubbed steel sheer strake, stern transom, low glazed saloon.
    const stations=[[-8.85,.052,.56],[-7.46,1.24,.36],[-5.47,1.82,.22],[-2.06,1.97,.19],[6.68,1.94,.18],[8.34,1.54,.21]]
+   function deck(x){
+     const j=stations.findIndex(([u])=>u>=x)
+     const [a,w,h]=stations[j-1],[b,W,H]=stations[j],f=(x-a)/(b-a)
+     return [mix(h,H,f)+.042,1.01*mix(w,W,f)]
+   }
+   const {cord}=carving(m,302)
    for(const side of [-1,1]){
     for(let i=1;i<stations.length;i++){
      const shape=([x,w,h],j)=>[x,h+[-1.22,-.54,-.453,-.126,-.074,.042,.042][j],side*w*[.64,.94,.978,1,1.024,1.01,0][j]]
@@ -49,7 +95,15 @@ const wharf=(()=>{
     m.label(-5.859,.352,side*1.86,1.42,.308,'ЛАСТОЧКА','#f4e3bf','#374349',side>0?0:PI)
     for(let i of [-5,1.66,6.12]){
      const z=side*1.995
-     m.beam([i-.25,.903,z],[i,.073,z],.038,0xa08a69)
+     const [h,w]=deck(i),rail=side*w*.94
+     const tie=[[i,.344,z,.015],[i-.029,h+.41,side*(w+.036),.015],[i-.049,h+.713,rail+side*.046,.015]]
+     for(let j=0;j<=18;j++){
+       const t=4*PI*j/18
+       tie.push([i-.05+.064*j/18,h+.76+.045*sin(t),rail+side*.045*cos(t),.015])
+     }
+     tie.push([i+.031,h+.658,rail+side*.031,.013],[i+.025,h+.626,rail+side*.025,.001])
+     cord(tie,0xac9366,7,2)
+     m.cone(i,.351,z,.066,.042,.057,dark,12,10)
      m.cone(i,-.398,z,.147,.147,.77,dark,9,10)
      for(let y of [-.284,.197])m.cone(i,y,z,.16,.16,.082,red,9)
     }
@@ -70,7 +124,10 @@ const wharf=(()=>{
    for(let i of [-1,2.81,5.17])m.box(i,2.179,.21,.9,.221,.61,ivory,23)
    m.box(6.91,1.034,0,.078,1.72,2.96,0x36444b,10)
    m.box(6.978,.603,0,.071,.79,3.04,ivory)
-   for(let x of [-7.3,7.6])m.beam([x,.69,-1.38],[x*1.245,.32,-2.62],.043,0xbfaa89)
+   for(const u of [-7.01,7.81]){
+     const [h,w]=deck(u)
+     mooring(m,Math.sign(u),u,h,-w+.207)
+   }
  }
  function build({job,lineWall,light,spot,wall}){
   for(let i=1;i<edge.length;i++)lineWall(...edge[i-1],...edge[i],.17,1.09)
@@ -96,8 +153,9 @@ const wharf=(()=>{
       m.cone(10.47*side,-2.07,z,.182,.182,2.594,dark,12,23)
       m.cone(10.47*side,.49,z,.202,.201,.106,ice,12,3)
      }
-     m.box(side*9.161,top+.138,7.44,.2,.29,.2,dark)
-     m.box(side*9.161,top+.307,7.44,.458,.106,.227,dark)
+     m.cone(side*post,top,postV,.188,.161,.046,dark,20,10)
+     m.cone(side*post,top+.038,postV,.107,.099,.251,dark,20,10)
+     m.cushion(side*post,top+.307,postV,.458,.106,.286,dark,.027,306)
     }
     // A brass ship's bell that can be sounded from the pontoon.
     m.box(-4,top+.956,7.51,.111,1.927,.091,sea)
@@ -125,8 +183,9 @@ const wharf=(()=>{
       m.box(2.998,1.76,z,.218,.048,.009,ivory)
       for(const q of [-1,1])m.beam([3.035,1.76+q*.079,z],[3.139,1.76,z],.034,ivory)
     }
+    // Keep ship, lines and pontoon in one chunk and at the same grade.
+    ship(m.at(...at(0,berth),a,top+freeboard))
    },false,a)
-   job(...at(0,10.06),m=>ship(m.at(...at(0,10.06),a,top+.23)))
    const add=(u,v,h,r,k)=>{const [x,z]=at(u,v);light(x,h,z,r,k)}
    add(2.26,-.39,2.42,5.16,0xd7b37e)
    add(-4,7.3,1.45,7.9,0xffc46d)

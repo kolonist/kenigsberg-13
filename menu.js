@@ -111,7 +111,7 @@ function loadScript(name){
  }))
  return scripts.get(name)
 }
-const assets=['render','actor','car','phone','landmarks','district','elevations','terrain','viaduct','gallery','wharf','pregolya','entrances','university','market','office','frontages','facades','exchange','leninsky','october','north','fish','port','centre','pond','south','uptown','island','east','square','westend','lowbank','midway','yards','streets','sidewalks','frost','gardens','wreck','routes','city','case','streetlife','props','inventory','papers','last','map','game']
+const assets=['render','actor','car','phone','landmarks','district','elevations','terrain','viaduct','gallery','wharf','pregolya','entrances','university','market','office','frontages','facades','exchange','leninsky','october','north','fish','port','centre','pond','south','uptown','island','east','square','westend','lowbank','midway','yards','streets','sidewalks','frost','gardens','wreck','routes','city','case','streetlife','courtlife','sculpture','props','inventory','papers','last','map','game']
 // file:// can block web fonts and taint the shared WebGL texture canvas.
 // If the optional bundle is missing, keep the system font and generated tiles.
 const graphics=location.protocol==='file:'

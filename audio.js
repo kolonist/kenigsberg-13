@@ -557,6 +557,25 @@ const sound = (() => {
     if(['paper','key','door','locked','knock','passenger','splash','reel','signal'].includes(name))
       duckUntil=Math.max(duckUntil,ac.currentTime+(name==='splash'||name==='reel'?3.7:1.55));
     switch (name) {
+      case 'relay':
+        hit(1260,427,.062,.16*strength,side,.002,0,1.9)
+        hit(218,146,.07,.058*strength,side,.002,.023)
+        break;
+      case 'hooks':
+        for(let i=0;i<5;i++){
+          hit(1824,1760,.113,.016*strength,side,.002,i*.132)
+          hit(4190,2928,.071,.091*strength,side,.001,i*.132,1.7)
+        }
+        break;
+      case 'swing':
+        hit(867,1210,.33,.021*strength,side,.062)
+        hit(1178,637,.49,.023*strength,side,.015,.22)
+        hit(2050,830,.86,.091*strength,side,.131,0,3.8)
+        break;
+      case 'leak':
+        hit(2591,1268,1.26,.33*strength,side,.13,0,1.21)
+        hit(659,338,.83,.31*strength,side,.056,0,.91)
+        break;
       case 'squall':
         hit(278,1642,1.58,.22*strength,side,.53,0,1.4)
         hit(940,270,1.35,.17*strength,-side,.19,.81,2)

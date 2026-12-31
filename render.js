@@ -780,7 +780,7 @@ function renderer(canvas){
  precision highp float;
  uniform vec3 eye,rightV,upV,front,man,aim;
  uniform vec2 size;
- uniform float t,fov,indoors,lamp,visibility,distortion,day,fire;
+ uniform float t,fov,indoors,lamp,visibility,distortion,day,fire,macro;
  uniform vec4 lamps[8];uniform vec3 hues[8];
  float hash(vec2 p){vec3 q=fract(p.xyx*vec3(.1031,.11369,.13787));q+=dot(q,q.yzx+19.19);return fract((q.x+q.y)*q.z);}
  `
@@ -792,7 +792,7 @@ function renderer(canvas){
     gl.attachShader(p,sh)
   }
   gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(p))
-  return {p,u:Object.fromEntries('eye rightV upV front man aim size t fov indoors lamp visibility distortion day fire lamps hues'.split(' ').map(k=>[k,gl.getUniformLocation(p,k)]))}
+  return {p,u:Object.fromEntries('eye rightV upV front man aim size t fov indoors lamp visibility distortion day fire macro lamps hues'.split(' ').map(k=>[k,gl.getUniformLocation(p,k)]))}
  }
  const project=`vec4 project(vec3 v){vec3 a=v-eye;float d=dot(a,front);
  return vec4(dot(a,rightV)*fov*size.y/size.x,dot(a,upV)*fov,d*1.00035-.14,d);}`
@@ -971,8 +971,26 @@ function renderer(canvas){
   if(m==312.){
     vec4 fur=texture(tabby,tex.xy,-.27);
     if(fur.a<.32)discard;
+    // A slow blink. Overlapping lids cover the irises without stretching
+    // the whiskers, brow or silhouette of the face.
+    float blink=1.-smoothstep(.04,.19,abs(mod(t,5.1)-2.55));
+    if(blink>0.){
+      bool rightEye=tex.x>.39;
+      vec2 p=tex.xy-(rightEye?vec2(.478,.196):vec2(.323,.187));
+      p.y+=p.x*(rightEye?.083:-.12);
+      float rim=1.-smoothstep(.86,1.13,length(p/vec2(rightEye?.04:.029,.018)));
+      float lid=smoothstep(.018*(1.-blink),.018*(1.-blink)+.002,abs(p.y)+.0018);
+      vec3 hair=texture(tabby,tex.xy-vec2(.002,.042)).rgb;
+      hair*=.54+.42*smoothstep(.001,.006,abs(p.y));
+      fur.rgb=mix(fur.rgb,hair,lid*rim);
+    }
     vec3 coat=fur.rgb*c*(.64+.31*smoothstep(0.,.65,1.-tex.y));
     outColor=vec4(film(mix(coat,sky(dir),fog)),1.);return;
+  }
+  if(m== -9.){
+    float noise=texture(tiles,vec3(tex.xy*.83+vec2(.21,-.37)*t,1.)).g;
+    float foglet=1.-smoothstep(.06,.43+.14*noise,length(tex.xy-.5));
+    outColor=vec4(.8,.87,.94,.235*c.r*foglet*(1.-fog));return;
   }
   if(m== -8.){
     // Sloping outer sheet of glass. The lower edge holds salt and meltwater.
@@ -1167,6 +1185,58 @@ function renderer(canvas){
       lit*=.78+.22*smoothstep(-.511,.4,norm.y);
     }
     lit+=.08+.18*incidence;
+   }
+   if(m==316.){
+     vec2 uv=vec2(v.x*.83-v.z*.64,v.y+.245*v.x+.376*v.z);
+     float flakes=texture(tiles,vec3(uv*1.72,3.)).r;
+     float lumps=texture(tiles,vec3(uv*.513,1.)).g;
+     albedo*=.41+.34*flakes+.29*lumps;
+     shine*=.045;
+   }
+   if(m==313.||m==314.||m==315.||m==317.){
+     // Pitting is anchored in object space. Soft sky, a warm key and a
+     // narrow grazing band pick out ridges independently of scene bloom.
+     vec2 uv=vec2(v.x*.83-v.z*.64,v.y+.245*v.x+.376*v.z);
+     if(m==317.)uv*=4.;
+     if(m==314.)uv*=1.83;
+     float pit=texture(tiles,vec3(uv*1.83,1.)).g;
+     float grain=texture(tiles,vec3(uv*4.7,1.)).r;
+     float cloud=texture(tiles,vec3(uv*.371,1.)).g;
+     vec3 N=normalize(norm+vec3(pit-.5,grain-.45,.5-pit)*.14);
+     vec3 V=-dir,R=reflect(dir,N);
+     float edge=pow(1.-clamp(dot(V,N),0.,1.),3.);
+     vec3 key=normalize(vec3(-.72,.94,.5)+.46*V);
+     float direct=max(0.,dot(N,key));
+     float high=pow(max(0.,dot(R,key)),26.);
+     float rimlight=pow(max(0.,dot(R,normalize(vec3(.85,.38,-.54)))),11.);
+     vec3 sun=vec3(1.,.89,.71),cold=vec3(.57,.74,.91);
+     vec3 base=c*(.81+.22*pit+.19*grain);
+     vec3 ambient=vec3(.42,.46,.51)+.21*N.y+.18*cloud+sun*.51*direct;
+     if(m==317.){
+       float rubbed=smoothstep(.32,.79,c.r+.21*(cloud-.54)+.21*(pit-.5));
+       float polish=pow(max(0.,dot(R,key)),mix(18.,74.,rubbed));
+       vec3 skyBand=mix(vec3(.05,.037,.03),vec3(.69,.78,.88),smoothstep(-.32,.62,R.y+.081*(grain-.5)));
+       float tint=smoothstep(.49,.73,.6*cloud+.4*grain)*(1.-rubbed);
+       vec3 alloy=mix(base,vec3(.135,.214,.181),.54*tint);
+       col=alloy*(.42*ambient+skyBand*(.33+.32*rubbed)+.12*direct);
+       col+=mix(alloy,sun,.3)*(.83*polish+.27*rimlight+.21*edge);
+       col+=town(R,v,2.4)*(.23+.18*edge)*alloy;
+     }else if(m==314.){
+       float chisel=texture(tiles,vec3(uv*1.14,3.)).r;
+       float fleck=texture(tiles,vec3(uv*3.47,1.)).g;
+       float tooth=smoothstep(.35,.68,pit*.32+grain*.25+chisel*.23+fleck*.2);
+       float stain=texture(tiles,vec3(uv*vec2(.71,.34),1.)).r;
+       col=base*ambient*(.57+.48*tooth+.21*stain)+.029*high+.063*cold*edge;
+       col*=mix(vec3(.79,.81,.82),vec3(1.13,1.07,.98),cloud);
+     }else{
+       float rust=smoothstep(.42,.694,cloud*.65+pit*.35)*(.52-.28*N.y);
+       base=mix(base,vec3(.15,.295,.258),rust);
+       vec3 metal=mix(cold,sun,.71);
+       col=base*ambient*.83+metal*high*(.21+.24*pit)+rimlight*metal*.25;
+       col+=town(R,v,2.8)*(.12+.26*edge)*mix(c,vec3(1.),.3);
+       if(m==315.)col+=vec3(.265,.093,.011)*(.92-edge)*(.52+pit);
+     }
+     outColor=vec4(film(mix(col,sky(dir),fog)),1.);return;
    }
    if(m==307.||m==308.){
      vec2 surfaceUV=vec2(v.x+v.z*.47,v.y+.69*v.z-.22*v.x);
@@ -1435,6 +1505,15 @@ function renderer(canvas){
 
    }
    ink*=1.-min(.47,.092*occl)*(1.-smoothstep(8.,36.,z));
+   if(macro>.5 && z>.81){
+     float blur=smoothstep(.81,2.3,z);
+     vec2 b=px0*blur*3.;
+     float lod=blur*2.7;
+     vec3 nearBlur=textureLod(colourMap,uv+b,lod).rgb+textureLod(colourMap,uv-b,lod).rgb;
+     b.x=-b.x;
+     nearBlur+=textureLod(colourMap,uv+b,lod).rgb+textureLod(colourMap,uv-b,lod).rgb;
+     ink=mix(ink,nearBlur*.25,blur);
+   }
    vec3 halo=.25*glare(uv,2.1)+.38*glare(uv,3.8)+.33*glare(uv,5.);
    for(int i=1;i<=3;i++){
      vec2 offset=vec2(4.*float(i*i),0.)/size;
@@ -1570,12 +1649,12 @@ function renderer(canvas){
   let a=m.v,buff=previous||{buf:gl.createBuffer(),vao:gl.createVertexArray()},size=a.length
   if(scratch.length<size)scratch=new Float32Array(size)
   let ns=0,ng=0
-  for(let i=8;i<size;i+=27){if(Math.round(a[i])==-2)ng+=27;else if(a[i]==-3||a[i]==-8)ns+=27}
+  for(let i=8;i<size;i+=27){if(Math.round(a[i])==-2)ng+=27;else if(a[i]==-3||a[i]==-8||a[i]==-9)ns+=27}
   let solid=0,shade=size-ng-ns,light=size-ng
   for(let i=0;i<size;i+=27){
     let dest
     if(Math.round(a[i+8])==-2){dest=light;light+=27}
-    else if(a[i+8]==-3||a[i+8]==-8){dest=shade;shade+=27}
+    else if(a[i+8]==-3||a[i+8]==-8||a[i+8]==-9){dest=shade;shade+=27}
     else{dest=solid;solid+=27}
     for(let j=0;j<27;j++)scratch[dest+j]=a[i+j]
   }
@@ -1604,7 +1683,7 @@ function renderer(canvas){
     gl.uniform2f(a.size,W,H);gl.uniform1f(a.t,shader===flakes?opts.snowTime:time);gl.uniform1f(a.indoors,+inside);gl.uniform1f(a.distortion,opts.radio)
     gl.uniform1f(a.fov,opts.fov*min(1,W/H*1.08));gl.uniform1f(a.visibility,inside?(opts.interiorRange||29):opts.fog)
     gl.uniform3f(a.man,player.x,1.32+(inside?0:player.y||0),player.z);gl.uniform3f(a.aim,sin(player.a)*.98,-.18,-cos(player.a)*.98)
-    gl.uniform1f(a.day,opts.day||0);gl.uniform1f(a.fire,opts.fire||0)
+    gl.uniform1f(a.day,opts.day||0);gl.uniform1f(a.fire,opts.fire||0);gl.uniform1f(a.macro,opts.macro?1:0)
     gl.uniform1f(a.lamp,player.lamp?1:0);gl.uniform4fv(a.lamps,lamps);gl.uniform3fv(a.hues,hues)
   }
   const cast=post&&!inside&&shadowsReady

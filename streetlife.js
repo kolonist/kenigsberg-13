@@ -79,7 +79,7 @@ function streetLife(city){
    const x=10-side*(t*.93+.17*sin(5*t)),z=4.5+3.46*t
    const y=-.85+3.02*smooth(t/.73)-.62*sin(PI*smooth((t-.76)/1.31))+1.64*smooth((t-1.6)/1.16)-1.4*max(0,t-3)**2
    const flip=smooth((t-1.04)/.27),tilt=-.58+sin(t*5)*.49+max(0,t-1.28)*3.49
-   const spin=2.8*t+3.4*flip
+   const spin=1.5*t+1.12*flip
    m.at(x,z,.29*side,y)
    const pt=(a,b,c)=>[a,b*cos(tilt)-c*sin(tilt),c*cos(tilt)+b*sin(tilt)]
    const rib=(i,f)=>{
@@ -92,7 +92,7 @@ function streetLife(city){
        m.beam(rib(i,a),rib(i,b),.016,ink)
        for(let k=0;k<4;k++){
          const l=i+k*.25,r=l+.25
-         m.quad(rib(l,a),rib(r,a),rib(r,b),rib(l,b),i%2?0xb41821:0xf63627)
+         m.quad(rib(l,a),rib(r,a),rib(r,b),rib(l,b),i%2?0x8c1f23:0xc5372e)
          if(j===3)m.quad(rib(l,.94),rib(r,.94),rib(r,1),rib(l,1),ivory)
        }
      }
@@ -113,12 +113,12 @@ function streetLife(city){
  }
  // The tabby's coat is projected onto a shallow relief. The shoulders,
  // muzzle, legs and tail have different depths, and the feet stay on the mat.
- function tabby(m){
+ function tabby(m,t){
    const cols=18,rows=26
    const fur=(i,j)=>{
      const u=i/cols,v=j/rows
      const dome=(x,y,w,h)=>Math.sqrt(max(0,1-((u-x)/w)**2-((v-y)/h)**2))
-     const chest=.115*dome(.52,.56,.32,.38)
+     const chest=(.115+.005*sin(2.98*max(t,0)))*dome(.52,.56,.32,.38)
      const head=.127*dome(.48,.204,.242,.16)+.045*dome(.406,.261,.115,.076)
      const paws=max(.093*dome(.406,.783,.09,.241),.092*dome(.55,.778,.092,.244))
      const tail=.103*dome(.698,.863,.172,.051)
@@ -138,7 +138,28 @@ function streetLife(city){
    cue(.48,'purrCall',.55)
    m.at(35.05,-10,.251,city.grade(35.05,-10))
    m.shadow(.471,1.659,8.351,.421,.543)
-   tabby(m)
+   tabby(m,t)
+   // A miniature uniform cap rests between the ear roots. The curved peak
+   // projects past the forehead, still well inside the swept glass.
+   const crown=(i,r,h,d)=>{
+     const a=i*PI/16
+     return [.449+r*sin(a),2.105+h-.005*sin(a)-.003*cos(a),8.414+d*cos(a)]
+   }
+   const bands=[[.049,0,.04],[.051,.004,.046],[.052,.019,.045],[.075,.034,.064],[.073,.04,.063],[.059,.045,.049],[0,.048,0]]
+   for(let i=0;i<32;i++)for(let j=0;j<bands.length-1;j++){
+     const p=(n,k)=>crown(n,...bands[k])
+     m.quad(p(i,j),p(i+1,j),p(i+1,j+1),p(i,j+1),[0x0e1114,0x1c2531,0x1d2b3c,0x917247,0x25394d,0x30445b][j],j===3?10:8)
+   }
+   for(let i=-7;i<7;i++){
+     const edge=(j,f)=>crown(j,.052+.006*f,.003-.009*f,.044+.043*f)
+     m.quad(edge(i,0),edge(i+1,0),edge(i+1,1),edge(i,1),0x111921,10)
+     m.beam(edge(i,1),edge(i+1,1),.0014,0x43403d)
+     m.beam(crown(i,.052,.011,.047),crown(i+1,.052,.011,.047),.0025,0xab844b)
+   }
+   oval(m,.449,2.127,8.472,.01,.011,.005,0xb99456)
+   disc(m,.449,2.127,8.478,.0069,0x583e28)
+   disc(m,.449,2.127,8.479,.004,0xe6bf69)
+
    // Two opposed wipers pivot on the lower seal, outside the pane.
    const wipe=sin(PI*clamp((t-.05)/1.39))**2
    for(const s of [-1,1]){
@@ -228,16 +249,25 @@ function streetLife(city){
      m.beam([.012,y-.234,.139*side],knee,.071,brass)
      m.beam(knee,ankle,.067,blue)
      oval(m,...knee,.068,.068,.051,gold,8)
-     m.cushion(dx+.057,.083+rise,.139*side,.37,.14,.181,0x39271f,.065)
-     m.box(dx+.057,.026+rise,.139*side,.37,.047,.18,ink)
-     m.box(dx+.084,.144+rise,.139*side,.073,.031,.13,brass)
+     const z=.139*side
+     oval(m,dx+.057,.034+rise,z,.195,.034,.099,ink,18)
+     oval(m,dx+.057,.082+rise,z,.188,.064,.097,0x4c3126,16)
+     oval(m,dx-.023,.123+rise,z,.109,.114,.091,0x3e2a24,14)
+     for(let j=0;j<4;j++){
+       const x=dx+.046+j*.019,h=rise+.188-.013*j
+       m.beam([x,h,z-.061],[x+.013,h,z+.061],.008,0x997149)
+     }
    }
    // The face turns on its spindle as the walker passes the cathedral door.
    m.at(x,z,Math.atan2(P.x-x,P.z-z),h+y)
-   oval(m,0,0,0,.476,.476,.199,brass,16)
+   carving(m).egg(0,0,0,.476,.476,.137,brass,32)
    disc(m,0,0,.141,.434,blue,0,36)
-   disc(m,0,0,.173,.386,0xf3cb83,-1,36)
-   disc(m,0,0,.189,.356,0x203543,0,36)
+   disc(m,0,0,.173,.386,0xbb9254,10,64)
+   disc(m,0,0,.189,.356,0x203543,0,64)
+   for(let j=0;j<60;j++){
+     const a=j*PI/30
+     if(j%5)m.beam([.329*sin(a),.329*cos(a),.2],[.343*sin(a),.343*cos(a),.2],.006,0xc3aa7a)
+   }
    for(let i=0;i<12;i++){
      const tick=r=>[sin(i*PI/6)*r,cos(i*PI/6)*r,.206]
      m.beam(tick(i%3?.284:.24),tick(.334),i%3?.017:.034,ivory,-1)
@@ -250,8 +280,8 @@ function streetLife(city){
      const p=j=>[.122*cos(j*PI/9)*cos(t*3),.65+.122*sin(j*PI/9),.122*cos(j*PI/9)*sin(t*3)]
      m.beam(p(i),p(i+1),.027,brass)
    }
-   m.glow(0,0,.27,.42,0x613418)
-   lights.unshift([x,h+y+.75,z+.92,3.8,0xffc179])
+   m.glow(0,0,.27,.19,0x311a0f)
+   lights.unshift([x,h+y+.75,z+.92,3.32,0xc79150])
  }
  // A stitched ball. Truncate each vertex of an icosahedron a third of the
  // way along its five edges, leaving twelve pentagons and twenty hexagons.
@@ -275,20 +305,27 @@ function streetLife(city){
  })()
  function keeper(m,t,lights,P,cue){
    const x=120.3,z=69.72,base=city.grade(x,z)+.046,a=-1.24
-   const snow=0xb8cdda,blue=0x1558ad
+   const snow=0xb8cdda,blue=0x234f81
+   const packed=(u,v,r,h,d)=>{
+     const {loft}=carving(m,316)
+     loft(Array.from({length:15},(_,i)=>{
+       const a=PI*(i/14-.5)
+       return [v+h*sin(a),r*cos(a),d*cos(a),u,0]
+     }),snow,24,1,([x,y,z],a,j)=>[x+.009*sin(3*a+j),y+.008*cos(6*a+2*j),z+.009*sin(4*a-3*j)])
+   }
    m.at(x,z,a,base)
    cue(.41,'kick');cue(1.76,'kick',.84);cue(2.84,'kick',.43)
    const save=smooth((t-1.12)/.65)*(1-smooth((t-1.86)/.79))
    const kick=max(0,t-1.76)
-   const leap=max(0,kick*(4.15-4.9*kick)),bend=.176*save
+   const leap=max(0,kick*(2.35-4.9*kick)),bend=.123*save
    m.shadow(0,.01,0,1.81,1.57)
-   oval(m,0,.46,0,.55,.49,.539,snow,14)
-   oval(m,bend*.5,1.08,0,.415,.399,.417,snow,14)
+   packed(0,.46,.55,.49,.539)
+   packed(bend*.5,1.08,.415,.399,.417)
    for(let j=0;j<3;j++)oval(m,bend*.5,.92+j*.174,.395,.046,.045,.045,ink,8)
    m.cone(bend,1.32,0,.384,.35,.159,blue,14)
    m.cone(bend,1.381,0,.391,.37,.036,ivory,14)
    for(let j=0;j<8;j++)m.box(bend-.203,.863+.059*j,.411,.167,.063,.071,j%3?blue:ivory)
-   oval(m,bend,1.638,0,.329,.312,.329,snow,16)
+   packed(bend,1.638,.329,.312,.329)
    for(const side of [-1,1]){
      oval(m,bend+side*.111,1.693,.302,.038,.045,.031,ink,8)
      const joint=[side*.689,1.202+.137*save,.132]
@@ -305,12 +342,12 @@ function streetLife(city){
      m.tri(p(i),p(i+1),[bend+.026,1.634,.597],0xf1701f)
    }
    // The woolly cap comes down a little crooked after the save.
-   const cap=bend-.14*leap-.064*smooth(kick)
-   m.cone(cap,1.796+leap,0,.329,.151,.239,blue,14)
+   const cap=bend-.22*leap-.037*smooth(kick)*(1-smooth((kick-2)/2))
+   carving(m,308).loft([[1.79,.335,.335,cap,0],[1.879,.306,.309,cap,0],[1.991,.226,.219,cap-.033,0],[2.061,.014,.017,cap-.066,0]].map(([y,...r])=>[y+leap,...r]),blue,32,2)
    m.cone(cap,1.761+leap,0,.339,.336,.106,ivory,14)
    m.cone(cap,1.796+leap,0,.345,.345,.038,blue,14)
-   oval(m,cap,2.079+leap,0,.117,.117,.117,snow)
-   lights.unshift([x-1.33,base+2.42,z+.48,3.18,0x75889f])
+   oval(m,cap-.066,2.079+leap,0,.094,.094,.094,snow,14)
+   lights.unshift([x-1.33,base+2.42,z+.48,2.73,0x46545d])
    const fly=t<.41?0:clamp((t-.41)/1.35)
    const bx=.862+4.9*(1-fly)-kick*3.1+max(0,.41-max(0,t))*3.63,bz=.566+(1-fly)*1.61+kick*1.98
    const h=kick>0?.16+max(0,1.61+3.69*kick-4.9*kick*kick)+max(0,(kick-1.063)*(2-4.9*(kick-1.063))):

@@ -7,7 +7,7 @@ function createGame(){
  const dist=(x,z)=>hypot(x-P.x,z-P.z),within=([x,z,w,d],radius=0)=>abs(x-P.x)<w/2+radius&&abs(z-P.z)<d/2+radius
  let room='',inside=null,roomBuffer=null,dynamic=null,outside=null,trail=[],target=null,signal=0
  const props=new Map(),footprints=[],events=new Set()
- const street=streetLife(city),flock=pigeons(city),birds=extras(city),examine=evidence(gpu)
+ const courts=courtLife(city),street=streetLife(city),flock=pigeons(city),birds=extras(city),examine=evidence(gpu)
  const [callX,callZ]=city.phones.find(t=>t[2]==='Эстакадный мост')
  let lastRing=-100,callbackBell=-100
  let pulling=0,scarfAt=-100,scarfTick=-1,callback=null
@@ -123,7 +123,7 @@ function createGame(){
   if(k=='KeyC'){manualT=4;pan=pitch=0;cam=null;camA=P.a}
  }
  function begin(fresh){
-  street.reset()
+  street.reset();courts.reset()
   thought=null;customer=-1;take=null;effort=breathWait=0;tired=false
   if(memory.resonance&&memory.measure===undefined)memory.cloakNote=true
   showChart()
@@ -539,9 +539,11 @@ function createGame(){
      if(cue(1.43))sound.fx('splash',-.38,.65)
      if(cue(4.62))sound.fx('splash',.32,1)
    }else if(q.id==='homlin'&&t>=1.13){
-     const a=q.yaw+.31-.19*f
-     look=[q.x,q.height+.277,q.z]
-     cam=[q.x+1.482*sin(a),q.height+.687,q.z+1.482*cos(a)]
+     const a=q.yaw+.38-.47*smooth((t-1.13)/4.42)
+     const X=q.who===2?-.038:0
+     look=[q.x+X*cos(q.yaw),q.height+(q.who===1?.108:.082),q.z-X*sin(q.yaw)]
+     cam=[q.x+.68*sin(a),q.height+.216-.084*f,q.z+.68*cos(a)]
+     shot={fov:3.51+.49*f,macro:true}
    }else if(q.id==='tram'&&t>=1.12){
      const u=.02+.51*f,v=11.42-1.42*f
      cam=[35.05+u*cos(.251)+v*sin(.251),2.04-.094*f,-10-u*sin(.251)+v*cos(.251)]
@@ -628,9 +630,9 @@ function createGame(){
    earlyUse=0
    const {kind,id}=target
    if(target.homlin){
-     const {x,z,y,yaw}=target.homlin
+     const {x,z,y,yaw,who}=target.homlin
      direct('homlin',x,z,target.line,5.67)
-     take.height=city.grade(x,z)+y;take.yaw=yaw
+     take.height=city.grade(x,z)+y;take.yaw=yaw;take.who=who
      return
    }
    if(kind==='inspect'){say(target.line,4.4);sound.fx('paper',.14,.42);return}
@@ -1440,6 +1442,14 @@ function createGame(){
      if(!angleZone)angleZone=shots.find(q=>hypot(P.x-q[0],P.z-q[1])<q[2])
      if(angleZone){
       dest=angleZone.slice(3);focus=[P.x,1.1,P.z];fixed=true
+      if(angleZone===shots[0]){
+        dest=[72.04,2.52,max(91.4,P.z+2.25)]
+        focus=[mix(P.x,74.18,.61),1.497,P.z-2.29]
+      }
+      if(angleZone===shots[3]){
+        dest=[-451.88,2.96,max(-605.42,P.z+2.38)]
+        focus=[mix(P.x,-452.32,.42),1.88,P.z-2.47]
+      }
       // The A-frame hides the full silhouette from the courtyard camera.
       // Track along the overhead cable until the far side is clear.
       if(angleZone===shots[1]){
@@ -1729,6 +1739,7 @@ function createGame(){
      if(dist(-51,-221)<76)
        houseWindows(m,take?.id==='house'?take.t:time%13)
      flock(m,P,time)
+     courts.draw(m,P,cam,look,lights,time,sound.fx,scene==='play'&&!gallery&&!extending&&!pulling)
      if((scene==='play'||take)&&!gallery&&!extending&&!pulling)
        street.draw(m,P,cam,look,lights,time,sound.fx)
      if(reaction?.fall)fallingStone(m,reaction.fall,reaction.t*2.5)
@@ -1789,7 +1800,7 @@ function createGame(){
    }
    if(!ending)animateThings(m,P,time,room,inside)
    if(take?.id==='homlin'&&take.t>=1.13){
-     lights.unshift([cam[0],cam[1]+.51,cam[2],2.15,0xf6d8b8])
+     lights.unshift([cam[0],cam[1]+.51,cam[2],1.46,0xf6d8b8])
    }else if(!gallery){
    let y=room?.026:scene==="intro"?P.y+.045:max(P.y+.023,city.locate(P.x,P.z,P.y)[2])
    if(phone)y=mix(city.grade(phone[0],phone[1])+.026,y,smooth((timer-2.55)/1.39))

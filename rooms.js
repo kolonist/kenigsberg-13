@@ -558,6 +558,9 @@ function makeRoom(m,id,items={}){
       const A=[x-.2*s,.023,left],B=[x-.2*s,.023,right],C=[x-3.1*s,.023,right+.86],D=[x-3.1*s,.023,left+.86];
       for(const p of [A,B,C,A,C,D])m.point?.(p,p===A||p===B?0x19252c:0,-2,0,0);
     }
+    // A clerestory can be directly above a passage. Keep the high glass
+    // and sill, but only mount a ground-floor radiator on a solid wall.
+    if(s>0&&wing?.[1].some(([centre,width])=>Math.abs(centre-z)<(width+w+.15)/2))return;
     const n=Math.floor(w/.095);
     for(let i=0;i<n;i++)b(x-.09*s,.49,z+(i-n/2)*.095,.19,.56,.07,0x8e9692,10);
     b(x-.074*s,.71,z,.14,.069,w+.15,iron,10);
