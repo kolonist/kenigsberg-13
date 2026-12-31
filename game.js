@@ -301,7 +301,7 @@ function createGame(){
     ['shutter',found('police'),'Щёлкнул затвор. Кто меня снимает?'],
     ['pulse',found('hospital'),'Как в палате. Только пульс мой.'],
     ['whistle',found('school'),'Звонок на перемену. Первого января…'],
-    ['knock',memory.passages.includes('cellar'),'Три удара. Кто-то просит открыть.'],
+    ['knock',memory.passages.includes('cellar'),'Три удара в трубке. Точно так я стучу в дверь.'],
     ['water',found('boat')||found('tower'),'В трубке вода. Даже рукав мокрый.']
   ]
   const next=echoes.find(([key,ready])=>ready&&!heard.includes(key))
@@ -571,7 +571,7 @@ function createGame(){
    const line=!memory.wireFound?'Провод обрезан. Зачем на вахте одна трубка?':
     memory.resonance?'Тишина.':!chord?'Слышу только собственный пульс.':
     !correct?'Глухой гудок… Обе клавиши отскочили.':
-    ['','Щелчок. Как будто кто-то открыл замок.','Два щелчка. И кто-то дышит.','Три… Это из гардероба!'][step]
+    ['','Щелчок. Похоже, замок открылся.','Два щелчка. В трубке мой вдох.','Три… Это из гардероба!'][step]
    direct('wireDesk',3.42,4.52,line,step===3?6.6:4.15)
    take.step=step;take.chord=chord
  }
@@ -996,7 +996,7 @@ function createGame(){
      const call=kind==='intercom',answered=events.has(call?'handset':'intercom')
      sound.fx('duty',call?.76:-.77)
      reaction={t:0,side:call?1:-1}
-     say(answered?'Они соединены друг с другом. А кто тогда снял трубку?':
+     say(answered?'Они соединены друг с другом. Трубка на месте, а я слышу себя.':
        call?'Я нажал кнопку… Справа зазвонил телефон.':'В динамике слева слышно моё дыхание.',3.8)
      events.add(kind)
      return
@@ -1274,7 +1274,7 @@ function createGame(){
     if(target.kind==='monitor')label='Проверить монитор'
     if(target.kind==='handset')label='Послушать трубку'
     if(target.kind==='jack')label='Потянуть рычаг'
-    if(target.kind==='intercom')label='Вызвать дежурного'
+    if(target.kind==='intercom')label='Нажать кнопку вызова'
     if(target.kind==='notice')label=({lostMitten:'Прочесть объявление',flats:'Рассмотреть фотографию',register:'Рассмотреть классный снимок',recital:'Прочесть афишу',hands:'Рассмотреть плакат'})[target.id]||'Изучить расписание'
     if(target.kind==='timetable')label='Посмотреть схему'
     if(target.id==='creation')label=memory.sms&&allFound?'Пройти на звонок':'Осмотреть арку'
@@ -1618,7 +1618,7 @@ function createGame(){
    }
    const i=floor((time-traces)/.34)
    if(i>=0&&i<17&&footTick!==i){footTick=i;sound.step('wood',false)}
-  }else if(room=='hospital'&&P.z<0)haunt('ward','В палате кто-то снял трубку.',5)
+  }else if(room=='hospital'&&P.z<0)haunt('ward','В пустой палате щёлкнул рычаг телефона.',5)
   else if(room=='school'&&P.z< -5.8&&P.x<2.1&&!thought&&lineT<=0)haunt('school','На доске ещё вчерашняя дата.',4)
   else if(room=='lab'&&P.z<1)haunt('lab','Вдох в динамике совпадает с моим.',5)
   echoFrame(dt)

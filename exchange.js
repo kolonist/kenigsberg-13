@@ -534,7 +534,7 @@ const exchange=(()=>{
       m.glow(u,.089,v,.21,0xffdb94)
     }
   })
-  spots.push({x,z,kind:'inspect',line:'Сухой фонтан. В декабре его отключают. Тогда почему под решёткой кто-то плывёт?'})
+  spots.push({x,z,kind:'inspect',line:'Сухой фонтан. В декабре его отключают. Откуда тогда плеск под решёткой?'})
   // Tangent frames for both the stone kerbs and their collision segments.
   function bank(points,seed,seats){
     const path=carving(null).spline(points,9)
