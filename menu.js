@@ -316,8 +316,14 @@ document.addEventListener('keydown',e=>{
 document.addEventListener('keyup',e=>game?.key(e.code,false))
 document.addEventListener('visibilitychange',()=>{sound.muteForTab(document.hidden);if(document.hidden&&scene=='play'&&page=='world')pause()})
 window.addEventListener('blur',()=>game?.stop())
-let frameStart=0
+// Carry the fractional frame across refreshes (e.g. 90/144 Hz). Allow for
+// rounded RAF timestamps at 60 Hz. Never replay a backlog after a stall.
+const frameInterval=1000/60
+let frameStart=0,nextFrame=0
 function loop(ms){
+ if(ms+.5<nextFrame){requestAnimationFrame(loop);return}
+ if(!nextFrame||ms-nextFrame>=frameInterval-.5)nextFrame=ms
+ nextFrame+=frameInterval
  if(pref.fps)frameStart=performance.now()
  const elapsed=(ms-lastTime)*.001
  lastTime=ms
