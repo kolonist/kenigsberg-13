@@ -44,7 +44,7 @@ function pedestrianWalks(roads,tracks){
      return hypot(px-mix(x,u,h),pz-mix(z,v,h))<width/2+.42
    })
  }
- function place(i,j,lit){
+ function place(i,j,lit,offset){
    let best,score=lit?27:4
    for(const segment of lit?roads:near(i,j)){
      const [x,z,u,v,,t,w]=segment,L=hypot(u-x,v-z)
@@ -61,10 +61,19 @@ function pedestrianWalks(roads,tracks){
      if(lit&&parts.some(part=>part.ends.some(side=>blocked(part,side))))continue
      score=err;best=parts
    }
-   if(best&&!best.some(q=>walks.some(p=>hypot(p.x-q.x,p.z-q.z)<5.4)))walks.push(...best)
+   if(!best||best.some(q=>walks.some(p=>hypot(p.x-q.x,p.z-q.z)<5.4)))return
+   if(lit){
+     // Both directions, including the two halves of a divided road,
+     // share one phase. Allow a full crossing at walking pace plus warning.
+     const length=best.reduce((n,p)=>n+p.w+(p.gap||0),0)
+     const cycle={offset,walk:max(12,Math.ceil((length+2.4)/1.4)+3)}
+     for(const p of best)p.cycle=cycle
+   }
+   walks.push(...best)
  }
  // Clear the side street at the south end of the Honey Bridge junction.
- for(const [x,z] of [[39.04,11.74],[67,54],[26,-127],[-162,-145],[-316,-498],[-478,-684],[105,51]])place(x,z,true)
+ const junctions=[[39.04,11.74],[67,54],[26,-127],[-162,-145],[-316,-498],[-478,-684],[105,51]]
+ junctions.forEach(([x,z],i)=>place(x,z,true,i*11))
  for(const [x,z] of district.cross)place(x,z,false)
  return walks
 }

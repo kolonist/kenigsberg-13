@@ -58,7 +58,9 @@ function buildCity(){
  function absolute(x,z,fn,detail=false,a=0){
   const u=floor(x/22),v=floor(z/22),key=4*(u+128*v)+Number(detail)
   if(!chunks.has(key))chunks.set(key,{x:u*22+11,z:v*22+11,detail,tasks:[]})
-  chunks.get(key).tasks.push(m=>fn(m.at(x,z,a)))
+  const chunk=chunks.get(key)
+  chunk.tasks.push(m=>fn(m.at(x,z,a)))
+  return chunk
  }
  // Heights are absolute, so a landing can be the base of another flight.
  const steps=[],treads=new Map(),index=(x,z)=>floor(x/10)+floor(z/10)*256
@@ -131,7 +133,7 @@ function buildCity(){
  let building=false
  function job(x,z,fn,detail=false,a=0,h=grade(x,z)){
    let indexed=false,facade=building
-   absolute(x,z,m=>{
+   return absolute(x,z,m=>{
     const i=m.v.length
     m.streetLevel=h
     if(facade&&!indexed)m.walkable=new Set()

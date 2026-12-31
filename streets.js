@@ -3,31 +3,43 @@
 function streetDetails({job,wall,plant,light,spot,walks}){
   const iron=0x3c4148,dark=0x20232b,metal=0x8e9599,ice=0xd3dadf,ivory=0xd9ccb1;
   const red=0x9d3029, windowColor=0x303a49;
-  function disk(m,x,y,z,r,col,t=0,n=10){
-    const p=i=>[x+r*cos(i*2*PI/n),y+r*sin(i*2*PI/n),z];
-    for(let i=0;i<n;++i)m.tri(p(i),p(i+1),[x,y,z],col,t);
-  }
   function panel(m,x,y,z,w,h,col,t=0){
     m.quad([x-w/2,y-h/2,z],[x+w/2,y-h/2,z],[x+w/2,y+h/2,z],[x-w/2,y+h/2,z],col,t);
   }
   function side(m,x,y,z,w,h,col,t=0){
     m.quad([x,y-h/2,z+w/2],[x,y-h/2,z-w/2],[x,y+h/2,z-w/2],[x,y+h/2,z+w/2],col,t);
   }
-  // The screens on the red lamps are hooded, with the other lenses unlit.
-  function signal(x,z,a) {
+  function signal(x,z,a,cycle) {
     wall(x,z,.17,.17,3.8);
-    light(x,3.23,z,5.9,0xee2719);
+    // The pedestrian lantern faces the far kerb, slightly in towards
+    // the centreline. Use the same anchor and ground height for both heads.
+    const b=a-PI/2-.16
+    const chunk=job(x,z,m=>{
+      for(const h of [2.12,2.68]){
+        m.box(0,h,.17,.082,.054,.336,metal,10)
+        m.box(0,h,0,.146,.069,.146,iron,10)
+      }
+      m.box(0,2.4,.405,.456,.874,.19,dark,10)
+      m.box(0,2.85,.405,.47,.03,.214,ice,3)
+      for(const h of [2.607,2.193]){
+        m.box(0,h,.502,.421,.407,.016,0x15191c)
+        streetDisk(m,0,h,.514,.197,0x3c4041,0,24)
+        streetDisk(m,0,h,.518,.182,0x080c10,0,24)
+        m.quad([-.195,h+.176,.51],[.195,h+.176,.51],[.17,h+.167,.617],[-.17,h+.167,.617],iron)
+      }
+    },true,b)
+    chunk.signals??=[]
+    chunk.signals.push({x,z,y:relief.grade(x,z),a,b,cycle})
     job(x,z,m=>{
       m.box(0,1.76,0,.112,3.52,.112,metal,10);
       m.box(0,2.88,.059,.434,1.178,.257,dark,10);
       m.box(0,3.487,.08,.456,.06,.33,ice,3);
       for(let i=0;i<3;i++){
         const y=3.23-.349*i;
-        disk(m,0,y,.194,.143,0x101011);
-        disk(m,0,y,.199,.114,[0xff2e13,0x55452d,0x21342d][i],i?0:-1);
+        streetDisk(m,0,y,.194,.143,0x101011,0,20);
+        streetDisk(m,0,y,.199,.117,[0x412326,0x40331b,0x17342a][i],0,20);
         m.quad([-.158,y+.103,.196],[.158,y+.103,.196],[.138,y+.094,.368],[-.138,y+.094,.368],iron);
       }
-      m.glow(0,3.23,.255,.97,0xff361b);
       const u=.684;
       // The clamp ends inside the edge. Paint both faces in the same
       // physical direction, so the pair of walkers heads towards the road.
@@ -50,12 +62,12 @@ function streetDetails({job,wall,plant,light,spot,walks}){
         stroke(-.053,-.017,-.107,-.096,.016)
         stroke(.025,.025,.076,-.049,.016)
         stroke(.068,-.044,.143,-.071,.016)
-        disk(m,u-.051,2.836,face*.042,.041,dark,0,18)
+        streetDisk(m,u-.051,2.836,face*.042,.041,dark,0,18)
       }
     },true,a);
   }
   for(const p of walks)if(p.lit){
-    for(const side of p.ends)signal(...signalSite(p,side))
+    for(const side of p.ends)signal(...signalSite(p,side),p.cycle)
   }
   for(let j=0;j<7;j++)wall(35.05+(.251*(j-3)*2.5),-10+(j-3)*2.5,2.4,2.55,3.55)
   light(37.2,.72,-.44,4.41,0xe9b870)
@@ -112,8 +124,8 @@ function streetDetails({job,wall,plant,light,spot,walks}){
         m.quad(endcap(0,3.066,8.63),endcap(.759,3.066,8.63),endcap(1.047,3.066,8.31),endcap(0,3.066,8.31),ice,3);
         m.beam(endcap(.835,1.56,8.992),endcap(.796,2.698,8.779),.066,metal);
         const lens=end===1&&s===1,tail=end===-1&&s===-1;
-        disk(m,.69*s,1.072,end*8.989,.158,rubber);
-        disk(m,.69*s,1.072,end*9,.119,lens?0xffefbf:tail?0xff4324:end>0?0x808287:0xad2924,lens||tail?-1:0);
+        streetDisk(m,.69*s,1.072,end*8.989,.158,rubber);
+        streetDisk(m,.69*s,1.072,end*9,.119,lens?0xffefbf:tail?0xff4324:end>0?0x808287:0xad2924,lens||tail?-1:0);
         if(lens||tail)m.glow(.69*s,1.072,end*9.071,1.37,lens?0xffdea6:0xf72d11);
         if(end<0){
         m.beam(endcap(.563,1.584,8.988),endcap(.183,2.174,8.876),.024,dark);
@@ -276,7 +288,7 @@ function streetDetails({job,wall,plant,light,spot,walks}){
           continue
         }
         panel(m,0,1.478,.121*s,1.332,2.017,0x163746,10);
-        disk(m,.294*s,1.756,.127*s,.287,0xe0b478,0,16);
+        streetDisk(m,.294*s,1.756,.127*s,.287,0xe0b478,0,16);
         for(let i=0;i<34;i++){
           const u=.629*sin(752*i+.4),v=1.424+.592*sin(i*7.01-.61);
           m.tri(face(u-.019,v,.133),face(u+.01,v+.019,.133),face(u+.015,v-.017,.133),ice);
@@ -400,6 +412,97 @@ function streetDetails({job,wall,plant,light,spot,walks}){
         }
       }
     });
+  }
+}
+
+function streetDisk(m,x,y,z,r,col,t=0,n=10){
+  const p=i=>[x+r*cos(i*2*PI/n),y+r*sin(i*2*PI/n),z];
+  for(let i=0;i<n;++i)m.tri(p(i),p(i+1),[x,y,z],col,t);
+}
+
+// One clock per crossing. Two seconds of clearance after pedestrians,
+// red + amber for two, traffic green for 18, amber for three, all red for one.
+function signalPhase({walk,offset},time){
+  const period=walk+26,t=(time+offset)%period
+  const stop=t>=walk,remaining=(stop?period:walk)-t
+  const car=t-walk,blink=t%1<.5
+  return {
+    red:car<4||car>=25,
+    amber:car>=2&&car<4||car>=22&&car<25,
+    green:car>=4&&car<22&&(car<19||blink),
+    stop,person:stop||remaining>3||blink,seconds:Math.ceil(remaining)
+  }
+}
+
+// Seven-segment LED strokes in the inactive aperture. Positions are in
+// the face plane, so the lens, digits and visor occlude each other in 3D.
+const digitSegments=[0x3f,0x06,0x5b,0x4f,0x66,0x6d,0x7d,0x07,0x7f,0x6f]
+const ledBars=[[0,1.9,1],[1,.95,0],[1,-.95,0],[0,-1.9,1],[-1,-.95,0],[-1,.95,0],[0,0,1]]
+function pedestrianDisplay(m,state,time){
+  const {stop,seconds,person}=state
+  const color=stop?0xff3820:0x16ff86
+  const row=stop?2.193:2.607,y=stop?2.607:2.193
+  const led=(x,h)=>[x,h,.526]
+  function digit(n,center){
+    const mask=digitSegments[n]
+    for(let i=0;i<7;i++)if(mask&(1<<i)){
+      const [u,v,horizontal]=ledBars[i],x=center+.047*u,h=row+.048*v
+      const p=(s,r)=>horizontal?led(x+s,h+r):led(x+r,h+s)
+      m.quad(p(-.035,-.013),p(.035,-.013),p(.035,.013),p(-.035,.013),color,-1)
+      for(const d of [-1,1])m.tri(p(d*.035,-.013),p(d*.046,0),p(d*.035,.013),color,-1)
+    }
+  }
+  const center=seconds>=10&&seconds<20?-.021:0
+  if(seconds>9)digit(floor(seconds/10),center-.067)
+  digit(seconds%10,seconds>9 ? center+.067 : seconds===1 ? -.047 : 0)
+  if(!person)return
+  function line(x,h,u,v,r){
+    const k=r/hypot(u-x,v-h),dx=(h-v)*k,dy=(u-x)*k
+    m.quad(led(x-dx,y+h-dy),led(x+dx,y+h+dy),led(u+dx,y+v+dy),led(u-dx,y+v-dy),color,-1)
+  }
+  if(stop){
+    streetDisk(m,0,y+.116,.526,.032,color,-1,14)
+    line(0,.067,0,-.038,.036)
+    for(const d of [-1,1]){
+      line(.042*d,.061,.061*d,-.025,.012)
+      line(.021*d,-.025,.021*d,-.14,.015)
+    }
+  }else{
+    // Alternate contact and passing poses like a two-frame crossing lantern.
+    const step=time%.6<.36
+    streetDisk(m,-.03,y+.118,.526,.031,color,-1,14)
+    line(-.02,.072,.012,-.032,.029)
+    line(-.026,.05,-.063,.008,.014)
+    line(-.058,.01,-.108,-.009,.013)
+    line(-.003,.061,.063,.029,.013)
+    line(.056,.035,.086,-.015,.013)
+    const knee=step?-.046:-.022,foot=step?-.074:.006
+    line(.012,-.018,knee,-.071,.018)
+    line(knee,-.055,foot,-.139,.016)
+    line(.014,-.023,.053,-.094,.017)
+    line(.049,-.085,.103,step?-.116:-.072,.015)
+  }
+}
+
+function drawSignals(m,signals,time,cam,P,lights){
+  for(const {x,y,z,a,b,cycle} of signals){
+    const dist=(P.x-x)**2+(P.z-z)**2
+    const state=signalPhase(cycle,time)
+    const front=(angle)=>(cam[0]-x)*sin(angle)+(cam[2]-z)*cos(angle)
+    const visible=front(a)>.2
+    if(visible)m.at(x,z,a,y)
+    function lamp(i,color){
+      const h=3.23-.349*i
+      if(visible){
+        streetDisk(m,0,h,.206,.115,color,-1,20)
+        m.glow(0,h,.243,.79,color)
+      }
+      if(dist<23*23)lights.push([x+.26*sin(a),h+y,z+.26*cos(a),state.red&&state.amber?4.7:5.7,color])
+    }
+    if(state.red)lamp(0,0xff2411)
+    if(state.amber)lamp(1,0xffac0b)
+    if(state.green)lamp(2,0x0aff77)
+    if(front(b)>.52)pedestrianDisplay(m.at(x,z,b,y),state,time)
   }
 }
 

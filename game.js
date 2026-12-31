@@ -76,7 +76,7 @@ function createGame(){
  let steam=-100
  const bootPlants=[]
  let strideSpeed=0,climbing=0,boom=1,angleZone=null
- let time=0,timer=0,phase=0,speed=0,turn=0,crouch=0,door=0,camA=0,pan=0,pitch=0,viewT=0,manualT=0,cam=null,look=null
+ let signalTime=0,time=0,timer=0,phase=0,speed=0,turn=0,crouch=0,door=0,camA=0,pan=0,pitch=0,viewT=0,manualT=0,cam=null,look=null
  let titleT=0,lineT=0,tutorial=0,lastPlace='',stick=null,drag=null,mx=0,my=0,phone=null,dropped=new Set(),phoneOK=false,quality=1,samples=0,fpsTime=0
  let lastGuide='',earlyUse=0
  const touch=$('stick'),run=$('sprint')
@@ -149,7 +149,7 @@ function createGame(){
   callbackBell=knocks=lastRing=bellTime=traces=tramLight=pager=steam=-100;footTick=-1
   brink=quietWalk=0;lastDeadEnd=-100;echoStreet=lastCar=null;footprints.length=0;events.clear();deskTime=photographed=ignition=printTime=-100;snowTime=vision=echoT=0
   for(const id of memory.firstLooks||[])events.add(id)
-  stop();time=timer=0;dropped.clear();trail=[];room='';inside=outside=phone=null;lastPlace='';signal=0;P.lamp=false;door=crouch=0
+  stop();signalTime=time=timer=0;dropped.clear();trail=[];room='';inside=outside=phone=null;lastPlace='';signal=0;P.lamp=false;door=crouch=0
   guide.textContent=lastGuide='';buttonHint.hidden=true;where.style.opacity=0
   if(roomBuffer){gpu.free(roomBuffer);roomBuffer=null}
   let tel=city.phones.find(t=>t[2]==memory.phone)
@@ -1857,18 +1857,21 @@ function createGame(){
       const scale=(axis===r?w/h:1)/fov
       planes.push(f.map((v,i)=>v*scale+axis[i]*sign))
     }
+    lights=[]
     const visible=[],range=fog()+3
     cells:for(const g of active){
       const [X,Y,Z,a,b,c]=g.bounds,x=X-cam[0],y=Y-cam[1],z=Z-cam[2]
       const near=max(0,abs(x)-a)**2+max(0,abs(z)-c)**2
       if(near<45*45)casters.push(g.gpu)
       if(near>(g.detail?49*49:range*range))continue
+      // Stream the LED faces with their housings. A light behind the
+      // camera can still colour the wet road ahead.
+      if(g.signals)drawSignals(m,g.signals,signalTime,cam,P,lights)
       for(const [u,v,t] of planes)if(x*u+y*v+z*t+abs(u)*a+abs(v)*b+abs(t)*c<0)continue cells
       g.near=near;visible.push(g)
     }
     visible.sort((a,b)=>a.near-b.near)
     for(const g of visible)buffers.push(g.gpu)
-    lights=[]
     bulbsNear(23,bulb=>{if(lightDistance(bulb)<529)lights.push(bulb)})
     lights.sort((a,b)=>lightDistance(a)-lightDistance(b))
     if(lights.length>8)lights.length=8
@@ -1998,6 +2001,9 @@ function createGame(){
    }
  }
  function frame(dt){
+   // Count real seconds while the world is running, even below 17 fps.
+   signalTime+=dt
+   dt=min(dt,.06)
    time+=dt
    if((lineT-=dt)<0&&caption.textContent)caption.textContent=''
    if((titleT-=dt)<0)where.style.opacity=0

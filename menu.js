@@ -237,7 +237,9 @@ document.addEventListener('keyup',e=>game?.key(e.code,false))
 document.addEventListener('visibilitychange',()=>{sound.muteForTab(document.hidden);if(document.hidden&&scene=='play'&&page=='world')pause()})
 window.addEventListener('blur',()=>game?.stop())
 function loop(ms){
- let dt=Math.min(.06,(ms-lastTime)*.001);lastTime=ms
+ const elapsed=(ms-lastTime)*.001
+ lastTime=ms
+ const dt=page==='world'?elapsed:Math.min(.06,elapsed)
  try{
  if(scene=='menu'){
   if(panel.hidden)weather(ms/1000,dt)
