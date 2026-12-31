@@ -1097,22 +1097,27 @@ function streetCache(gl,program){
  }
  gl.useProgram(program)
  array('duskMap',14,770,706,9)
- array('elevations',15,1024,1024,3,11)
- const pages=gl.getUniformLocation(program,'pages[0]'),scans=gl.getUniformLocation(program,'scans')
- let ready=false,changed=true,lastX,lastZ
+ array('elevations',15,1024,1024,4,11)
+ const pages=gl.getUniformLocation(program,'pages[0]'),scans=gl.getUniformLocation(program,'scans'),motors=gl.getUniformLocation(program,'motors')
+ let ready=false,parts=false,changed=true,lastX,lastZ
  graphics.then(async files=>{
-   const images=await Promise.all(['weathering','casements','shops'].map(async name=>{
+   const images=await Promise.all(['weathering','casements','shops','motors'].map(async name=>{
      const image=new Image()
-     image.src=files[name];await image.decode()
+     image.src=files[name]
+     try{await image.decode()}catch(e){
+       if(name==='motors')return null
+       throw e
+     }
      return image
    }))
-   if(images.some(i=>i.width!==1024||i.height!==1024))return
+   if(images.some(i=>i&&(i.width!==1024||i.height!==1024)))return
    gl.activeTexture(gl.TEXTURE15)
    images.forEach((image,i)=>{
+     if(!image)return
      gl.texSubImage3D(target,0,0,0,i,1024,1024,1,gl.RGBA,gl.UNSIGNED_BYTE,image)
    })
    gl.generateMipmap(target);gl.activeTexture(gl.TEXTURE0)
-   ready=changed=true
+   parts=!!images[3];ready=changed=true
  }).catch(()=>{}) // Original procedural materials remain usable offline.
  function request(col,row){
    if(col<0||row<0||col>=6||row>=8)return
@@ -1146,7 +1151,7 @@ function streetCache(gl,program){
      break
    }
    if(changed){
-     gl.uniform1fv(pages,index);gl.uniform1i(scans,+ready)
+     gl.uniform1fv(pages,index);gl.uniform1i(scans,+ready);gl.uniform1i(motors,+parts)
      changed=false
    }
  }
@@ -1327,7 +1332,7 @@ function renderer(canvas){
  uniform highp sampler2DArray tiles;
  uniform highp sampler2DArray duskMap,elevations;
  uniform float pages[9],fixedBulb[8];
- uniform bool scans;
+ uniform bool scans,motors;
  uniform highp sampler2D faultMap,streetMap,tabby,roomField,finishes,pantry,silver;
  uniform vec4 silverRect;
  uniform float silverZ;
@@ -1500,18 +1505,55 @@ function renderer(canvas){
     outColor=vec4(.8,.87,.94,.235*c.r*foglet*(1.-fog));return;
   }
   if(m== -8.){
-    // Sloping outer sheet of glass. The lower edge holds salt and meltwater.
-    vec3 n=normalize(vec3(.244,.194,.951)),r=reflect(dir,n);
-    float edge=min(min(tex.x,1.-tex.x),min(tex.y,1.-tex.y));
-    float salt=texture(tiles,vec3(tex.xy*vec2(4.,.52),1.)).g;
-    float rim=(1.-smoothstep(.0,.072,edge))*(.36+salt);
-    vec2 g=tex.xy*vec2(78.,108.);
-    vec2 bead=fract(g)-.18-.64*vec2(hash(floor(g)),hash(floor(g)+27.));
-    float drop=(1.-smoothstep(.075,.176,length(bead)))*step(.89,hash(floor(g)+3.));
-    float filmGrain=texture(tiles,vec3(tex.xy*vec2(.73,1.2),1.)).g;
-    float alpha=.19+.42*pow(1.-abs(dot(dir,n)),3.)+.057*salt+.34*rim+.22*drop;
-    vec3 refl=town(r,v,.41)*.84+vec3(.04,.081,.109)+rim*.23+drop*.27+filmGrain*.052;
-    outColor=vec4(film(mix(refl,sky(dir),fog)),min(.95,alpha+.71*fog));return;
+    // One blended sheet per window. Derive the plane from world positions
+    // so the driver's door reflects correctly through its entire swing.
+    vec3 n=normalize(cross(dFdx(v),dFdy(v)));
+    vec3 r=reflect(dir,n);
+    bool rail=c.r>.65;
+    vec2 uv=tex.xy;
+    float edge=min(min(uv.x,1.-uv.x),min(uv.y,1.-uv.y));
+    float salt=texture(tiles,vec3(uv*vec2(4.,.52),1.)).g;
+    float rim=(1.-smoothstep(.0,.081,edge))*(.21+salt);
+    float frost=smoothstep(.86,1.08,uv.y+salt*.142)*.46+rim*.38;
+    float drops=0.;
+    if(dist<8.){
+      vec2 g=uv*vec2(79.,62.);
+      vec2 bead=fract(g)-.18-.64*vec2(hash(floor(g)),hash(floor(g)+27.));
+      drops=(1.-smoothstep(.055,.185,length(bead)))*step(.87,hash(floor(g)+3.))*(1.-smoothstep(3.,8.,dist));
+    }
+    vec3 env=town(r,vec3(v.x,groundY,v.z),.56+frost);
+    if(!rail&&carCentre.w>.5&&length(v-carCentre.xyz)<3.05){
+      vec4 hit=textureLod(carMap,r,.61+frost);
+      env=mix(env,hit.rgb,hit.a);
+    }
+    float fres=pow(max(0.,1.-abs(dot(dir,n))),3.);
+    vec3 sheen=env*(.56+.43*fres)+vec3(.023,.055,.075)+frost*vec3(.32,.384,.42)+drops*.24;
+    float alpha=(rail?.248:.396)+.52*fres+frost*.67+drops*.23;
+    outColor=vec4(film(mix(sheen,sky(dir),fog)),min(.94,alpha+.6*fog));return;
+  }
+  // Motor atlas, row-major from 350. 359..361 reuse the three
+  // reflectors with a powered filament behind the fluted lens.
+  if(m>=350.&&m<=361.){
+    bool on=m>=359.;
+    float part=on?m-356.:m-350.;
+    vec2 uv=tex.xy;
+    vec2 sheet=(vec2(mod(part,3.),floor(part/3.))+.009+.982*uv)/3.;
+    vec3 detail=motors?texture(elevations,vec3(sheet,3.),-.32).rgb:vec3(.61);
+    vec3 n=normalize(cross(dFdx(v),dFdy(v)));
+    vec3 ray=reflect(dir,n);
+    float facing=abs(dot(dir,n));
+    vec3 col=c*detail*(vec3(.49,.57,.66)+.37*day+.24*max(n.y,0.));
+    if(part<6.){
+      float radius=length(uv-.5)*2.;
+      float gleam=pow(max(0.,dot(ray,normalize(vec3(-.69,.45,.61)))),22.);
+      col+=detail*(.12+.14*facing+gleam*.47)+vec3(.04,.053,.063)*radius;
+      if(on){
+        float fall=1.-smoothstep(.08,.99,radius);
+        col+=c*((.228+.43*detail)*fall+1.16*pow(fall,6.));
+      }
+    }else if(part==6.)col+=detail*c*.59;
+    else if(part==8.)col+=vec3(.118,.089,.073)+detail*.22;
+    outColor=vec4(film(mix(col,sky(dir),fog)),1.);return;
   }
   if(m== -3.&&tex.x<0.){
     float side=smoothstep(.0,.14,min(-tex.x,tex.x+1.));
@@ -2109,6 +2151,7 @@ function renderer(canvas){
        float facing=abs(dot(dir,norm));
        float fres=pow(max(0.,1.-facing),3.);
        vec3 reflected=mix(vec3(.109,.139,.161),stratus(r),smoothstep(-.19,.015,r.y));
+       if(dist<21.)reflected=mix(town(r,vec3(v.x,groundY,v.z),2.29),reflected,.33+.67*smoothstep(8.,21.,dist));
        if(carCentre.w>.5&&length(v-carCentre.xyz)<2.98){
          vec4 hit=textureLod(carMap,r,autoGlass?.42:1.96);
          reflected=mix(reflected,hit.rgb,hit.a);
@@ -2119,7 +2162,10 @@ function renderer(canvas){
        float spec=pow(max(0.,dot(r,normalize(vec3(-.72,.135,-.6)))),82.);
        float gloss=autoGlass?.49+.27*fres:(.19+.38*fres)*(.36+.64*clean);
        col=coat*(autoGlass?.25:.84)+gloss*reflected+shine*.32+vec3(1.,.76,.46)*spec*.32;
-       if(!autoGlass)col+=vec3(.145,.118,.089)*(1.-clean)*salt;
+       if(!autoGlass){
+         float brine=smoothstep(.31,.77,salt)*(1.-smoothstep(.0,.42,groundY+.04));
+         col+=vec3(.157,.136,.112)*(1.-clean)*salt+brine*vec3(.082,.083,.073);
+       }
        for(int i=0;i<8;i++){
          vec3 delta=lamps[i].xyz-v;
          float k=clamp(1.-length(delta)/max(.1,lamps[i].w*1.7),0.,1.);

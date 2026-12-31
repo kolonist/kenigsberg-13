@@ -672,7 +672,7 @@ function buildCity(){
  streetDetails(ctx)
  wall(120.3,69.72,.84,.84,1.94) // snow keeper
  wall(19,9.42,4.6,1.97,1.45)
- light(21.33,.64,9.07,5,0xff2312);light(15.95,.65,10.05,6,0xffdaae)
+ light(21.63,.69,8.782,4.35,0xd62012);light(14.86,.544,10.07,6.42,0xe3bc86)
  spot(20.24,10.54,'paper','car')
  for(let [x,z,id] of [[-56,19,'kant'],[-468,-740,'star'],[-99,-202,'castle'],[72,96,'boat']]){
   spot(x,z+.17,'paper',id);wall(x,z,1.01,.31,1.72)

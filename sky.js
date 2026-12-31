@@ -91,17 +91,10 @@ function drawSkyFinal(m,t){
     const east=speed>0,dx=x+(east?48.22:46.06),grade=east?(dx>0?.1781:.1948):(dx>0?.1982:.1743)
     const lane=(east?-83.6:-94.65)+dx*grade
     m.at(x,lane,(east?-pi/2:pi/2)-Math.atan(grade),floor(x,lane));
-    winterCar(m,x0===-61?3:x0===-97?2:x0===-24?1:4,paint,plate);
+    winterCar(m,x0===-61?3:x0===-97?2:x0===-24?1:4,paint,plate,time*Math.abs(speed));
     for(const s of [-1,1]){
       m.glow(s*.591,.699,-2.301,.49,0xffe6bb);
       m.glow(s*.66,.709,2.314,.31,0xc92313);
-      for(const wheel of [-1.4,1.4]){
-        const hub=(a,r)=>[s*.947,.333+r*cos(a),wheel+r*sin(a)];
-        for(let i=0;i<3;i++){
-          const a=time*Math.abs(speed)/.333+i*tau/3;
-          m.quad(hub(a,.05),hub(a+.26,.05),hub(a+.24,.181),hub(a-.02,.181),0x8e969c,10);
-        }
-      }
     }
     if(x0===-97){
       m.box(0,1.501,.143,.54,.162,.29,0xffb52b,-1);
