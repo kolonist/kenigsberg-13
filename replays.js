@@ -1,0 +1,107 @@
+'use strict'
+// Loaded only from the private menu. These are starting conditions for the
+// live game timelines. Timing, sound, text and camera belong to the game.
+function replayCatalogue(city){
+ const groups=[]
+ function section(title){
+  const clips=[]
+  groups.push({title,clips})
+  return (name,options)=>clips.push({name,...options})
+ }
+ const puzzle=section('Замки и механизмы')
+ const titles={
+  church:'Собор · решётка в склеп',bunker:'Бункер · включение света',lab:'Лаборатория · катушка',
+  cellar:'Штольня под Преголей',hospital:'Поликлиника · засов',
+  lace:'Семь стежков',wire:'Пока кипит чайник',ships:'Вахта в бутылке',
+  kite:'Выше проводов',film:'Между поездами',line:'Таксофон · Ночная смена',loft:'Чердак · оживший макет'
+ }
+ const tenants=section('Ночная смена'),stories=section('Городские истории')
+ for(const kind of Object.keys(mechanisms.scenes)){
+  const location=['church','bunker','loft'].includes(kind)
+  const add=errands[kind]||kind==='loft'?stories:keepsakes[kind]||kind==='line'?tenants:puzzle
+  const state=kind==='loft'?{found:Object.keys(errands).map(id=>id+'+')}:
+   sockets[kind]?{slots:[kind]}:{}
+  const data=kind==='lace'?{path:[0,4,2,1,3,2,0,3]}:kind==='ships'?{switch:3,mask:3}:{}
+  add(titles[kind]||errands[kind]?.[1]||kind,{kind,data,state,room:location?kind:''})
+ }
+ const water=section('Эпроновская, 33')
+ water('Поворот вентиля',{room:'postbox',valve:0,state:{water:{mask:10}}})
+ water('Последний вентиль · вода пошла',{room:'postbox',valve:4,state:{water:{mask:5}}})
+ water('Сухой кран',{room:'postbox',fixture:'basin'})
+ water('Кран · ключ на поплавке',{room:'postbox',fixture:'basin',state:{water:{mask:21}}})
+ for(const open of [false,true])water(open?'Перечитать письмо':'Рыбацкий ящик и письмо',
+  {room:'loft',fixture:'tackle',state:{items:['floatKey'],water:{open,mask:21,full:true}}})
+ const school=section('Школа искусств · вахта')
+ for(const [name,state] of [
+  ['Оборванный провод',{wireFound:false}],['Пульс в трубке',{}],['Неверная пара',{waitingPair:12}],
+  ['Первый щелчок',{waitingPair:13}],['Второй щелчок',{waitingPair:25,measure:1}],
+  ['Третий щелчок · гардероб',{waitingPair:13,measure:2}],['Тишина',{resonance:true,measure:3}]
+ ])school(name,{room:'school',pose:[3.423,3.09,PI],use:'lineTest',state:{wireFound:true,...state}})
+
+ const inside=section('Внутри зданий')
+ inside('Собор · план города',{room:'church',pose:[-2.87,7.16,0],use:'chart'})
+ inside('УМВД · камера наблюдения',{room:'police',pose:[-3.1,-7.74,-PI/2],use:'monitor'})
+ inside('Европа · лифт на −13',{room:'mall',use:'locked'})
+ inside('Супермаркет · у кассы',{room:'market',event:'customer'})
+ inside('В пустой палате',{room:'hospital',pose:[0,-.4,0],event:'ward'})
+ inside('Вчерашняя дата на доске',{room:'school',pose:[0,-6,0],event:'school'})
+ inside('Лаборатория · дыхание',{room:'lab',pose:[0,.8,0],event:'lab'})
+
+ const island=section('Остров и набережные')
+ function face({x,z,a},d){return [x+sin(a)*d,z+cos(a)*d,-a]}
+ island('Юлиус Рупп',{pose:face(rupp,1.64),object:'rupp'})
+ island('Арка · следы на снегу',{pose:face(creation,1.8),object:'creation'})
+ island('Арка · звонок под мостом',{pose:face(creation,1.8),object:'creation',state:{sms:true,found:papers.slice()}})
+ for(const s of city.spots.filter(s=>s.homlin)){
+  const {x,z,yaw:a,who}=s.homlin
+  island(['Дедушка Карл','Витя в кораблике','Папа Лео'][who],{pose:face({x,z,a},1.53),citizen:s})
+ }
+ for(const feed of [false,true])island(feed?'Сом · угощение и часы':'Сом · второй удар колокола',
+  {pose:[...wharf.at(-3.9,6.1),-2.332],feed,state:{items:feed?['sprat']:[]}})
+ const street=section('На улицах')
+ const crossed={passages:['cellar']},north={passages:['cellar','hospital']}
+ for(const [event,name,pose,state] of [
+  ['bell','Шагающие часы',[-32,-1,0]],['tram','Трамвай · кот за рулём',[38,7,0]],
+  ['tracks','Следы на Медовом мосту',[2,11,PI/2],{found:['car','church']}],
+  ['house','Дом Советов',[-51,-179,0]],['wire','Провод у бункера',[-165,-380,0]],
+  ['square','Площадь Победы',[-480,-736,0]],['lion','Лев у Биржи',[-212,80,-.5]],
+  ['exposed','Камера на фасаде',[-339,-692,.65]],['motor','Машина под мостом',[-179,-152,-.51]],
+  ['break','Край провала',[-310,-426,0],{sawBreak:false}],
+  ['cable','Трос под колёсами',[27,-91,PI],crossed],
+  ['retreat','Огонёк у разлома',[-305,-451,PI],north],
+  ['coal','Трубы за провалом',[-269,-428,0]],['ambulance','Скорая помощь',[-192,-414,-.7]]
+ ])street(name,{event,pose,state})
+ street('Деревянный мост · лебёдка',{pose:[21.4,-85.35,PI],use:'winch',state:crossed})
+ street('Трап через разлом',{pose:[-301.62,-442.7,PI],use:'jack',state:north})
+ const calls=section('Таксофон')
+ const [from,to]=city.phones
+ for(const [name,state] of [
+  ['Первый звонок',{lines:[]}],['Второй номер',{lines:[to[2]]}],['Оборванная линия',{}],
+  ['Крылья',{sms:true}],['Запись собственного голоса',{found:['console']}],
+  ['Затвор',{found:['police']}],['Пульс',{found:['hospital']}],['Школьный звонок',{found:['school']}],
+  ['Три удара',crossed],['Вода в трубке',{found:['boat']}],['Переход между таксофонами',{lines:[from[2],to[2]]}]
+ ])calls(name,{pose:[from[0],from[1]+1,0],call:from,to:state.lines?.length===2?to:null,state:{lines:[from[2]],...state}})
+ const story=section('Начало и финалы')
+ story('Пробуждение на Медовом мосту',{intro:true})
+ for(const [ending,[name]] of Object.entries(endingNames))story(name,{ending,pose:[-136,-135,PI/2]})
+ return groups
+}
+
+function replayMenu(groups,group,index){
+ const {clips}=groups[group]
+ simple('replays','Катсцены',`
+  <style>
+   .panel:has(#replayGroup){display:flex;flex-direction:column;max-height:calc(100dvh - 54px)}
+   .panel:has(#replayGroup) h2{margin-bottom:8px}
+   #replayGroup{width:77%;min-width:0}
+   #replayList{overflow:auto;overscroll-behavior:contain;touch-action:pan-y;gap:2px;margin:12px 0}
+   #replayList button{min-height:44px;font-size:clamp(16px,2.4vh,21px);line-height:1.28;letter-spacing:.055em;flex-shrink:0}
+   #replayList + .back{margin-top:0}
+   @media(max-height:500px){.panel:has(#replayGroup) h2{display:none}}
+  </style>
+  <label class="row">Раздел<select id="replayGroup">${groups.map(({title,clips},i)=>
+   '<option value="'+i+'" '+(i===group?'selected':'')+'>'+title+' · '+clips.length+'</option>').join('')}</select></label>
+  <nav id="replayList">${navigation(clips.map(({name},i)=>['play-clip-'+i,name]))}</nav>${back}`)
+ $('replayGroup').onchange=e=>game.command('clips-'+e.target.value)
+ selectIndex(index)
+}

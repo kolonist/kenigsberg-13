@@ -333,6 +333,7 @@ function createGame(){
  }
  function key(k,down){
   if(!down){keys.delete(k);return}
+  if(preview){if(!busy&&['Space','Enter','KeyE'].includes(k))endPreview();return}
   if(take){if(k==='Space')command('skip');return}
   if(scene!='play'){if(['Space','Enter','KeyE'].includes(k))command('skip');return}
   if(busy||customer>=0||pulling>0||extending>0||page!='world')return
@@ -346,6 +347,7 @@ function createGame(){
   if(k=='KeyC'){manualT=4;pan=pitch=0;if(!inside)cam=null;camA=P.a}
  }
  function begin(fresh,spawn){
+  if(page==='home')preview=null
   street.reset();courts.reset();traceAtArch=null
   thought=null;customer=-1;take=null;effort=breathWait=0;tired=false
   if(memory.resonance&&memory.measure===undefined)memory.cloakNote=true
@@ -594,6 +596,14 @@ function createGame(){
  function outsideDoor(door,d){
   return {x:door.x+d*sin(door.a),z:door.z+d*cos(door.a),a:PI-door.a}
  }
+ function buildInterior(){
+  // Typed storage avoids growing and collecting a multi-million-element
+  // JS array just as the player takes the first steps.
+  const m=new FrameMesh()
+  inside=room==='museum'?museumHall(m):makeRoom(m,room,visits[room]?{}:{note:atlas.paper(room),detail:atlas.paper(room+'+')},memory)
+  putThings(inside,room);roomBuffer=gpu.upload(m)
+  m.v=new Float32Array(0) // Room callbacks can retain the builder.
+ }
  async function transition(id,exit=false,via=''){
   if(busy)return
   const portal=target?.portal
@@ -625,12 +635,7 @@ function createGame(){
    let from=room;room=id
    freeInterior()
    if(room){
-    // Typed storage avoids growing and collecting a multi-million-element
-    // JS array just as the player takes the first steps.
-    const m=new FrameMesh()
-    inside=room==='museum'?museumHall(m):makeRoom(m,room,visits[room]?{}:{note:atlas.paper(room),detail:atlas.paper(room+'+')},memory)
-    putThings(inside,room);roomBuffer=gpu.upload(m)
-    m.v=new Float32Array(0) // Room callbacks can retain the builder.
+    buildInterior()
     if(exit){
      let p=trailReturn
      setPose(p.x,p.z,p.a,p.y)
@@ -885,7 +890,7 @@ function createGame(){
    if(t<q.duration)return
    P.lamp=q.lamp
    shot=take=reaction=null;scene='play';stop();camA=P.a;cam=null;camera(0);nearest()
-   if(!basin&&!wet)waterworks.valves(q.index)
+   if(!preview&&!basin&&!wet)waterworks.valves(q.index)
  }
  // A close-up never teleports Ilya or owns the save. Commit the discovery
  // at the successful input, then use one exit for playback and skip.
@@ -987,7 +992,7 @@ function createGame(){
        memory.water.open=true;write(saveKey,memory)
        P.lamp=q.lamp
        shot=take=reaction=null;scene='play';stop();camA=P.a;cam=null;camera(0);nearest()
-       sound.fx('paper');waterworks.read(false)
+       if(!preview){sound.fx('paper');waterworks.read(false)}
      }
      return
    }
@@ -1124,7 +1129,7 @@ function createGame(){
        stream(true);lastRing=time;sound.fx('ring',0,.91);$('black').style.opacity=0
      }
      take=reaction=null;scene='play';stop();camA=P.a;cam=null;camera(0);nearest()
-     if(q.feed){
+     if(q.feed&&!preview){
        // A reload mid-dive leaves the unopened tin available for a retry.
        memory.items[memory.items.indexOf('sprat')]='watch'
        const saved=write(saveKey,memory)
@@ -1408,10 +1413,110 @@ function createGame(){
    '<p>Без сохранений · '+place+'</p>'+
    select('Вход','trial-door',trialDoors().map((d,i)=>[i,names[d.id]+(d.portal==='west'?' · запад':d.portal==='south'?' · юг':'')]))+
    select('Финал','trial-end',Object.entries(endingNames).map(([id,[title]])=>[id,title]))+
-   '<nav>'+navigation([['map','Перейти по карте · M'],['trial-door','Войти в здание'],['trial-end','Смотреть финал'],['trial-walk','Подойти к финалу пешком'],['resume','Вернуться в игру'],['home','В главное меню'],['disconnect','Скрыть режим и выйти']])+'</nav>')
+   '<nav>'+navigation([['map','Перейти по карте · M'],['trial-door','Войти в здание'],['clips','Катсцены'],['trial-end','Смотреть финал'],['trial-walk','Подойти к финалу пешком'],['resume','Вернуться в игру'],['home','В главное меню'],['disconnect','Скрыть режим и выйти']])+'</nav>')
+ }
+ let catalogue,group=0,selection=0,preview=null,waitingForShot=''
+ function finaleCase(id){
+  const pocket={lost:[],sky:['lens','orbit'],hell:['veil','bone']}[id]
+  return {found:[...papers,...pocket],pocket,phone:null,chart:true,sms:true,passages:['cellar','hospital']}
+ }
+ async function clips(){
+  busy=true
+  try{
+   if(!catalogue){
+    await loadScript('replays')
+    catalogue=replayCatalogue(city)
+   }
+   replayMenu(catalogue,group,selection)
+   busy=false
+  }catch(e){problem(e)}
+ }
+ // Keep room lights, materials and moving props on the production path.
+ // The menu hides loading, so no door sound or transition is needed.
+ async function stageClip(id,pose){
+  if(id){
+   const ready=Promise.race([gpu.prepareRoom(id).ready,new Promise(resolve=>setTimeout(resolve,300))])
+   await Promise.all([loadScript(id==='museum'?'museum':'rooms'),ready])
+   room=id;buildInterior();gpu.mapRoom(roomBuffer,true)
+   setPose(...pose)
+  }
+  camera(.016)
+ }
+ function endPreview(){
+  if(!preview)return
+  if(scene==='intro')sound.leaveCabin()
+  if(scene==='ending')sound.finale('',0)
+  waitingForShot=''
+  $('cinema').classList.remove('surveillance','finale')
+  stage.classList.remove('cctv')
+  $('hud').classList.remove('sequence')
+  $('cinema').hidden=true;$('black').style.opacity=0
+  scene='play';take=shot=ending=null;pulling=extending=0;customer=-1
+  say('');stop()
+  replayMenu(catalogue,group,selection)
+ }
+ async function leaveClips(){
+  if(!preview){tools();return}
+  busy=true
+  try{
+   const saved=preview,{x,y,z,a,lamp}=saved.pose
+   preview=null;memory=saved.memory
+   const street=saved.outside||saved.pose
+   begin(false,[street.x,street.z,street.a])
+   outside=saved.outside;trail=saved.trail
+   await stageClip(saved.room,[x,z,a,y])
+   P.y=y;P.lamp=lamp;$('torch').classList.toggle('active',lamp)
+   nearest();tools();busy=false
+  }catch(e){problem(e)}
+ }
+ async function playClip(i){
+  const clip=catalogue[group].clips[i]
+  if(!clip)return
+  selection=i
+  preview??={memory,pose:{...P},room,outside,trail}
+  busy=true
+  try{
+   memory=clip.ending?finaleCase(clip.ending):{found:[],phone:null,sawBreak:true,...structuredClone(clip.state||{})}
+   const street=clip.room||!clip.pose?[19,11.12,-1.47]:clip.pose
+   begin(!!clip.intro,clip.intro?null:street)
+   if(!clip.intro)await stageClip(clip.room,clip.pose||[0,5,0])
+   busy=false
+   if(clip.ending){
+    await startFinal()
+    if(page==='error')return
+    $('cinema').classList.remove('finale')
+   }else if(clip.kind)insert(clip.kind,clip.data)
+   else if(clip.valve!=null)waterworks.turn(clip.valve,inside.spots.find(s=>s.id==='valves'),startWater)
+   else if(clip.fixture)waterworks.use(inside.spots.find(s=>s.id===clip.fixture),startWater,say,examine)
+   else if(clip.call)call(clip.call,clip.to)
+   else if(clip.feed!=null){bellTime=0;ringBell(clip.feed)}
+   else if(clip.event==='customer')record('market')
+   else if(clip.event){
+    // Use the real first-look triggers, including the two delayed reactions.
+    lineT=0
+    hauntings(0)
+    if(!take&&['exposed','motor'].includes(clip.event))waitingForShot=clip.event
+    else if(take?.id!==clip.event)throw Error('Не удалось запустить сцену «'+clip.name+'»')
+   }else if(!clip.intro){
+    target=clip.citizen||(inside||city).spots.find(s=>clip.object?s.id===clip.object:s.kind===clip.use)
+    interact()
+   }
+   resume();$('cinema').hidden=false;$('hud').hidden=true
+  }catch(e){console.error(e);busy=false;endPreview();$('replayList').before('Не удалось открыть сцену. Попробуйте ещё раз.')}
  }
  function command(a){
   if(rehearsal){
+   if(page==='tools'&&a==='clips'){clips();return}
+   if(page==='replays'){
+    if(a==='tools')leaveClips()
+    else if(a.startsWith('clips-')){group=+a.slice(6);selection=0;clips()}
+    else if(a.startsWith('play-clip-'))playClip(+a.slice(10))
+    return
+   }
+   if(preview){
+    if(a==='skip'||a==='tools')endPreview()
+    return
+   }
    if(a==='tools'){
     if(scene==='end')begin(false,[-136,-135,PI/2])
     tools();return
@@ -1421,8 +1526,7 @@ function createGame(){
     begin(false,[p.x,p.z,-d.a]);target=d;resume();transition(d.id);return
    }
    if(page==='tools'&&(a==='trial-end'||a==='trial-walk')){
-    const pocket={lost:[],sky:['lens','orbit'],hell:['veil','bone']}[$('trial-end').value]
-    memory={found:[...papers,...pocket],pocket,phone:null,chart:true,sms:true,passages:['cellar','hospital']}
+    memory=finaleCase($('trial-end').value)
     begin(false,[-136,-135,PI/2]);resume()
     if(a==='trial-end')startFinal()
     return
@@ -2673,7 +2777,7 @@ function createGame(){
   memory.episodes=[...new Set([...(memory.episodes||[]),kind])];write(saveKey,memory)
   scene='end';$('cinema').hidden=true;$('cinema').classList.remove('finale')
   $('black').style.opacity=0
-  resultMenu(kind)
+  if(!preview)resultMenu(kind)
   return true
  }
  function resultMenu(kind){
@@ -3066,6 +3170,10 @@ function createGame(){
    gpu.draw(buffers,cam,look,P,time,!!room,lights,{casters,horizon,valves,lid,room:inside,vision,blackout:blackoutHeight(),interiorRange:room==='museum'?51:29,post,snowTime,snow:Math.round((1-(shot?.day||0))*(factor<.6?1050:post?3700:1750)),radio:signal,fov:gallery?gallery.view.fov():scene=='call'?1.79:room?(cam.fov??1.43):1.81,fog:fog(),...shot})
  }
  function frame(dt){
+   advanceFrame(dt)
+   if(preview&&!waitingForShot&&(scene==='end'||scene==='play'&&!pulling&&!extending&&customer<0))endPreview()
+ }
+ function advanceFrame(dt){
    if(pref.quality==='auto'&&!document.hidden&&!busy&&(scene==='play'||scene==='intro'))
      quality=adaptive.sample(dt)
    else adaptive.reset()
@@ -3147,11 +3255,19 @@ function createGame(){
      $('radio').style.opacity=0
     }
    }else if(scene=='play'&&!busy){
+    // Let the camera servo or starter sound play before Ilya reacts.
+    // Keep free movement and unrelated triggers out of the replay.
+    if(waitingForShot){
+      hauntings(dt)
+      if(take||time>2)waitingForShot=''
+      sound.update(dt,'street',0);paint(dt);return
+    }
+    if(preview&&customer<0)return
     // A silent apparition on the first reading of the till slip.
     // Never force a cut when moving. Keep the final phone message in the queue.
     if(customer>=0){
       const t=customer
-      if(room!=='market'||t>2.65){customer=-1;stop()}
+      if(room!=='market'||t>2.65){customer=-1;stop();if(preview)return}
       else{
        stop();customer+=dt;$('hud').classList.add('sequence')
        if(!t)buttonHint.hidden=true

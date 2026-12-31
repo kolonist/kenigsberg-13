@@ -67,7 +67,7 @@ function selectIndex(i){
  let list=Array.from((panel.hidden?home:panel).querySelectorAll('nav button, .foot button,.booklist button'))
  activeIndex=(i+list.length)%list.length||0
  list.forEach((b,j)=>b.classList.toggle('chosen',j==activeIndex))
- if(page==='tools'||page=='book'||page==='directory'||page==='bag'||page==='tenant')list[activeIndex]?.scrollIntoView({block:'nearest'})
+ if(page==='replays'||page==='tools'||page=='book'||page==='directory'||page==='bag'||page==='tenant')list[activeIndex]?.scrollIntoView({block:'nearest'})
  return list[activeIndex]
 }
 function overlay(id,html){
@@ -103,6 +103,7 @@ function resume(){
 function goBack(){
  if(page==='read')sound.eject()
  if(page=='home')return
+ if(page==='replays'){game.command('tools');return}
  if(page==='waterNote'&&returnPage==='book'){game.book();return}
  if(page==='valves'||page==='waterNote'){resume();return}
  if(page==='tenant'){nightShift.close();return}
