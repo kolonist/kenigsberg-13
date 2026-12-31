@@ -61,6 +61,20 @@ function roomFrames(room,id){
    wide(-.58,4.35,-.67,1,-7.85,1.43)
    wide(1.68,2.18,-7.87,8.5,-7.87,1.6)
    wide(10.61,3.54,3.41,10.6,-1.2)
+ }else if(id==='mall'){
+   // Look through the whole arcade on entry. The second tripod looks
+   // along both stopped escalators and stays put over every riser.
+   const entrance=wide(1.09,1.065,7.06,0,-3.2,1.02)
+   entrance.frame[1]=1.96
+   entrance.zone.w=1.91
+   const ascent=wide(.06,2.19,1.98,0,-6.92,1.21)
+   ascent.frame[1]=4.04
+   Object.assign(ascent.zone,{w:1.75,d:5.15,flight:true})
+   for(const s of [-1,1]){
+     wide(s*5.61,2.14,6.83,s*5.68,.17,1.28,room.deck).zone.w=1.52
+     wide(s*5.59,2.32,-11.78,s*5.62,-5.24,1.27,room.deck).zone.w=1.52
+     for(const z of [-11.69,6.34])wide(6.89*s,2.04,z,0,z,1.32,room.deck).zone.d=1.3
+   }
  }else if(id==='museum'){
    wide(-1.47,2.38,7.02,0,1.6)
    for(const side of [-1,1]){
@@ -181,7 +195,8 @@ function fixedView(room,{x,y,z},aspect,previous,interest,travelX=0,travelZ=0,id)
  }
  if(previous&&consider(previous,true))return previous
  for(const zone of room.plans??=roomFrames(room,id)){
-   if(zone.y!==y||abs(zone.x-x)>zone.w+.45||abs(zone.z-z)>zone.d+.45)continue
+   if(zone.y!==y&&!(zone.flight&&room.onStairs(x,z)))continue
+   if(abs(zone.x-x)>zone.w+.45||abs(zone.z-z)>zone.d+.45)continue
    for(const c of zone.angles)consider(c,false)
  }
  if(best&&score<3)return best
