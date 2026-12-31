@@ -585,16 +585,17 @@ function makeRoom(m,id,items={},saved={}){
     if(lower)b(x,1.316,z,w+.069,.053,d+.069,0x594e45,10);
     b(x,h-.087,z,w+.029,.134,d+.029,0x595d5a,tex);
   }
+  const wallHalf=visits[id] ? .085 : .10, jambFace=wallHalf+.021;
   function opening(x,z,width,h=2.46,across=false,c=iron,tex=10){
     const U=(x1,y,w,d,k,mat=c)=>b(x+(across?0:x1),y,z+(across?x1:0),across?d:w,k,across?w:d,mat,tex);
     if(id!=='cellar'){
       // A single mitred profile follows both faces of the actual wall.
       // Keep the original clear width for the moving leaves and stair cameras.
-      const half=width*.5-.0625,soffit=h-.116,t=visits[id] ? .085 : .10;
+      const half=width*.5-.0625,soffit=h-.116,t=wallHalf;
       const wood=tex===8,plaster=wallFinish(wing?.[2]||0xe6d7bf,residential?258:id==='lab'?23:id==='mall'?11:6);
       b(x,(soffit+H)*.5,z,across?2*t:width,H-soffit,across?width:2*t,...plaster);
       b(x,H-.087,z,across?2*t+.029:width-.029,.134,across?width-.029:2*t+.029,0x595d5a,plaster[1]);
-      const profile=[[-.003,0,.62],[0,t+.021,.86],[.009,t+.031,1.33],[.019,t+.031,1.09],[.023,t+.023,.67],[.069,t+.023,1],[.078,t+.031,1.14],[.092,t+.032,1.22],[.101,t+.018,.79],[.102,t-.009,.54]];
+      const profile=[[-.003,0,.62],[0,jambFace,.86],[.009,t+.031,1.33],[.019,t+.031,1.09],[.023,t+.023,.67],[.069,t+.023,1],[.078,t+.031,1.14],[.092,t+.032,1.22],[.101,t+.018,.79],[.102,t-.009,.54]];
       const point=(u,y,v)=>[x+(across?v:u),y,z+(across?u:v)];
       for(const a of [-1,1]){
         wall(x+(across?0:a*width/2),z+(across?a*width/2:0),across?.437:.125,across?.125:.437,h);
@@ -1509,17 +1510,25 @@ function makeRoom(m,id,items={},saved={}){
           }
         }else if(w<2){
           const a=vertical?swing||Math.sign(x):1,v=dir*(w/2-.09);
-          const leaf=(j,y,f,A,B,C,k,t=8)=>b(x+(vertical?a*j:v+f),y,z+(vertical?v+f:-j),vertical?A:C,B,vertical?C:A,k,t);
-          leaf(.82,1.132,0,1.26,2.26,.072,walnut);
+          // Measure the fixed open leaf and its collider from the same jamb.
+          const length=1.26,mid=length/2;
+          const X=(j,f=0)=>x+(vertical?a*(jambFace+j):v+f);
+          const Z=(j,f=0)=>z+(vertical?v+f:-jambFace-j);
+          const leaf=(j,y,f,A,B,C,k,t=8)=>b(X(j,f),y,Z(j,f),vertical?A:C,B,vertical?C:A,k,t);
+          leaf(mid,1.155,0,length,2.25,.072,walnut);
+          for(const y of [.29,1.18,2.02]){
+            leaf(.042,y,dir*.036,.104,.126,.012,brass,10);
+            round(X(.009,dir*.036),y-.081,Z(.009,dir*.036),.019,.019,.162,brass,8);
+          }
           for(const s of [-1,1]){
             for(const Y of [.58,1.66]){
-              leaf(.82,Y,s*.044,1.068,.92,.026,0x997356);
-              leaf(.82,Y,s*.061,.968,.812,.022,0x79523c);
+              leaf(mid,Y,s*.044,1.068,.92,.026,0x997356);
+              leaf(mid,Y,s*.061,.968,.812,.022,0x79523c);
             }
-            leaf(1.295,1.09,s*.089,.064,.196,.05,brass,10);
-            leaf(1.235,1.08,s*.13,.171,.035,.038,brass,10);
+            leaf(length-.155,1.09,s*.089,.064,.196,.05,brass,10);
+            leaf(length-.215,1.08,s*.13,.171,.035,.038,brass,10);
           }
-          wall(x+(vertical?a*.82:v),z+(vertical?v:-.82),vertical?1.26:.09,vertical?.09:1.26,2.28);
+          wall(X(mid),Z(mid),vertical?length:.09,vertical?.09:length,2.28);
         }
         flat(x,.021,z,vertical?.54:w,vertical?w:.54,0xc5985c,8);
       }
