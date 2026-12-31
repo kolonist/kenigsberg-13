@@ -973,7 +973,9 @@ function renderer(canvas){
  }`,film+cloud+sunGrid+viaduct.canopy+`
  in vec3 v,c,tex;flat in int groundLayer;
  uniform highp sampler2DArray tiles;
- uniform highp sampler2D faultMap,streetMap,tabby,roomField;
+ uniform highp sampler2D faultMap,streetMap,tabby,roomField,finishes,pantry,silver;
+ uniform vec4 silverRect;
+ uniform float silverZ;
  uniform bool hasField;
  uniform float storey,blackout,lowest;
  uniform highp samplerCube carMap;
@@ -1142,7 +1144,7 @@ function renderer(canvas){
     return;
   }
   vec3 st=tex;
-  if((m>=257.&&m<=260.)||(m>=281.&&m<=288.)||m==292.)st.z=0.;
+  if((m>=257.&&m<=271.)||(m>=281.&&m<=288.)||m==292.)st.z=0.;
   // Concrete flags measured in metres, with lighter worn lips and dirty joints.
   bool sidewalk=m==291.;
   if(sidewalk){m=2.;st.z=2.;}
@@ -1152,6 +1154,38 @@ function renderer(canvas){
   bool smoothPart=m>=300.;
   vec3 surface=smoothPart?vec3(.959):texture(tiles,st,m>=28.?-1.25:-.38).rgb;
   vec3 albedo=c*(m<0.?vec3(1.):surface);
+  // The nine scans are projected in metres so grout lines cross wall joints.
+  if(m>=261.&&m<=269.){
+    float cell=m-261.;
+    vec2 uv=cell<3.||cell==6.||cell==7.?v.xz:vec2(v.x+v.z,-v.y);
+    uv/=cell==3.?1.08:cell==1.?1.32:cell==2.?1.81:cell==5.?1.38:2.06;
+    if(cell==3.)uv.y*=365./418.;
+    if(cell==1.)uv.x*=408./418.;
+    vec2 tile=1.-abs(mod(uv,2.)-1.);
+    vec2 region=vec2(mod(cell,3.),floor(cell/3.));
+    vec2 size=cell==3.?vec2(.988,.866):cell==1.?vec2(.974,.988):vec2(.988);
+    surface=texture(finishes,(region+.006+tile*size)/3.,-.36).rgb;
+    albedo=c*surface*1.14;
+    if(cell==2.){
+      vec2 border=min(tex.xy,1.-tex.xy);
+      float band=min(border.x,border.y);
+      if(band<.039)albedo*=vec3(.39,.46,.54)+.73*step(.41,cos(379.*band));
+    }
+  }
+  if(m==270.)albedo=c*texture(pantry,tex.xy,-.54).rgb*1.13;
+  if(m==271.){
+    vec2 edge=min(tex.xy,1.-tex.xy);
+    float dirt=texture(tiles,vec3(tex.xy*vec2(1.7,.49),1.)).g;
+    float tarnish=(1.-smoothstep(.0,.091,min(edge.x,edge.y)))*(.11+.58*dirt);
+    vec3 glass=vec3(.27,.34,.36)+.12*tex.y;
+    if(abs(v.z-silverZ)<.005){
+      vec3 image=texture(silver,(v.xy-silverRect.xy)*silverRect.zw).rgb;
+      glass=mix(glass,image*vec3(.91,.97,.99),.91);
+    }
+    glass+=.106*(dirt-.5)+.055*smoothstep(.86,1.,tex.y);
+    outColor=vec4(film(mix(glass,vec3(.143,.118,.08),tarnish)),1.);
+    return;
+  }
   if(m==257.){
     vec2 p=v.xz*2.85;
     vec2 edge=.5-abs(fract(p)-.5);
@@ -1283,7 +1317,7 @@ function renderer(canvas){
   if(m>=0.){
    vec3 norm=normalize(cross(dFdx(v),dFdy(v)));
    if(smoothPart)norm=normalize(vec3(tex.xy,(tex.z-m)*2.5));
-   if(m==7.||m==2.||m==6.||m==8.||m==21.||m==23.||m==25.){
+   if((m>=261.&&m<=269.)||m==7.||m==2.||m==6.||m==8.||m==21.||m==23.||m==25.){
     float bump=dot(surface,vec3(.23,.48,.29));vec3 du=dFdx(v),dv=dFdy(v);
     vec3 n=normalize(norm-(normalize(du)*dFdx(bump)+normalize(dv)*dFdy(bump))*.77);
     norm=mix(norm,n,.72*(1.-smoothstep(3.,21.,dist)));
@@ -1355,6 +1389,18 @@ function renderer(canvas){
       albedo*=1.+mottling*(.46+.54*close);
       float damp=smoothstep(.55,.79,wear+.13*(grain-.71));
       shine+=vec3(.69,.81,.98)*(.065*rim+(.028+.086*damp)*sheen+.011*damp);
+    }
+    if(m==319.){
+      vec2 p=vec2(v.z+v.x*.67,v.y);
+      float fleck=texture(tiles,vec3(p*3.1,3.)).r;
+      float nap=texture(tiles,vec3(p*vec2(2.1,.81),1.)).g;
+      albedo*=.53+.33*fleck+.39*nap;
+      shine+=vec3(.078,.081,.09)*rim;
+    }
+    if(m==320.){
+      vec3 r=reflect(dir,norm);
+      float stripe=exp(-32.*abs(r.y-.51))+.39*exp(-16.*abs(r.y+.29));
+      shine+=vec3(.64,.77,.84)*(.27*stripe+.095*rim);
     }
     if(m==306.){
       vec3 r=reflect(dir,norm);
@@ -1459,6 +1505,8 @@ function renderer(canvas){
        float age=texture(tiles,vec3(vec2(v.x+v.z,v.y*.46)*.74,1.)).r;
        albedo*=.77+.39*age;
      }
+     if(m==320.||m==264.||m==262.||m==261.||m==267.||m==268.||m==270.)
+       varnish=m==320.?.88:m==264.?.39:m==270.?.08:.18;
      if(m==22.||m==257.||m==11.||m==8.||m==21.||m==307.||m==306.||m==10.){
        float wear=texture(tiles,vec3(v.xz*.63+v.y*.38,1.)).r;
        varnish=(.12+.48*wear)*(m==21.?.42:1.);
@@ -1517,6 +1565,11 @@ function renderer(canvas){
      lit=lit/(1.+.56*max(vec3(0.),lit-1.04));
    }
    col=albedo*lit+shine+refl*vec3(.45,.5,.56);
+   if(hasField&&(m<300.||m==320.)){
+     // Soften the shoulder of overlapping light pools on plaster and glaze.
+     vec3 peak=max(col-.73,vec3(0.));
+     col+=peak/(1.+2.9*peak)-peak;
+   }
    if(indoors==0.){
      bool autoGlass=m==311.||m==282.,paint=m==305.||m==283.;
      if(autoGlass||paint){
@@ -1691,6 +1744,29 @@ function renderer(canvas){
    gl.generateMipmap(gl.TEXTURE_2D);gl.activeTexture(gl.TEXTURE0)
  }
  graphics.then(({tabby})=>{if(tabby)portrait.src=tabby})
+ // Keep the sign array independent of the interior plates. Delay large uploads
+ // until entering a building, and leave the street renderer on a neutral pixel.
+ const plates={}
+ for(const [name,index] of [['finishes',10],['pantry',11]]){
+   const texture=gl.createTexture(),unit=gl.TEXTURE0+index
+   gl.uniform1i(gl.getUniformLocation(city.p,name),index)
+   gl.activeTexture(unit);gl.bindTexture(gl.TEXTURE_2D,texture)
+   gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array([184,179,164,255]))
+   gl.activeTexture(gl.TEXTURE0)
+   plates[name]=()=>{
+     plates[name]=null
+     const image=new Image()
+     image.onload=()=>{
+       gl.activeTexture(unit);gl.bindTexture(gl.TEXTURE_2D,texture)
+       gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,image)
+       gl.generateMipmap(gl.TEXTURE_2D);gl.activeTexture(gl.TEXTURE0)
+     }
+     graphics.then(files=>{if(files[name])image.src=files[name]})
+   }
+ }
+ const silverRect=gl.getUniformLocation(city.p,'silverRect'),silverZ=gl.getUniformLocation(city.p,'silverZ')
+ gl.uniform1i(gl.getUniformLocation(city.p,'silver'),12)
+ gl.uniform1f(silverZ,-100)
  const shadowFbo=gl.createFramebuffer(),shadowSize=2048
  gl.useProgram(winterSun.p)
  gl.uniform1i(gl.getUniformLocation(winterSun.p,'detailMap'),5)
@@ -2052,12 +2128,87 @@ function renderer(canvas){
    gl.bufferSubData(gl.ARRAY_BUFFER,solid*4,scratch,0,end)
    gl.bufferSubData(gl.ARRAY_BUFFER,(buffer.n*9+shade)*4,scratch,end,mesh.v.length-end)
  }
+ // One off-axis frustum through the nearest visible bank of mirrors. Clip
+ // at the silvering itself. Only opaque vertices enter this inexpensive pass.
+ const glassPass=program(`
+ layout(location=0)in vec3 pos;layout(location=1)in vec3 color;layout(location=2)in vec3 uvw;
+ out vec3 p,c,tex;
+ void main(){
+   p=pos;c=color;tex=uvw;
+   float dz=pos.z-eye.z,nearZ=aim.z-eye.z;
+   vec2 xy=((pos.xy-eye.xy)*nearZ-(aim.xy-eye.xy)*dz)/size;
+   gl_Position=vec4(xy,1.02*dz-2.02*nearZ,dz);
+ }`,`
+ uniform highp sampler2DArray tiles;
+ uniform highp sampler2D finishes;
+ in vec3 p,c,tex;out vec4 outColor;
+ void main(){
+   float k=round(tex.z);
+   vec3 N=normalize(cross(dFdx(p),dFdy(p)));
+   if(k>=300.)N=normalize(vec3(tex.xy,2.5*(tex.z-k)));
+   vec3 paint=c;
+   if(k>0.&&k<256.)paint*=texture(tiles,tex).rgb;
+   if(k==264.||k==262.){
+     vec2 st=k==264.?vec2(p.x+p.z,-p.y*365./418.)/1.08:p.xz*vec2(408./418.,1.)/1.32;
+     vec2 uv=1.-abs(mod(st,2.)-1.);
+     vec2 grid=k==264.?vec2(0.,1.):vec2(1.,0.);
+     paint*=texture(finishes,(grid+.006+uv*(k==264.?vec2(.988,.866):vec2(.974,.988)))/3.).rgb;
+   }
+   float lum=.44+.28*abs(N.y)+.11*N.x+.081*N.z;
+   outColor=vec4(paint*(k<0.?1.:lum),1.);
+ }`)
+ gl.useProgram(glassPass.p);gl.uniform1i(gl.getUniformLocation(glassPass.p,'finishes'),10)
+ const silver=gl.createTexture(),mirrorFbo=gl.createFramebuffer(),mirrorDepth=gl.createRenderbuffer()
+ gl.activeTexture(gl.TEXTURE12);gl.bindTexture(gl.TEXTURE_2D,silver)
+ gl.texStorage2D(gl.TEXTURE_2D,1,gl.RGBA8,320,192)
+ gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR)
+ gl.activeTexture(gl.TEXTURE0)
+ gl.bindFramebuffer(gl.FRAMEBUFFER,mirrorFbo)
+ gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,silver,0)
+ gl.bindRenderbuffer(gl.RENDERBUFFER,mirrorDepth)
+ gl.renderbufferStorage(gl.RENDERBUFFER,gl.DEPTH_COMPONENT16,320,192)
+ gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.RENDERBUFFER,mirrorDepth)
+ const silverReady=gl.checkFramebufferStatus(gl.FRAMEBUFFER)===gl.FRAMEBUFFER_COMPLETE
+ gl.bindFramebuffer(gl.FRAMEBUFFER,null)
+ let lastGlass=null,lastStamp=-1
+ function reflectRoom(room,cam,f,r,u,zoom,aspect,post,buffers){
+   let best=6,selected=null
+   for(const g of room?.mirrors||[]){
+     const x=g.x-cam[0],y=g.y-cam[1],z=g.z-cam[2],d=hypot(x,y,z),depth=x*f[0]+y*f[1]+z*f[2]
+     if(z>-.085||depth<=0||d>=best||cam[0]<g.l||cam[0]>g.r||cam[2]>g.s)continue
+     if(abs(x*r[0]+z*r[2])>depth*aspect/zoom+g.w/2||
+        abs(x*u[0]+y*u[1]+z*u[2])>depth/zoom+g.h/2)continue
+     best=d;selected=g
+   }
+   if(!selected||!silverReady){lastGlass=null;return}
+   const stamp=performance.now()
+   if(selected===lastGlass&&stamp-lastStamp<(post?62:112))return
+   lastGlass=selected;lastStamp=stamp
+   const {x,y,z,w,h}=selected
+   gl.bindFramebuffer(gl.FRAMEBUFFER,mirrorFbo);gl.viewport(0,0,320,192)
+   gl.enable(gl.DEPTH_TEST);gl.disable(gl.BLEND)
+   gl.clearBufferfv(gl.COLOR,0,[.18,.21,.23,1]);gl.clear(gl.DEPTH_BUFFER_BIT)
+   gl.useProgram(glassPass.p)
+   gl.uniform3f(glassPass.u.eye,cam[0],cam[1],2*z-cam[2])
+   gl.uniform3f(glassPass.u.aim,x,y,z+.004)
+   gl.uniform2f(glassPass.u.size,w*.5,h*.5)
+   for(const b of buffers)if(b.n){gl.bindVertexArray(b.vao);gl.drawArrays(gl.TRIANGLES,0,b.n)}
+   gl.bindVertexArray(null);gl.bindFramebuffer(gl.FRAMEBUFFER,post?target:null)
+ }
  function draw(buffers,cam,look,player,time,inside,lights,opts){
   if(opts.room&&baked!==opts.room)bakeRoom(opts.room)
   if(!inside&&opts.post&&opts.casters)reflectCars(opts.casters,buffers,player)
   let W=canvas.width,H=canvas.height,post=opts.post&&attach(W,H);gl.viewport(0,0,W,H)
   let d=look.map((k,i)=>k-cam[i]),dist=hypot(...d),len=hypot(d[0],d[2])||.001
   let f=d.map(k=>k/dist),r=[-d[2]/len,0,d[0]/len],u=[-f[1]*r[2],len/dist,f[1]*r[0]]
+  if(opts.room){
+    plates.finishes?.()
+    if(opts.room.groceries)plates.pantry?.()
+  }
+  if(lastGlass||opts.room?.mirrors?.length){
+    reflectRoom(opts.room,cam,f,r,u,opts.fov*min(1,W/H*1.08),W/H,post,buffers)
+    gl.viewport(0,0,W,H)
+  }
   let lamps=new Float32Array(32),hues=new Float32Array(24)
   for(let i=0;i<min(8,lights.length);i++){
     let [x,y,z,rad,k]=lights[i];lamps.set([x,y,z,rad],i*4);hues.set([(k>>16&255)/193,(k>>8&255)/193,(k&255)/193],i*3)
@@ -2095,6 +2246,11 @@ function renderer(canvas){
   gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);use(city);gl.uniform1i(sunOn,+cast);gl.uniform1i(hasField,opts.room?1:0);gl.uniform1f(storeyLocation,opts.room?.storey||0)
   gl.uniform1f(blackoutLocation,opts.blackout??-100)
   gl.uniform1f(lowestLocation,opts.room?.lowest||0)
+  gl.uniform1f(silverZ,lastGlass?.z??-100)
+  if(lastGlass){
+    const {x,y,w,h}=lastGlass
+    gl.uniform4f(silverRect,x-w*.5,y-h*.5,1/w,1/h)
+  }
   function batch(b,n,start){
    if(!n)return
    gl.bindVertexArray(b.vao)
