@@ -85,6 +85,11 @@ function gardens(ctx,nearby,safe){
    const draw=fn=>job(x,z,fn,false,a)
    const seed=floor(r()*1e6)
    additions.push([x,z,type,pad,a])
+   if(ctx.landscaped(x,z)&&(type==='garden'||type==='rest')){
+     // Preserve the shrub seed for the next street.
+     if(type==='garden'||pad>2)r()
+     return
+   }
    if(type==='garden'){
      const n=pad>2?4:2
      shrub(x,z,a,n)
@@ -321,7 +326,7 @@ function gardens(ctx,nearby,safe){
    const w=seg[6]*.5,t=seg[5],c=cos(a),s=sin(a)
    const at=(u,v)=>[X+u*c-(w+v)*s,Z-u*s-(w+v)*c]
    const [x0,z0]=at(0,1.3)
-   if(safe(x0,z0)||hypot(X-19,Z-10)<16||!districtContains(district.edge,x0,z0))continue
+   if(ctx.landscaped(x0,z0)||safe(x0,z0)||hypot(X-19,Z-10)<16||!districtContains(district.edge,x0,z0))continue
    if(ctx.walks.some(p=>hypot(p.x-X,p.z-Z)<4.4))continue
    const near=road(x0,z0),walls=nearby(x0,z0)
    const homes=occupied(x0,z0).some(([x,z,u,v])=>x0>x-24&&x0<u+24&&z0>z-24&&z0<v+24)

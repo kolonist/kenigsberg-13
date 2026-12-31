@@ -485,38 +485,170 @@ const exchange=(()=>{
   sculpt([[1.226,0,0,0,.587],[1.255,.061,.035,0,.593],[1.283,.085,.033,0,.583],[1.298,.062,.025,0,.565],[1.311,0,0,0,.526]],mane,12)
   for(const s of [-1,1])orb(s*.047,1.269,.611,.016,.009,.009,depth)
  }
- function square({job,bench,light,spots}){
-  // The dry fountain is flush with the surrounding granite. The nozzles
-  // are capped for winter. Do not put an obstacle across its centre.
+ // Aerial plan in a single frame, +u towards the river bend (east),
+ // -v towards the museum. Keep all four cross-aisles open.
+ function square({job,light,spots,lineWall,wall}){
   const x=-200.97,z=106.3,yaw=-.0874
-  job(x,z,m=>{
-   m.flat(0,.034,0,19.83,14.671,0xbfb9af,2,2.77)
-   m.flat(0,.038,0,14.832,11.347,0x999890,21,2.37)
-   for(let i of [-1,1]){
-    for(let d of [5.66,6.037])m.flat(0,.044,d*i,15.148,.134,iron,10)
-    for(let u of [7.483,7.867])m.flat(u*i,.044,0,.128,12.137,iron,10)
-   }
-   for(let j=-3;j<=3;j++){
-    m.flat(0,.048,1.477*j,13.832,.242,0x262b30,10)
-    for(let s of [-1,1])m.flat(0,.051,1.477*j+.137*s,13.92,.034,steel)
-    for(let k=-48;k<=48;k++)m.flat(k*.142,.053,1.477*j,.046,.238,0x7d7e78)
-   }
-  },false,yaw)
-  job(x,z,m=>{
-   for(let i=-5;i<=5;i++)for(let j=-3;j<=3;j++){
-    const u=i*1.287,v=j*1.477
-    m.cone(u,.055,v,.189,.178,.026,steel,12)
-    m.cone(u,.081,v,.134,.125,.013,0x2a3544,12)
-    m.cone(u,.094,v,.067,.051,.016,0x938265,9)
-    for(let s of [-1,1])m.flat(u+.101*s,.096,v,.036,.058,(i+j)%3===0?0x92d5dd:0xb8bfc1,-1)
-   }
-   for(let i of [-1,1])for(let q=0;q<5;q++)m.flat(i*(6.78+.21*sin(q)),.059,1.526*q-3,.493+.257*cos(q*2),1.061,ice,3)
-  },true,yaw)
+  const xy=(u,v)=>[x+u*cos(yaw)+v*sin(yaw),z-u*sin(yaw)+v*cos(yaw)]
+  const at=(u,v,a,fn,near=false)=>job(...xy(u,v),fn,near,yaw+a)
+  const lamp=(u,v,y,r,c)=>{const [X,Z]=xy(u,v);light(X,y,Z,r,c)}
+  const cap=0xcac0ad
+  at(0,0,0,m=>{
+    m.flat(0,.039,1.9,46.6,35.6,0xb7b6ac,2,2.4)
+    for(let i=-15;i<=15;i++)m.flat(i*1.5,.041,1.9,.017,35.6,0x726f68)
+    for(let i=-10;i<=13;i++)m.flat(0,.042,i*1.5,46.6,.017,0x77756c)
+    m.flat(0,.044,0,12.42,8.48,0x857f76,21,2.21)
+    // West pair of circles and east pair of squares, as seen from above.
+    // Recessed winter covers, no jets or collision across the grille.
+    function drain(u,v,a,len){
+      const p=(d,w,h)=>[u+d*cos(a)-w*sin(a),h,v+d*sin(a)+w*cos(a)]
+      const strip=(d,l,w,h,col,t=0)=>m.quad(p(d-l,-w,h),p(d-l,w,h),p(d+l,w,h),p(d+l,-w,h),col,t)
+      strip(0,len/2,.143,.05,steel)
+      strip(0,len/2,.112,.053,0x282e31)
+      strip(0,len/2,.021,.055,0xffdca3,-1)
+      for(let j=.057;j<len;j+=.104)strip(j-len/2,.014,.116,.057,0x8e8d84)
+    }
+    for(const s of [-1,1]){
+     drain(0,s*2.628,0,6.52)
+     drain(4.35*s,0,PI/2,3.04)
+     for(let j=0;j<36;j++){
+       const a=PI*j/18
+       drain(-4.35+1.14*cos(a),s*2.628+1.14*sin(a),a+PI/2,.204)
+     }
+     for(const k of [-1,1]){
+       drain(4.35+k*1.073,s*2.628,PI/2,2.16)
+       drain(4.35,s*2.628+k*1.073,0,2.16)
+       drain(1.48*k,0,PI/2,2.99)
+       lamp(4.35*k,s*2.628,.33,2.661,0xffcf93)
+     }
+     drain(0,1.478*s,0,3.01)
+    }
+    for(let i=-4;i<=4;i++)drain(i*.29,0,PI/2,2.59)
+    for(let i=-4;i<=4;i++)for(let j of [-1,1]){
+      const u=i*.8,v=j*2.635
+      m.cone(u,.058,v,.111,.111,.014,steel,14)
+      m.cone(u,.072,v,.089,.073,.012,0x38352e,12)
+      m.glow(u,.089,v,.21,0xffdb94)
+    }
+  })
   spots.push({x,z,kind:'inspect',line:'Сухой фонтан. В декабре его отключают. Тогда почему под решёткой кто-то плывёт?'})
-  for(let i of [-1,1])for(let j of [-1,1]){
-   light(x+i*5,.36,z+j*3,3.134,0x6bbccc)
-   const [u,v]=world(i*11.624,35.65+j*4.667)
-   bench(u,v,a-i*PI/2)
+  // Tangent frames for both the stone kerbs and their collision segments.
+  function bank(points,seed,seats){
+    const path=carving(null).spline(points,9)
+    const frames=path.map(([u,v,r],j)=>{
+     const [a,b]=path[max(0,j-1)],[c,d]=path[min(path.length-1,j+1)]
+     const t=Math.atan2(b-d,c-a)
+     return (w,h,l=0)=>[u+w*sin(t)+l*cos(t),h,v+w*cos(t)-l*sin(t)]
+    })
+    const side=seats?Math.sign(points[0][0]*points[0][1]):1
+    const front=(j,d=0)=>-side*(path[j][2]+d)
+    const edge=(j,w)=>{const [u,,v]=frames[j](w,0);return xy(u,v)}
+    const end=path.length-1
+    for(let j=0;j<end;j+=3){
+     const k=min(j+3,end),width=path[Math.round((j+k)/2)][2]*2
+     lineWall(...edge(j,0),...edge(k,0),width,.65)
+     if(seats&&j>=9&&j<end-9)lineWall(...edge(j,front(j,.37)),...edge(k,front(k,.37)),.62,.92)
+    }
+    at(0,0,0,m=>{
+      const r=rng(seed)
+      for(let j=0;j<end;j++){
+       const A=frames[j],B=frames[j+1],w=path[j][2],W=path[j+1][2]
+       for(let s of [-1,1]){
+        m.quad(A(s*w,.027),B(s*W,.027),B(s*W,.245),A(s*w,.245),0x726e66,21,.29,.26)
+        m.quad(A(s*w,.246),B(s*W,.246),B(s*(W-.127),.246),A(s*(w-.127),.246),cap)
+        m.quad(A(s*(w-.126),.219),B(s*(W-.126),.219),B(0,.42),A(0,.42),0x767043,8,.35,.64)
+       }
+       if(j%2===0&&w>.35){
+        for(let l=-1;l<=1;l++){
+         const [u,,v]=A(l*w*.52,.24)
+         const h=.28+.175*r()
+         m.cone(u,.241,v,min(.593,w*.51),min(.449,w*.42),h,tint(0x632f29,.69+r()*.63),7,8)
+        }
+       }
+      }
+      for(let j=0;j<=end;j+=end){
+        const [u,v,w]=path[j]
+        m.cone(u,.031,v,w,w,.21,0x807d72,18,21)
+        m.cone(u,.241,v,w,w-.13,.014,cap,18)
+        m.cone(u,.25,v,w-.13,w*.51,.32,0x632f29,13,8)
+      }
+      if(!seats)return
+      // A slatted seat following the inside of the sweep, with a continuous
+      // rail and upright ribs that fan out around the bends.
+      const rail=(j,d,h)=>frames[j](front(j,d),h)
+      for(let j=9;j<end-9;j++){
+       for(const [d,h] of [[.11,.718],[.13,.37],[.593,.37]]){
+        m.beam(rail(j,d,h),rail(j+1,d,h),.055,iron)
+       }
+       for(let k=0;k<4;k++){
+        const d=.179+.126*k
+        m.quad(rail(j,d,.46),rail(j+1,d,.46),rail(j+1,d+.114,.46),rail(j,d+.114,.46),0x789180)
+       }
+       const a=rail(j,.11,.44),b=rail(j+1,.11,.44)
+       const N=max(1,Math.round(hypot(a[0]-b[0],a[2]-b[2])/.102))
+       for(let k=0;k<N;k++){
+         const f=(d,y)=>rail(j,d,y).map((u,i)=>mix(u,rail(j+1,d,y)[i],(k+.5)/N))
+         const paint=tint(0x658474,.84+.29*r())
+         m.beam(f(.18,.443),f(.044,.934),.071,paint)
+         m.beam(f(.094,.416),f(.674,.416),.072,paint)
+         m.beam(f(.658,.424),f(.648,.049),.067,paint)
+       }
+       if(j%4===1)m.beam(rail(j,.13,.048),rail(j,.13,.46),.09,iron)
+      }
+    })
+    at(0,0,0,m=>{
+      const r=rng(seed+433)
+      for(let j=0;j<=end;j++)for(let i=0;i<6;i++){
+       const [u,,v]=frames[j]((r()-.5)*1.58*path[j][2],0,(r()-.5)*.24)
+       const h=.71+.32*r(),du=r()*.34-.17,dv=r()*.34-.17
+       const stem=[u+du,h,v+dv]
+       m.beam([u,.297,v],stem,.018,0x54211b)
+       m.beam([u+.54*du,h*.74,v+.54*dv],[u-du*.62,h-.058,v-dv*.61],.012,0x80362e)
+      }
+    },true)
+  }
+  for(const s of [-1,1])for(const k of [-1,1]){
+   const east=s>0,river=k<0
+   const plan=[[5.1,10.81,1.58],[7.46,12.45,1.96],[10.78,12.63,2.08],
+     [13.5,11.02,1.97],[14.72,8.66,1.82],[15.48,6.42,1.76],[15.29,4.14,1.51]]
+   bank(plan.map(([u,v,w],j)=>[s*(u+(east?.38:0)+.46*sin(j+k)),k*(v+(river?-.83:.69)+.39*cos(j+s)),w]),471+s*23+k*101,true)
+  }
+  // Peripheral islands leave a winding route behind the four benches.
+  ;[[[-20,12,1.12],[-20,16,1.66],[-16,17.1,1.6],[-10,18.3,1.11],[-4.5,17.96,1.04]],
+    [[4.8,18.57,1.19],[12,18.15,1.39],[18.75,16,2.3],[20.6,11.2,1.99]],
+    [[20.58,6.38,1.47],[20.31,2,1.58],[20.77,-2.3,1.67]],
+    [[20.63,-6.76,1.46],[19.37,-11.27,2.3],[16.91,-13.14,1.58]]].forEach((p,j)=>bank(p,844+j,false))
+  for(const [u,v] of [[-13,11.96],[-14,-9],[11.3,-11],[13.93,11.23],[-20,-9.41],[20.38,2.91],[-4.47,17.91],[19.13,-11.39],[-17.77,16.3]]){
+    wall(...xy(u,v),.29,.29,5)
+    at(u,v,0,m=>{
+     const r=rng(411+floor(u*58))
+     m.cone(0,.047,0,.182,.067,5.67,0x6a4834,11,23)
+     m.shadow(0,.049,0,4.3,4.3)
+     for(let i=0;i<37;i++){
+      const a=i*2.4,y=1.93+i*.098,L=(.86+r()*1.04)*(1-i*.017)
+      const X=L*sin(a),Z=L*cos(a)
+      m.beam([0,y,0],[X,y+.49,Z],.052,0x453c32)
+      for(let j=0;j<7;j++){
+       const t=a+j*2.36,u=X*.81+.42*sin(t),v=Z*.81+.42*cos(t),h=y+.26+r()*.33
+       const q=h+.73+r()*.67,b=.54+r()*.51,k=tint(0x779572,.76+r()*.45)
+       m.quad([u-b*cos(t),h,v+b*sin(t)],[u+b*cos(t),h,v-b*sin(t)],
+         [u+b*cos(t),q,v-b*sin(t)],[u-b*cos(t),q,v+b*sin(t)],k,286,.5,1)
+      }
+     }
+    })
+  }
+  for(const s of [-1,1]){
+    const u=s*8.46,v=s>0?-6.34:6.4
+    lineWall(...xy(u-1.5,v),...xy(u+1.5,v),.64,.77)
+    at(u,v,s<0?PI:0,m=>{
+      m.shadow(0,.053,0,4.3,1.42)
+      for(let j=0;j<50;j++){
+        const b=(j-24.5)*.06,h=.244*Math.sqrt(max(0,1-((j%16-7.5)/7.6)**2))
+        m.box(b,.26+h/2,0,.056,.434-h,.667,0xded7c6,21)
+        m.box(b,.569,-.261,.056,.358,.153,0xded7c6,21)
+        m.beam([b,.452,-.123],[b,.556,-.223],.055,0xded7c6)
+      }
+    })
   }
  }
 
@@ -581,7 +713,7 @@ const exchange=(()=>{
   bulb(-L-.816,C,3.85,4.528,0xffcf9a)
   bulb(-L-.891,wing,3.44,4.153,0xb6bbbf)
   bulb(-6.43,-9.41,2.1,7.641,0xffbc69)
-  square(ctx)
+
   return true
  }
  // The 1970s block on the far edge of the square was re-clad as part of
@@ -751,5 +883,10 @@ const exchange=(()=>{
   }
   return true
  }
- return Object.assign(model,{level,clear})
+ function plaza(x,z){
+   if(abs(x+201)>27||abs(z-107)>24)return false
+   const [u,v]=loc(x,z)
+   return abs(u)<23.8&&v>19.5&&v<56.1
+ }
+ return Object.assign(model,{level,clear,plaza,square})
 })()

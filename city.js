@@ -338,9 +338,18 @@ function buildCity(){
    planted.push([x,z,pad])
    return true
  }
+ // Run the seeded layout once. Reserve its footprint while planning, then
+ // replace generic planting and furniture only inside hand-built parks.
+ const landscaped=(x,z)=>exchange.plaza(x,z)
+ const placeholders=new Set()
  function tree(x,z,size=1){
   if(!plant(x,z,.21*size))return
   const seed=floor(rand()*1e6),s=size*.89,radius=.109*s+.027,top=2.05*s+.42
+  if(landscaped(x,z)){
+    wall(x,z,radius*1.72,radius*1.72,3.8*s)
+    placeholders.add(walls[walls.length-1])
+    return true
+  }
   // Flush cast-iron tree pits only in the paved strip beside the kerb.
   if(roadsAt(x,z).some(([a,b,u,v,,t,w])=>{
     const dx=u-a,dz=v-b,f=clamp(((x-a)*dx+(z-b)*dz)/(dx*dx+dz*dz))
@@ -720,10 +729,16 @@ function buildCity(){
  }
  for(const b of walls)indexWall(b)
  const nearby=(x,z)=>table.get(index(x,z))||[]
- const startOfYards=walls.length
+
+ ctx.landscaped=landscaped
  const {additions,clues,fixtures}=gardens(ctx,nearby,safe)
+ for(const list of [planted,additions])for(let i=list.length-1;i>=0;i--)
+   if(landscaped(list[i][0],list[i][1]))list.splice(i,1)
+ for(let i=walls.length-1;i>=0;i--)if(placeholders.has(walls[i]))walls.splice(i,1)
+ exchange.square(ctx)
  winterStreets({...ctx,job:projected,roads,near:roadsAt})
- for(let i=startOfYards;i<walls.length;i++)indexWall(walls[i])
+ table.clear()
+ for(const b of walls)indexWall(b)
  function surface(x,z,y=0){
   const upper=viaduct.height(x,z,y)
   return upper??stairsAt(x,z)??exchange.level?.(x,z)??wharf.level(x,z)??(grade(x,z)+bunkerLevel(x,z))
