@@ -3045,6 +3045,7 @@ function renderer(canvas){
    batch(mesh,mesh.n,0)
    gl.uniform1f(city.u.visibility,opts.fog)
   }
+  if(opts.contact){gl.bindVertexArray(null);drawFilm(opts.contact,use)}
   // The sky triangle is at far depth. Shade only uncovered pixels.
   gl.bindVertexArray(null);use(sky);gl.drawArrays(gl.TRIANGLES,0,3)
   use(city)
@@ -3066,6 +3067,7 @@ function renderer(canvas){
    gl.activeTexture(gl.TEXTURE0)
   }
  }
+ const drawFilm=negatives.renderer(gl,program,project)
  const develop=createDarkroom(gl,program)
  return {develop,upload,updateParts,draw,bake,prepareRoom,mapRoom,free(b){if(backdrop?.room===b)backdrop.room=null;if(b.live)gl.deleteBuffer(b.live);if(b.uv)gl.deleteBuffer(b.uv);gl.deleteVertexArray(b.vao);gl.deleteBuffer(b.buf)}}
 }

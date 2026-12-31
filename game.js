@@ -2846,7 +2846,7 @@ function createGame(){
      dynamic=gpu.upload(m,dynamic)
      const aspect=w/h,fov=view.fov*min(1,aspect/1.49)/min(1,aspect*1.08)
      gpu.draw([dynamic],view.eye,view.aim,{x:0,z:.6,a:0,lamp:false},time,true,view.lights,
-       {fov,macro:!view.distant,post,radio:0,snow:0,snowTime:0,interiorRange:view.distant?110:29})
+       {fov,contact:view.contact,macro:!view.distant,post,radio:0,snow:0,snowTime:0,interiorRange:view.distant?110:29})
      return
    }
    function cached(key,build){

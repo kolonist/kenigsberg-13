@@ -206,20 +206,7 @@ var {propModel,propHeight}=(()=>{
         tile(0,-.044,.051,.082,.393,.414,ivory);
       }else{
         tile(0,0,.97,.774,0,.018,linen);
-        tile(0,-.035,.887,.632,.019,.022,0x948574);
-        for(let i=-2;i<=2;i++){
-          tile(.18*i,-.063,.149,.395,.023,.024,0xcac1ae);
-          tile(.18*i,-.152,.008,.221,.024,.026,steel);
-        }
-        stroke([-.425,-.201,0,-.323,.425,-.201],.021,ash,flat(.027));
-        for(let j=0;j<7;j++)tile(0,.069+.03*j,.874,.006,.029,.03,ash);
-        for(const [x,z,k] of [[-.09,-.125,1],[.128,.01,.59]]){
-          rim(x,z,.033,0,.067*k,.033,ink);
-          plate([[x-.072*k,z+.066*k],[x+.072*k,z+.066*k],[x+.112*k,z+.278*k],[x-.094*k,z+.278*k]],.034,.036,ash);
-          for(const s of [-1,1])tile(x+.046*s*k,z+.321*k,.048*k,.147*k,.037,.039,ink);
-        }
-        stroke([-.099,-.003,.014,.059,.13,.09],.037,brown,flat(.044));
-        marks(0,0,.051,.03,.337,160,ivory,.064);
+        tile(0,-.035,.89,.594,.019,.022,0x948574);
         text('06 13',.159,.304,.007,.94,brown,flat(.04));
       }
       // The inspection camera flips around X. Cut the stamp in reverse Z.
@@ -762,12 +749,16 @@ var {propModel,propHeight}=(()=>{
     cache.set(id,item);
     return item;
   }
-  function propModel(m,id,t=0){
+  function propModel(m,id,t=0,print){
     const item=make(id);
     if(!item)return;
     for(const [a,b,c,d,k,f] of item.faces){
       if(d)m.quad(a,b,c,d,k,f);
       else m.tri(a,b,c,k,f);
+    }
+    if(id==='film'&&print){
+      const [x,y,z]=item.offset,k=item.scale
+      print(m,(u,v)=>[((u-.5)*.892-x)*k,(.023-y)*k,((v-.5)*.596-.035-z)*k])
     }
     if(id==='watch'){
       const a=-tau*Math.floor(t)/60,p=item.offset,r=item.scale;

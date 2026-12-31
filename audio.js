@@ -867,6 +867,18 @@ const sound = (() => {
         hit(1270,366,.16,.122,side,.002,.006,1.6)
         hit(601,318,.062,.047,side,.004,.087,1.3)
         break;
+      case 'celluloid':
+        hit(2200,4800,.34,.15*strength,side,.052,0,.92)
+        hit(5900,1900,.41,.13*strength,side,.065,.11,1.43)
+        hit(693,318,.15,.13*strength,side,.003,.24,2.6)
+        break;
+      case 'platform':
+        // Air brakes, two wheel joints and a distant horn under the roof.
+        hit(420,109,3.8,.29,side,.49,0,1.7)
+        hit(2860,747,3.5,.14,.4,.59,.22,.84)
+        for(const offset of [0,.16,.75,.91,1.55,1.71])hit(231,106,.35,.095,side,.009,offset,2.4)
+        for(const f of [192,241,383])hit(f,f*.969,2.95,.016,side,.32,.49)
+        break;
       case 'rustle':
       case 'unfold': {
         // Sliding fibres, small crackles as the crease resists, then

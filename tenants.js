@@ -33,10 +33,10 @@ const nightShift=(()=>{
   },
   film:{
    title:'Между поездами',paper:'Конверт из фотолаборатории',place:'Контактная печать',fx:'shutter',
-   letter:'«Фотографировал их на Южном, пока ждали поезд на Балтийск. Девушка просила убрать прохожего. Я его вырезал. Утром он опять был на снимке, только уже держал её за руку».',
+   letter:'«Фотографировал их на Южном, пока ждали поезд на Балтийск. Девушка просила убрать прохожего. Я его вырезал. Утром он опять был на снимке. А на стекле лупы остался след маленькой ладони».',
    hint:'На конверте пометка «У часов одна и та же минута. Чемодан никто не успел сдвинуть». На двух таких кадрах разница останется только в проходе.',
    task:'Найдите два негатива с одинаковым временем и положением чемодана. Совместите их на просвет.',
-   finish:'На просвет исчезают вокзал, пара, чемодан. В проходе остаётся мальчик. Он тянет за рукав человека за камерой.\n\nНа обороте отпечатка моим почерком написано «Папа, хоть на одной фотографии встань с нами». Теперь я узнаю его пальто.'
+   finish:'На просвет исчезают вокзал, пара, чемодан. Остаётся только мальчик. Он тянет отца за рукав.\n\nНа обороте отпечатка моим почерком написано «Папа, хоть на одной фотографии встань с нами». Теперь я узнаю его пальто.'
   }
  }
  const ids=Object.keys(stories)
@@ -169,7 +169,7 @@ const nightShift=(()=>{
    const keys=p.keys.map((k,i)=>button('tenant-'+i,k)).join('')
    const content=`<article class="shift bench ${current}"><header>${address(current)}  /  ${t.place}</header>
      <h2>${t.title}</h2><p>${t.task}</p>
-     <svg class="study" viewBox="0 0 540 210" role="img" aria-label="${p.status(w)}">${p.draw(w)}
+     ${current==='film'?negatives.study(w,minute):`<svg class="study" viewBox="0 0 540 210" role="img" aria-label="${p.status(w)}">${p.draw(w)}
        <g pointer-events="none">
          <defs>
            <radialGradient id="rim"><stop offset=".54" stop-color="#110b03" stop-opacity="0"/><stop offset="1" stop-color="#110b03" stop-opacity=".35"/></radialGradient>
@@ -179,11 +179,12 @@ const nightShift=(()=>{
          <path d="M0 0H401L96 210H0Z" fill="url(#sheen)"/>
          <rect x="2" y="2" width="536" height="206" fill="none" stroke="#cfac78" stroke-opacity=".5"/>
          ${[9,531].map(x=>[9,201].map(y=>circle(x,y,4,'#291c14')+circle(x,y-1,3,'#b39971')+path('M'+(x-2)+' '+(y+1)+'l4 -4','#25180f',1)).join('')).join('')}
-       </g>${targets(w)}</svg>
+       </g>${targets(w)}</svg>`}
      <output aria-live="polite">${message||p.status(w)}</output>
      <nav>${keys}</nav><div class="foot">${button('tenant-hint',state(current).letter?'Из записки':'Подсказка')}${button('tenant-reset','Сначала')}${button('back','Отойти')}</div></article>`
    overlay('tenant',content)
    const drawing=panel.querySelector('.study')
+   if(current==='film')negatives.paint(drawing)
    // The diagram and the keyboard controls share a single action.
    drawing.onclick=e=>{
      const hit=e.target.closest('[data-choice]')
@@ -209,13 +210,12 @@ const nightShift=(()=>{
  const wind={13:1,16:-6,8:-1,19:-6,3:1}
  const wires=[6,9,20,22,1]
  const cells=n=>[82+n%6*75,29+Math.floor(n/6)*50]
- const shots=[[12,1,0],[9,0,1],[12,0,2],[9,1,3],[9,0,4]]
+ const shots=negatives.shots
  const minute=i=>'06:'+String(shots[i][0]).padStart(2,'0')
  const match=(i,j)=>shots[i][0]===shots[j][0]&&shots[i][1]===shots[j][1]
  function targets(w){
    const area=(i,x,y,b=60,h=60)=>`<rect data-choice="${i}" x="${x-b/2}" y="${y-h/2}" width="${b}" height="${h}" fill="transparent"/>`
    if(current==='lace')return pegs.map(([x,y],i)=>area(i,x,y)).join('')
-   if(current==='film')return repeat(5,i=>area(i,57+i*106,105,104,200))
    if(current==='ships')return repeat(5,i=>area(i,126+i*68,125))
    if(current==='wire')return area(1,471,48,92,92)+area(3,471,148,92,92)
    const a=w.at(-1)
@@ -305,7 +305,7 @@ const nightShift=(()=>{
      `<g transform="translate(${cells(w.at(-1))})"><path d="M0 -21 19 -3 0 23 -19 -3Z" fill="#d64f3c" stroke="#fff0cf" stroke-width="2"/><path d="M0 -20 0 22 -18 -3 18 -3Z" fill="#ffda98"/></g>`
   },
   film:{
-   keys:['1','2','3','4','5','Проявить'],sound:'shutter',start:()=>[],
+   keys:['1','2','3','4','5','Совместить'],sound:'shutter',start:()=>[],
    move(w,i){
      if(i===5){
        if(w.length!==2)return 'Сначала нужны два кадра.'
@@ -316,16 +316,6 @@ const nightShift=(()=>{
    },
    won:w=>w[2]==='print',
    status:w=>w.length?w.map(i=>`№ ${i+1}  ·  ${minute(i)}  ·  багаж ${shots[i][1]?'справа':'слева'}`).join('   /   '):'Пять кадров. По краям ещё пахнет уксусом.',
-   draw:w=>rect(0,0,540,210,'#2b1410')+repeat(34,i=>rect(i*16+1,6,9,9,'#b47f5c',2)+rect(i*16+1,195,9,9,'#b47f5c',2))+
-     shots.map(([,right,j])=>`<g transform="translate(${7+j*106} 22)">
-      ${rect(0,0,101,166,w.includes(j)?'#ffd59b':'#743b26')+rect(3,3,95,160,w.includes(j)?'#bb7653':'#83442e')}
-      ${path('M5 84V27L50 12 96 27V84M5 84L96 84M22 84L15 128M75 84L84 128','#e0a57b',2)}
-      ${circle(50,40,23,ink)+text(50,45,minute(j),cream,14)}
-      ${[39,60].map((x,i)=>circle(x,82-i*4,7,ink)+rect(x-7,89-i*4,14,32+i*4,ink,4)).join('')}
-      ${circle(16+j*17,70,3+j,'#ffcf9c')+rect(13+j*16,74,6+j*2,9+j*5,'#ffcf9c',3)}
-      ${rect(right?71:8,107,22,15,cream,2)+rect(right?77:14,103,10,5,cream,2)}
-      ${rect(3,132,95,31,ink)+text(50,154,'0'+(j+1),cream,19)}
-      </g>`).join('')
   }
  }
  // A solved puzzle leaves something visible in the flat when Ilya returns.
@@ -353,13 +343,7 @@ const nightShift=(()=>{
    }else if(s.souvenir==='film'){
      m.at(s.x+.43,s.z-.55,0,s.y+.029)
      m.box(0,1.152,.184,.491,.431,.019,0xeff1df)
-     m.box(0,1.181,.196,.448,.325,.01,0x7d6859)
-     for(const a of [-1,1]){
-       const h=a<0?.173:.107
-       m.box(a*.077,1.059+h/2,.21,.072,h,.012,0x151617)
-       m.box(a*.077,1.087+h,.21,.051,.056,.012,0x171719)
-     }
-     m.box(0,1.113,.218,.14,.02,.014,0x151617)
+     negatives.paper(m,(u,v)=>[(u-.5)*.451,1.18+(.5-v)*.301,.197])
    }
    m.at()
  }

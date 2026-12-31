@@ -14,7 +14,8 @@ const mechanisms=(()=>{
    wire:[4.3,[.6,'signal'],[1.54,'click'],[2.24,'ceramic'],[2.96,'ceramic']],
    ships:[5.58,[.67,'click'],[2.29,'glass'],[3.01,'key'],[3.67,'ship']],
    kite:[4.63,[.66,'winder'],[1.36,'rustle'],[1.91,'unfold'],[3.04,'click'],[3.42,'click'],[3.8,'click']],
-   film:[4.34,[.41,'rustle'],[1.23,'shutter'],[1.64,'lamp'],[3.17,'paper']],
+   film:[7.06,[.14,'rustle',-.41,.46],[.72,'celluloid',.45],[1.53,'celluloid',-.27,.66],
+     [2.41,'celluloid',.18,.54],[3.03,'shutter',0,.52],[3.1,'platform',-.33],[5.16,'breath',.19,.47]],
    line:[4.38,[.45,'dial'],[1.24,'click'],[1.89,'relay13'],[2.48,'breath']],
    berth:[4.43,[.6,'latch'],[1.23,'latch'],[1.62,'hinge'],[2.58,'lidStop'],[3.07,'paper']],
    redroom:[9.03,[.11,'paper',.24,.47],[.34,'bath',-.39],[1.12,'click',.54,.36],
@@ -29,7 +30,7 @@ const mechanisms=(()=>{
    loft:[4.8,[.34,'click'],[.67,'lamp'],[1.1,'lamp'],[1.49,'lamp'],[2.03,'tram'],[3.57,'bell']]
  }
  // Keep the longer hold for reading the notes and watching the print develop.
- const pace={cellar:.66,hospital:.69,lace:.72,wire:.76,ships:.74,kite:.85,film:.82,line:.64,
+ const pace={cellar:.66,hospital:.69,lace:.72,wire:.76,ships:.74,kite:.85,line:.64,
    berth:.74,service:.73,lecture:.86,trains:.7,etude:.74,loft:.78}
  for(const [id,f] of Object.entries(pace)){
    const [length,...fx]=scenes[id]
@@ -57,68 +58,22 @@ const mechanisms=(()=>{
      }
    })
  }
- function prints(after=false){
-   return atlas.art(after?'insert-ghost':'insert-silver',(c,w)=>{
+ function prints(){
+   return atlas.art('insert-silver',(c,w)=>{
      const r=rng(613)
-     for(let j=0;j<4;j++){
+     for(let j=2;j<4;j++){
        c.save();c.translate(j%2*128,(j>>1)*128)
        c.beginPath();c.rect(0,0,128,128);c.clip()
        const rect=(x,y,b,h,k)=>{c.fillStyle=k;c.fillRect(x,y,b,h)}
        const pen=(d,k,l=1)=>{c.lineWidth=l;c.strokeStyle=k;c.stroke(new Path2D(d))}
-       rect(0,0,128,128,j<2?'#bcb7a3':'#e6cc97')
-       if(j<2){
-         const dark='#2a2826'
-         const coat=(x,y,k,mirror,child=false)=>{
-           c.save();c.translate(x,y);c.scale(k*mirror,k)
-           const shape=(d,ink)=>{c.fillStyle=ink;c.fill(new Path2D(d))}
-           shape('M-8 -21 Q-11 -33 1 -33 Q9 -33 8 -25 L11 -22 8 -21 Q8 -15 5 -15 L6 -12 Q13 -11 13 3 L15 23 L9 24 L9 38 14 42 13 44 3 44 0 25 -4 40 -1 44 -12 44 -10 39 -9 24 -14 24 -12 4 -14 13 -17 13 -13 -6 Q-12 -12 -5 -13Z',dark)
-           shape('M-10 -25Q-8 -38 3 -34L10 -30 11 -26 0 -28Z','#413933')
-           shape('M-8 -15 L8 -14 9 -10 -4 -8 -2 9 -6 3Z','#59483d')
-           shape('M-10 -7 L-9 19 -12 20Z','#605347')
-           pen(child?'M9 -6 L20 -10 35 -23':'M9 -5 L13 3 20 9',dark,6)
-           for(let j=0;j<4;j++)rect(3,-5+j*6,1.4,1.7,'#99836a')
-           c.restore()
-         }
-         if(after&&j===1){
-           const g=c.createRadialGradient(64,53,21,64,55,80)
-           g.addColorStop(0,'#e1d4b8');g.addColorStop(1,'#71634f')
-           rect(0,0,128,128,g)
-           for(let i=0;i<180;i++)rect(128*r(),128*r(),2,1.1,'#f1e4ce90')
-           coat(54,75,.91,1,true)
-           c.fillStyle='#322e2b';c.fill(new Path2D('M125 -2 L93 2 80 46 86 60 97 64 109 45 102 130 130 130Z'))
-           pen('M89 58L104 24 M114 31L111 102','#695448',2)
-         }else
-         if(!j){
-           for(let i=0;i<26;i++){
-             const x=i*6,y=30+r()*20
-             rect(x,y,7,60,'#76726b')
-             rect(x+1,y+4,2,4,'#c6bda8')
-           }
-           rect(0,74,128,56,'#908b80')
-           pen('M0 81 L128 97 M0 91 L128 111 M0 54 L128 65',dark,2)
-           for(let x=0;x<128;x+=7)pen('M'+x+' '+(54+x*.086)+'v29',dark,1.3)
-           for(const x of [13,105]){
-             rect(x,16,2,70,dark);rect(x-3,10,8,13,dark);rect(x-1,12,4,8,'#ebe1c9')
-           }
-           for(let i=0;i<130;i++)rect(128*r(),122*r(),1.2,1.3,'#e1dcca')
-         }else{
-           pen('M-3 32 L64 3 133 32 M0 44 H130 M0 55 H128 M-4 86 H135 M15 128 L52 80 M110 128 L83 80','#6a6457',3)
-           for(let i=0;i<7;i++)rect(2+i*21,33,3,52,'#7b7166')
-           c.beginPath();c.arc(64,28,12,0,tau);c.fillStyle='#eee1cb';c.fill();c.strokeStyle=dark;c.stroke()
-           pen('M64 37 V28 L73 24',dark,1.7)
-           coat(34,74,.81,1);coat(93,71,.87,-1)
-           c.globalAlpha=.38;coat(57,75,.86,1,true);c.globalAlpha=1
-           rect(7,87,16,11,dark);pen('M10 88v-4h8v4',dark,2)
-         }
-       }else{
-         for(let i=0;i<9;i++)rect(0,16+13*i,128,.7,'#8e987d')
-         rect(14,0,.8,128,'#aa634a')
-         c.save();c.rotate(-.05);c.transform(1,0,-.17,1,0,0)
-         c.fillStyle='#39352d';c.font='italic 13px Georgia, serif'
-         const lines=j===2?['Мы с дедушкой','пошли с разных','берегов.','Посередине','мы встретились.','Так считается?']:['Получила.','На третьем этаже','теперь все просят','сказку.','Дальше будем','читать дома.']
-         lines.forEach((v,i)=>c.fillText(v,21+i*1.6,31+i*13,91));c.restore()
-         pen('M57 115 Q77 93 98 105 Q82 108 88 102 L109 110','#443634',1.8)
-       }
+       rect(0,0,128,128,'#e6cc97')
+       for(let i=0;i<9;i++)rect(0,16+13*i,128,.7,'#8e987d')
+       rect(14,0,.8,128,'#aa634a')
+       c.save();c.rotate(-.05);c.transform(1,0,-.17,1,0,0)
+       c.fillStyle='#39352d';c.font='italic 13px Georgia, serif'
+       const lines=j===2?['Мы с дедушкой','пошли с разных','берегов.','Посередине','мы встретились.','Так считается?']:['Получила.','На третьем этаже','теперь все просят','сказку.','Дальше будем','читать дома.']
+       lines.forEach((v,i)=>c.fillText(v,21+i*1.6,31+i*13,91));c.restore()
+       pen('M57 115 Q77 93 98 105 Q82 108 88 102 L109 110','#443634',1.8)
        for(let i=0;i<4100;i++)rect(r()*128,r()*128,r()*2,1,i%2?'#251d1327':'#ffe6c129')
        c.restore()
      }
@@ -190,11 +145,12 @@ const mechanisms=(()=>{
      const retreat=1-weight
      const p=[x+s*.46*retreat,y-.53*retreat,z+.04*retreat]
      const a=roll-.53
-     const wrist=[p[0]+s*.103*cos(a),p[1]+.103*sin(a),p[2]+.066]
+     const wrist=kind==='film'?[p[0]+s*.105*cos(a),p[1]+.105*sin(a),p[2]-.001]:
+       [p[0]+s*.103*cos(a),p[1]+.103*sin(a),p[2]+.066]
      const local=([x,y,z])=>[x,y+1.23,z-.59]
      hands.push([s,{weight:1,curl,wrist:local(wrist),target:local(p),
        elbow:local([wrist[0]+s*.116,wrist[1]-.127,wrist[2]+.187]),
-       back:[-.3*s*cos(a),-.3*sin(a),1],pole:[s,-.79,.32],sleeve:local([wrist[0]+s*.44,wrist[1]-.364,wrist[2]+.486])}])
+       back:kind==='film'?[0,0,-1]:[-.3*s*cos(a),-.3*sin(a),1],pole:[s,-.79,.32],sleeve:local([wrist[0]+s*.44,wrist[1]-.364,wrist[2]+.486])}])
    }
    function knob(x,y,z,r,a,colour=black){
      disc(x,y,z,r*1.32,.014,0x161311)
@@ -211,6 +167,7 @@ const mechanisms=(()=>{
      box(x,y,z,w,h,.004,k,308,.001)
      tile(x,y,z+.0022,w*.94,h*.94,id,k,true)
    }
+   let contact
    let eye=[.089-.156*u,.071-.042*u,.78-.056*u],aim=[0,0,.025],fov=1.96
    let warm=0xffc18c,cool=0x9ac4dc
    const lights=[]
@@ -247,15 +204,17 @@ const mechanisms=(()=>{
      for(let j=-20;j<=20;j++)m.cone(j*.063,-1,-.162,.044,.043,2,j%2?0x722127:0x501b27,16,13)
      for(let s of [-1,1])for(let i=0;i<3;i++)rod([s*(.321+.039*i),-.27,-.054],[s*(.44+i*.041),.34,-.062],.008,brass)
    }else if(photo){
-     for(let j=-3;j<=3;j++)box(.32*j,0,-.2,.317,2,.091,0x302222)
-     rod([-.91,.233,-.087],[.91,.198,-.087],.003,iron)
-     for(const a of [-1,1])for(let i=0;i<3;i++){
-       const x=a*(.42+.166*i),y=.111-.02*x
-       paper(x,y,-.106,.151,.194,i%2,0xa4967b)
-       box(x-.026,y+.1,-.093,.014,.069,.017,0x946043)
-       box(x,y-.04,-.087,.026,.188,.009,black)
-       for(let j=0;j<5;j++)m.box(x,y+.033-.034*j,-.08,.021,.029,.005,0x684d3e)
+     for(let j=-4;j<=4;j++)box(.18*j,0,-.17,.179,2,.084,0x382820,308)
+     panel(0,0,-.066,.849,.498,0x3e4340,317)
+     box(0,0,-.049,.77,.431,.022,0x130f0f)
+     m.box(0,0,-.031,.752,.414,.021,0xffefd7,-1)
+     for(const s of [-1,1]){
+       for(let j=-18;j<=18;j++)m.box(.019*j,s*.209,-.018,.001,j%5?.005:.012,.003,brass)
+       for(let j=-6;j<=6;j++)box(s*.4,j*.024,-.056,.024,.004,.004,black)
+       rod([s*.431,-.21,-.076],[s*.431,.21,-.076],.008,iron,320)
      }
+     lamp(-.399,.183,-.057,true,0xff4a16,.008)
+     tag(.281,.23,-.054,.086,25)
    }else if(metal){
      for(let j=-3;j<=3;j++){
        box(j*.336,0,-.223,.332,2,.093,0x344442,317)
@@ -487,24 +446,24 @@ const mechanisms=(()=>{
    }
 
    else if(kind==='film'){
-     const reveal=ease(1.33,3.21),cover=ease(.17,1.32)
-     warm=0xffdca3;cool=0x9ca9b9
-     panel(0,.01,-.034,.671,.44,0x713b21,322)
-     const x=-.154*(1-cover),z=.035+.116*(1-cover)
-     tag(-.246,.174,0,.098,25)
-     m.box(0,0,.008,.485,.322,.014,0xffdb94,-1)
-     for(const s of [-1,1]){
-       box(s*.191,0,.026,.057,.331,.017,black)
-       for(let j=-7;j<=7;j++)m.box(s*.192,j*.021,.035,.017,.011,.002,cream,-1)
+     const slide=ease(.66,2.38),trim=ease(2.42,3.06),push=ease(1.48,5.19)
+     const reveal=ease(3.07,5.04),bend=1-ease(.8,2.84)
+     const hold=ease(3.07,3.34),breath=.002*sin(t*3.1)
+     const sheets=[]
+     contact={sheets,bend,reveal,reverse:data.path?.[0]===4}
+     warm=0xffdcb3;cool=0xd4e7fc
+     for(const side of [-1,1]){
+       const left=side<0
+       const x=side*((left?.164:.169)*(1-slide)+.004*(1-trim))+.002*sin(2*t)
+       const y=(left?-.012:.015)*(1-trim)+side*.009*arc(.84,2.3)+breath
+       const a=side*(.071*(1-slide)-.018*(1-trim))+.006*sin(2.37*t)
+       const z=.059+(left?0:.002+.033*bend)+.018*bend+.003*hold
+       sheets.push([x,y,z,a])
+       const dx=side*.126,dy=left?-.064:-.048
+       grip(x+dx*cos(a)-dy*sin(a),y+dy*cos(a)+dx*sin(a),z-.023,1,side,.062,.23)
      }
-     box(x,0,z,.286,.286,.004,0x927752,308)
-     const col=tint(cream,1-.74*sin(PI*reveal))
-     for(const [a,b] of [[0,0],[0,1],[1,1],[0,0],[1,1],[1,0]])
-       m.point([x+(a-.5)*.266,(.5-b)*.266,z+.003],col,prints(reveal>=.54),.51+a*.48,.014+b*.47)
-     if(reveal)lights.push([0,.09,.38,.69,0xffe6c6])
-     grip(x-.137,-.017,z+.012,beat(0,.31,1.49,2.1),-1)
-     grip(x+.137,.036,z+.013,beat(.3,.81,3.59,4.23))
-     eye=[.089-.112*u,.053,.629];aim=[0,0,.048];fov=2.15+.29*reveal
+     eye=[.026*(1-push),.043*(1-push)+.005,.602-.263*push]
+     aim=[0,breath*.6,.064];fov=1.96+.31*push
    }else if(kind==='berth'){
      const left=ease(.26,.64),right=ease(.87,1.26),open=ease(1.48,2.61)
      const a=1.68*open
@@ -688,7 +647,7 @@ const mechanisms=(()=>{
        m.at()
      }
      lights.push([-.314,.337,.42,1.14,tint(warm,.83)],[.437,.115,.26,.87,tint(cool,.76)],[-.07,-.195,.35,.647,0x865d42])
-     return {eye,aim,lights,fov}
+     return {eye,aim,lights,fov,contact}
    }
    return view()
  }

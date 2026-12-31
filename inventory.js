@@ -36,7 +36,7 @@ const keepsakes={
  wire:{key:'flat12',digit:'9',title:'Телефонный капсюль',note:'На мембране дрожит капля чая. По краю нацарапано «Слышно в обе стороны». На обороте что-то выбито.'},
  ships:{key:'flat4',digit:'0',title:'Значок капитана',note:'«Витязь» под синей эмалью. Соскабливаю соль с застёжки. Под ней две цифры.'},
  kite:{key:'flat9',digit:'1',title:'Катушка с синей леской',note:'Между витками зажата шерстяная нитка. На обратной стороне деревянной щёчки две цифры.'},
- film:{key:'flat6',digit:'3',title:'Шестой отпечаток',note:'Вокзал тонет в молоке. Отцовское пальто узнаю по зашитому локтю. К обороту приклеен кусочек латуни.'}
+ film:{key:'flat6',digit:'3',title:'Шестой отпечаток',note:'Вокзал тонет в молоке. Я всё ещё помню, как кололась шерсть папиного пальто. К обороту приклеен кусочек латуни.'}
 }
 for(const [id,k] of Object.entries(keepsakes))instruments[id]=[k.title,k.note]
 const bagPrints=['key','reel','fuse','lens','orbit','veil','bone','sprat','watch',...Object.keys(apartmentKeys),...Object.keys(keepsakes),'floatKey']
@@ -74,7 +74,7 @@ function pockets(){
 function remaining(){pockets();return [...memory.items.filter(id=>!memory.slots.some(r=>sockets[r]?.[2]===id)),...memory.pocket]}
 function placeModel(m,id,x,y,z,scale,t,angle=0,tilt=0,yaw=0){
  const start=m.v.length
- propModel(m.at(),id,t)
+ propModel(m.at(),id,t,id==='film'?negatives.paper:null)
  const v=m.v,h=tilt?propHeight(id)/2:0
  for(let i=start;i<v.length;i+=9){
   let X=v[i],Y=v[i+1]-h,Z=v[i+2]

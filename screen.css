@@ -8,7 +8,7 @@ button:focus-visible{outline:1px dashed #bbb;outline-offset:6px}
 button:disabled{opacity:.42;cursor:default}
 button:hover{color:white}
 svg{fill:none;stroke:currentColor;stroke-width:1.55;stroke-linejoin:round;stroke-linecap:round;width:22px;height:22px}
-#splash{background:linear-gradient(90deg,rgba(5,10,15,.53),transparent 65%),linear-gradient(0deg,#02050ad9,transparent 23%),url(dawn.webp?v=eea9b9c8c76f6afe) 62% 48% / cover no-repeat}
+#splash{background:linear-gradient(90deg,rgba(5,10,15,.53),transparent 65%),linear-gradient(0deg,#02050ad9,transparent 23%),url(dawn.webp?v=fa7fb566d323c317) 62% 48% / cover no-repeat}
 #weather{pointer-events:none}
 .titleblock{position:absolute;top:48.6%;transform:translateY(-50%);left:var(--edge)}
 .eyebrow,.headphones,#guide,#loc,#action,#cinema button,small,.count,.stamp{display:flex;align-items:center;font:normal 14px var(--mono);letter-spacing:.14em;text-transform:uppercase;gap:15px}
@@ -111,7 +111,7 @@ body:has(#screen:not([hidden])) #captions{display:none}
 .map p{color:#d5d4cb;line-height:1.45;font:16px/1.5 Georgia}
 @media(pointer:coarse),(max-width:720px){#mobile{display:block}#guide{display:none}#action{bottom:32%;font-size:14px;padding:11px 26px}#radio{top:12%;bottom:auto}#captions{bottom:15%;width:60%}#loc{max-width:53%}#action kbd,#cinema kbd{display:none}}
 @media(max-aspect-ratio:1/1){
- #splash{background:linear-gradient(0deg,#05090e 0%,#080d14c9 36%,transparent 82%),url(dawn.webp?v=eea9b9c8c76f6afe) 77% center/cover}
+ #splash{background:linear-gradient(0deg,#05090e 0%,#080d14c9 36%,transparent 82%),url(dawn.webp?v=fa7fb566d323c317) 77% center/cover}
  .titleblock{top:auto;transform:none;bottom:16%}
  h1{width:84vw;margin:14px 0 4vh}
  .eyebrow{letter-spacing:.12em;gap:10px}
@@ -238,7 +238,7 @@ body:has(#screen:not([hidden])) #captions{display:none}
  background:repeating-linear-gradient(45deg,#bea88609 0 1px,transparent 1px 3px),repeating-linear-gradient(-45deg,#0404052e 0 1px,transparent 1px 3px),radial-gradient(#393431,#241f1d)}
 .satchel nav button{width:24%;min-width:0;padding:7px 1px 9px;justify-content:center;flex-direction:column;align-items:center;font:400 clamp(14px,2vh,18px)/1.32 Oswald,sans-serif;letter-spacing:.03em;text-transform:none;color:#cfbfad;text-align:center}
 .satchel nav button i{width:min(94%,15vh);aspect-ratio:4/3;display:block;position:relative;overflow:hidden;filter:brightness(.84) drop-shadow(1px 4px 4px #0e0804);transition:transform .18s,filter .18s;margin-bottom:6px}
-.satchel nav button i:before{content:"";position:absolute;left:var(--x);top:var(--y);width:var(--sheet-width);height:var(--sheet-height);background:url(satchel.webp?v=eea9b9c8c76f6afe) 0 0 / 100% 100% no-repeat}
+.satchel nav button i:before{content:"";position:absolute;left:var(--x);top:var(--y);width:var(--sheet-width);height:var(--sheet-height);background:url(satchel.webp?v=fa7fb566d323c317) 0 0 / 100% 100% no-repeat}
 .satchel nav button:before,.satchel nav button:after{display:none}
 .satchel nav button.chosen{color:#fff3dc;background:radial-gradient(ellipse,#ad834236,transparent 72%)}
 .satchel nav button.chosen span{box-shadow:0 1px #bc7c55;padding-bottom:2px;margin-bottom:-2px}
@@ -340,3 +340,18 @@ body.filming #hud{visibility:hidden;pointer-events:none}
  .shift nav.manifold,.plumbing output,.plumbing p{margin:4px auto;padding:0}
  .plumbing output{min-height:1.36em}
 }
+
+.shift.bench.film{width:min(94vw,95vh,868px)}
+.film .study{width:100%;padding:clamp(5px,1vh,12px);box-sizing:border-box;background:linear-gradient(115deg,#36271c,#100f0f 42%,#291d16)}
+.film .contacts,.film .compare{display:grid;grid-template-columns:repeat(5,1fr);gap:clamp(3px,.62vw,10px)}
+.film .compare{grid-template-columns:1fr 1fr;padding:0 2% .65vh}
+.film .study canvas{display:block;width:100%;height:auto;filter:sepia(.14);box-shadow:0 0 0 1px #0008}
+.film .compare canvas{max-height:28vh;object-fit:contain}
+.film .contacts>div{color:#d8b287;font:clamp(10px,1.67vw,15px)/1.35 var(--mono);padding:3px;border:1px solid transparent}
+.film .contacts span{color:#b98c65}
+.film .contacts small{display:block;font-size:.92em}
+.film .contacts canvas{margin-bottom:5px}
+.film .contacts>div:hover,.film .contacts .picked{border-color:#fbc98b;background:#94603855;color:#fff4d8}
+.film .contacts .picked span{color:#fff4d8}
+@media(max-height:540px){.film .compare{display:none}.shift.bench.film{width:min(94vw,145vh)}}
+@media(max-width:480px){.film .contacts span{display:block}.film .contacts>div{padding:1px}.film .contacts{gap:2px}}
