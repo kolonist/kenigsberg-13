@@ -146,6 +146,13 @@ function createGame(){
   }
   pulling=extending=0;scarfAt=-100;scarfTick=-1;memory.yards??=[];turnLock=reaction=null
   callback=null;memory.lines??=memory.phone?[memory.phone]:[]
+  // Upgrade only already explored doors. Don't reveal new addresses on load.
+  let revised=false
+  for(const old of memory.marks)if(old.kind==='locked'){
+    const open=city.spots.find(s=>s.kind==='enter'&&visits[s.id]&&hypot(old.x-s.x,old.z-s.z)<.02)
+    if(open){Object.assign(old,{kind:'enter',id:open.id});revised=true}
+  }
+  if(revised)write(saveKey,memory)
   charted=new Set(memory.marks.map(markID));lastCheck=[1e6,1e6]
   gallery=ending=shot=null;staging=false;allFound=complete(memory.found);smsDelay=allFound&&!memory.sms ? .33 : 0
   $('cinema').classList.remove('finale')
@@ -310,6 +317,7 @@ function createGame(){
    memory.pocket.push(id);write(saveKey,memory)
   }
   let fresh=!memory.found.includes(id),saved=record(id);returnPage=from
+  if(type==='Открытка'&&fresh)thought={line:['На штемпеле обратный адрес. Эпроновская, 33. Чердак.'],until:time+10}
   if(id==='console')sound.playTape()
   else if(id==='tram'&&from==='world')sound.fx('ticket')
   else sound.fx(id==='cellar'?'reel':id==='lab'?'breath':type=='Тайник'?'key':'paper')
@@ -381,7 +389,7 @@ function createGame(){
    let from=room;room=id
    if(roomBuffer){gpu.free(roomBuffer);roomBuffer=null}
    if(room){
-    let m=new Mesh();inside=room==='museum'?museumHall(m):makeRoom(m,room,{note:atlas.paper(room),detail:atlas.paper(room+"+")});putThings(inside,room);roomBuffer=gpu.upload(m)
+    let m=new Mesh();inside=room==='museum'?museumHall(m):makeRoom(m,room,visits[room]?{}:{note:atlas.paper(room),detail:atlas.paper(room+'+')});putThings(inside,room);roomBuffer=gpu.upload(m)
     if(exit){
      let p=trailReturn
      setPose(p.x,p.z,p.a)
@@ -793,7 +801,18 @@ function createGame(){
      take.height=city.grade(x,z)+y;take.yaw=yaw;take.who=who
      return
    }
-   if(kind==='inspect'){say(target.line,4.4);sound.fx('paper',.14,.42);return}
+   if(kind==='inspect'){say(target.line,4.4);sound.fx(target.effect||'paper',.14,.53);return}
+   if(kind==='story'){
+     const quest=id===room+'+'&&errands[room]
+     if(!quest||memory.found.includes(id)){readItem(id,'world');return}
+     if(!memory.found.includes(quest[0])){
+       sound.fx('locked')
+       say(memory.found.includes(room)?'Нужна зацепка. Перечитаю «'+archive[room][0]+'».':'Без подсказки не разобраться. Поищу поблизости.',4)
+       return
+     }
+     simple('errand',quest[1],'<p>'+quest[2]+'</p><nav>'+navigation(quest[3].map((answer,i)=>['attempt-'+i,answer]))+'</nav>'+back)
+     return
+   }
    if(kind==='monitor'){
      scene='monitor';timer=signal=0;stop();say('');target=null;reaction=null
      $('hud').hidden=true;$('cinema').hidden=false;buttonHint.hidden=true
@@ -892,6 +911,18 @@ function createGame(){
    }else readItem(id||room+(kind=='detail'?'+':''),'world')
  }
  function command(a){
+  if(page==='errand'&&a.startsWith('attempt-')){
+    const quest=errands[room]
+    resume()
+    if(+a.slice(8)!==quest[4]){
+      sound.fx('locked')
+      say('Не вышло. Что там было в записи «'+archive[quest[0]][0]+'»?',3.1)
+    }else{
+      sound.fx(quest[5])
+      readItem(room+'+','world')
+    }
+    return
+  }
   if(page==='piano'&&/^tone-[1-5]$/.test(a)){strike(+a.slice(-1));return}
   if(pulling>0||extending>0||take||customer>=0&&page==='world')return
   if(a==='thought'&&page==='book'){
@@ -1082,6 +1113,13 @@ function createGame(){
     if(target.kind=='pickup')label=target.id==='sprat'?'Рассмотреть банку':'Рассмотреть предмет'
     if((target.kind=='down'||target.kind=='final')&&!memory.slots.includes(room))label='Осмотреть · '+sockets[room][0]
     if(target.kind=='paper')label=({tram:'Осмотреть кабину',lightbox:'Отклеить афишу',boat:'Снять афишу «Ласточки»',medic:'Проверить дверь',plate:'Сверить номер',letter:'Достать открытку'})[target.id]||label
+    if(target.label)label=target.label
+    if(target.id==='loft'&&target.kind==='story'){
+      const cards=Object.keys(errands)
+      label='Рассмотреть макет · '+cards.filter(k=>memory.found.includes(k+'+')).length+' из '+cards.length
+    }
+    if(target.kind==='story'&&target.id!=='loft'&&memory.found.includes(target.id))label='Перечитать · '+archive[target.id][0]
+    if(target.kind==='exit'&&visits[room]?.[1]===null)label='Вернуться · '+names[visits[room][2]]
     if(buttonHint.dataset.label!=label){buttonHint.dataset.label=label;buttonHint.innerHTML='<kbd>E</kbd>'+label}
    }
    buttonHint.hidden=!target
@@ -1638,7 +1676,10 @@ function createGame(){
  }
  function camera(dt){
    let dest,focus=[P.x,1.02,P.z],fixed=inside&&manualT<=0
-   if(fixed)dest=inside.camera(P.x,P.z)
+   if(fixed){
+    dest=inside.camera(P.x,P.z,P.a,dt)
+    if(dest.aim)focus=dest.aim
+   }
    else{
     camA+=delta(P.a-camA)*(1-Math.exp(-dt*(abs(strideSpeed)>3?5:7)))
     const listen=reaction&&manualT<=0?sin(PI*reaction.t)**2:0
@@ -1861,6 +1902,35 @@ function createGame(){
    }
    if(room){
     buffers.push(roomBuffer);lights=inside.lightsAt?.(P)||inside.lights
+    if(room==='loft'){
+      const cards=Object.keys(errands)
+      let total=0
+      for(const [j,key] of cards.entries())if(memory.found.includes(key+'+')){
+        total++
+        for(let a of [-1,1]){
+          const x=(j*2-5)*.4,z=a*1.119+.155
+          for(let u of [-.09,0,.09])m.box(x+u,1.11,z,.039,.079,.005,0xffda73,-1)
+          m.glow(x,1.11,z+.011,.31,0xff9842)
+        }
+      }
+      if(total===cards.length){
+        m.glow(1.43,1.589,.126,.52,0xffec94)
+        const x=2.5*sin(time*.45)
+        m.box(x,1.071,.786,.339,.126,.106,0xb72c1b)
+        for(let j=-2;j<=2;j++)m.box(x+j*.061,1.09,.842,.053,.041,.009,0xffd27a,-1)
+      }
+    }
+    if(visits[room]){
+      for(const s of inside.spots)if(s.kind==='story'&&inside.visible(P,s)){
+        const read=memory.found.includes(s.id)
+        const y=s.id===room?1.44:1.04
+        if(!read)m.glow(s.x,y,s.z,.163+.067*sin(time*2.7),0xffd68c)
+        else if(s.id===room+'+'&&errands[room]){
+          m.glow(s.x,y,s.z,.286+.054*sin(time*3),0x6dd6c2)
+          lights=[[s.x,y+.25,s.z,2.38,0x68dacc],...lights.slice(0,7)]
+        }
+      }
+    }
     if(room==='school'){lights=lights.slice();schoolProps(m,lights)}
     if(room==='church'&&!memory.chart){
       m.at(-2.87,5.83,-.102)
@@ -2038,7 +2108,7 @@ function createGame(){
    dynamic=gpu.upload(m,dynamic);buffers.push(dynamic)
    snowTime+=dt*(encounter=='snow'?1-vision*2.7:1)
    casters.push(dynamic)
-   gpu.draw(buffers,cam,look,P,time,!!room,lights,{casters,horizon,interiorRange:room==='museum'?51:29,post:pref.quality=="high"||pref.quality=="auto"&&quality>.78,snowTime,snow:Math.round((1-(shot?.day||0))*(pref.quality=='low'?1750:3700)),radio:signal,fov:gallery?gallery.view.fov():scene=='call'?1.79:room?1.58:1.81,fog:fog(),...shot})
+   gpu.draw(buffers,cam,look,P,time,!!room,lights,{casters,horizon,room:inside,interiorRange:room==='museum'?51:29,post:pref.quality=="high"||pref.quality=="auto"&&quality>.78,snowTime,snow:Math.round((1-(shot?.day||0))*(pref.quality=='low'?1750:3700)),radio:signal,fov:gallery?gallery.view.fov():scene=='call'?1.79:room?(cam.aim?1.27:1.43):1.81,fog:fog(),...shot})
    if(pref.quality=='auto'){
     samples++;fpsTime+=dt
     if(fpsTime>2.6){
@@ -2056,7 +2126,7 @@ function createGame(){
    time+=dt
    if((lineT-=dt)<0&&caption.textContent)caption.textContent=''
    if((titleT-=dt)<0)where.style.opacity=0
-   if(take){directFrame(dt);sound.update(dt,room||weatherZone,0);paint(dt);return}
+   if(take){directFrame(dt);sound.update(dt,inside?.acoustics||room||weatherZone,0);paint(dt);return}
    else if(scene=='intro')intro(dt)
    else if(scene=='call')telephone(dt)
    else if(scene==='monitor'){
@@ -2179,7 +2249,7 @@ function createGame(){
    $('hud').classList.toggle('sequence',!!(pulling||extending||customer>=0))
    if(memory.sms)sound.story(2,dist(callX,callZ),endingOf(memory.pocket||memory.found))
    else sound.story(memory.passages.length*.5)
-   sound.update(dt,scene=='intro'?'intro':scene=='ending'?'end':gallery?.deck?'exposed':gallery?'gallery':room||weatherZone,scene=='play'?signal:0)
+   sound.update(dt,scene=='intro'?'intro':scene=='ending'?'end':gallery?.deck?'exposed':gallery?'gallery':inside?.acoustics||room||weatherZone,scene=='play'?signal:0)
    if(ending)sound.finale(ending.kind,timer)
    paint(dt)
  }

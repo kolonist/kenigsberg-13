@@ -8,7 +8,7 @@ button:focus-visible{outline:1px dashed #bbb;outline-offset:6px}
 button:disabled{opacity:.42;cursor:default}
 button:hover{color:white}
 svg{fill:none;stroke:currentColor;stroke-width:1.55;stroke-linejoin:round;stroke-linecap:round;width:22px;height:22px}
-#splash{background:linear-gradient(90deg,rgba(5,10,15,.53),transparent 65%),linear-gradient(0deg,#02050ad9,transparent 23%),url(dawn.webp?v=b160d42297a5529a) 62% 48% / cover no-repeat}
+#splash{background:linear-gradient(90deg,rgba(5,10,15,.53),transparent 65%),linear-gradient(0deg,#02050ad9,transparent 23%),url(dawn.webp?v=6f5affe6ae971287) 62% 48% / cover no-repeat}
 #weather{pointer-events:none}
 .titleblock{position:absolute;top:48.6%;transform:translateY(-50%);left:var(--edge)}
 .eyebrow,.headphones,#guide,#loc,#action,#cinema button,small,.count,.stamp{display:flex;align-items:center;font:normal 14px var(--mono);letter-spacing:.14em;text-transform:uppercase;gap:15px}
@@ -91,7 +91,7 @@ body:has(#screen:not([hidden])) #captions{display:none}
 .map p{color:#d5d4cb;line-height:1.45;font:16px/1.5 Georgia}
 @media(pointer:coarse),(max-width:720px){#mobile{display:block}#guide{display:none}#action{bottom:32%;font-size:14px;padding:11px 26px}#radio{top:12%;bottom:auto}#captions{bottom:15%;width:60%}#loc{max-width:53%}#action kbd,#cinema kbd{display:none}}
 @media(max-aspect-ratio:1/1){
- #splash{background:linear-gradient(0deg,#05090e 0%,#080d14c9 36%,transparent 82%),url(dawn.webp?v=b160d42297a5529a) 77% center/cover}
+ #splash{background:linear-gradient(0deg,#05090e 0%,#080d14c9 36%,transparent 82%),url(dawn.webp?v=6f5affe6ae971287) 77% center/cover}
  .titleblock{top:auto;transform:none;bottom:16%}
  h1{width:84vw;margin:14px 0 4vh}
  .eyebrow{letter-spacing:.12em;gap:10px}
@@ -217,7 +217,7 @@ body:has(#screen:not([hidden])) #captions{display:none}
 .satchel nav{margin:-10px 0 -2px;box-shadow:inset 0 0 42px 12px #080605,inset 0 0 8px 2px #080605;min-height:clamp(110px,21vh,210px);display:flex;flex-flow:row wrap;justify-content:center;align-items:stretch;gap:4px;padding:29px 12px 19px;
  background:repeating-linear-gradient(45deg,#bea88609 0 1px,transparent 1px 3px),repeating-linear-gradient(-45deg,#0404052e 0 1px,transparent 1px 3px),radial-gradient(#393431,#241f1d)}
 .satchel nav button{width:24%;min-width:0;padding:7px 1px 9px;justify-content:center;flex-direction:column;align-items:center;font:400 clamp(14px,2vh,18px)/1.32 Oswald,sans-serif;letter-spacing:.03em;text-transform:none;color:#cfbfad;text-align:center}
-.satchel nav button i{width:min(94%,15vh);aspect-ratio:4/3;display:block;background:url(satchel.webp?v=b160d42297a5529a) var(--at) 50% / 900% 100% no-repeat;filter:brightness(.84) drop-shadow(1px 4px 4px #0e0804);transition:transform .18s,filter .18s;margin-bottom:6px}
+.satchel nav button i{width:min(94%,15vh);aspect-ratio:4/3;display:block;background:url(satchel.webp?v=6f5affe6ae971287) var(--at) 50% / 900% 100% no-repeat;filter:brightness(.84) drop-shadow(1px 4px 4px #0e0804);transition:transform .18s,filter .18s;margin-bottom:6px}
 .satchel nav button:before,.satchel nav button:after{display:none}
 .satchel nav button.chosen{color:#fff3dc;background:radial-gradient(ellipse,#ad834236,transparent 72%)}
 .satchel nav button.chosen span{box-shadow:0 1px #bc7c55;padding-bottom:2px;margin-bottom:-2px}

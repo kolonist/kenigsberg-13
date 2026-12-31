@@ -399,7 +399,7 @@ function textures(gl){
      if(layer>=256)throw Error('Атлас переполнен')
      page.slot=0;page.layer=layer++
    }
-   const cols=size===6?2:1,W=S/cols,H=floor(S*cols/size)
+   const cols=size>=6?2:1,W=S/cols,H=floor(S*cols/size)
    const left=page.slot%cols*W,top=floor(page.slot++/cols)*H
    page.ctx.drawImage(canvas,0,0,w,h,left,top,W,H)
    ct.drawImage(page.ctx.canvas,0,0);uploadSlice(page.layer)
@@ -420,8 +420,8 @@ function textures(gl){
  },label:sign}
 }
 function signCapacity(text,type){
-   if(type==='enamel'||text.length<4||type==='plate'&&!text.includes('013'))return 6
-   return type!=='plate'&&text.length>=6?4:3
+   if(type==='enamel'||text.length<4||type==='plate'&&!text.includes('013'))return 8
+   return type!=='plate'&&text.length>=6?(type==='way'?4:5):3
 }
 function signStyle(text){
    return /^[А-Я]\s*\d{3}\s*[А-Я]{2}\s*\d{2,3}$/.test(text)?'plate':
@@ -886,7 +886,8 @@ function renderer(canvas){
  }`,film+cloud+sunGrid+viaduct.canopy+`
  in vec3 v,c,tex;flat in int groundLayer;
  uniform highp sampler2DArray tiles;
- uniform highp sampler2D faultMap,streetMap,tabby;
+ uniform highp sampler2D faultMap,streetMap,tabby,roomField;
+ uniform bool hasField;
  uniform highp samplerCube carMap;
  uniform vec4 carCentre;
  uniform highp sampler2DArray detailMap;
@@ -1038,7 +1039,7 @@ function renderer(canvas){
     return;
   }
   vec3 st=tex;
-  if((m>=281.&&m<=288.)||m==292.)st.z=0.;
+  if((m>=257.&&m<=260.)||(m>=281.&&m<=288.)||m==292.)st.z=0.;
   // Concrete flags measured in metres, with lighter worn lips and dirty joints.
   bool sidewalk=m==291.;
   if(sidewalk){m=2.;st.z=2.;}
@@ -1048,6 +1049,53 @@ function renderer(canvas){
   bool smoothPart=m>=300.;
   vec3 surface=smoothPart?vec3(.959):texture(tiles,st,m>=28.?-1.25:-.38).rgb;
   vec3 albedo=c*(m<0.?vec3(1.):surface);
+  if(m==257.){
+    vec2 p=v.xz*2.85;
+    vec2 edge=.5-abs(fract(p)-.5);
+    float seam=smoothstep(.003,.026,min(edge.x,edge.y));
+    float stone=texture(tiles,vec3(v.xz*.78,21.)).r;
+    vec3 clay=mix(vec3(.86,.82,.72),vec3(.31,.41,.39),step(.86,hash(floor(p))));
+    clay=mix(vec3(.25,.33,.31),clay,smoothstep(.122,.141,edge.x+edge.y));
+    albedo=c*mix(vec3(.22),clay,seam)*(.61+stone*.55);
+  }
+  if(m==258.){
+    vec2 p=vec2(v.x+v.z,v.y)*vec2(4.4,3.8);
+    vec2 f=abs(fract(p)-.5);
+    float d=abs(f.x+f.y-.43);
+    float leaves=smoothstep(.13,.21,length(f*vec2(1.6,1.))+.043*cos(f.y*29.));
+    float paper=texture(tiles,vec3(v.xz+v.y*.17,6.)).r;
+    albedo=c*(.48+.38*paper+.14*leaves-.153*(1.-smoothstep(.012,.036,d)));
+  }
+  if(m==259.){
+    vec2 edge=.5-abs(tex.xy-.5);
+    float border=min(edge.x,edge.y);
+    vec2 p=abs(fract(v.xz*2.18)-.5);
+    float knot=abs(p.x+p.y-.44);
+    float dye=texture(tiles,vec3(v.xz*1.14,5.)).r;
+    vec3 fibre=mix(vec3(.54,.158,.09),vec3(.88,.606,.33),1.-smoothstep(.017,.05,knot));
+    if(border<.097)fibre=mix(vec3(.135,.212,.232),vec3(.853,.68,.39),step(.68,cos(border*157.)));
+    albedo=fibre*(.59+.69*dye);
+  }
+  if(m==260.){
+    vec2 p=tex.xy;
+    vec3 town=mix(vec3(.137,.202,.287),vec3(.46,.606,.65),p.y);
+    float roof=.36+.23*hash(vec2(floor(p.x*4.),9.));
+    vec2 pane=fract(p*vec2(17.,14.));
+    if(p.y>roof){
+      town*=.62;
+      if(pane.x>.26&&pane.y>.32&&hash(floor(p*vec2(17.,14.)))>.87)town+=vec3(.61,.39,.2);
+    }
+    float ice=texture(tiles,vec3(p*vec2(1.61,.55),3.)).r;
+    float rim=length(p-.5)+.22*ice;
+    town+=vec3(.31,.392,.423)*smoothstep(.415,.77,rim);
+    for(int i=1;i<=2;i++){
+      float k=float(i);
+      vec2 flake=(p+vec2(.012*sin(t*.71+p.y*7.),-t*.077*k))*24.*k;
+      float dust=hash(floor(flake));
+      town+=vec3(.36)*(1.-smoothstep(.015,.115,length(fract(flake)-vec2(.22+dust*.61,dust))))*step(.81,dust);
+    }
+    outColor=vec4(film(mix(town,sky(dir),fog)),1.);return;
+  }
   if(sidewalk){
     vec2 p=tex.xy;
     vec2 d=.5-abs(fract(p)-.5);
@@ -1287,10 +1335,33 @@ function renderer(canvas){
      lit*=1.-cover*vec3(.43,.39,.33);
      refl*=1.-cover*.77;
    }
+   float varnish=0.;
+   float directWeight=1.;
+   if(hasField){
+     vec2 uv=(v.xz+vec2(16.,26.))*.025;
+     vec4 bounce=texture(roomField,uv+norm.xz*.005);
+     float floorMix=(1.-smoothstep(.08,.72,v.y))*max(norm.y,0.);
+     directWeight=1.-.83*floorMix;
+     lit*=vec3(.77,.797,.824);
+     lit+=bounce.rgb*(.28+.86*floorMix);
+     lit*=1.-bounce.a*floorMix*.84;
+     if(m==6.||m==7.||m==10.||m==20.||m==258.){
+       float age=texture(tiles,vec3(vec2(v.x+v.z,v.y*.46)*.74,1.)).r;
+       albedo*=.77+.39*age;
+     }
+     if(m==22.||m==257.||m==11.||m==8.||m==21.||m==307.||m==306.||m==10.){
+       float wear=texture(tiles,vec3(v.xz*.63+v.y*.38,1.)).r;
+       varnish=(.12+.48*wear)*(m==21.?.42:1.);
+     }
+   }
    for(int i=0;i<8;i++){
     vec3 d=lamps[i].xyz-v;
     float q=length(d);float f=clamp(1.-q/max(.1,lamps[i].w),0.,1.);
-    lit+=hues[i]*f*f*(.65+max(0.,dot(norm,d/max(q,.01))));
+    lit+=hues[i]*f*f*directWeight*(.65+max(0.,dot(norm,d/max(q,.01))));
+    if(varnish>0.&&f>0.){
+      float reflection=max(0.,dot(reflect(dir,norm),d/max(q,.01)));
+      shine+=varnish*hues[i]*f*(.37*pow(reflection,13.)+1.27*pow(reflection,72.));
+    }
     if(indoors==0.&&lamps[i].w>0.){
       // A short illuminated volume around the bulb, truncated at the nearest wall.
       vec3 source=lamps[i].xyz-eye;
@@ -1403,6 +1474,69 @@ function renderer(canvas){
   outColor=vec4(film(mix(col,sky(dir),fog)),1.-.46*puddle);
  }`)
  streetMaterials(gl,city.p)
+ // Bake a light field once on entry. Sweep rays to wall corners, clipping each
+ // lamp to its own visibility polygon. The alpha channel stores contact shade.
+ gl.uniform1i(gl.getUniformLocation(city.p,'roomField'),9)
+ const field=gl.createTexture(),hasField=gl.getUniformLocation(city.p,'hasField')
+ gl.activeTexture(gl.TEXTURE9);gl.bindTexture(gl.TEXTURE_2D,field)
+ gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR)
+ gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR)
+ gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE)
+ gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE)
+ gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(4))
+ gl.activeTexture(gl.TEXTURE0)
+ let baked=null
+ function bakeRoom(area){
+   const image=document.createElement('canvas'),S=image.width=image.height=512
+   const c=image.getContext('2d',{alpha:false,willReadFrequently:true})
+   c.setTransform(12.8,0,0,12.8,16*12.8,26*12.8)
+   c.globalCompositeOperation='lighter'
+   for(const [x,y,z,r,col] of area.sources||area.lights){
+     const reach=Math.min(11,r)
+     const boxes=[],angles=[]
+     for(let i=0;i<64;i++)angles.push(i*Math.PI/32-Math.PI)
+     for(const [u,v,w,d,h] of area.walls){
+       const l=u-w/2-x,b=u+w/2-x,n=v-d/2-z,s=v+d/2-z
+       if(h<1.17||l>reach||b< -reach||n>reach||s< -reach||l<.13&&b>-.13&&n<.13&&s>-.13)continue
+       boxes.push([l,b,n,s])
+       for(let X of [l,b])for(let Z of [n,s]){
+         const a=Math.atan2(Z,X)
+         angles.push(a-.0002,a+.0002)
+       }
+     }
+     c.beginPath()
+     for(const a of angles.sort((a,b)=>a-b)){
+       const dx=cos(a)||.00001,dz=sin(a)||.00001
+       let t=reach
+       for(const [l,b,n,s] of boxes){
+         const lo=max(dx>0?l/dx:b/dx,dz>0?n/dz:s/dz,0)
+         if(lo<min(t,dx>0?b/dx:l/dx,dz>0?s/dz:n/dz))t=lo
+       }
+       c.lineTo(x+t*dx,z+t*dz)
+     }
+     const g=c.createRadialGradient(x,z,0,x,z,reach)
+     for(let j=0;j<=8;j++){
+       const f=1-j/8
+       g.addColorStop(j/8,'rgba('+(col>>16)+','+(col>>8&255)+','+(col&255)+','+(.81*f*f/(1+.065*y*y))+')')
+     }
+     c.fillStyle=g;c.fill()
+   }
+   const pixels=c.getImageData(0,0,S,S)
+   c.globalCompositeOperation='source-over';c.fillStyle='black';c.fillRect(-16,-26,40,40)
+   for(const [x,z,w,d,h] of area.walls){
+     if(h<.24)continue
+     for(const spread of [.056,.18,.38]){
+       c.fillStyle='rgba(255,255,255,'+(spread<.1?.39:spread<.2?.24:.12)+')'
+       c.fillRect(x-w/2-spread,z-d/2-spread,w+2*spread,d+2*spread)
+     }
+   }
+   const mask=c.getImageData(0,0,S,S).data
+   for(let i=0;i<mask.length;i+=4)pixels.data[i+3]=mask[i]
+   gl.activeTexture(gl.TEXTURE9);gl.bindTexture(gl.TEXTURE_2D,field)
+   gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,S,S,0,gl.RGBA,gl.UNSIGNED_BYTE,pixels.data)
+   gl.activeTexture(gl.TEXTURE0)
+   baked=area
+ }
  // A separate RGBA sampler keeps the fur and whiskers out of the sign atlas.
  gl.uniform1i(gl.getUniformLocation(city.p,'tabby'),7)
  const fur=gl.createTexture(),portrait=new Image()
@@ -1777,6 +1911,7 @@ function renderer(canvas){
   return buff
  }
  function draw(buffers,cam,look,player,time,inside,lights,opts){
+  if(opts.room&&baked!==opts.room)bakeRoom(opts.room)
   if(!inside&&opts.casters)reflectCars(opts.casters,buffers,player)
   let W=canvas.width,H=canvas.height,post=opts.post&&attach(W,H);gl.viewport(0,0,W,H)
   let d=look.map((k,i)=>k-cam[i]),dist=hypot(...d),len=hypot(d[0],d[2])||.001
@@ -1806,7 +1941,7 @@ function renderer(canvas){
   }
   gl.clear(gl.DEPTH_BUFFER_BIT);gl.disable(gl.DEPTH_TEST);gl.disable(gl.BLEND)
   use(sky);gl.drawArrays(gl.TRIANGLES,0,3)
-  gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);use(city);gl.uniform1i(sunOn,+cast)
+  gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);use(city);gl.uniform1i(sunOn,+cast);gl.uniform1i(hasField,opts.room?1:0)
   function batch(b,n,start){
    if(!n)return
    gl.bindVertexArray(b.vao)

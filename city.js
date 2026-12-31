@@ -1,6 +1,53 @@
 'use strict'
 const names={museum:'Музей изобразительных искусств',church:'Кафедральный собор',cellar:'Княжеский склеп',tower:'Маяк',market:'Супермаркет «Виктория»',police:'УМВД',hospital:'Поликлиника № 2',school:'Школа искусств им. Чайковского',mall:'ТЦ «Европа»',hall:'Мэрия',bunker:'Музей «Бункер»',lab:'Лаборатория № 13'}
 const addresses={museum:'Ленинский проспект, 83',market:'Солнечный бульвар, 1',school:'Эпроновская, 31',mall:'Театральная, 30',hall:'Площадь Победы, 1',police:'Михаила Галковского, 2',church:'Канта, 1',tower:'Октябрьская, 2А',hospital:'Университетская, 1А',bunker:'Университетская, 2А'}
+// Centimetre-rounded centres of existing door triggers (not building centroids).
+// An inner address uses the parent building's return stack and map position.
+const visits={
+ postbox:['Подъезд на Эпроновской','Эпроновская, 33',-16.38,146.99],
+ flatsea:['Квартира радиста','Октябрьская, 27',128.02,163.6],
+ seam:['Швейная мастерская','Малый переулок, 3',-20.86,193.02],
+ shiphome:['Дом у биржи','Ленинский проспект, 85',-184.45,144.71],
+ redroom:['Подъезд фотографа','Зарайская, 19',87.48,-228.69],
+ plants:['Квартира с оранжереей','Подполковника Иванникова, 10–12',-333,-689.13],
+ berth:['Речной вокзал','Октябрьская, 4',53.15,54.28],
+ skipper:['«Шкиперская»','Октябрьская, 4А',55.83,69.52],
+ sweet:['Кафе · Кондитерская','Октябрьская, 2/3',33.83,23.78],
+ stacks:['Библиотека Чехова','Московский проспект, 39',-314.53,-202.05],
+ service:['Радиомастерская','Ленинский проспект, 32',-202.72,-227.42],
+ keysdesk:['Гостиница «Калининград»','Ленинский проспект, 81',-171.34,-326.59],
+ trains:['Северный вокзал','Советский проспект, 2',-532.17,-818.65],
+ lecture:['Университет','Университетская, 2',-182.33,-419.75],
+ etude:['Кабинет 13',null,'school'],
+ beacon:['Фонарный зал',null,'tower'],
+ pantry:['Склад и пекарня',null,'market'],
+ bureau:['Приёмная',null,'hall'],
+ gilding:['Реставрация',null,'cellar'],
+ loft:['Чердак макетчика',null,'postbox']
+}
+const annexes={}
+for(const [id,[title,address,at]] of Object.entries(visits)){
+ names[id]=title
+ addresses[id]=address||addresses[at==='cellar'?'church':at]
+ if(!address)annexes[at]=id
+}
+function openVisits({spots,job,light}){
+ for(const [id,[,address,X,Z]] of Object.entries(visits)){
+   if(!address)continue
+   const door=spots.find(s=>s.kind==='locked'&&Math.abs(s.x-X)<.01&&Math.abs(s.z-Z)<.01)
+   if(!door)throw Error('Нет двери у '+address)
+   const {x,z,a}=door
+   Object.assign(door,{kind:'enter',id,halfDoor:.61})
+   job(x,z,m=>{
+     m.box(0,2.52,-.23,.56,.11,.68,0x35312d,10)
+     m.cushion(0,2.39,.012,.39,.2,.17,0xe29d4c,.055,306)
+     m.box(0,2.392,.103,.33,.13,.021,0xffd48e,-1)
+     for(let i=-2;i<=2;i++)m.box(i*.072,2.39,.122,.009,.172,.028,0x423c33)
+     m.glow(0,2.38,.152,.54,0xffae50)
+   },false,a)
+   light(x+.56*sin(a),2.24,z+.56*cos(a),3.9,0xec9852)
+ }
+}
 const ringPoints=p=>Array.from({length:p.length/2},(_,i)=>[p[i*2],p[i*2+1]])
 function districtContains(p,x,z){
  let hit=false
@@ -539,6 +586,7 @@ function buildCity(){
    }else urbanBlock(ctx,osm,k,n,p,t,district.doors[k])
  }
  building=false
+ openVisits(ctx)
  if(typeof kantIsland=="function")kantIsland(ctx)
  houseOfSoviets(ctx);maritimeWalk(ctx);littleCitizens(ctx)
  museumCourt(ctx)

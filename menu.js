@@ -84,7 +84,7 @@ function goBack(){
  if(page==='slip'){game.command('close-slip');return}
  if(page=='inspect')game.examine.back()
  else if(page==='pair')game.command('bag')
- else if(['cloakNote','piano','score','fit','bag','passage','exhibit','directory','west','supper'].includes(page))resume()
+ else if(['errand','cloakNote','piano','score','fit','bag','passage','exhibit','directory','west','supper'].includes(page))resume()
  else if(page=='error')mainMenu()
  else if(page=='pause')resume()
  else if((page=='read'||page=='sms')&&returnPage=='book')game.book()
@@ -96,7 +96,7 @@ function row(k,v){return '<div class="row"><span>'+k+'</span><span>'+v+'</span><
 function controls(){
  simple('controls','Управление',row('Шаг · назад','W / S  или  ↑ / ↓')+row('Поворот','A / D  или  ← / →')+row('Бег · разворот','Shift  /  X')+
  row('Действие · фонарь','E  /  F')+row('Карта · блокнот','M  /  J')+row('Сумка','I')+row('Камера за спину','C')+row('Пауза · назад','Esc')+
- '<p>Зажмите кнопку мыши или проведите по экрану, чтобы осмотреться. На телефоне двигайтесь левым стиком. Помехи укажут на входы и улики. Снимите трубку таксофона, чтобы сохранить позицию.</p>'+back)
+ '<p>Зажмите кнопку мыши или проведите по экрану, чтобы осмотреться. На телефоне двигайтесь левым стиком. Помехи укажут на входы и улики. Ищите янтарные лампы над дверями. Снимите трубку таксофона, чтобы сохранить позицию.</p>'+back)
 }
 function settings(){
  function range(k,title){return '<label class="row">'+title+'<input type="range" min="0" max="1" step=".01" data-set="'+k+'" value="'+pref[k]+'"></label>'}

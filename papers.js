@@ -747,6 +747,61 @@ function paperArt(id,canvas) {
       stamp('БЕЗ НОМЕРА',244,557,-.14);break
     }
     default:
+      if(typeof neighbourhood!=='undefined'&&neighbourhood[id.replace(/\+$/,'')]){
+        const [title,place,type]=archive[id],view=id.replace(/\+$/,'');
+        const index=Object.keys(neighbourhood).indexOf(view),post=type==='Открытка';
+        const k=[D,'#263b30','#613129',U][index%4],sky=[U,'#717d6a','#ae6643','#589195'][index%4];
+        page(post?'#f2dfb6':C);frame(k,1.5,17);
+        if(post){
+          rect(25,25,370,459,grad(25,458,k,sky));
+          disc(259,153,87,'#e6bb76');
+          for(let j=0;j<20;j++){
+            let x=j*20+21,h=rand()*74+35;
+            rect(x,385-h,23,h,k);
+            for(let u=0;u<6;u++)if(rand()>.36)rect(x+5,393-h+9*u,4,5,G);
+          }
+          if(view==='service'){
+            lighthouse(119,393,1.03,D,C);
+            for(let i=0;i<4;i++)disc(112,177,49+27*i,'#f8e3ae68',1.8);
+          }else if(view==='trains'){
+            clock(139,212,87,D,C);
+            rect(129,289,20,105,D);
+            for(let i=0;i<5;i++)snowTree(218+i*31,276-rand()*91,.62,k);
+          }else if(view==='etude'){
+            for(let a of [-1,1])for(let i=0;i<7;i++)at(210,304,a*(.2+i*.14),()=>{
+              path('M0 0Q-48 -90 0 -178Q47 -112 0 0',i%2?W:G);ln(k,1,0,0,0,-169)
+            })
+            human(210,380,1.33,k);
+          }else cathedral(204,387,.97,k,C);
+          rect(25,384,370,100,k);
+          for(let j=0;j<140;j++)rect(36+rand()*322,396+rand()*81,rand()*26,1+rand()*2,j%5?sky:G);
+          if(view==='berth'){
+            path('M88 382H330L294 428H132Z',W);rect(125,340,153,43,W);
+            for(let i=0;i<5;i++)disc(145+28*i,361,10,k)
+            path('M163 360L164 349L170 355L177 350L178 361Z',G)
+          }
+          if(view==='lecture')for(let j=0;j<7;j++)ln(C,5,45+j*49,367,67+j*49,425);
+          if(view==='redroom')human(283,414,.762,R);
+          snow(288);rect(25,484,370,123,C);
+          text('К А Л И Н И Н Г Р А Д',524,31,k,'h');text(title,567,23,k,'i');
+          stamp('01  •  01',305,90,-.197,127,21,C);text('ЭПРОНОВСКАЯ, 33   •   ЧЕРДАК',599,12,k,'m');
+        }else{
+          text(place.toUpperCase(),61,29,k,'h',338);ln(k,1,37,93,382,93);
+          grid(34,112,351,284,'#475e5c27',15);
+          at(210,264,(rand()-.5)*.24,()=>{
+            rect(-149,-117,304,231,'#331a133b');rect(-154,-123,304,231,W);
+            rect(-144,-113,283,192,grad(-113,91,sky,C));
+            disc(54,-59,36,G);
+            if(index%3===0)cathedral(2,56,.61,k,C);
+            if(index%3===1)lighthouse(-49,56,.59,k,C);
+            if(index%3===2){snowTree(-85,-43,.54,k);snowTree(34,-74,.67,k);human(-8,53,.71,k)}
+            rect(-144,54,283,25,k);text('39  /  '+String(index+1).padStart(2,'0'),93,13,k,'m',108,77);
+          })
+          text(title,432,27,k,'i',338);rules(466,5,25,'#17344663');
+          words(48,481,264,3,24);stamp('КАЛИНИНГРАД',279,556,-.18,169,19);
+        }
+        break
+      }
       text(archive[id]?.[0]||'№ 13',274,33,K,'h');
   }
   // Old ink, paper grain, fold marks and moisture damage. Deterministic so that
@@ -815,7 +870,7 @@ function paperView(id,foot='') {
       if(id==='console')tapeTransport(canvas)
     }
   },0);
-  const exhibit=id==='police'?'<button type="button" class="recorder" data-act="recorder" aria-label="Запись с моста. Пауза или продолжение"><video src="exhibit.mp4?v=b160d42297a5529a" muted autoplay playsinline loop></video><span>Ⅱ　·　R</span></button>':'';
+  const exhibit=id==='police'?'<button type="button" class="recorder" data-act="recorder" aria-label="Запись с моста. Пауза или продолжение"><video src="exhibit.mp4?v=6f5affe6ae971287" muted autoplay playsinline loop></video><span>Ⅱ　·　R</span></button>':'';
   const tape=id==='console'?'<button type="button" class="tapeReplay" data-act="recorder" aria-label="Перемотать и воспроизвести с начала">↺　·　R</button>':''
   return '<article class="paperArt '+mode+'"><div class="paperImage"><canvas width="720" height="1080" data-paper="'+id+'" aria-label="'+type+' — '+title+'"></canvas>'+exhibit+tape+'</div>'+
     '<div class="paperWords"><div class="paperMeta"><strong>'+type+'</strong><span>'+place+'</span></div><h3>'+title+'</h3>'+

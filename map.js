@@ -124,7 +124,8 @@ async function cityMap(city,player,roomId,memory) {
   const inkPen=ink.getContext('2d'),paperPen=canvas.getContext('2d'),rulerPen=ruler.getContext('2d');
   let c=paperPen;
   const found=memory.found||[],bag=memory.pocket||found;
-  const inside=roomId==='cellar'?'church':roomId==='lab'?'bunker':roomId;
+  const building=typeof visits!=='undefined'&&visits[roomId]?.[1]===null?visits[roomId][2]:roomId;
+  const inside=building==='cellar'?'church':building==='lab'?'bunker':building;
   // Names in a saved mark are data, never markup.
   function describe(title,body=''){
     out.replaceChildren();
@@ -136,7 +137,7 @@ async function cityMap(city,player,roomId,memory) {
     let u=seed||13;
     return ()=>{u^=u<<13;u^=u>>>17;u^=u<<5;return (u>>>0)/4294967296};
   }
-  const shortName={museum:'биржа',church:'собор',tower:'маяк',police:'полиция',market:'виктория',school:'школа',mall:'европа',hall:'мэрия',hospital:'поликлиника',bunker:'бункер'};
+  const shortName={postbox:'подъезд',shiphome:'у биржи',redroom:'фотограф',keysdesk:'отель',plants:'лимон',flatsea:'радист',trains:'Северный',sweet:'кафе',lecture:'БФУ',service:'радио',seam:'ателье',stacks:'Чеховка',berth:'вокзал',museum:'биржа',church:'собор',tower:'маяк',police:'полиция',market:'виктория',school:'школа',mall:'европа',hall:'мэрия',hospital:'поликлиника',bunker:'бункер'};
   const marks=[];
   // Older saves have point observations only. Do not join the ends across
   // an unseen block or across the clinic.
