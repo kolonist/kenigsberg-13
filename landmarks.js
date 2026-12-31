@@ -356,62 +356,11 @@ var { cathedral, lighthouse, savior, kantIsland } = (() => {
         }
       },true,a);
     }
-    // A bronze figure in a mantle on the northeast side, viewed primarily
-    // from the colonnade. Sections of the robe and beard are faceted, with
-    // the sword, curled document and cap providing a readable silhouette.
-    wall(-15.27,-31.49,1.991,1.858,4.13);
-    light(-16.15,1.287,-31.147,4.58,0xffbe88);
-    job(-15.27,-31.49,m=>{
-      const patina=0x46584f,shadow=0x293937,edge=0x6c755e;
-      m.shadow(0,.037,0,3.5,3.5);
-      for(const [y,h,w,col] of [[.08,.16,2.05,0x91857e],[.226,.145,1.736,0x837067],
-          [.376,.167,1.488,0x97766a],[.979,1.075,1.134,0x8c685a],[1.591,.146,1.366,0xb98d77],
-          [1.71,.123,1.454,0x7d6255],[1.79,.039,1.448,snow]])m.box(0,y,0,w,h,w*.899,col,21);
-      m.label(0,1.119,.524,.981,.198,'ALBRECHT','#2b2621','#aa8a6e');
-      m.label(0,.876,.524,.777,.158,'1490 – 1568','#2b2621','#aa8a6e');
-      m.cone(0,1.812,0,.543,.541,.102,shadow,10,10);
-      function turn(x,z,y,w,h,d,r=patina){
-        const point=(i,j)=>{
-          const a=i*PI/5;
-          return [x+w*cos(j)*sin(a),y+h*sin(j),z+d*cos(j)*cos(a)];
-        };
-        for(let i=0;i<10;i++)for(let j=-2;j<2;j++){
-          const A=j*PI/4,B=A+PI/4;
-          const tint=j<0?shadow:i%4?r:edge;
-          if(j===-2)m.tri(point(i,A),point(i+1,B),point(i,B),tint,10);
-          else if(j===1)m.tri(point(i,A),point(i+1,A),point(i,B),tint,10);
-          else m.quad(point(i,A),point(i+1,A),point(i+1,B),point(i,B),tint,10);
-        }
-      }
-      for(const s of [-1,1]){
-        const x=s*.175,z=s*.094;
-        turn(x,z+.075,1.998,.116,.099,.216);
-        m.beam([x,1.99,z],[s*.139,2.63,z*.46],.182,patina,10);
-        m.cone(x,2.356,z*.69,.103,.133,.182,edge,7,10);
-      }
-      function robe(i,j){
-        const a=i*PI/12,k=1+.101*sin(i*2.4);
-        return [k*sin(a)*[.491,.431,.258,.361,.388,.152][j],
-          [2.217+.076*sin(a*3),2.588,2.984,3.331,3.528,3.577][j],
-          k*cos(a)*[.377,.328,.25,.27,.25,.179][j]-.12*Math.max(0,1-j*.5)];
-      }
-      for(let i=0;i<24;i++)for(let j=0;j<5;j++)m.quad(robe(i,j),robe(i+1,j),robe(i+1,j+1),robe(i,j+1),[patina,edge,shadow,patina][i%4],10);
-      turn(0,.083,3.771,.168,.227,.162);
-      turn(.01,.21,3.794,.049,.048,.084,edge);
-      turn(.013,.218,3.635,.143,.179,.088,shadow);
-      turn(0,.049,3.964,.258,.058,.232,patina);turn(-.045,.04,4.033,.212,.118,.181,shadow);
-      m.beam([-.054,4.093,-.061],[-.278,4.218,-.122],.047,edge,10);
-      for(let s of [-1,1]){
-        const knee=[s*.431,3.114,.144],end=[s*.292,s>0?3.29:2.891,.389];
-        turn(s*.33,.017,3.394,.196,.243,.192);
-        m.beam([s*.322,3.468,0],knee,.211,shadow,10);m.beam(knee,end,.175,patina,10);
-        turn(end[0],end[2],end[1],.083,.113,.082,edge);
-        m.beam([s*.18,3.541,.174],[0,3.204,.269],.034,edge,10);
-      }
-      m.beam([-.274,2.995,.419],[-.549,1.978,.189],.067,edge,10);
-      m.beam([-.177,2.799,.398],[-.488,2.879,.342],.04,edge,10);
-      m.beam([.196,3.117,.434],[.381,3.476,.412],.061,edge,10);
-    },false,-1.14);
+    // The duke faces the colonnade. Keep the whole silhouette at street distance.
+    wall(-15.27,-31.49,1.94,1.79,4.27);
+    light(-16.53,3.98,-31.15,3.24,0xffddb5);
+    job(-15.27,-31.49,duke,false,-1.14);
+    job(-15.27,-31.49,dukeDetail,true,-1.14);
   }
   function lighthouse(m) {
     const white=0xe7e3db, trim=0x454240, n=20;
