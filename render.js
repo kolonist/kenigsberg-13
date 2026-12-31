@@ -3079,5 +3079,6 @@ function renderer(canvas){
    gl.activeTexture(gl.TEXTURE0)
   }
  }
- return {upload,updateParts,draw,bake,prepareRoom,mapRoom,free(b){if(backdrop?.room===b)backdrop.room=null;if(b.live)gl.deleteBuffer(b.live);if(b.uv)gl.deleteBuffer(b.uv);gl.deleteVertexArray(b.vao);gl.deleteBuffer(b.buf)}}
+ const develop=createDarkroom(gl,program)
+ return {develop,upload,updateParts,draw,bake,prepareRoom,mapRoom,free(b){if(backdrop?.room===b)backdrop.room=null;if(b.live)gl.deleteBuffer(b.live);if(b.uv)gl.deleteBuffer(b.uv);gl.deleteVertexArray(b.vao);gl.deleteBuffer(b.buf)}}
 }

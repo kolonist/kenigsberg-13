@@ -2737,6 +2737,7 @@ function createGame(){
    }
    let buffers=[],casters=[],m=frameMesh.reset(),lights,horizon
    if(take?.id==='mechanism'&&!take.location){
+     if(take.kind==='redroom'){gpu.develop(take.t);return}
      const view=mechanisms.draw(m,take)
      dynamic=gpu.upload(m,dynamic)
      const aspect=w/h,fov=view.fov*min(1,aspect/1.49)/min(1,aspect*1.08)

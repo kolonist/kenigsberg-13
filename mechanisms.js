@@ -17,7 +17,11 @@ const mechanisms=(()=>{
    film:[4.34,[.41,'rustle'],[1.23,'shutter'],[1.64,'lamp'],[3.17,'paper']],
    line:[4.38,[.45,'dial'],[1.24,'click'],[1.89,'relay13'],[2.48,'breath']],
    berth:[4.43,[.6,'latch'],[1.23,'latch'],[1.62,'hinge'],[2.58,'lidStop'],[3.07,'paper']],
-   redroom:[4.85,[.37,'paper'],[.83,'splash'],[3.4,'leak'],[4.08,'shutter']],
+   redroom:[9.03,[.11,'paper',.24,.47],[.34,'bath',-.39],[1.12,'click',.54,.36],
+     [1.58,'printDrop',.52],[3.23,'printDrop',-.54,.81],[4.86,'rustle',.13,.37],
+     [5.96,'smallstep',.23,.42],[6.3,'smallstep',.37,.46],[6.64,'smallstep',.49,.4],
+     [6.97,'smallstep',.63,.37],[7.22,'printDrop',.56],[7.32,'smallstep',.76,.22],
+     [8.52,'click',.71,.66],[8.65,'bath',.54,.48]],
    service:[4.25,[.56,'interference'],[1.12,'click'],[1.56,'signal'],[2.15,'knock'],[2.46,'knock'],[3.04,'doorTap'],[3.38,'doorTap']],
    lecture:[4.05,[.32,'swing'],[1.13,'paper'],[1.89,'lidStop'],[2.62,'rustle'],[3.01,'unfold']],
    trains:[4.35,[.81,'key'],[1.4,'winder'],[2.03,'click'],[2.47,'ticket'],[3.01,'swing']],
@@ -26,7 +30,7 @@ const mechanisms=(()=>{
  }
  // Keep the longer hold for reading the notes and watching the print develop.
  const pace={cellar:.66,hospital:.69,lace:.72,wire:.76,ships:.74,kite:.85,film:.82,line:.64,
-   berth:.74,redroom:.8,service:.73,lecture:.86,trains:.7,etude:.74,loft:.78}
+   berth:.74,service:.73,lecture:.86,trains:.7,etude:.74,loft:.78}
  for(const [id,f] of Object.entries(pace)){
    const [length,...fx]=scenes[id]
    scenes[id]=[length*f,...fx.map(([at,...sound])=>[at*f,...sound])]
@@ -227,7 +231,7 @@ const mechanisms=(()=>{
      return {distant:true,eye:[19-u*6,5.3,25],aim:[8,7.37,0],fov:1.66,lights:[[6,13,9,24,0x8db6de],[21,3.1,8,11,0xf5c38b]]}
    }
    const vault=kind==='cellar',ward=kind==='hospital',stage=kind==='etude'
-   const photo=kind==='film'||kind==='redroom',metal=['lab','line','service','wire'].includes(kind)
+   const photo=kind==='film',metal=['lab','line','service','wire'].includes(kind)
    const shelf=vault||ward||metal||photo
    box(0,0,-.33,3,3,.12,shelf?0x302d28:0x39211b)
    if(vault||ward){
@@ -482,67 +486,24 @@ const mechanisms=(()=>{
      }
    }
 
-   else if(kind==='redroom'||kind==='film'){
-     const dark=kind==='redroom',reveal=ease(1.33,3.21),cover=ease(.17,1.32)
-     warm=dark?0xff5426:0xffdca3;cool=dark?0xaa2823:0x9ca9b9
-     panel(0,.01,-.034,.671,.44,dark?0x65211b:0x713b21,322)
-     const x=dark?0:-.154*(1-cover),z=.035+.116*(1-cover)
-     const dull=dark?0xeedaba:0x927752
-     tag(-.246,.174,0,.098,dark?26:25)
-     if(dark){
-       box(0,.011,-.003,.536,.332,.027,0x481916,322,.014)
-       for(let i=0;i<5;i++){
-         const r=.036+.106*((.2*i+t*.61)%1)
-         polar(-.162,-.022,.028,r,.29,1.91,21,.0018,0xda8255,320)
-       }
-     }else{
-       m.box(0,0,.008,.485,.322,.014,0xffdb94,-1)
-       for(const s of [-1,1]){
-         box(s*.191,0,.026,.057,.331,.017,black)
-         for(let j=-7;j<=7;j++)m.box(s*.192,j*.021,.035,.017,.011,.002,cream,-1)
-       }
+   else if(kind==='film'){
+     const reveal=ease(1.33,3.21),cover=ease(.17,1.32)
+     warm=0xffdca3;cool=0x9ca9b9
+     panel(0,.01,-.034,.671,.44,0x713b21,322)
+     const x=-.154*(1-cover),z=.035+.116*(1-cover)
+     tag(-.246,.174,0,.098,25)
+     m.box(0,0,.008,.485,.322,.014,0xffdb94,-1)
+     for(const s of [-1,1]){
+       box(s*.191,0,.026,.057,.331,.017,black)
+       for(let j=-7;j<=7;j++)m.box(s*.192,j*.021,.035,.017,.011,.002,cream,-1)
      }
-     const size=.286
-     box(x,0,z,size,size,.004,dark?cream:dull,308)
-     // Immersion in the developing tray, or two exposures on the lightbox.
-     const rows=dark?24:1
-     for(let j=0;j<rows;j++){
-       const k=dark?clamp((reveal*1.52-j/rows)*2):1
-       if(!k)continue
-       const after=!dark&&reveal>=.54
-       const col=tint(cream,dark?.66+.34*k:1-.74*sin(PI*reveal))
-       for(const [a,d] of [[0,0],[0,1],[1,1],[0,0],[1,1],[1,0]]){
-         const b=(j+d)/rows
-         m.point([x+(a-.5)*.266,(.5-b)*.266,z+.003],col,prints(after),(dark?0:.5)+.01+a*.48,.014+b*.47)
-       }
-     }
-     if(dark&&reveal>.41){
-       const a=ease(2.32,3.93)
-       const X=.008+.151*a,Y=-.018+.016*abs(sin(t*11))
-       if(a<.97){
-         // Hood, collar, coat hem, boots and the shake of one mitten.
-         const k=0x352321
-         disc(X,Y+.044,z+.005,.013,.003,k)
-         for(const s of [-1,1]){
-           const foot=X+s*.009+.009*s*sin(t*16)
-           rod([X+s*.006,Y-.009,z+.006],[foot,Y-.043,z+.006],.006,k)
-           box(foot+.003,Y-.044,z+.006,.013,.006,.003,k)
-         }
-         m.quad([X-.009,Y+.035,z+.006],[X+.009,Y+.035,z+.006],[X+.019,Y-.018,z+.006],[X-.021,Y-.018,z+.006],k)
-         rod([X-.012,Y+.034,z+.008],[X+.012,Y+.029,z+.008],.005,0x77382b)
-         const hand=[X-.027,Y+.012+.014*sin(t*22),z+.009]
-         rod([X-.008,Y+.026,z+.007],hand,.007,k)
-         disc(...hand,.005,.002,0x802523)
-         for(let i=0;i<12;i++)disc(hand[0]-.008-.024*rand(),hand[1]-.02*rand(),z+.009,.001,.001,cream,308,7)
-       }
-       if(a>.55){
-         disc(.105,-.066,z+.009,.016,.004,0x76251e)
-         disc(.088,-.064,z+.009,.008,.004,0x76251e)
-         box(.105,-.083,z+.008,.026,.017,.003,0x85352a)
-       }
-     }else if(!dark&&reveal)lights.push([0,.09,.38,.69,0xffe6c6])
+     box(x,0,z,.286,.286,.004,0x927752,308)
+     const col=tint(cream,1-.74*sin(PI*reveal))
+     for(const [a,b] of [[0,0],[0,1],[1,1],[0,0],[1,1],[1,0]])
+       m.point([x+(a-.5)*.266,(.5-b)*.266,z+.003],col,prints(reveal>=.54),.51+a*.48,.014+b*.47)
+     if(reveal)lights.push([0,.09,.38,.69,0xffe6c6])
      grip(x-.137,-.017,z+.012,beat(0,.31,1.49,2.1),-1)
-     grip(x+.137,.036,z+.013,beat(.3,.81,dark?1.32:3.59,dark?2.16:4.23))
+     grip(x+.137,.036,z+.013,beat(.3,.81,3.59,4.23))
      eye=[.089-.112*u,.053,.629];aim=[0,0,.048];fov=2.15+.29*reveal
    }else if(kind==='berth'){
      const left=ease(.26,.64),right=ease(.87,1.26),open=ease(1.48,2.61)

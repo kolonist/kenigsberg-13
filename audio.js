@@ -640,6 +640,22 @@ const sound = (() => {
         }
         break;
       }
+      case 'bath':
+        // Short wash across the paper followed by the wave at the far wall.
+        for(const [d,pan,v] of [[0,side,1],[.28,-side,.42],[.51,side,.23]]){
+          hit(510,170,.82,.22*v*strength,pan,.095,d,1.34)
+          hit(2890,680,.57,.084*v*strength,pan,.063,d,.91)
+        }
+        for(const [d,f] of [[.06,524],[.18,825],[.33,712],[.65,910]]){
+          hit(f,f*1.73,.091,.012*strength,side,.002,d)
+          hit(3100,1091,.064,.046*strength,side,.002,d,2)
+        }
+        break;
+      case 'printDrop':
+        hit(879,1692,.11,.027*strength,side,.004)
+        hit(2210,630,.22,.077*strength,side,.003,0,1.75)
+        hit(498,710,.18,.018*strength,side,.008,.075)
+        break;
       case 'dryTap':
         hit(3362,547,.35,.17,side,.024,0,1.11)
         hit(845,226,.18,.13,side,.012,.33,1.5)
