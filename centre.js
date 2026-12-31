@@ -167,7 +167,7 @@ const centre=(()=>{
    const x=s*w*.234
    B(s*(w/2-.34),(3+delta)*.5,.143,.076,3.04-delta,.11,coal)
    if(s*doorX>0)continue
-   const kind=/КНИГИ|ПЕЧАТЬ/.test(label)?'books':label==='КОФЕ'?'coffee':/ПЕКАРНЯ|БУЛОЧНАЯ/.test(label)?'bakery':/ЦВЕТ/.test(label)?'flowers':label==='ЧАСЫ'?'watch':/АПТЕК/.test(label)?'pharmacy':'amber'
+   const kind=shopStock(label)
    const span=w*.414
    shopDisplay(m,x,shopBase+.193,.079,span,lintel-shopBase-.279,kind,osm+i)
    B(x,shopBase+.116,.209,span+.11,.214,.456,coal,21)
@@ -206,6 +206,13 @@ const centre=(()=>{
        if(green){
          B(u,2.58,.8,.026,.354,.099,0x81ed9e,-1)
          B(u,2.58,.8,.026,.107,.342,0x81ed9e,-1)
+       }else if(label==='ЧАСЫ'){
+         const hand=(dy,dz)=>[u,2.58+dy,.8+dz]
+         for(let j=0;j<12;j++)B(u,2.58+.18*cos(j*PI/6),.8+.18*sin(j*PI/6),.025,.027,.027,0xffd98e,-1)
+         for(const end of [hand(.123,.07),hand(.049,-.08)])m.beam(hand(0,0),end,.023,0xffd98e,-1)
+       }else if(label==='ПЕКАРНЯ'){
+         B(u,2.565,.81,.032,.141,.363,0xffd98e,-1)
+         for(const j of [-1,0,1])m.beam([u+s*.018,2.575,.79+j*.093],[u+s*.018,2.64,.83+j*.093],.021,coal)
        }else{
          B(u,2.577,.81,.032,.171,.23,0xffd98e,-1)
          B(u,2.455,.813,.031,.019,.364,0xffc88a,-1)

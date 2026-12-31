@@ -278,7 +278,7 @@ function urbanBlock(context,osm,style,n,p,top,door){
        const pane=warm?12:j===0&&display?17:random()<.34?16:29+floor(random()*4)
        const retail=!j&&!landmark&&(use==='retail'||style==='cafe'||style==='inn'||style==='market')&&bw>1.3&&w-bw>.1
        if(retail){
-         const stock=style==='cafe'?'coffee':style==='market'||style==='inn'?'food':['amber','flowers','watch','books'][osm%4]
+         const stock=style==='cafe'?'coffee':style==='market'||style==='inn'?'food':store?shopStock(store):['plants','flowers','watch','books'][osm%4]
          shopDisplay(m,b,y,.073,bw,windowH,stock,osm+i)
        }else panel(b,y,.035,bw,windowH,warm?0xffc88a:tint(0xecebe6,.83+random()*.23),pane)
        if(j>0&&j<=3&&!modern&&w-bw>.41)dressedWindow(m,b,y,.055,bw,windowH,trim,brick?1:hanse?2:0)
@@ -492,13 +492,30 @@ function dressedWindow(m,x,y,z,w,h,stone,style){
    }
  }
 }
+function shopStock(label){
+ switch(label.toUpperCase()){
+   case 'ЯНТАРЬ':case 'ЯНТАРНАЯ ЛАВКА':return 'amber'
+   case 'КНИГИ':case 'ПЕЧАТЬ':return 'books'
+   case 'КОФЕ':case 'КАФЕ':case 'БРАНЧ & БОУЛ':return 'coffee'
+   case 'ПЕКАРНЯ':case 'БУЛОЧНАЯ':return 'bakery'
+   case 'ЦВЕТЫ':case 'ЦВЕТОЧНАЯ ЛАВКА':return 'flowers'
+   case 'ЧАСЫ':case 'АНТИКВАРИАТ':case 'КОМИССИОННЫЙ':case 'ЛОМБАРД':return 'watch'
+   case 'АПТЕКА':case 'БЮДЖЕТНАЯ АПТЕКА':return 'pharmacy'
+   case 'ОПТИКА':return 'optics'
+   case 'ОБУВЬ':return 'shoes'
+   case 'МУЖСКАЯ ОДЕЖДА':case 'МОДА':return 'clothes'
+   case 'САЛОН':case 'КОРЕЙСКАЯ ЯРМАРКА':return 'cosmetics'
+   case 'ПЯТЁРОЧКА':return 'food'
+   default:return 'plants'
+ }
+}
 function shopDisplay(m,x,y,z,w,h,kind,seed){
  const r=rng(seed*7951+465),books=kind==='books',food=['coffee','bakery','food'].includes(kind),watch=kind==='watch'
  const wood=books?0x85352c:food?0x245349:watch?0x68442d:0x455665,brass=0xc8995e
  const B=(u,H,v,...args)=>m.box(x+u,y+H,z+v,...args)
  const F=(u,H,v,W,D,c,t=0)=>m.quad([x+u-W/2,y+H,z+v],[x+u+W/2,y+H,z+v],[x+u+W/2,y+H+D,z+v],[x+u-W/2,y+H+D,z+v],c,t)
- // Last row of casements, then the four larger shop interiors.
- const room={bakery:13,flowers:14,books:15,pharmacy:16,food:17,coffee:18,watch:20,amber:20}[kind]||19
+ // Use curtains or blinds behind displays without a matching shop interior.
+ const room={bakery:13,flowers:14,books:15,pharmacy:16,food:17,coffee:18,watch:20,amber:3,clothes:5,shoes:12,cosmetics:5}[kind]||8
  F(0,0,.004,w,h,0xf6daba,17+room*.01)
  // Glazed projecting case with display surface, spandrel panels and transom.
  B(0,.134,.159,w,.268,.335,wood,8)
@@ -566,16 +583,79 @@ function shopDisplay(m,x,y,z,w,h,kind,seed){
        m.beam([X,y+.418,z+.17],[U,Y,V],.014,0x54752e)
        m.cone(U,Y,V,.017,.051,.054,[0xc63426,0xf7ba4b,0xfef1ce][i%3],6)
      }
+   }else if(kind==='pharmacy'||kind==='cosmetics'){
+     const med=kind==='pharmacy',green=0x187660,ivory=0xf2eee0
+     const color=(med?[green,0x327da3,0xba5734]:[0xad626b,0x8e7897,0xb68947])[(seed+i)%3]
+     const side=i%2?1:-1
+     for(let j=0;j<2;j++){
+       const X=u+side*(j*.188-.041),H=j?.281:.394
+       B(X,.301+H/2,.143,.171,H,.139,ivory)
+       F(X,.331,.214,.171,.061,color)
+       F(X,.416,.214,.114,.013,0x53626b)
+       if(med){
+         F(X,.301+H-.124,.214,.035,.101,green)
+         F(X,.301+H-.091,.215,.101,.035,green)
+       }else F(X,.301+H-.094,.214,.085,.063,color)
+     }
+     const X=x+u-side*.226,Z=z+.192,glass=med?0x703416:color
+     m.cone(X,y+.301,Z,.073,.073,.205,glass,10)
+     m.cone(X,y+.506,Z,.073,.037,.047,glass,10)
+     m.cone(X,y+.553,Z,.042,.042,.063,med?ivory:brass,10)
+     m.cone(X,y+.35,Z,.075,.075,.096,ivory,10)
+     F(X-x,.389,.269,.081,.021,color)
+     if(!med){
+       B(X-x,.647,.192,.025,.062,.025,brass)
+       B(X-x+side*.037,.685,.192,.119,.021,.032,ivory)
+     }
+   }else if(kind==='optics'){
+     const frame=i%2?0xe5a457:0xf2e5c7
+     B(u,.324,.172,.41,.047,.208,0xebd8b2)
+     B(u,.47,.141,.029,.25,.029,brass)
+     B(u,.593,.18,.034,.027,.093,brass)
+     B(u,.593,.232,.085,.019,.021,frame)
+     for(const s of [-1,1]){
+       const rim=(j,r)=>[x+u+s*.137+r*cos(j*PI/6),y+.572+r*.76*sin(j*PI/6),z+.233]
+       for(let j=0;j<12;j++){
+         m.quad(rim(j,.111),rim(j+1,.111),rim(j+1,.092),rim(j,.092),frame)
+         m.tri(rim(j,.092),rim(j+1,.092),rim(0,0),0x526c78,16)
+       }
+       m.beam([x+u+s*.235,y+.593,z+.233],[x+u+s*.218,y+.565,z+.049],.019,frame)
+     }
+   }else if(kind==='shoes'){
+     const leather=[0x8c492a,0x393133,0x753431][i%3],sole=0x252326
+     const X=u-.091,H=i%2?.23:.347
+     B(u,.354,.178,.536,.106,.254,0xc3a17c)
+     B(u,.432,.178,.431,.05,.151,sole)
+     B(u-.019,.51,.178,.364,.106,.144,leather)
+     m.cone(x+u+.139,y+.457,z+.178,.076,.068,.091,leather,10)
+     m.cone(x+X,y+.541,z+.178,.089,.098,H,leather,10)
+     m.cone(x+X,y+.541+H,z+.178,.102,.102,.041,0xe3c9a3,10)
+     B(X,.614,.178,.194,.033,.195,sole)
+     F(X+.04,.603,.278,.043,.05,brass)
+   }else if(kind==='clothes'){
+     const wool=[0x964638,0x315055,0xcba365,0x504354][i%4],Y=y+1.23
+     B(u,1.411,.158,w/n,.033,.039,brass)
+     B(u,1.32,.158,.018,.18,.018,brass)
+     for(const s of [-1,1]){
+       const shoulder=[x+u+s*.185,Y-.066,z+.158]
+       m.beam([x+u,Y,z+.158],shoulder,.028,brass)
+       m.beam(shoulder,[x+u+s*.277,Y-.513,z+.158],.112,wool)
+     }
+     B(u,.891,.158,.347,.592,.142,wool)
+     B(u,1.187,.158,.176,.089,.16,tint(wool,.72))
+     B(u,.622,.158,.356,.063,.151,tint(wool,.72))
+     for(let j=0;j<3;j++)F(u,.741+.048*j,.231,.347,.019,0xeedfbf)
    }else if(food){
-     for(let j=-1;j<=1;j++){
-       const X=x+u+span*j*.288,Y=y+.303
+     const count=span<.51?1:3
+     for(let j=0;j<count;j++){
+       const X=x+u+span*(j-(count-1)/2)*.31,Y=y+.303
        m.cone(X,Y,z+.182,.074,.071,.223,0x624636,10)
        m.cone(X,Y+.223,z+.182,.072,.032,.082,0x5b4127,10)
        m.cone(X,Y+.305,z+.182,.031,.031,.098,0x604432,8)
        m.cone(X,Y+.403,z+.182,.037,.037,.024,brass,8)
        F(X-x,.355,.258,.115,.096,0xdfb66f)
      }
-   }else{
+   }else if(watch||kind==='amber'){
      B(u,.397,.161,span*.74,.183,.208,0x392c2b,8)
      if(watch){
        const tick=(j,d)=>[x+u+d*cos(j*PI/12),y+.764+d*sin(j*PI/12),z+.233]
@@ -585,10 +665,17 @@ function shopDisplay(m,x,y,z,w,h,kind,seed){
        }
        for(let j=0;j<12;j++)F(u+.206*sin(j*PI/6),.751+.206*cos(j*PI/6),.24,.014,.026,0x271e18)
        for(let j of [3+i,11-2*i])m.beam([x+u,y+.764,z+.252],[x+u+.17*sin(j*PI/6),y+.764+.17*cos(j*PI/6),z+.252],.015,0x382625)
-     }else{
+     }else if(kind==='amber'){
        m.cone(x+u,y+.49,z+.145,.115,.187,.31,0xc0ad8e,10)
        m.cone(x+u,y+.8,z+.145,.187,.059,.089,0xe7cda6,10)
        for(let j=-6;j<=6;j++)B(u+.022*j,.656+.0018*j*j,.303,.026,.032,.026,brass)
+     }
+   }else if(i%2===0){
+     m.cone(x+u,y+.301,z+.167,.078,.115,.179,0xb67350,10)
+     m.cone(x+u,y+.48,z+.167,.122,.122,.038,0xd18c60,10)
+     for(let j=-3;j<=3;j++){
+       const leaf=(f,d)=>[x+u+j*.086*f+d,y+.508+(.47-.077*abs(j))*f,z+.167+.068*sin(j)*f]
+       m.quad(leaf(0,0),leaf(.61,.052),leaf(1,0),leaf(.61,-.052),j%2?0x587344:0x849254)
      }
    }
  }
