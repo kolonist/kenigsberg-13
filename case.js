@@ -157,7 +157,7 @@ const messageText='АТС-13. Контур замкнут.\n\nОдин мост 
 // What the actor remembers when turning back towards the door. This is
 // independent of the order in which the desk and the wall were inspected.
 const wallMemory={
- church:'У входа в собор слева от меня шелестели ноты. Внутри совсем нет ветра.',
+ church:'У западного портала собора шелестели ноты. Внутри совсем нет ветра.',
  tower:'У двери маяка пожелтела фотография. Зачем смотрителю три помощника?',
  cellar:'У входа в склеп от сырого кирпича идёт жар. Штукатурка там осыпается прямо на глазах.',
  market:'Слева от входа в «Викторию» над стендом горит лампа. Там висит объявление для покупателей.',

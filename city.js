@@ -569,8 +569,9 @@ function buildCity(){
   if(k in models){
     let [x,z,a,w,d,model]=models[k];job(x,z,model,false,a);footprint(x,z,a,w,d,16)
     if(k=='church'){
-     spot(-33,-11.63,'enter','church');light(-33,2.77,-11,6.3)
-     spot(-69.41,-20.4,'enter','church',-PI/2);light(-70.2,2.92,-20.4,5.5,0xf2bc82)
+     spots.push({x:-33,z:-11.63,kind:'enter',id:k,a:0,portal:'south'})
+     spots.push({x:-69.41,z:-20.4,kind:'enter',id:k,a:-PI/2,portal:'west'})
+     light(-33,2.77,-11,6.3);light(-70.2,2.92,-20.4,5.5,0xf2bc82)
      for(let q of [-66,-55,-45,-26])light(q,.4,-11.1,7,0xf0af6c)
     }
     if(k=='tower'){

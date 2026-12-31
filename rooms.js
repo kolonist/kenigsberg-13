@@ -8,8 +8,9 @@ function makeRoom(m,id,items={}){
   const walls=[],lights=[],spots=[],S=7.65,pi=Math.PI;
   // Width of the east wing, entrances through the main building and finish.
   // All openings, walls and floor plans are in metres in the same scene.
+  const southAisle=-7.87;
   const wing=({
-    church:  [14.4,[[-2.44,1.727],[2.033,1.727]],0xd3cdbf,0x917156,21],
+    church:  [14.4,[[southAisle,1.68],[-2.44,1.727],[2.033,1.727]],0xd3cdbf,0x917156,21],
     tower:   [9.42,[[4.15,1.994,'СМОТРИТЕЛЬ']],0xc9b58e,0x7d5d45,22],
     cellar:  [10.41,[[3.127,2.18]],0x936850,0,21],
     school:  [19.9,[[2.16,3.55]],0xdbcdb0,0x668778,22],
@@ -271,7 +272,10 @@ function makeRoom(m,id,items={}){
   }
   // A local X axis along the wall and a local +Z normal keep door furniture,
   // collision volumes and the interaction point in the same frame.
-  function door(x,kind,text,metal=false,z=kind==='exit'?S:N,width=1.73){
+  function door(x,kind,text,metal=false,z=kind==='exit'?S:N,width=1.73,sideExit=false){
+    // Turn the whole portal, including its sign, hardware and spill of light.
+    const X=x,Z=z;
+    if(sideExit){m.at(X,Z,pi/2);x=z=0}
     const exit=kind==='exit',v=exit?-1:1;
     const elevator=id==='mall'&&!exit;
     const sealed=id==='bunker'||id==='lab';
@@ -418,6 +422,11 @@ function makeRoom(m,id,items={}){
 
       pos=[x-1.3,1.41,dz(.415)];
     }
+    if(sideExit){
+      m.at();
+      wall(X-.167,Z,.313,width+.27,h);
+      return spot(kind,X-.46,Z,[X+pos[2],pos[1],Z-pos[0]],-pi/2);
+    }
     wall(x,dz(.167),width+.27,.313,h);
     const extra=kind==='locked'&&annexes[id];
     const trigger=spot(extra?'enter':kind,x,z+.46*v,pos,exit?pi:0);
@@ -426,6 +435,7 @@ function makeRoom(m,id,items={}){
       light(x,2.13,z+.52,3.21,0xffb358,.31);
       slab(0,2.18,.392,.42,.074,.042,0xffce81,-1);
     }
+    return trigger;
   }
   // Internal walls have a mineral baseboard, a battered chair rail and deeper
   // reveals at openings. A section can abut an exterior wall or end in a pier.
@@ -541,7 +551,8 @@ function makeRoom(m,id,items={}){
         if(!(s===-1&&id==='church'))b(0,y,Z-.042*s,W*2,y<1?.19:.08,.092,iron,10);
       }
     }
-    door(0,'exit','ВЫХОД',id==='lab'||id==='bunker'||id==='cellar',S,id==='church'||id==='hall'?2.17:id==='mall'||id==='market'?2.61:1.73);
+    const exit=door(0,'exit','ВЫХОД',id==='lab'||id==='bunker'||id==='cellar',S,id==='church'||id==='hall'?2.17:id==='mall'||id==='market'?2.61:1.73);
+    if(id==='church')Object.assign(exit,{portal:'west',entry:[0,5,0],label:'Выйти · Западный портал'});
     if(!['cellar','lab','bunker'].includes(id)){
       const w=id==='mall'||id==='market'?2.58:1.93;
       flat(0,.026,S-.881,w,.948,0x272727,5,2,.8);
@@ -2146,6 +2157,7 @@ function makeRoom(m,id,items={}){
         wiring(rib,.27,0xd7cfba);
         wiring([[x,6.03,z],[x,7.34,z-1.6],[0,10.54,z-2.22]],.16,0xbab39e);
         b(0,10.56,z,.3,.3,.36,brass);
+        if(s>0&&Math.abs(z-southAisle)<2.4)continue;
         const X=s*(W-.19);
         for(let i of [-1,0,1]){
           const Z=z+.86*i;
@@ -3631,15 +3643,20 @@ function makeRoom(m,id,items={}){
       line([l+1.55,.804,s-1.653],[l+1.747,.804,s-1.653],.047,black);
     }
     if(id==='church'){
-      // Sacristy and choir library off the side aisle. The second door
-      // returns to the nave without retracing the entire length of the room.
+      // The south entrance crosses the choir library straight into the nave.
+      const exit=door(R-.1,'exit','ВЫХОД',false,southAisle,1.94,true);
+      Object.assign(exit,{portal:'south',entry:[R-2.85,southAisle,-pi/2],label:'Выйти · Южный портал'});
+      sign(W-.13,2.81,southAisle,.96,.26,'ВЫХОД','#fff4d8','#165744',-pi/2);
+      light(R-1.11,2.72,southAisle,4.35,0xffd697,0);
+      flat(R-1.02,.026,southAisle,.948,1.93,0x272727,5);
+      for(let j=0;j<10;j++)flat(R-.61-j*.088,.028,southAisle,.026,1.855,0x4a4640,10);
       horizontal(-4.99,W,R,[10.56,2.38,'НОТНАЯ БИБЛИОТЕКА']);
       horizontal(3.84,W,R,[11.79,1.93,'РИЗНИЦА',-1]);
       bay(W,R,-4.99,3.84);
       bay(W,R,N,-4.99);
       bay(W,R,3.84,S,-1);
       const x=10.63;
-      for(let z of [1.71,-2.87,-7.46,-11.83]){
+      for(let z of [1.71,-2.87,-11.83]){
         const X=R-.137;
         for(let i of [-1,0,1]){
           const Z=z+.814*i;
@@ -4355,6 +4372,7 @@ function makeRoom(m,id,items={}){
     if(id==='school'&&x>W&&x<14.21&&z>4)return 'tile';
     if(id==='market'&&x>W&&z>1)return 'stone';
     if(id==='mall'&&x>W)return 'wood';
+    if(id==='church'&&abs(x-wing[0]+1.02)<.49&&abs(z-southAisle)<.965)return 'mat'
     if(id==='church')return abs(x)<1.19&&abs(z+3.6)<10.75?'rug':'stone'
     if(id==='hall')return abs(x)<1.435&&abs(z-1.73)<5.69?'rug':z> -2.2?'stone':'wood'
     if(id==='police')return z> -5.04?'linoleum':'wood'

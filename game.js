@@ -368,12 +368,19 @@ function createGame(){
    say(saved?'Засов отщёлкнулся.':'Засов открыт до перезагрузки.',2.5)
   })
  }
+ function outsideDoor(door,d){
+  return {x:door.x+d*sin(door.a),z:door.z+d*cos(door.a),a:PI-door.a}
+ }
  async function transition(id,exit=false,via=''){
   if(busy)return
+  const portal=target?.portal
   busy=true;reaction=null;stop();$('black').style.opacity=1;sound.fx('door');say('')
   try{
    await Promise.all([loadScript(id==='museum'?'museum':'rooms'),new Promise(r=>setTimeout(r,405))])
-   if(!room)outside={x:P.x,z:P.z,a:PI-(target?.a||0)}
+   // A through building returns to the chosen threshold, even from the crypt.
+   if(exit&&portal&&room){
+    outside=outsideDoor(city.spots.find(s=>s.id===room&&s.portal===portal),1.92)
+   }else if(!room)outside={x:P.x,z:P.z,a:PI-(target?.a||0)}
    if(via==='shortcut'){
     outside=sill('cellar',1.66);trail=[]
    }
@@ -382,7 +389,7 @@ function createGame(){
    }
    if(via==='reverse'){
     const door=city.spots.find(s=>s.kind==='enter'&&s.id===crossings[id].site)
-    outside={x:door.x+sin(door.a)*1.27,z:door.z+cos(door.a)*1.27,a:PI-door.a}
+    outside=outsideDoor(door,1.27)
     trail=[{id:'',...outside}]
     if(id==='cellar')trail.push({id:'church',x:4.7,z:-12.93,a:PI})
    }
@@ -396,6 +403,7 @@ function createGame(){
      let p=trailReturn
      setPose(p.x,p.z,p.a,p.y)
     }else if(via==='reverse')setPose(...crossings[id].entry)
+    else if(portal)setPose(...inside.spots.find(s=>s.portal===portal).entry)
     else setPose(0,5,0)
     flashPlace(names[id])
    }else{
@@ -865,7 +873,7 @@ function createGame(){
    else if(id==='ridge'&&abs(P.x+300)<23&&memory.passages.includes('hospital')){
     say(memory.gangway?'Через разлом протянут трап.':P.z< -436?'Жёлтая тумба на краю. Внутри работает мотор.':'Складной трап. Рычаг на той стороне.',4)
    }
-   else if(kind==='enter'&&id==='church'&&target.x< -60&&memory.passages.includes('cellar')){
+   else if(kind==='enter'&&id==='church'&&target.portal==='west'&&memory.passages.includes('cellar')){
      simple('west','Западный портал','<p>Из-под лестницы тянет речной водой. Дорогу я помню.</p><nav>'+
        navigation([['cross-west','Пройти по штольне на северный берег'],['visit-west','Войти в собор']])+'</nav>'+back)
    }
