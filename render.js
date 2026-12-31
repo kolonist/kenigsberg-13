@@ -553,6 +553,85 @@ class Mesh{
  shadow(x,y,z,w,d){this.quad([x-w/2,y,z+d/2],[x+w/2,y,z+d/2],[x+w/2,y,z-d/2],[x-w/2,y,z-d/2],0x141519,-3)}
 }
 
+// A frame used to grow a fresh JS array of several hundred thousand doubles.
+// Keep GPU-ready storage across frames. The view still supports in-place edits
+// by collectibles and other models before the next vertex is appended.
+class FrameMesh extends Mesh{
+ constructor(){super();this.data=new Float32Array(524288);this.reset()}
+ get v(){return this.data.subarray(0,this.used)}
+ set v(value){this.data=value;this.used=value.length}
+ reset(){
+   this.used=0;this.cars=undefined;this.offsetX=this.offsetZ=0
+   return this.at()
+ }
+ reserve(n){
+   if(this.used+n<=this.data.length)return
+   const next=new Float32Array(max(this.data.length*2,this.used+n))
+   next.set(this.data);this.data=next
+ }
+ point(a,C,t,u,v){
+   this.reserve(9)
+   const b=this.data,i=this.used,x=a[0],z=a[2]
+   b[i]=this.offsetX+this.x+this.c*x+this.s*z;b[i+1]=this.y+a[1];b[i+2]=this.offsetZ+this.z+this.c*z-this.s*x
+   b[i+3]=(C>>16&255)/255;b[i+4]=(C>>8&255)/255;b[i+5]=(C&255)/255
+   b[i+6]=u;b[i+7]=v;b[i+8]=t;this.used=i+9
+ }
+ // Fuse joint and actor rotations once for rigid parts (head and boots).
+ rigid(points,o,X,Y,Z){
+   this.reserve(points.length/8*9)
+   const c=this.c,s=this.s,d=this.data
+   const x0=this.x+this.offsetX+c*o[0]+s*o[2],y0=this.y+o[1],z0=this.z+this.offsetZ+c*o[2]-s*o[0]
+   const xx=c*X[0]+s*X[2],xy=c*Y[0]+s*Y[2],xz=c*Z[0]+s*Z[2]
+   const yx=X[1],yy=Y[1],yz=Z[1]
+   const zx=c*X[2]-s*X[0],zy=c*Y[2]-s*Y[0],zz=c*Z[2]-s*Z[0]
+   let j=this.used
+   for(let i=0;i<points.length;i+=8){
+     const x=points[i],y=points[i+1],z=points[i+2],k=points[i+6]
+     const a=points[i+3],b=points[i+4],f=points[i+5]
+     d[j++]=x0+xx*x+xy*y+xz*z;d[j++]=y0+yx*x+yy*y+yz*z;d[j++]=z0+zx*x+zy*y+zz*z
+     d[j++]=(k>>16&255)/255;d[j++]=(k>>8&255)/255;d[j++]=(k&255)/255
+     d[j++]=xx*a+xy*b+xz*f;d[j++]=yx*a+yy*b+yz*f;d[j++]=points[i+7]+.4*(zx*a+zy*b+zz*f)
+   }
+   this.used=j
+ }
+}
+
+// Preserve source order inside each pass. Worker and local uploads share the
+// same layout, including the translucent overlays and additive lights.
+function packMesh(a,out){
+ let ns=0,ng=0
+ for(let i=8;i<a.length;i+=27){if(Math.round(a[i])===-2)ng+=27;else if(a[i]===-3||a[i]===-8||a[i]===-9)ns+=27}
+ const solid=a.length-ng-ns
+ let opaque=0,shade=solid,light=solid+ns
+ for(let i=0;i<a.length;){
+   const t=a[i+8]
+   let dest,end=i+27
+   if(Math.round(t)===-2){dest=light;light+=27}
+   else if(t===-3||t===-8||t===-9){dest=shade;shade+=27}
+   else{
+     dest=opaque
+     while(end<a.length){
+       const k=a[end+8]
+       if(k===-3||k===-8||k===-9||Math.round(k)===-2)break
+       end+=27
+     }
+     opaque+=end-i
+   }
+   if(end-i>216&&a instanceof Float32Array)out.set(a.subarray(i,end),dest)
+   else for(let j=i;j<end;j++)out[dest++]=a[j]
+   i=end
+ }
+ return {n:solid/9,ns:ns/9,ng:ng/9}
+}
+function meshBounds(a,g){
+ let x=Infinity,y=x,z=x,X=-x,Y=X,Z=X
+ for(let i=0;i<a.length;i+=9){
+   x=min(x,a[i]);y=min(y,a[i+1]);z=min(z,a[i+2])
+   X=max(X,a[i]);Y=max(Y,a[i+1]);Z=max(Z,a[i+2])
+ }
+ return a.length?[(x+X)/2,(y+Y)/2,(z+Z)/2,(X-x)/2+1,(Y-y)/2+1,(Z-z)/2+1]:[g.x,3,g.z,16,8,16]
+}
+
 // Small repeatable material library for the street, separate from the sign pages.
 // All canvases are discarded after upload. No extra draws per window or tree.
 function streetMaterials(gl,program){
@@ -1948,22 +2027,16 @@ function renderer(canvas){
  let scratch=new Float32Array(65536)
  function upload(m,previous){
   let a=m.v,buff=previous||{buf:gl.createBuffer(),vao:gl.createVertexArray()},size=a.length
-  if(scratch.length<size)scratch=new Float32Array(size)
-  let ns=0,ng=0
-  for(let i=8;i<size;i+=27){if(Math.round(a[i])==-2)ng+=27;else if(a[i]==-3||a[i]==-8||a[i]==-9)ns+=27}
-  let solid=0,shade=size-ng-ns,light=size-ng
-  for(let i=0;i<size;i+=27){
-    let dest
-    if(Math.round(a[i+8])==-2){dest=light;light+=27}
-    else if(a[i+8]==-3||a[i+8]==-8||a[i+8]==-9){dest=shade;shade+=27}
-    else{dest=solid;solid+=27}
-    for(let j=0;j<27;j++)scratch[dest+j]=a[i+j]
-  }
-  buff.cars=m.cars;buff.dynamic=!!previous
-  buff.n=solid/9;buff.ns=ns/9;buff.ng=ng/9
+  if(!m.packed&&scratch.length<size)scratch=new Float32Array(max(size,scratch.length*2))
+  const data=m.packed?a:scratch
+  Object.assign(buff,m.packed||packMesh(a,data))
+  buff.cars=m.cars;buff.dynamic=m instanceof FrameMesh||!!previous
   gl.bindBuffer(gl.ARRAY_BUFFER,buff.buf)
-  if(previous&&size<=buff.capacity)gl.bufferSubData(gl.ARRAY_BUFFER,0,scratch,0,size)
-  else{gl.bufferData(gl.ARRAY_BUFFER,scratch,previous?gl.DYNAMIC_DRAW:gl.STATIC_DRAW,0,size);buff.capacity=size}
+  // WebGL interprets a zero length as the remainder of the source buffer.
+  if(!size)gl.bufferData(gl.ARRAY_BUFFER,0,gl.STATIC_DRAW)
+  else if(previous&&size<=buff.capacity)gl.bufferSubData(gl.ARRAY_BUFFER,0,data,0,size)
+  else{gl.bufferData(gl.ARRAY_BUFFER,data,buff.dynamic?gl.DYNAMIC_DRAW:gl.STATIC_DRAW,0,size);buff.capacity=size}
+  if(!size)buff.capacity=0
   if(!previous){
    gl.bindVertexArray(buff.vao)
    for(let i=0;i<3;i++){gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,3,gl.FLOAT,false,36,i*12)}
@@ -1973,7 +2046,7 @@ function renderer(canvas){
  }
  function draw(buffers,cam,look,player,time,inside,lights,opts){
   if(opts.room&&baked!==opts.room)bakeRoom(opts.room)
-  if(!inside&&opts.casters)reflectCars(opts.casters,buffers,player)
+  if(!inside&&opts.post&&opts.casters)reflectCars(opts.casters,buffers,player)
   let W=canvas.width,H=canvas.height,post=opts.post&&attach(W,H);gl.viewport(0,0,W,H)
   let d=look.map((k,i)=>k-cam[i]),dist=hypot(...d),len=hypot(d[0],d[2])||.001
   let f=d.map(k=>k/dist),r=[-d[2]/len,0,d[0]/len],u=[-f[1]*r[2],len/dist,f[1]*r[0]]
@@ -2007,8 +2080,7 @@ function renderer(canvas){
    gl.disable(gl.POLYGON_OFFSET_FILL);gl.bindVertexArray(null)
    gl.bindFramebuffer(gl.FRAMEBUFFER,post?target:null);gl.viewport(0,0,W,H)
   }
-  gl.clear(gl.DEPTH_BUFFER_BIT);gl.disable(gl.DEPTH_TEST);gl.disable(gl.BLEND)
-  use(sky);gl.drawArrays(gl.TRIANGLES,0,3)
+  gl.clear(gl.DEPTH_BUFFER_BIT);gl.disable(gl.BLEND)
   gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);use(city);gl.uniform1i(sunOn,+cast);gl.uniform1i(hasField,opts.room?1:0);gl.uniform1f(storeyLocation,opts.room?.storey||0)
   gl.uniform1f(blackoutLocation,opts.blackout??-100)
   gl.uniform1f(lowestLocation,opts.room?.lowest||0)
@@ -2017,7 +2089,7 @@ function renderer(canvas){
    gl.bindVertexArray(b.vao)
    gl.drawArrays(gl.TRIANGLES,start,n)
   }
-  if(probe&&face===6)gl.uniform4f(cubePos,probe[0],probe[1],probe[2],1)
+  if(post&&probe&&face===6)gl.uniform4f(cubePos,probe[0],probe[1],probe[2],1)
   else gl.uniform4f(cubePos,0,0,0,0)
   for(let b of buffers)batch(b,b.n,0)
   if(opts.horizon){
@@ -2026,6 +2098,9 @@ function renderer(canvas){
    batch(mesh,mesh.n,0)
    gl.uniform1f(city.u.visibility,opts.fog)
   }
+  // The sky triangle is at far depth. Shade only uncovered pixels.
+  gl.bindVertexArray(null);use(sky);gl.drawArrays(gl.TRIANGLES,0,3)
+  use(city)
   gl.depthMask(false);gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ZERO,gl.ONE)
   for(let b of buffers)batch(b,b.ns,b.n)
   if(!inside){gl.bindVertexArray(null);use(flakes);gl.drawArrays(gl.POINTS,0,opts.snow);use(city)}

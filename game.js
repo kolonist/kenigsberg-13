@@ -1,4 +1,37 @@
 "use strict";
+// Use real display intervals before the simulation clamps its time step.
+// Discard isolated stalls. Demand several clean windows before raising
+// the workload, and back off longer after an unsuccessful promotion.
+function adaptiveQuality(){
+ const scale=[.46,.58,.72,.84,1,1.15,1.33]
+ let level=4,elapsed=0,count=0,late=0,clean=0,cooldown=0,promoted=0
+ function reset(){elapsed=count=late=clean=0}
+ function sample(dt){
+   if(!(dt>0))return scale[level]
+   const interval=Math.min(dt,.1)
+   elapsed+=interval;count++
+   cooldown=Math.max(0,cooldown-interval);promoted=Math.max(0,promoted-interval)
+   if(dt>.022)late++
+   if(elapsed>=1.2){
+     const fps=count/elapsed
+     // A steady 30 Hz display cannot recover 60 Hz by losing more detail.
+     const capped=fps>=29&&fps<=31&&late>=count*.96
+     if(fps<50&&late>=count*.18&&(!capped||level>2)){
+       level=Math.max(capped?2:0,level-(fps<35?2:1))
+       cooldown=promoted?30:8
+       clean=promoted=0
+     }else if(fps>57&&late<=count*.04){
+       if(++clean>=4&&!cooldown&&level<scale.length-1){
+         level++;clean=0;promoted=4
+       }
+     }else clean=0
+     elapsed=count=late=0
+   }
+   return scale[level]
+ }
+ return {reset,sample}
+}
+
 function createGame(){
  const gpu=renderer(stage),city=buildCity(),base=gpu.upload(city.base),P={x:19,z:11.05,y:0,a:-PI/2,lamp:false}
  city.base=null;gpu.bake?.(city)
@@ -6,6 +39,7 @@ function createGame(){
  const delta=a=>Math.atan2(sin(a),cos(a)),smooth=x=>(x=clamp(x),x*x*(3-2*x))
  const dist=(x,z)=>hypot(x-P.x,z-P.z),within=([x,z,w,d],radius=0)=>abs(x-P.x)<w/2+radius&&abs(z-P.z)<d/2+radius
  let room='',inside=null,roomBuffer=null,dynamic=null,outside=null,trail=[],target=null,signal=0
+ const frameMesh=new FrameMesh()
  const props=new Map(),footprints=[],events=new Set()
  const courts=courtLife(city),street=streetLife(city),flock=pigeons(city),birds=extras(city),examine=evidence(gpu)
  const [callX,callZ]=city.phones.find(t=>t[2]==='Эстакадный мост')
@@ -79,11 +113,14 @@ function createGame(){
  let strideSpeed=0,climbing=0,boom=1,angleZone=null
  let flight=null,stepMotion=0,pace=null
  let signalTime=0,time=0,timer=0,phase=0,speed=0,turn=0,crouch=0,door=0,camA=0,pan=0,pitch=0,viewT=0,manualT=0,cam=null,look=null
- let titleT=0,lineT=0,tutorial=0,lastPlace='',stick=null,drag=null,mx=0,my=0,phone=null,dropped=new Set(),phoneOK=false,quality=1,samples=0,fpsTime=0
+ let titleT=0,lineT=0,tutorial=0,lastPlace='',stick=null,drag=null,mx=0,my=0,phone=null,dropped=new Set(),phoneOK=false,quality=1
+ const adaptive=adaptiveQuality()
+ const resolution=()=>pref.quality==='auto'?quality:pref.quality==='low'?.65:1.49
  let lastGuide='',earlyUse=0
  const touch=$('stick'),run=$('sprint')
  function resetStick(){mx=my=0;stick=null;touch.firstElementChild.style.transform=''}
  function stop(){
+  adaptive.reset()
   bootPlants.length=0
   pivotPose=null
   idle=null
@@ -1841,6 +1878,42 @@ function createGame(){
  const lightDistance=([x,y,z])=>(x-P.x)**2+(z-P.z)**2+(y-P.y-1.6)**2
  const active=new Set()
  let partial=null,streamX=Infinity,streamZ=Infinity,streamRange=0,unfinished=true
+ // Keep only a handful of transferable buffers in flight. Local launches,
+ // jumps and slow or unavailable workers use the same synchronous generators.
+ let builder=null,ready=false
+ const pending=new Map()
+ function stopBuilder(){
+   builder?.terminate();builder=null;ready=false;pending.clear()
+ }
+ if(typeof Worker!=='undefined'&&location.protocol!=='file:'){
+   try{
+     builder=new Worker('stream.js'+assetQuery)
+     builder.onerror=e=>{console.warn('Геометрия города',e.message);stopBuilder()}
+     builder.onmessage=({data})=>{
+       if(data.ready){
+         ready=data.ready===city.chunks.length
+         if(!ready)stopBuilder()
+         return
+       }
+       const g=city.chunks[data.id],job=pending.get(g)
+       if(!job)return
+       if(data.local){g.local=true;pending.delete(g)}
+       else job.mesh=data
+     }
+     builder.postMessage({scripts:assets.slice(0,assets.indexOf('papers')).map(name=>name+'.js'+assetQuery)})
+   }catch{stopBuilder()}
+ }
+ function applyTile(v,tile){
+   if(tile.args){
+     const [layer,y,Y,x,X]=atlas.label(...tile.args)
+     for(const i of tile.indices){
+       v[i]=layer;v[i-2]=mix(x,X,v[i-2]);v[i-1]=mix(y,Y,v[i-1])
+     }
+   }else{
+     const layer=atlas.paper(tile.id)
+     for(const i of tile.indices)v[i]=layer
+   }
+ }
  function stream(immediate=false){
   const range=fog()
   if(!immediate&&!unfinished&&abs(P.x-streamX)+abs(P.z-streamZ)<1&&abs(range-streamRange)<1)return
@@ -1858,7 +1931,15 @@ function createGame(){
    if(d<r*r){group.priority=Math.sqrt(d)+(group.detail?16:0);queue.push(group)}
   })
   queue.sort((a,b)=>a.priority-b.priority)
-  let deadline=performance.now()+2.1,left=queue.length
+  const now=performance.now(),deadline=now+1.25
+  let left=queue.length
+  for(const g of pending.keys())if(!queue.includes(g))pending.delete(g)
+  if(ready&&!immediate)for(const g of queue){
+    if(pending.size>=4)break
+    if(pending.has(g)||g.local||g===partial?.g||g.priority<36)continue
+    pending.set(g,{start:now,tile:0})
+    builder.postMessage({id:g.id,x:g.x,z:g.z,detail:g.detail,count:g.tasks.length})
+  }
   if(partial&&!queue.includes(partial.g))partial=null
   if(partial&&!immediate&&queue[0]!==partial.g){
     const i=queue.indexOf(partial.g)
@@ -1866,6 +1947,21 @@ function createGame(){
   }
   for(let g of queue){
    if(immediate&&g.priority>72)break
+   const job=pending.get(g)
+   if(job?.mesh){
+     const m=job.mesh
+     while(job.tile<m.tiles.length){
+       applyTile(m.v,m.tiles[job.tile++])
+       if(!immediate&&performance.now()>deadline){unfinished=true;return}
+     }
+     for(const record of m.records)g.tasks[record.i].commit(record)
+     g.bounds=m.bounds
+     g.gpu=gpu.upload(m);active.add(g);left--;pending.delete(g)
+     if(!immediate&&performance.now()>deadline)break
+     continue
+   }
+   if(job&&!immediate&&g.priority>=36&&now-job.start<600)continue
+   pending.delete(g)
    if(!partial||partial.g!==g)partial={g,m:new Mesh(),index:0}
    const m=partial.m
    while(partial.index<g.tasks.length){
@@ -1874,24 +1970,17 @@ function createGame(){
    }
    // Jobs anchored in one cell can span several other cells. Keep the
    // extent with the job, including overhangs, even after freeing its VBO.
-   if(!g.bounds){
-    let x=Infinity,y=x,z=x,X=-x,Y=X,Z=X
-    const a=m.v
-    for(let i=0;i<a.length;i+=9){
-     x=min(x,a[i]);y=min(y,a[i+1]);z=min(z,a[i+2])
-     X=max(X,a[i]);Y=max(Y,a[i+1]);Z=max(Z,a[i+2])
-    }
-    g.bounds=a.length?[(x+X)/2,(y+Y)/2,(z+Z)/2,(X-x)/2+1,(Y-y)/2+1,(Z-z)/2+1]:[g.x,3,g.z,16,8,16]
-   }
+   if(!g.bounds)g.bounds=meshBounds(m.v,g)
    g.gpu=gpu.upload(m);active.add(g);left--;partial=null
-    if(!immediate&&performance.now()>deadline)break
+   if(!immediate&&performance.now()>deadline)break
   }
   unfinished=left>0
  }
  function fog(){
-  if(gallery&&!gallery.deck)return pref.quality==="low"?124:178
+  const factor=resolution()
+  if(gallery&&!gallery.deck)return factor<.78?124:178
   const view=room?0:clamp((P.y-city.grade(P.x,P.z)-1.5)/6)
-  return shot?.fog||((pref.quality=='low'?67+26*view:85+58*view)-(room?0:vision*32))
+  return shot?.fog||((factor<.6?56+24*view:factor<.78?67+26*view:85+58*view)-(room?0:vision*32))
  }
  async function startFinal(){
   if(staging||busy||scene!='play')return
@@ -1940,11 +2029,11 @@ function createGame(){
  }
  function paint(dt){
    if(!cam&&scene!=='lift')return
-   let factor=pref.quality=='auto'?quality:pref.quality=='low'?.65:1.49
+   const factor=resolution(),post=factor>.78
    let scale=min(devicePixelRatio,1.5,Math.sqrt(1000000*factor*factor/(innerWidth*innerHeight)))
    let w=Math.round(innerWidth*scale),h=Math.round(innerHeight*scale)
    if(stage.width!=w||stage.height!=h){stage.width=w;stage.height=h}
-   let buffers=[],casters=[],m=new Mesh(),lights,horizon
+   let buffers=[],casters=[],m=frameMesh.reset(),lights,horizon
    function cached(key,build){
      if(!props.has(key)){
        const mesh=new Mesh();build(mesh);props.set(key,gpu.upload(mesh))
@@ -1972,7 +2061,7 @@ function createGame(){
     cached('level-13',parkingDeck)
     const bulbs=[],shot=liftShot(m,timer,bulbs)
     dynamic=gpu.upload(m,dynamic);buffers.push(dynamic)
-    gpu.draw(buffers,shot.camera,shot.at,{x:0,y:0,z:1,a:0,lamp:false},time,true,bulbs,{fov:shot.fov,post:pref.quality!=='low',snow:0,radio:signal,fog:19})
+    gpu.draw(buffers,shot.camera,shot.at,{x:0,y:0,z:1,a:0,lamp:false},time,true,bulbs,{fov:shot.fov,post,snow:0,radio:signal,fog:19})
     return
    }
    if(room){
@@ -2035,7 +2124,7 @@ function createGame(){
     if(vision>.01)lights=lights.map(([x,y,z,r,c],i)=>[x,y,z,r*(1-.62*vision*(.65+.35*sin(time*4+i))),c])
    }
    else{
-    stream();buffers.push(base);casters.push(base)
+    stream();buffers.push(base);if(post)casters.push(base)
     let fx=look[0]-cam[0],fz=look[2]-cam[2],d=hypot(fx,fz)
     // Let the cathedral emerge above the river mist without drawing the
     // whole east bank. One extra opaque mesh, cached on the first ascent.
@@ -2059,12 +2148,12 @@ function createGame(){
       planes.push(f.map((v,i)=>v*scale+axis[i]*sign))
     }
     lights=[]
-    const visible=[],range=fog()+3
+    const visible=[],range=fog()+3,detailRange=factor<.6?25:post?49:34
     cells:for(const g of active){
       const [X,Y,Z,a,b,c]=g.bounds,x=X-cam[0],y=Y-cam[1],z=Z-cam[2]
       const near=max(0,abs(x)-a)**2+max(0,abs(z)-c)**2
-      if(near<45*45)casters.push(g.gpu)
-      if(near>(g.detail?49*49:range*range))continue
+      if(post&&near<45*45)casters.push(g.gpu)
+      if(near>(g.detail?detailRange*detailRange:range*range))continue
       // Stream the LED faces with their housings. A light behind the
       // camera can still colour the wet road ahead.
       if(g.signals)drawSignals(m,g.signals,signalTime,cam,P,lights)
@@ -2107,7 +2196,11 @@ function createGame(){
     if(!ending){
      if(dist(-51,-221)<76)
        houseWindows(m,take?.id==='house'?take.t:time%13)
-     flock(m,P,time)
+     flock(m,P,time,(x,y,z)=>{
+       x-=cam[0];y-=cam[1];z-=cam[2]
+       for(const [u,v,t] of planes)if(x*u+y*v+z*t<-.5*(abs(u)+abs(v)+abs(t)))return false
+       return true
+     })
      courts.draw(m,P,cam,look,lights,time,sound.fx,scene==='play'&&!gallery&&!extending&&!pulling,noticeOddity)
      if((scene==='play'||take)&&!gallery&&!extending&&!pulling)
        street.draw(m,P,cam,look,lights,time,sound.fx,noticeOddity)
@@ -2193,19 +2286,13 @@ function createGame(){
    }
    dynamic=gpu.upload(m,dynamic);buffers.push(dynamic)
    snowTime+=dt*(encounter=='snow'?1-vision*2.7:1)
-   casters.push(dynamic)
-   gpu.draw(buffers,cam,look,P,time,!!room,lights,{casters,horizon,room:inside,blackout:blackoutHeight(),interiorRange:room==='museum'?51:29,post:pref.quality=="high"||pref.quality=="auto"&&quality>.78,snowTime,snow:Math.round((1-(shot?.day||0))*(pref.quality=='low'?1750:3700)),radio:signal,fov:gallery?gallery.view.fov():scene=='call'?1.79:room?(cam.aim?1.27:1.43):1.81,fog:fog(),...shot})
-   if(pref.quality=='auto'){
-    samples++;fpsTime+=dt
-    if(fpsTime>2.6){
-     const fps=samples/fpsTime
-     if(fps<49)quality=max(.59,quality-.13)
-     if(fps>58&&quality<1.33)quality=min(1.33,quality+.065)
-     fpsTime=samples=0
-    }
-   }
+   if(post)casters.push(dynamic)
+   gpu.draw(buffers,cam,look,P,time,!!room,lights,{casters,horizon,room:inside,blackout:blackoutHeight(),interiorRange:room==='museum'?51:29,post,snowTime,snow:Math.round((1-(shot?.day||0))*(factor<.6?1050:post?3700:1750)),radio:signal,fov:gallery?gallery.view.fov():scene=='call'?1.79:room?(cam.aim?1.27:1.43):1.81,fog:fog(),...shot})
  }
  function frame(dt){
+   if(pref.quality==='auto'&&!document.hidden&&!busy&&(scene==='play'||scene==='intro'))
+     quality=adaptive.sample(dt)
+   else adaptive.reset()
    // Count real seconds while the world is running, even below 17 fps.
    signalTime+=dt
    dt=min(dt,.06)

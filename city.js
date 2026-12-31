@@ -104,7 +104,7 @@ function buildCity(){
  const light=(x,y,z,r=8,c=gold)=>lights.push([x,y+grade(x,z),z,r,c])
  function absolute(x,z,fn,detail=false,a=0){
   const u=floor(x/22),v=floor(z/22),key=4*(u+128*v)+Number(detail)
-  if(!chunks.has(key))chunks.set(key,{x:u*22+11,z:v*22+11,detail,tasks:[]})
+  if(!chunks.has(key))chunks.set(key,{id:chunks.size,x:u*22+11,z:v*22+11,detail,tasks:[]})
   const chunk=chunks.get(key)
   chunk.tasks.push(m=>fn(m.at(x,z,a)))
   return chunk
@@ -140,7 +140,7 @@ function buildCity(){
  // footprint boxes these include hand-built quads, deep reveals, side faces
  // and low ledges. Keep them out of the camera and routing broad phase.
  const solids=new Map(),cell=(x,z)=>floor(x/3)+floor(z/3)*1024,empty=[]
- function facadeEdges(v,start,walkable){
+ function facadeEdges(v,start,walkable,record){
    for(let j=start;j<v.length;j+=27){
      // A tread is a box of four walls followed by its walking surface.
      if(walkable.has(j)){j+=4*27*2-27;continue}
@@ -160,44 +160,62 @@ function buildCity(){
      const g=grade(x,z),h=grade(x+dx,z+dz)
      if(lo>max(g,h)+2.64||hi<min(g,h)+.14)continue
      if(dx<0||dx===0&&dz<0){x+=dx;z+=dz;dx=-dx;dz=-dz}
-     const L=floor((x-.59)/3),R=floor((x+dx+.59)/3)
-     const U=floor((z+min(0,dz)-.59)/3),D=floor((z+max(0,dz)+.59)/3)
-     let edge
-     for(let X=L;X<=R;X++)for(let Z=U;Z<=D;Z++){
-       const u=3*X+1.5-x,w=3*Z+1.5-z,t=clamp((u*dx+w*dz)/(len*len))
-       if(abs(u-t*dx)>2.1||abs(w-t*dz)>2.1)continue
-       const id=X+Z*1024
-       let list=solids.get(id)
-       if(!list)solids.set(id,list=[])
-       const prev=list[list.length-1]
-       if(prev&&prev.x===x&&prev.z===z&&prev.dx===dx&&prev.dz===dz&&prev.lo===lo&&prev.hi===hi)continue
-       edge??={x,z,dx,dz,lo,hi,inv:1/(len*len)}
-       list.push(edge)
-     }
+     if(record)record.edges.push(x,z,dx,dz,lo,hi,1/(len*len))
+     else indexEdge(x,z,dx,dz,lo,hi,1/(len*len))
+   }
+ }
+ function indexEdge(x,z,dx,dz,lo,hi,inv){
+   const L=floor((x-.59)/3),R=floor((x+dx+.59)/3)
+   const U=floor((z+min(0,dz)-.59)/3),D=floor((z+max(0,dz)+.59)/3)
+   let edge
+   for(let X=L;X<=R;X++)for(let Z=U;Z<=D;Z++){
+     const u=3*X+1.5-x,w=3*Z+1.5-z,t=clamp((u*dx+w*dz)*inv)
+     if(abs(u-t*dx)>2.1||abs(w-t*dz)>2.1)continue
+     const id=X+Z*1024
+     let list=solids.get(id)
+     if(!list)solids.set(id,list=[])
+     const prev=list[list.length-1]
+     if(prev&&prev.x===x&&prev.z===z&&prev.dx===dx&&prev.dz===dz&&prev.lo===lo&&prev.hi===hi)continue
+     edge??={x,z,dx,dz,lo,hi,inv}
+     list.push(edge)
    }
  }
  const facesAt=(x,z)=>solids.get(cell(x,z))||empty
  let building=false
  function job(x,z,fn,detail=false,a=0,h=grade(x,z)){
    let indexed=false,facade=building
-   return absolute(x,z,m=>{
+   function contact(X,Z,c,s,y,w,d,top,guard){
+     if(guard){
+       const du=(w>d?c:s)*abs(w-d)*.5,dv=(w>d?-s:c)*abs(w-d)*.5
+       const n=walls.length
+       lineWall(X-du,Z-dv,X+du,Z+dv,min(w,d),top)
+       for(let j=n;j<walls.length;j++)indexWall(walls[j])
+     }else stair(X,Z,Math.atan2(s,c),-w/2,w/2,-d/2,d/2,top,1,0,h+y)
+   }
+   const chunk=absolute(x,z,m=>{
     const i=m.v.length
     m.streetLevel=h
     if(facade&&!indexed)m.walkable=new Set()
     if(!indexed)m.contact=(u,v,w,d,top,guard)=>{
       const X=m.x+u*m.c+v*m.s,Z=m.z-u*m.s+v*m.c
-      if(guard){
-       const du=(w>d?m.c:m.s)*abs(w-d)*.5,dv=(w>d?-m.s:m.c)*abs(w-d)*.5
-       const n=walls.length
-       lineWall(X-du,Z-dv,X+du,Z+dv,min(w,d),top)
-       for(let j=n;j<walls.length;j++)indexWall(walls[j])
-      }else stair(X,Z,Math.atan2(m.s,m.c),-w/2,w/2,-d/2,d/2,top,1,0,h+m.y)
+      if(m.record)m.record.contacts.push([X,Z,m.c,m.s,m.y,w,d,top,guard])
+      else contact(X,Z,m.c,m.s,m.y,w,d,top,guard)
     }
     fn(m)
     if(h)for(let j=i+1;j<m.v.length;j+=9)m.v[j]+=h
-    if(m.walkable)facadeEdges(m.v,i,m.walkable)
-    m.walkable=m.streetLevel=m.contact=null;indexed=true
+    if(m.walkable)facadeEdges(m.v,i,m.walkable,m.record)
+    m.walkable=m.streetLevel=m.contact=null
+    if(!m.record)indexed=true
    },detail,a)
+   // Physics belongs to the main city. A late worker result and a local
+   // fallback must never register the same doorstep or facade twice.
+   chunk.tasks.at(-1).commit=({contacts,edges})=>{
+     if(indexed)return
+     for(const args of contacts)contact(...args)
+     for(let i=0;i<edges.length;i+=7)indexEdge(edges[i],edges[i+1],edges[i+2],edges[i+3],edges[i+4],edges[i+5],edges[i+6])
+     indexed=true
+   }
+   return chunk
  }
  function projected(x,z,fn,detail=false,a=0){
   absolute(x,z,m=>{

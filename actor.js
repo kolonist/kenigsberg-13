@@ -417,6 +417,7 @@ function drawActor(m, phase, speed, time, turn=0, crouch=0, phoneTime=-1, ending
     }
     const o=put(0,0,0),column=(...v)=>put(...v).map((a,i)=>a-o[i]);
     const X=column(1,0,0),Y=column(0,1,0),Z=column(0,0,1);
+    if(mesh.rigid&&!cabinShade&&!fallPoint)return mesh.rigid(points,o,X,Y,Z);
     const pos=[0,0,0],n=[0,0,0];
     for(let i=0;i<points.length;i+=8){
       const x=points[i],y=points[i+1],z=points[i+2];

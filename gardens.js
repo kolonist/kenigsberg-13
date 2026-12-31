@@ -531,12 +531,50 @@ function streetKit(m,type,x,y,z,seed=0){
 // Pigeons feed on open paving and take off in a staggered group, following
 // the clear axis of the street. Flight state is local to this play session.
 function pigeons(city){
+ // The body, head and feet are rigid. Keep their local vertices and
+ // transform them with the current pose. Only the wings and neck flex.
+ const greys=[0x969da2,0xd3d5d6,0x646e81,0xa9b8cb],slate=0x323441
+ function part(build){
+   const mesh=new Mesh()
+   build(mesh)
+   return mesh.v
+ }
+ const feet=part(m=>{
+   m.shadow(0,.01,0,.37,.55)
+   for(const s of [-1,1]){
+     m.beam([s*.029,.005,0],[s*.029,.092,.01],.011,0x9e463d)
+     m.beam([s*.029,.006,-.013],[s*.029,.006,.035],.009,0xc55844)
+   }
+ })
+ const face=part(m=>{
+   m.cone(0,-.04,0,.032,.048,.045,0x36434f,7)
+   m.cone(0,.005,0,.048,.022,.035,0x46525c,7)
+   m.beam([0,0,.027],[0,-.015,.082],.018,0x292831)
+ })
+ const bodies=greys.map(grey=>part(m=>{
+   m.cone(0,.06,0,.043,.081,.057,grey,8)
+   m.cone(0,.117,0,.081,.038,.057,grey,8)
+   m.quad([-.039,.141,0],[.039,.141,0],[.047,.098,-.237],[-.047,.098,-.237],slate)
+ }))
+ function place(m,part,y=0,z=0){
+   const p=[0,0,0]
+   for(let i=0;i<part.length;i+=9){
+     p[0]=part[i];p[1]=part[i+1]+y;p[2]=part[i+2]+z
+     const c=(part[i+3]*255<<16)|(part[i+4]*255<<8)|part[i+5]*255
+     let t=part[i+8],u=part[i+6]
+     if(Math.round(t)===309){
+       const w=(t-309)/.4
+       t=309+.4*(m.c*w-m.s*u);u=m.c*u+m.s*w
+     }
+     m.point(p,c,t,u,part[i+7])
+   }
+ }
  const groups=[
    [-211.1,-347.1,-2.36],[-284,-417,-2.31],[-200,134.8,1.46],
    [-181.4,-268,.19],[-21.4,8,-1.57],[43.5,20.7,.58],
    [-158.7,-160,1.37],[124,-188,1.55]
  ].map(([x,z,a],i)=>({x,z,a,i,launch:null}))
- return (m,P,time)=>{
+ return (m,P,time,visible)=>{
    for(const g of groups){
      const {x,z,a,i}=g,d=hypot(P.x-x,P.z-z)
      if(d>56){g.launch=null;continue}
@@ -550,25 +588,16 @@ function pigeons(city){
        const turn=a+.056*(j-2)
        const X=x+cos(a)*u+sin(a)*v,Z=z-sin(a)*u+cos(a)*v
        let rise=t*(1.9+r()*.6)+.14*spread,travel=t*(4.25+.28*j)
-       const bob=.5+.5*sin(time*4+phase)
-       const down=(1-spread)*bob**6
-       const grey=[0x969da2,0xd3d5d6,0x646e81,0xa9b8cb][j%4],slate=0x323441
-       m.at(X+sin(turn)*travel,Z+cos(turn)*travel,mix(a+phase,turn,spread),city.grade(X,Z)+.052+rise)
-       if(!t){
-         m.shadow(0,.01,0,.37,.55)
-         for(const s of [-1,1]){
-           m.beam([s*.029,.005,0],[s*.029,.092,.01],.011,0x9e463d)
-           m.beam([s*.029,.006,-.013],[s*.029,.006,.035],.009,0xc55844)
-         }
-       }
+       const px=X+sin(turn)*travel,pz=Z+cos(turn)*travel,py=city.grade(X,Z)+.052+rise
+       if(visible&&!visible(px,py,pz))continue
+       const down=(1-spread)*(.5+.5*sin(time*4+phase))**6
+       const grey=greys[j%4]
+       m.at(px,pz,mix(a+phase,turn,spread),py)
+       if(!t)place(m,feet)
        const neck=.083+.08*down+.049*spread,head=.218-.18*down-.029*spread
        m.beam([0,.126,.05],[0,head,neck],.067,0x305254)
-       m.cone(0,head-.04,neck,.032,.048,.045,0x36434f,7)
-       m.cone(0,head+.005,neck,.048,.022,.035,0x46525c,7)
-       m.beam([0,head,neck+.027],[0,head-.015,neck+.082],.018,0x292831)
-       m.cone(0,.06,0,.043,.081,.057,grey,8)
-       m.cone(0,.117,0,.081,.038,.057,grey,8)
-       m.quad([-.039,.141,0],[.039,.141,0],[.047,.098,-.237],[-.047,.098,-.237],slate)
+       place(m,face,head,neck)
+       place(m,bodies[j%4])
        for(const s of [-1,1]){
          m.box(.042*s,head+.004,neck+.01,.009,.009,.009,0xf5b054)
          const w=spread*.31,h=spread*beat*.247
