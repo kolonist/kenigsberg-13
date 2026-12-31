@@ -1122,7 +1122,7 @@ function renderer(canvas){
     gl.attachShader(p,sh)
   }
   gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(p))
-  return {p,u:Object.fromEntries('eye rightV upV front man aim size t fov indoors lamp visibility grainStrength day fire macro lamps hues joints'.split(' ').map(k=>[k,gl.getUniformLocation(p,k)]))}
+  return {p,u:Object.fromEntries('eye rightV upV front man aim size t fov indoors lamp visibility grainStrength day fire macro lamps hues joints lid'.split(' ').map(k=>[k,gl.getUniformLocation(p,k)]))}
  }
  const project=`vec4 project(vec3 v){vec3 a=v-eye;float d=dot(a,front);
  return vec4(dot(a,rightV)*fov*size.y/size.x,dot(a,upV)*fov,d*1.00035-.14,d);}`
@@ -1186,9 +1186,20 @@ function renderer(canvas){
  }`
  // Materials 325–329 are the stationary pipework, risers, wheel paint,
  // rotating hardware and stationary stem hardware, respectively.
- const plumbing=`
+ const mechanisms=`
  uniform vec4 joints[5];
+ uniform vec3 lid;
  void articulate(inout vec3 p,inout vec3 n,float k){
+   // The chest pin is parallel to X. Rotate the compressed normal with
+   // the geometry in both the depth pass and the colour pass.
+   if(k==332.||k==333.){
+     float c=cos(lid.z),s=sin(lid.z);
+     mat2 hinge=mat2(c,-s,s,c);
+     p.yz=lid.xy+hinge*(p.yz-lid.xy);
+     vec2 normal=hinge*vec2(n.y,(n.z-k)*2.5);
+     n.yz=vec2(normal.x,k+.4*normal.y);
+     return;
+   }
    if(k<326.||k>329.)return;
    int i=clamp(int(round((p.x-joints[2].x)/.72))+2,0,4);
    vec4 joint=joints[i];
@@ -1201,7 +1212,7 @@ function renderer(canvas){
    // The pipe flexes between the two fixed clamps.
    p.x+=joint.w*(1.-smoothstep(.38,.82,abs(p.y-joint.y)));
  }`
- const winterSun=program(sunGrid+plumbing+`
+ const winterSun=program(sunGrid+mechanisms+`
  layout(location=0)in vec3 pos;layout(location=1)in vec3 color;layout(location=2)in vec3 uvw;
  out vec3 spray;
  void main(){
@@ -1216,7 +1227,7 @@ function renderer(canvas){
  void main(){
    if((spray.z==1.||spray.z==2.)&&texture(detailMap,spray).a<.32)discard;
  }`)
- const city=program(project+plumbing+`
+ const city=program(project+mechanisms+`
  layout(location=0)in vec3 pos;layout(location=1)in vec3 color;layout(location=2)in vec3 uvw;
  layout(location=3)in vec2 chart;
  out vec2 atlasUV;
@@ -1224,8 +1235,10 @@ function renderer(canvas){
  void main(){atlasUV=chart;v=pos;c=color;tex=uvw;groundLayer=int(c.r>1.5);if(groundLayer==1)c.r-=2.;
  // These smooth parts have no irradiance charts. Project the wear
  // coordinates before turning the wheel so the chips stay on its rim.
- if(round(uvw.z)>=325.&&round(uvw.z)<=329.){
+ if(round(uvw.z)>=325.&&round(uvw.z)<=334.){
    atlasUV=pos.xy+vec2(.73,-.59)*pos.z;
+   if(round(uvw.z)==330.||round(uvw.z)==332.)
+     atlasUV=pos.yz;
    articulate(v,tex,round(uvw.z));
  }
  if(round(uvw.z)== -2.){
@@ -1871,6 +1884,44 @@ function renderer(canvas){
    }
    float varnish=0.;
    bool plumbing=m>=325.&&m<=329.;
+   bool timber=m==330.||m==332.;
+   bool hinges=m==331.||m==333.;
+   if(timber){
+     // The grain follows the original boards. Deviate around knots,
+     // with tighter growth rings, raised fibres and worn bevels.
+     vec2 uv=abs(norm.x)>.7?atlasUV.yx:vec2(v.x,atlasUV.x+.93*atlasUV.y);
+     vec2 cells=uv*vec2(1.54,3.9);
+     vec2 knot=fract(cells)-.5;
+     knot.x+=.29*sin(37.*floor(cells.y));
+     float d=length(knot*vec2(1.24,1.39));
+     float grain=texture(tiles,vec3(uv*vec2(.62,2.1),1.),1.8).g;
+     uv.y+=.076*knot.y*exp(-20.*d*d)+.004*sin(21.*uv.x+18.*uv.y)+.006*(grain-.54);
+     float vein=texture(tiles,vec3(uv*vec2(.42,11.3),1.),.24).r;
+     float split=texture(tiles,vec3(uv*vec2(.69,23.),1.)).g;
+     float dust=texture(tiles,vec3(uv*4.6,3.)).r;
+     float rings=sin(uv.y*419.+3.7*vein+grain*6.+4.*sin(13.*uv.y+uv.x*3.));
+     float ridge=1.-max(max(abs(norm.x),abs(norm.y)),abs(norm.z));
+     float crack=(1.-smoothstep(.19,.38,split))*(1.-smoothstep(.39,.61,vein));
+     float stain=(1.-smoothstep(.016,.117,d))*(.55+grain*.39);
+     albedo*=.17+.59*grain+.51*vein+.21*dust+.065*rings-.45*crack;
+     albedo=mix(albedo,albedo*vec3(.39,.31,.23),stain);
+     albedo+=vec3(.29,.191,.107)*ridge*(.6+dust);
+     albedo=max(albedo,vec3(.026));
+     varnish=.09+.17*vein+.48*ridge;
+   }
+   if(hinges||m==334.){
+     bool brass=m==334.;
+     vec2 uv=atlasUV;
+     float pit=texture(tiles,vec3(uv*9.1,1.)).g;
+     float dirt=texture(tiles,vec3(uv*2.9,1.),.68).g;
+     float rust=1.-smoothstep(.506,.581,.71*dirt+.29*pit+(brass?.155:0.));
+     vec3 oxide=brass?vec3(.14,.213,.174):vec3(.493,.18,.062);
+     albedo=mix(albedo,oxide,rust)*(.23+.81*pit+.36*dirt);
+     float edge=pow(1.-clamp(dot(norm,-dir),0.,1.),2.);
+     vec3 r=reflect(dir,norm);
+     varnish=(brass?.89:.48)*(.3+pit)*(1.-.94*rust);
+     shine+=vec3(1.,.823,.614)*varnish*(.22*edge+.41*exp(-16.*abs(r.y-.53))+.12*abs(r.x));
+   }
    if(plumbing){
      bool bare=m>=328.;
      vec2 uv=atlasUV;
@@ -1899,7 +1950,7 @@ function renderer(canvas){
    }
    float directWeight=1.;
    if(hasField){
-     if(mapped&&atlasUV.x>0.&&!dark&&!plumbing){
+     if(mapped&&atlasUV.x>0.&&!dark&&(m<325.||m>334.)){
        lit=textureLod(irradiance,atlasUV,0.).rgb*(255./115.)*roomDim;
        directWeight=0.;
      }else{
@@ -1992,7 +2043,7 @@ function renderer(canvas){
      lit/=1.+.33*max(lit-1.,vec3(0.));
    }
    col=albedo*lit+shine+refl*vec3(.45,.5,.56);
-   if(hasField&&(plumbing||m<300.||m==320.||m==307.||m==306.)){
+   if(hasField&&((m>=325.&&m<=334.)||m<300.||m==320.||m==307.||m==306.)){
      // Soften the shoulder of overlapping light pools on plaster and glaze.
      vec3 peak=max(col-.73,vec3(0.));
      col+=peak/(1.+2.9*peak)-peak;
@@ -2685,7 +2736,7 @@ function renderer(canvas){
  // One reusable colour + depth plate, allocated only for settled fixed
  // views. Match the postprocessing target so a blit preserves depth exactly.
  let backdrop=null
- function drawBackdrop(W,H,room,cam,look,lights){
+ function drawBackdrop(W,H,room,cam,look,lights,lidAngle){
    if(!backdrop)backdrop={fbo:gl.createFramebuffer(),color:gl.createRenderbuffer(),depth:gl.createRenderbuffer()}
    const b=backdrop
    if(W!==b.w||H!==b.h){
@@ -2701,7 +2752,7 @@ function renderer(canvas){
      gl.bindFramebuffer(gl.FRAMEBUFFER,target)
    }
    if(!b.ready)return false
-   const key=[...cam,...look,cam.fov,...lights.slice(0,8).flat()].join()
+   const key=[...cam,...look,cam.fov,lidAngle,...lights.slice(0,8).flat()].join()
    if(b.room!==room||b.key!==key){
      b.room=room;b.key=key
      gl.bindFramebuffer(gl.FRAMEBUFFER,b.fbo)
@@ -2743,6 +2794,7 @@ function renderer(canvas){
   function use(shader){
     gl.useProgram(shader.p);let a=shader.u
     if(opts.valves&&a.joints)gl.uniform4fv(a.joints,opts.valves)
+    if(opts.lid&&a.lid)gl.uniform3fv(a.lid,opts.lid)
     gl.uniform3fv(a.eye,cam);gl.uniform3fv(a.front,f);gl.uniform3fv(a.rightV,r);gl.uniform3fv(a.upV,u)
     gl.uniform2f(a.size,W,H);gl.uniform1f(a.t,shader===flakes?opts.snowTime:time);gl.uniform1f(a.indoors,+inside);// Apply indoor grain once, after compositing the live and cached layers.
     const grainPass=inside&&post?shader===grade:shader!==grade
@@ -2789,7 +2841,7 @@ function renderer(canvas){
   // Only opaque, static geometry is reusable. Draw Ilya, his shadow,
   // props, glows and film grain live. A flashlight needs the full scene.
   const reuse=post&&cam.backdrop&&!player.lamp&&!opts.vision&&!lastGlass&&buffers[0].mapped&&
-    drawBackdrop(W,H,buffers[0],cam,look,lights)
+    drawBackdrop(W,H,buffers[0],cam,look,lights,opts.lid?.[2])
   for(let i=reuse?1:0;i<buffers.length;i++)batch(buffers[i],buffers[i].n,0)
   if(opts.horizon){
    const {mesh,sight}=opts.horizon

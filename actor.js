@@ -492,7 +492,7 @@ function drawActor(m, phase, speed, time, turn=0, crouch=0, phoneTime=-1, ending
   if(driver)crouch=driver.seat;
   const lost=ending?.kind==='lost', sky=ending?.kind==='sky', hell=ending?.kind==='hell';
   const cue=(a,b)=>ease((ending.t-a)/(b-a));
-  const kneel=lost?cue(2.07,3.8):0, slump=lost?cue(3.77,4.52):0;
+  const kneel=lost?cue(2.07,3.8):reaction?.kneel||0, slump=lost?cue(3.77,4.52):0;
   const recoilBack=hell?cue(4,5.25)*.46+cue(5.85,6.9)*.54:0;
   const shock=hell?cue(7,7.12)*(1-cue(7.16,7.72)):0;
   const rest=hell?cue(7.18,8.29):0, fear=recoilBack*(1-rest);
@@ -1330,7 +1330,7 @@ function drawActor(m, phase, speed, time, turn=0, crouch=0, phoneTime=-1, ending
     const adjust=s>0?wrapHand:slingHand;
     const catchStrap=adjust+(1-adjust)*(s===sideLook?clutch:0);
     const grab=lost?cue(2.56+s*.119,4.104+s*.142):catchStrap||(s>0?shield:0);
-    const restFore=fore,contact=driver?.hand[(s+1)/2]||(s===1&&reaction?.contact);
+    const restFore=fore,contact=driver?.hand[(s+1)/2]||(s===1?reaction?.contact:reaction?.left);
     if(contact && contact.weight>0) {
       const a=contact.weight;
       wrist=lerp(wrist,contact.wrist,a);

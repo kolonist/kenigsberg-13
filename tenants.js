@@ -490,7 +490,10 @@ const waterworks=(()=>{
      }
      gripMesh=new Float32Array(mesh.v)
    }
-   const a=cos(angle),b=sin(angle),v=gripMesh
+   rotatePart(m,x,y,z,angle,gripMesh)
+ }
+ function rotatePart(m,x,y,z,angle,v){
+   const a=cos(angle),b=sin(angle)
    m.reserve(v.length)
    const start=m.used
    m.data.set(v,start);m.used+=v.length
@@ -514,31 +517,101 @@ const waterworks=(()=>{
    }
    return joints
  }
+ // Macro version of the inventory key. Dimensions follow the normalized
+ // collectible, including the ring, the white band and the red cork end.
+ let keyMesh
+ function closeKey(m,x,y,z,twist){
+   if(!keyMesh){
+     const mesh=new Mesh(),brass=0xb68947
+     const strip=(a,b,c,d)=>{
+       for(const p of [a,b,c,a,c,d])mesh.smooth(...p)
+     }
+     function lathe(rows,n,mat=320){
+       let prev
+       for(let j=0;j<rows.length;j++){
+         const [v,r,c]=rows[j],lo=rows[max(0,j-1)],hi=rows[min(rows.length-1,j+1)]
+         const slope=Math.atan2(lo[1]-hi[1],hi[0]-lo[0])
+         const ring=Array.from({length:n},(_,i)=>{
+           const a=i*2*PI/n,u=cos(a),w=sin(a)
+           return [[u*r,w*r,v],[u*cos(slope),w*cos(slope),sin(slope)],c,mat]
+         })
+         if(prev)for(let i=0;i<n;i++){
+           const k=(i+1)%n
+           strip(prev[i],prev[k],ring[k],ring[i])
+         }
+         prev=ring
+       }
+     }
+     lathe([[-.107,.0001,0x52311b],[-.107,.004,0x835630],[-.105,.0062,brass],
+       [-.059,.0062,brass],[-.057,.0068,0x644525],[-.055,.009,brass],[-.052,.0098,0xdeb772],
+       [-.05,.0085,brass],[-.049,.006,0x634220],[-.038,.006,brass]],32)
+     mesh.cushion(0,-.01,-.089,.008,.017,.024,brass,.0012,320)
+     for(const v of [-.097,-.082])mesh.cushion(0,-.022,v,.008,.012,.007,0xd1a460,.001,320)
+     const eye=(a,b)=>{
+       const r=.017+.0047*cos(b)
+       return [[.0054*sin(b),r*cos(a),-.023+r*sin(a)],[sin(b),cos(a)*cos(b),sin(a)*cos(b)],brass,320]
+     }
+     for(let i=0;i<48;i++)for(let j=0;j<12;j++){
+       const a=i*PI/24,b=j*PI/6
+       strip(eye(a,b),eye(a+PI/24,b),eye(a+PI/24,b+PI/6),eye(a,b+PI/6))
+     }
+     lathe([[-.006,.0037,0x664725],[.027,.0037,0xa28859],[.029,.008,brass],[.031,.008,0x594330]],18)
+     lathe([[.03,.0002,0x59311b],[.03,.019,0x9e6d44],[.032,.023,0xbd9861],[.036,.024,0xc0905a],
+       [.064,.024,0xb87f48],[.0642,.024,0xf3daa7],[.069,.024,0xe4c68e],[.0692,.024,0x9c261d],
+       [.099,.0235,0xa3271d],[.104,.022,0x862417],[.107,.017,0x69271c],[.107,.0001,0x742419]],40,307)
+     const rand=rng(1313)
+     for(let j=0;j<190;j++){
+       const a=rand()*2*PI,v=.038+.024*rand(),w=.0004+.0014*rand()
+       for(const [u,d] of [[a,v],[a+.044,v+w],[a+.066,v-.00037]])
+         mesh.smooth([.02412*cos(u),.02412*sin(u),d],[cos(u),sin(u),0],j%4?0x825132:0xe9bd81,307)
+     }
+     keyMesh=new Float32Array(mesh.v)
+   }
+   rotatePart(m,x,y,z,-twist,keyMesh)
+ }
+ // All distances below are in metres, relative to the centre of the box.
+ // The animation and the shadow pass use the same hinge angle.
+ const openAngle=1.77
+ function lidPose(s,take){
+   const angle=take?.id==='tackle'?take.motion?.lid||0:memory.water?.open?openAngle:0
+   return [s.hinge[0],s.hinge[1],angle]
+ }
+ function unlock(q){
+   const {t,s}=q
+   const ease=(a,b)=>{const u=clamp((t-a)/(b-a));return u*u*(3-2*u)}
+   const approach=1-ease(.06,.57),insert=ease(.57,.98),withdraw=ease(1.99,2.38)
+   const twist=1.51*(ease(1.09,1.58)-ease(1.72,1.97))
+   const lower=ease(2.35,3.04),lift=ease(2.82,4.24)
+   const lid=openAngle*lift+.034*(ease(4.06,4.23)-ease(4.23,4.44))
+   const rise=ease(2.89,3.99)
+   const key=[.034*approach+.227*lower,s.pos[1]-.061*approach-.105*lower+.352*rise,
+     .638+.063*approach-.139*insert+.132*withdraw+.046*lower]
+   const local=([u,h,v])=>[u-q.offset,h-.026,v-q.stand]
+   // Seat the bit first. Return to the slot before withdrawing the key.
+   // Ilya grips the cork and turns his wrist around the shank.
+   const c=cos(-twist),b=sin(-twist)
+   const target=local([key[0]+.039*c,key[1]+.039*b,key[2]+.066])
+   const wrist=[target[0]-.076*b,target[1]+.076*c,target[2]+.009]
+   // Catch the projecting left corner, follow its arc and let the last
+   // few degrees of travel settle against the stops.
+   const grip=ease(2.11,2.71),release=ease(3.64,4.21),a=min(lid,1.23)
+   const y=s.hinge[0]+.053*cos(a)+.72*sin(a),z=s.hinge[1]-s.pos[2]+.72*cos(a)-.053*sin(a)
+   const finger=local([-.498,y+.008,z+.028])
+   const leftWrist=[finger[0]-.041,finger[1]+.057-.079*sin(a),finger[2]+.086]
+   return {lid,key,twist,pose:{t:0,kneel:.79-.59*rise,lean:-.22-.21*rise,nod:-.83+.28*rise,
+     glance:-.29+.48*grip,
+     contact:{weight:1,target,wrist,pole:[.95,.27,.68],back:[c,b,0],curl:.75},
+     left:{weight:grip*(1-release),target:finger,wrist:leftWrist,pole:[-.88,-.75,.28],
+       back:[-.89,.43*cos(a),-.43*sin(a)],curl:.29+.54*ease(2.54,2.8)-.5*release}}}
+ }
  function draw(m,s,time,take){
    const [x,y,z]=s.pos
    if(s.id==='tackle'){
-     const t=take?.id==='tackle'?take.t:memory.water?.open?4:0
-     if(t>0&&t<1.17){
-       const twist=clamp((t-.33)*3.1)
-       placeModel(m,'floatKey',x,y+.01,z+.559+.124*clamp((.36-t)*3)+.29*clamp((t-.86)*3.2),.249,time,0,-twist*PI/2,PI/2)
-     }
-     m.at(x,z,0,y)
-     m.flat(0,.004,0,.948,.686,0x231e19)
-     m.flat(.15,.012,.02,.375,.463,0xffe6bc,14)
-     for(let j=0;j<13;j++){
-       const u=-.401+.084*(j%4),v=(Math.floor(j/4)-1.5)*.136
-       m.cone(u,.01,v,.032,.031,.034,0xb87c45)
-       m.cone(u,.044,v,.031,.027,.039,0xb73823)
-     }
-     m.box(0,.014,.417,.126,.184,.049,0xcf994c)
-     m.box(0,.008,.445,.024,.062,.015,0x282521)
-     if(!t)m.glow(0,.022,.479,.106+.027*sin(time*3),0xffcf80)
-     // Swing the lid and both bands about the same rear hinge.
-     const f=clamp((t-1.17)/1.13),a=1.56*f*f*(3-2*f)
-     const end=(u,v)=>[u,.104+v*sin(a),-.384+v*cos(a)]
-     for(let j=-5;j<=5;j++)m.beam(end(.096*j,0),end(.096*j,.78),.096,j%2?0x674430:0x805034,8)
-     for(const k of [-1,1])m.beam(end(.364*k,0),end(.364*k,.805),.109,0x49453b)
-     m.beam(end(-.534,.78),end(.534,.78),.096,0x694029,8)
+     const motion=take?.id==='tackle'?take.motion:null
+     if(motion){
+       const [u,h,v]=motion.key
+       closeKey(m,x+u,h,z+v,motion.twist)
+     }else if(!memory.water?.open)m.at().glow(x,y,z+.462,.099+.017*sin(time*3),0xffcf80)
      m.at();return
    }
    const q=take?.id==='basin'?take:null
@@ -577,5 +650,5 @@ const waterworks=(()=>{
      if(!q)m.glow(x+.063,h+.04,z,.045*rise,0xffd393)
    }
  }
- return {label,use,read,turn,draw,valves,motion,valvePose}
+ return {label,use,read,turn,draw,valves,motion,valvePose,unlock,lidPose}
 })()

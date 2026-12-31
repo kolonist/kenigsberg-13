@@ -2584,11 +2584,123 @@ function makeRoom(m,id,items={},saved={}){
       furnish('books',-4.2,N,-4.64,4.71);
       furnish('art',4.2,N,-4.64,4.71);
       find(4.21,N+1.84,true,'Развернуть чертёж');
-      // A locked fishing chest against the eastern attic partition.
-      block(3.63,3.67,1.04,.67,.76,walnut,8);
-      for(const a of [-1,1])b(3.63+a*.364,.341,4.059,.063,.65,.025,iron);
-      sign(3.63,.37,4.078,.41,.186,'13','#f6dfb4','#2a4944',0,'enamel');
-      Object.assign(spot('inspect',3.63,4.19,[3.63,.67,3.67]),{id:'tackle',label:'Осмотреть ящик № 13'});
+      // The boards form an open shell. The upper straps, screw heads and
+      // catch rotate with the cover about the pin between the hinge leaves.
+      const X=3.63,Z=3.67,top=.67,back=-.39,keyY=.555;
+      const timber=330,strap=331,cover=332,leaf=333,bronze=334;
+      const ironwork=0x59483c,patina=0x887052,lead=0x312c29;
+      wall(X,Z,1.04,.76,top+.082);
+      m.at(X,Z);
+      const plank=(x,y,z,w,h,d,c,t=timber,r=.005)=>m.cushion(x,y,z,w,h,d,c,r,t);
+      function spindle(x,y,z,profile,c,t,axis=2,n=16){
+        loft(profile,n,([h,r],a)=>axis===2?[x+r*cos(a),y-r*sin(a),z+h]:
+          axis===1?[x+r*cos(a),y+h,z+r*sin(a)]:[x+h,y+r*cos(a),z-r*sin(a)],
+          r=>tint(c,r[2]??1),t);
+      }
+      function rivet(x,y,z,t=strap,axis=2,r=.011){
+        spindle(x,y,z,[[0,r*1.25,.44],[.002,r*1.22,.55],[.003,r],[.006,r*.76,1.31],[.007,.0001]],
+          t===bronze?0xc19457:0x9a8162,t,axis,10);
+      }
+      const stains=[0x93603f,0x825131,0xa07048,0x925c37,0x855634];
+      for(const s of [-1,1]){
+        for(let i=0;i<5;i++){
+          plank(0,.122+i*.121,.36*s,1.04,.12,.041,stains[i]);
+          plank(.499*s,.122+i*.121,0,.041,.12,.68,stains[4-i]);
+        }
+        plank(0,.058,.361*s,1.058,.064,.061,0x714328);
+        plank(s*.496,.058,0,.067,.064,.704,0x714328);
+        for(const a of [-1,1]){
+          plank(s*.443,.041,a*.312,.128,.082,.14,0x543322);
+          plank(s*.483,.362,a*.385,.078,.602,.015,ironwork,strap);
+          plank(s*.524,.362,a*.34,.015,.60,.092,ironwork,strap);
+        }
+        for(const x of [s*.484,s*.331]){
+          if(Math.abs(x)<.4)plank(x,.358,.387,.059,.61,.013,ironwork,strap);
+          for(const y of [.107,.266,.451,.62])rivet(x,y,.394);
+        }
+        // Three knuckles on a common pin. The centre one belongs to the lid.
+        const u=.331*s;
+        for(let i=-1;i<=1;i++)spindle(u+i*.044,top,back,[[-.021,.001],[-.021,.022],[-.019,.025],[.019,.025],[.021,.022],[.021,.001]],
+          ironwork,i?strap:leaf,0,20);
+        spindle(u,top,back,[[-.076,.001],[-.074,.015],[-.068,.015],[.068,.015],[.074,.015],[.076,.001]],patina,strap,0);
+        plank(u,.6,-.386,.113,.139,.014,ironwork,strap);
+        plank(u,.715,-.391,.062,.091,.014,ironwork,leaf);
+        plank(u,.762,0,.064,.013,.789,ironwork,leaf);
+        plank(u,.717,.402,.064,.09,.015,ironwork,leaf);
+        for(const v of [-.333,-.18,.18,.333])rivet(u,.769,v,leaf,1);
+        rivet(u,.712,.41,leaf);
+        // Long, riveted straps on the underside become visible on opening.
+        plank(u,.686,-.12,.071,.016,.519,ironwork,leaf);
+        for(const v of [-.294,-.119,.09])
+          spindle(u,.678,v,[[-.009,.001],[-.006,.012],[0,.014]],0x94785d,leaf,1,12);
+        plank(.48*s,.722,0,.091,.07,.793,0x764429,cover);
+      }
+      for(let j=0;j<6;j++)plank(0,.724,-.327+j*.131,.873,.064,.13,stains[j%5],cover);
+      plank(0,.716,.376,1.064,.084,.043,0x975e36,cover);
+      plank(0,.698,.398,.526,.026,.038,0x865334,cover);
+      // A brass escutcheon on blued iron, with a round bore and a deep
+      // narrow slot for the bit of the warded key.
+      plank(0,.55,.39,.21,.21,.021,lead,strap,.011);
+      plank(0,.55,.403,.188,.19,.014,0x91663f,bronze,.008);
+      for(const s of [-1,1]){
+        for(const y of [.48,.62])rivet(.072*s,y,.41,bronze,2,.009);
+        plank(s*.094,.551,.401,.01,.115,.013,patina,bronze);
+      }
+      spindle(0,keyY,.409,[[0,.066,.58],[.004,.065],[.007,.057,1.36],[.008,.052,.48],
+        [.012,.049],[.018,.045,1.38],[.018,.042],[.017,.041,.62],[.017,.003]],0xb3864d,bronze,2,48);
+      spindle(0,keyY,.426,[[0,.014],[.002,.013],[.002,.0001]],0x100b09,307,2,24);
+      plank(0,keyY-.017,.427,.015,.031,.003,0x120e0b,307,.001);
+      plank(0,.726,.405,.148,.055,.016,ironwork,leaf);
+      for(const s of [-1,1])rivet(.049*s,.727,.414,leaf);
+      plank(0,.673,.369,.073,.078,.018,patina,leaf);
+      // Shallow removable tray with a folded note under the last float.
+      plank(0,.528,0,.962,.035,.68,0x452a1e);
+      for(const s of [-1,1]){
+        plank(.451*s,.579,0,.039,.079,.682,0x75492c);
+        plank(0,.579,.321*s,.905,.079,.04,0x774830);
+      }
+      plank(-.023,.579,0,.022,.075,.601,0x895738);
+      for(let j=0;j<4;j++)plank(-.231,.573,(j-1.5)*.136,.396,.052,.011,0x704126);
+      const paper=0xe6cf9e;
+      for(let i=0;i<3;i++)plank(.218,.55+i*.003,.056,.326,.003,.382-i*.009,tint(paper,.78+.11*i),307,.001);
+      // The note on the tray carries the same message as the notebook.
+      const sheet=atlas.art?.('floatLetter',(ctx,w)=>{
+        const grain=rng(613)
+        ctx.fillStyle='#e2cba0';ctx.fillRect(0,0,w,w);
+        for(let i=0;i<6300;i++){
+          ctx.fillStyle=grain()<.47?'#5c352119':'#fffad02a';
+          ctx.fillRect(grain()*w,grain()*w,2,1);
+        }
+        ctx.fillStyle='#72574a82';ctx.fillRect(23,0,1,w);
+        for(let y=32;y<w;y+=25){
+          ctx.fillStyle='#79848399';ctx.fillRect(0,y,w,1);
+        }
+        for(const v of [0,1]){
+          ctx.save();if(v)ctx.transform(0,1,1,0,0,0);
+          const fold=ctx.createLinearGradient(118,0,138,0);
+          fold.addColorStop(0,'#80533300');fold.addColorStop(.47,'#8053334a');
+          fold.addColorStop(.51,'#fff6cd80');fold.addColorStop(1,'#ffeeae00');
+          ctx.fillStyle=fold;ctx.fillRect(118,0,20,w);ctx.restore();
+        }
+        ctx.fillStyle='#3c3631';ctx.font='italic 19px Georgia, serif';ctx.textAlign='left';ctx.textBaseline='alphabetic';
+        const words=['Илюша,','когда потеряешься','в тумане, стучи по трубе.','Два раза коротко,','потом один длинный.','Я услышу с чердака.','Папа'];
+        words.forEach((text,j)=>{
+          ctx.save();ctx.translate(j===6?161:31+grain()*8,30+j*25);
+          ctx.rotate((grain()-.63)*.033);ctx.fillText(text,0,0,213);ctx.restore();
+        });
+      })??14;
+      q([.056,.558,.237],[.38,.558,.237],[.38,.558,-.125],[.056,.558,-.125],0xf7eedf,sheet);
+      for(let i=0;i<13;i++){
+        const x=i===12?.197:-.379+.094*(i%4),z=i===12?.17:-.135+.136*Math.floor(i/4);
+        const y=i===12?.56:.547;
+        spindle(x,y,z,[[0,.023],[.004,.03],[.038,.033],[.043,.032],[.045,.03]],0xd59d60,307,1,22);
+        spindle(x,y,z,[[.043,.032],[.047,.032],[.048,.032]],0xf8dba4,307,1,22);
+        spindle(x,y,z,[[.048,.032],[.074,.032],[.079,.029],[.081,.021],[.081,.001]],0xa92e1b,307,1,22);
+        spindle(x,y,z,[[.08,.005],[.088,.004],[.09,.001]],patina,bronze,1,10);
+      }
+      m.at();
+      sign(X,.304,Z+.404,.301,.124,'13','#f6dfb4','#2a4944',0,'enamel');
+      Object.assign(spot('inspect',X,Z+.52,[X,keyY,Z]),{id:'tackle',hinge:[top,Z+back],label:'Осмотреть ящик № 13'});
       frame(0,1.83,-4.5,2);
       lamp(0,4.63);lamp(-2.01,-1.23);lamp(2.82,-2.14);
       // A tiny island between two channels of the Pregolya, with a red

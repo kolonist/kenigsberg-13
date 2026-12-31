@@ -643,7 +643,11 @@ function createGame(){
  // a clear retreat. The normal collision solver owns the step backwards.
  function startWater(s,index,wet,line){
    if(s.id==='tackle'){
-     direct('tackle',s.pos[0],s.pos[2],'',3.24)
+     const offset=-.19,stand=.993,lamp=P.lamp
+     setPose(s.pos[0]+offset,s.pos[2]+stand,0,s.y)
+     direct('tackle',s.pos[0],s.pos[2],'',6.08)
+     Object.assign(take,{s,offset,stand,lamp})
+     P.lamp=false
      return
    }
    const basin=s.id==='basin',offset=basin?.063:-.215
@@ -695,15 +699,33 @@ function createGame(){
    const cue=n=>before<n&&t>=n
    if(q.id==='basin'||q.id==='valves'){waterFrame(q,dt,cue);return}
    if(q.id==='tackle'){
-     const f=smooth((t-.76)/1.78)
-     cam=[q.x-.37,1.139+.89*f,q.z+1.334-.55*f]
-     look=[q.x,.632+.123*f,q.z+.42-.41*f]
-     shot={fov:1.92*min(1,innerWidth/innerHeight*1.25)}
-     if(cue(.39))sound.fx('key')
-     if(cue(1.16))sound.fx('door',-.19,.43)
+     const {x,z}=q
+     q.motion=waterworks.unlock(q)
+     reaction=q.motion.pose
+     if(t<2.38){
+       const f=smooth(t/1.53)
+       cam=[x-.294-.024*f,.601+.047*f,z+.692+.038*f]
+       look=[x,.555,z+.563-.056*f]
+       shot={fov:1.75*min(1,innerWidth/innerHeight*1.14),macro:true}
+     }else if(t<4.37){
+       const f=smooth((t-2.69)/1.69)
+       cam=[x-1.42-.21*f,1.18+.41*f,z+.62+.07*f]
+       look=[x-.176,.802+.23*f,z+.392-.081*f]
+       shot={fov:1.75*min(1,innerWidth/innerHeight*1.04)}
+     }else{
+       const f=smooth((t-4.37)/1.62)
+       cam=[x+.21,1.92-.24*f,z+.511-.123*f]
+       look=[x,.655,z+.008]
+       shot={fov:1.96*min(1,innerWidth/innerHeight*.95)}
+     }
+     if(cue(.71))sound.fx('key')
+     if(cue(1.55))sound.fx('latch',.15,.59)
+     if(cue(2.8))sound.fx('hinge',-.19,.52)
+     if(cue(4.21))sound.fx('lidStop',-.24,.79)
      if(t>=q.duration){
        memory.water.open=true;write(saveKey,memory)
-       shot=take=null;scene='play';stop();cam=null;camera(0);nearest()
+       P.lamp=q.lamp
+       shot=take=reaction=null;scene='play';stop();camA=P.a;cam=null;camera(0);nearest()
        sound.fx('paper');waterworks.read(false)
      }
      return
@@ -2581,8 +2603,10 @@ function createGame(){
    }
    if(!ending)animateThings(m,P,time,room,inside)
    if(take?.id==='tackle'){
-     lights=[[cam[0],cam[1]+.17,cam[2],2.08,0xffd49a],...lights.slice(0,7)]
-   }else if(take?.id==='basin'&&take.t>=1.38||take?.id==='archCall'||take?.id==='creation'&&take.t>1.59){
+     const {x,z}=take
+     lights=[[x-.49,1.43,z+.96,2.24,0xffdbac],[x+.37,1.87,z-.18,1.86,0xaac7e6],...lights.slice(0,6)]
+   }
+   if(take?.id==='basin'&&take.t>=1.38||take?.id==='archCall'||take?.id==='creation'&&take.t>1.59){
      // The second shot is from Ilya's eyes.
    }else if(take?.id==='rupp'||take?.id==='homlin'&&take.t>=1.13){
      lights.unshift([cam[0],cam[1]+.51,cam[2],1.46,0xf6d8b8])
@@ -2609,8 +2633,9 @@ function createGame(){
    dynamic=gpu.upload(m,dynamic);buffers.push(dynamic)
    snowTime+=dt*(encounter=='snow'?1-vision*2.7:1)
    if(post)casters.push(dynamic)
+   const lid=room==='loft'?waterworks.lidPose(inside.spots.find(s=>s.id==='tackle'),take):null
    const valves=room==='postbox'?waterworks.valvePose(inside.spots.find(s=>s.id==='valves'),time,take):null
-   gpu.draw(buffers,cam,look,P,time,!!room,lights,{casters,horizon,valves,room:inside,vision,blackout:blackoutHeight(),interiorRange:room==='museum'?51:29,post,snowTime,snow:Math.round((1-(shot?.day||0))*(factor<.6?1050:post?3700:1750)),radio:signal,fov:gallery?gallery.view.fov():scene=='call'?1.79:room?(cam.fov??1.43):1.81,fog:fog(),...shot})
+   gpu.draw(buffers,cam,look,P,time,!!room,lights,{casters,horizon,valves,lid,room:inside,vision,blackout:blackoutHeight(),interiorRange:room==='museum'?51:29,post,snowTime,snow:Math.round((1-(shot?.day||0))*(factor<.6?1050:post?3700:1750)),radio:signal,fov:gallery?gallery.view.fov():scene=='call'?1.79:room?(cam.fov??1.43):1.81,fog:fog(),...shot})
  }
  function frame(dt){
    if(pref.quality==='auto'&&!document.hidden&&!busy&&(scene==='play'||scene==='intro'))

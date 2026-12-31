@@ -822,6 +822,13 @@ const sound = (() => {
         hit(136,49,.249,.23,side,.004,0)
         hit(788,197,.105,.17,side,.002,.045,1.27)
         break
+      case 'lidStop':
+        // The cover hits its stop, then the loose hardware settles.
+        hit(161,96,.31,.16*strength,side,.003)
+        hit(504,184,.089,.125*strength,side,.002,0,1.8)
+        hit(2135,1700,.12,.021*strength,side,.002,.058)
+        hit(1249,711,.091,.026*strength,side,.002,.104,1.5)
+        break;
       case 'hinge':
         for(let i=0;i<2;i++){
           hit(1100,820,.51,.027,side,.022,.84*i);
