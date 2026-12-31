@@ -73,15 +73,37 @@ const sound = (() => {
     buffer.start(0, Math.random() * noise.duration);
     return { level: level.gain, freq: band.frequency };
   }
-  // The proximity cue must be speech-free, even right on top of a clue.
-  // Both file and HTTP playback use the same filtered noise and contact faults.
+  // A near-field pocket radio. The mono bed is a grain montage of local
+  // MegaSonics Static Attack + Blast C/D with AM flutter and contact faults.
+  // Its squelch opens in fits at the fringe, and holds open near a source.
   function makeRadio() {
     const speaker = gain(pan(field,.14));
     const body = filter('lowpass',2100,.8);
-    const source = noiseSource(), band = filter('bandpass',1170,.88);
-    source.connect(band); band.connect(body); body.connect(speaker);
+    const dry = gain(body), backup = gain(body), source = noiseSource();
+    const band = filter('bandpass',1170,.88);
+    body.connect(speaker);
+    source.connect(band); band.connect(backup);
     source.start(0,3.54);
-    let active=false, dropout=0, next=0, drift=0, level=0, still=0;
+    let active=false, carrier=null, dropout=0, next=0, drift=0, level=0, still=0, loaded=false;
+    async function tune() {
+      const clip=url.protocol==='file:' ? (await graphics).receiver : recording('receiver.mp3');
+      if (!clip) return;
+      const response=await fetch(clip);
+      if (!response.ok) return;
+      const buffer=await ac.decodeAudioData(await response.arrayBuffer());
+      const samples=buffer.getChannelData(0), n=Math.floor(buffer.sampleRate*.16);
+      for (let i=0;i<n;i++) {
+        const k=samples.length-n+i, a=i*Math.PI/(2*n);
+        samples[k]=samples[k]*Math.cos(a)+samples[i]*Math.sin(a);
+      }
+      carrier=ac.createBufferSource();
+      carrier.buffer=buffer; carrier.loop=true;
+      carrier.loopStart=n/buffer.sampleRate; carrier.loopEnd=buffer.duration;
+      carrier.connect(dry); carrier.start(0,rnd(.2,buffer.duration-.22));
+      target(dry.gain,1,.12);
+      loaded=true;
+    }
+    tune().catch(()=>{}); // Keep the filtered noise if the recording cannot be loaded.
     return function radio(signal, focus) {
       const now=ac.currentTime;
       if (signal < (active ? .034 : .077)) {
@@ -102,6 +124,7 @@ const sound = (() => {
       const rest=1-.81*sat((now-still-1.05)/2.3);
       if (now>=drift) {
         drift=now+rnd(.22,1.36);
+        if(carrier) target(carrier.playbackRate,rnd(.78,1.05)+.087*signal,.075);
         target(band.frequency,rnd(658,1520),.052);
         target(body.frequency,1650+signal*2350+rnd(-315,394),.09);
       }
@@ -114,7 +137,8 @@ const sound = (() => {
         }
       }
       const gate=now<dropout ? .09+.43*signal : rnd(.79,1.16);
-      target(speaker.gain,(.049+.316*signal**.84)*rest*gate*focus,.046);
+      target(speaker.gain,(.044+.19*signal**.84)*rest*gate*focus,.046);
+      target(backup.gain,loaded ? .05 : rnd(.76,1.14),.089);
     };
   }
   // One short stereo impulse, with a pre-delay and scattered early reflections.
