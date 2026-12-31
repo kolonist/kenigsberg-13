@@ -83,6 +83,91 @@ function signalSite({x,z,w,a},side){
  const u=side*(w/2+.66),v=side*(zebraHalf+.595)
  return [x+cos(a)*u+sin(a)*v,z-sin(a)*u+cos(a)*v,a+(side<0?PI:0)]
 }
+// Clip the centre of a paint stroke against the finite track beds, expanded
+// by the brush radius. The returned intervals also work for transverse bars.
+function paintGaps(railsAt,x,z,u,v,r){
+ let spans=[[0,1]]
+ const pad=.81+r
+ for(const [a,b,c,d] of railsAt((x+u)/2,(z+v)/2)){
+   if(max(x,u)+2*pad<min(a,c)||min(x,u)-2*pad>max(a,c)||
+      max(z,v)+2*pad<min(b,d)||min(z,v)-2*pad>max(b,d))continue
+   const L=hypot(c-a,d-b),C=(c-a)/L,S=(d-b)/L
+   let lo=0,hi=1
+   function slab(p,delta,end){
+     if(abs(delta)<1e-8)return p>=-pad&&p<=end+pad
+     const f=(-pad-p)/delta,g=(end+pad-p)/delta
+     lo=max(lo,min(f,g));hi=min(hi,max(f,g))
+     return lo<hi
+   }
+   if(!slab((x-a)*C+(z-b)*S,(u-x)*C+(v-z)*S,L)||
+      !slab((z-b)*C-(x-a)*S,(v-z)*C-(u-x)*S,0))continue
+   spans=spans.flatMap(([l,h])=>[[l,min(h,lo)],[max(l,hi),h]]).filter(([l,h])=>h>l)
+   if(!spans.length)break
+ }
+ return spans
+}
+
+// Branches of a fork often share a name and a node. Stop short of the
+// junction instead of wrapping a stripe back onto the other carriageway.
+function paintRuns(lines,w){
+ const runs=[]
+ for(const path of joinedWays(lines).paths){
+   let part=[path[0]]
+   for(let i=1;i<path.length-1;i++){
+     const a=path[i-1],b=path[i],c=path[i+1],u=wayDir(b,a),v=wayDir(b,c)
+     if(u[0]*v[0]+u[1]*v[1]<0){part.push(b);continue}
+     const end=(p,d)=>wayMove(b,d,min(w*.68,.48*hypot(p[0]-b[0],p[1]-b[1])))
+     part.push(end(a,u))
+     runs.push(part)
+     part=[end(c,v)]
+   }
+   part.push(path.at(-1))
+   runs.push(part)
+ }
+ return runs
+}
+
+// Join consecutive carriageways before measuring the dash pattern. Keep
+// the survey segments intact for walking, crossings and kerb placement.
+function roadMarkings(segments,walks,railsAt,projected){
+ const groups=new Map()
+ for(const [x,z,u,v,name,t,w] of segments){
+   const key=[name,t,w].join()
+   if(!groups.has(key))groups.set(key,{w,lines:[]})
+   groups.get(key).lines.push([[x,z],[u,v]])
+ }
+ for(const {lines,w} of groups.values())for(const path of paintRuns(lines,w)){
+   const points=roundWay(path,.24)
+   let distance=0
+   for(let i=1;i<points.length;i++){
+     const a=points[i-1],b=points[i],L=hypot(b.x-a.x,b.z-a.z),n=Math.ceil(L/14)
+     const at=(t,d)=>[mix(a.x+d*a.nx,b.x+d*b.nx,t),.042,mix(a.z+d*a.nz,b.z+d*b.nz,t)]
+     for(let j=0;j<n;j++){
+       const start=j/n,end=(j+1)/n,[x,,z]=at((start+end)/2,0),base=distance
+       projected(x,z,m=>{
+         m.at()
+         function stripe(l,h,d,r,k,t){
+           const [X,,Z]=at(l,d),[U,,V]=at(h,d)
+           if((U-X)*(b.x-a.x)+(V-Z)*(b.z-a.z)<=0)return
+           for(const [s,e] of paintGaps(railsAt,X,Z,U,V,r)){
+             const p=mix(l,h,s),q=mix(l,h,e)
+             m.quad(at(p,d-r),at(q,d-r),at(q,d+r),at(p,d+r),k,t,(q-p)*L/2,r)
+           }
+         }
+         for(const side of [-1,1])stripe(start,end,side*(w/2-.23),.034,0xc0bcb0,6)
+         for(let d=floor((base+start*L)/3.8)*3.8;d<base+end*L;d+=3.8){
+           const l=max(start,(d-base)/L),h=min(end,(d+1.82-base)/L)
+           if(l>=h)continue
+           const [X,,Z]=at((l+h)/2,0)
+           if(!walks.some(p=>hypot(X-p.x,Z-p.z)<3.54))stripe(l,h,0,.0455,0xd0cec2,281)
+         }
+       })
+     }
+     distance+=L
+   }
+ }
+}
+
 function winterStreets({roads,job,near,walks,parking,railsAt}){
  function closest(x,z,[i,j,u,v]){
    let dx=u-i,dz=v-j,k=clamp(((x-i)*dx+(z-j)*dz)/(dx*dx+dz*dz))
@@ -97,14 +182,25 @@ function winterStreets({roads,job,near,walks,parking,railsAt}){
        m.flat(u,.037,0,.596,2.46,0xb99c5a,21,.63)
        for(let i=-6;i<=6;i++)m.flat(u,.041,i*.179,.463,.039,0xf5c777,6)
      }
+     function bar(u,v,width,length,k){
+       const along=length>width,L=along?length:width,r=(along?width:length)/2
+       const U=x+cos(a)*u+sin(a)*v,V=z-sin(a)*u+cos(a)*v
+       const dx=L*.5*(along?sin(a):cos(a)),dz=L*.5*(along?cos(a):-sin(a))
+       for(const [l,h] of paintGaps(railsAt,U-dx,V-dz,U+dx,V+dz,r)){
+         const offset=(l+h-1)*L*.5,size=L*(h-l)
+         if(size<.12)continue
+         if(along)m.flat(u,.049,v+offset,width,size,k,281)
+         else m.flat(u+offset,.048,v,size,length,k,281)
+       }
+     }
      const span=w-.36,n=Math.max(3,Math.round(span/.81)),step=span/n
      for(let i=0;i<n;i++){
        let u=-span/2+step*(i+.5)
-       m.flat(u,.049,0,step*.54,zebraHalf*2,0xf1eddd,281)
-       if(lit&&i<n-1)m.flat(u+step/2,.049,0,step*.44,zebraHalf*2,0xcba65b,281)
+       bar(u,0,step*.54,zebraHalf*2,0xf1eddd)
+       if(lit&&i<n-1)bar(u+step/2,0,step*.44,zebraHalf*2,0xcba65b)
      }
      const divided=ends.length===1
-     for(const side of ends)m.flat(divided?0:side*span*.25,.048,side*2.35,span*(divided ? .96 : .46),.26,0xe3ded0,281)
+     for(const side of ends)bar(divided?0:side*span*.25,side*2.35,span*(divided ? .96 : .46),.26,0xe3ded0)
    },true,a)
  }
  const r=rng(692)

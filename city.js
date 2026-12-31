@@ -268,25 +268,20 @@ function buildCity(){
    strip(x,z,u,v,(m,L)=>m.box(0,-.43,0,L+.03,.9,.16,0x4e5153,23))
   },true)
  })
- for(let [t,id,w,p,quay] of district.roads)corners(p,(x,z,u,v,l,a)=>{
+ const marked=[]
+ for(let [t,id,w,p,quay] of district.roads)corners(p,(x,z,u,v)=>{
    const name=district.labels[id],side=t>4
    if(viaduct.road(x,z,u,v))return
    roads.push([x,z,u,v,name,t,w])
    if(quay)return // Clipped and tiled with the terrain, including the bridge approach.
-   strip(x,z,u,v,(m,L,i)=>{
+   if(t<=2)marked.push(roads.at(-1))
+   strip(x,z,u,v,(m,L)=>{
      let y=.014+(7-t)*.002
      if(!side&&t<4){
        // Lower than any road or footpath, so the paving ends at junctions.
        m.flat(0,.011,0,L+.43,w+3.46,0xaba9a4,291,1.14)
      }
      m.flat(0,y,0,L+min(w*.39,.92),w,t>5?0xc5c1b6:t==5?0xdfd5c9:0xa0a3a5,side?(t===5?291:2):1,side?(t===5?1.12:2.45):3.47)
-     if(t<=2){
-      for(let j=-L/2+.92;j<L/2;j+=3.8){
-        if(!walks.some(p=>p.segment[0]===x&&p.segment[1]===z&&hypot(m.x+j*cos(a)-p.x,m.z-j*sin(a)-p.z)<2.4))
-          m.flat(j,.042,0,min(1.82,L),.091,0xd0cec2,281)
-      }
-      for(let s of [-1,1])m.flat(0,.042,s*(w/2-.23),L,.068,0xc0bcb0,6)
-     }
    },19)
  })
  const railPaths=tramPaths()
@@ -607,6 +602,7 @@ function buildCity(){
  }
  const courtWindows=[]
  const walks=pedestrianWalks(roads,tracks)
+ roadMarkings(marked,walks,railsAt,projected)
  const ctx={walks,stair,job,projected,wall,spots,roads,tracks,solid:(...box)=>{walls.push(box);return box},spot,light,tree,bench,lineWall,corners,courtWindows,plant,paths}
  wharf.build(ctx)
  bridgeFittings({...ctx,job:projected})
@@ -874,6 +870,13 @@ function buildCity(){
  return {walks,fixtures,walls,additions,clues,steps,stairsAt,treadAt,spots,lights,phones,planted,paths,tracks,blocks,roads,water,buildings,courtWindows,chunks:[...chunks.values()],base,nearby,facesAt,locate,surface,grade}
 }
 
+function wayUnit(x,z){
+ const L=hypot(x,z)
+ return [x/L,z/L]
+}
+const wayDir=(p,q)=>wayUnit(q[0]-p[0],q[1]-p[1])
+const wayMove=(p,[u,v],r)=>[p[0]+u*r,p[1]+v*r]
+
 // The map is compressed, but the rail heads and the tram are full width.
 // Keep the two running lines apart where their surveyed spacing drops below
 // the gauge. Carry adjusted endpoints through the joins between OSM ways.
@@ -884,10 +887,6 @@ function tramPaths(){
    if(!links.has(key))links.set(key,[])
    links.get(key).push(p)
  }
- const unit=(x,z)=>{const l=hypot(x,z);return [x/l,z/l]}
- const dir=(p,q)=>unit(q[0]-p[0],q[1]-p[1])
- const move=(p,[u,v],r)=>[p[0]+u*r,p[1]+v*r]
- const blend=(p,q,t)=>[mix(p[0],q[0],t),mix(p[1],q[1],t)]
  function shift(p,x,z){
    for(const q of links.get(p.join())||[p]){q[0]=x;q[1]=z}
  }
@@ -898,9 +897,9 @@ function tramPaths(){
    const path=ways.find(p=>p[0][0]===start),back=ways.find(p=>p[0][0]===other)
    if(!path||!back)return
    const result=path.map((p,i)=>{
-     const [u,v]=dir(path[max(0,i-1)],path[min(i+1,path.length-1)])
+     const [u,v]=wayDir(path[max(0,i-1)],path[min(i+1,path.length-1)])
      const normal=[v,-u],d=offset(p)
-     return [move(p,normal,d),move(p,normal,d+1.62)]
+     return [wayMove(p,normal,d),wayMove(p,normal,d+1.62)]
    })
    for(const [line,k] of [[path,0],[back,1]]){
      const pts=result.map(pair=>pair[k])
@@ -925,6 +924,27 @@ function tramPaths(){
      from=i
    }
  }
+ const {paths,ends}=joinedWays(streets)
+ // At a turnout all three rail ends must share a tangent. Use the
+ // incoming leg opposite the two diverging branches as the common axis.
+ for(const [key,list] of ends){
+   if(list.length!==3)continue
+   const legs=list.map(line=>line[0].join()===key?line:line.slice().reverse())
+   const directions=legs.map(([a,b])=>wayDir(a,b))
+   const dot=([x,z],[u,v])=>x*u+z*v
+   const axis=directions.find(d=>directions.every(e=>d===e||dot(d,e)<0))
+   if(!axis)continue
+   for(const path of paths)for(const start of [true,false]){
+     const p=path.at(start?0:-1),q=path.at(start?1:-2)
+     if(p.join()!==key)continue
+     const sign=Math.sign(dot(axis,wayDir(p,q))),d=min(2.4,.28*hypot(p[0]-q[0],p[1]-q[1]))
+     path.splice(start?1:-1,0,wayMove(p,axis,d*sign))
+   }
+ }
+ return paths.map(path=>roundWay(path))
+}
+
+function joinedWays(streets){
  // Remove artificial cuts between ways, keeping the points at switches.
  const ends=new Map()
  for(const line of streets)for(const p of [line[0],line.at(-1)]){
@@ -949,43 +969,30 @@ function tramPaths(){
    }
    paths.push(path)
  }
- // At a turnout all three rail ends must share a tangent. Use the
- // incoming leg opposite the two diverging branches as the common axis.
- for(const [key,list] of ends){
-   if(list.length!==3)continue
-   const legs=list.map(line=>line[0].join()===key?line:line.slice().reverse())
-   const directions=legs.map(([a,b])=>dir(a,b))
-   const dot=([x,z],[u,v])=>x*u+z*v
-   const axis=directions.find(d=>directions.every(e=>d===e||dot(d,e)<0))
-   if(!axis)continue
-   for(const path of paths)for(const start of [true,false]){
-     const p=path.at(start?0:-1),q=path.at(start?1:-2)
-     if(p.join()!==key)continue
-     const sign=Math.sign(dot(axis,dir(p,q))),d=min(2.4,.28*hypot(p[0]-q[0],p[1]-q[1]))
-     path.splice(start?1:-1,0,move(p,axis,d*sign))
-   }
- }
+ return {paths,ends}
+}
+
+function roundWay(path,deviation=Infinity){
+ const blend=(p,q,t)=>[mix(p[0],q[0],t),mix(p[1],q[1],t)]
  // A quadratic fillet starts and ends tangent to its straights. Sample
  // by change of heading and reuse the exact same cross section at seams.
- return paths.map(path=>{
-   const points=[]
-   function add([x,z],[u,v]){points.push({x,z,nx:v,nz:-u})}
-   add(path[0],dir(path[0],path[1]))
-   for(let i=1;i<path.length-1;i++){
-     const a=path[i-1],b=path[i],c=path[i+1],u=dir(a,b),v=dir(b,c)
-     const angle=Math.acos(clamp(u[0]*v[0]+u[1]*v[1],-1,1))
-     const trim=min((i===1?.96:.48)*hypot(a[0]-b[0],a[1]-b[1]),
-       (i===path.length-2?.96:.48)*hypot(c[0]-b[0],c[1]-b[1]),max(.5,angle*29))
-     const l=move(b,u,-trim),r=move(b,v,trim),n=Math.ceil(angle/.032)
-     if(n<2){add(b,unit(u[0]+v[0],u[1]+v[1]));continue}
-     for(let j=0;j<=n;j++){
-       const t=j/n
-       add(blend(blend(l,b,t),blend(b,r,t),t),unit(...blend(u,v,t)))
-     }
+ const points=[]
+ function add([x,z],[u,v]){points.push({x,z,nx:v,nz:-u})}
+ add(path[0],wayDir(path[0],path[1]))
+ for(let i=1;i<path.length-1;i++){
+   const a=path[i-1],b=path[i],c=path[i+1],u=wayDir(a,b),v=wayDir(b,c)
+   const angle=Math.acos(clamp(u[0]*v[0]+u[1]*v[1],-1,1))
+   const trim=min((i===1?.96:.48)*hypot(a[0]-b[0],a[1]-b[1]),
+     (i===path.length-2?.96:.48)*hypot(c[0]-b[0],c[1]-b[1]),max(.5,angle*29),2*deviation/sin(angle/2))
+   const l=wayMove(b,u,-trim),r=wayMove(b,v,trim),n=Math.ceil(angle/.032)
+   if(n<2){add(b,wayUnit(u[0]+v[0],u[1]+v[1]));continue}
+   for(let j=0;j<=n;j++){
+     const t=j/n
+     add(blend(blend(l,b,t),blend(b,r,t),t),wayUnit(...blend(u,v,t)))
    }
-   add(path.at(-1),dir(path.at(-2),path.at(-1)))
-   return points
- })
+ }
+ add(path.at(-1),wayDir(path.at(-2),path.at(-1)))
+ return points
 }
 function layRails(paths,projected){
  for(const path of paths)for(let i=1;i<path.length;i++){
@@ -998,6 +1005,8 @@ function layRails(paths,projected){
        function ribbon(d,D,h,H,k,t=0){
          m.quad(at(a,d,h),at(b,d,h),at(b,D,H),at(a,D,H),k,t)
        }
+       // Cover the sliver of sidewalk paving between divided asphalt strips.
+       ribbon(-1.48,1.48,.0185,.0185,0xa0a3a5,1)
        for(const s of [-1,1]){
          const d=s*.535
          ribbon(d-.08,d+.08,.046,.046,0x35312d,10)
