@@ -375,6 +375,8 @@ function backyards({job,wall,spot,light,tree,bench}) {
   {
     const {draw,solid,bulb}=yard(-453,-609,'Проезд без номера',.72,-3.14);
     solid(0,-6.27,15.46,3.05,6.09);solid(-7.18,-.34,.72,9.3,3.52);
+    // Fill the recess out to the boards across both jambs, beyond the gifts.
+    solid(.72,-4.35,4.9,.86,3.7);
     solid(6.96,-1,1.02,8.29,3.71);
     solid(-3.85,-2.16,2.351,2.36,3.81);solid(.72,-3.73,1.68,1.17,.77);
     solid(4.84,-2.41,2.36,1.63,1.66);solid(-5.43,3.85,3.11,.61,1.54);
