@@ -179,6 +179,7 @@ function museumHall(m){
   let seed=flood?614:13
   const rand=()=>((seed=seed*16807%2147483647)/2147483647)
   b(x,y,z-.105,w+.41,h+.414,.183,walnut,8)
+  b(x,y,z+.012,w,h,.054,walnut,8)
   for(const [d,t,k] of [[.352,-.01,bronze],[.292,.004,gilt],[.213,.019,walnut],[.117,.028,bronze],[.068,.037,0xe9c579]]){
    for(let j of [-1,1]){
     face(x,y+j*(h+d)/2-.037,z+t,w+d+.072,.076,k)
@@ -345,10 +346,10 @@ function museumHall(m){
    }
   }
   const title=flood?'РАЗЛИВ':'ЩИТОДЕРЖАТЕЛИ'
-  b(x,.658,z,.996,.181,.074,bronze)
+  b(x,.658,z-.066,.996,.181,.206,bronze)
   m.label(x,.665,z+.049,.932,.153,title,'#eedabb','#352a23',0,'wood')
   b(x,3.135,z+.309,1.024,.082,.107,ink,10)
-  for(let j of [-1,1])line([x+j*.342,3.244,z],[x+j*.342,3.136,z+.303],.023,bronze)
+  for(let j of [-1,1])line([x+j*.342,3.244,z-.164],[x+j*.342,3.136,z+.303],.023,bronze)
   b(x,3.088,z+.319,.934,.023,.084,0xe3c699,-1)
   bulb(x,2.552,z+1.151,4.744,flood?0xc0caca:0xe9bd8f)
   spots.push({x,z:z+.426,kind:'exhibit',id,pos:[x,y,z+.08],yaw:0})
@@ -380,6 +381,7 @@ function museumHall(m){
   b(i*1.127,1.242,S-.202,.152,2.48,.142,bronze)
  }
  b(0,2.344,S-.189,2.308,.143,.193,walnut,8)
+ b(0,2.625,S-.179,1.083,.372,.204,bronze)
  m.label(0,2.594,S-.284,1.018,.281,'ВЫХОД','#fff4d8','#165744',pi,'way')
  b(0,2.802,S-.234,.627,.057,.118,0xadedd1,-1)
  m.glow(0,2.738,S-.398,.397,0x7fbea3)
@@ -425,6 +427,7 @@ function museumHall(m){
   for(let s of [-1,1]){
    arch(A*s,v,D,true)
    const x=s*(W-.13)
+   b(x+s*.034,5.215,v,.082,.088,2.57,walnut,8)
    side(x,5.233,v,2.451,2.14,0x8097ad,-1)
    for(let j=0;j<12;j++){
     const p=(u,r)=>[x,7.366+r*sin(u*pi/12),v+r*cos(u*pi/12)]
@@ -460,40 +463,42 @@ function museumHall(m){
   // Small coastal landscapes on the wall across from the windows.
   for(let j of [-1,1]){
    const Z=v+.825*j,x=W-.103
+   b(x+.017,1.82,Z,.036,1.098,1.28,walnut,8)
    side(x,1.273,Z,1.276,1.093,walnut)
-   side(x-.019,1.324,Z,1.191,.985,gilt)
-   side(x-.033,1.351,Z,1.112,.924,ivory)
+   side(x-.00342,1.324,Z,1.191,.985,gilt)
+   side(x-.00594,1.351,Z,1.112,.924,ivory)
    const n=i*2+(j>0?1:0)
    const sky=[0xb89263,0x86989b,0x69667a,0x967965,0xa04d38,0x96402b,0x56656f,0x97756a][n%8]
    const sea=[0x304859,0x243945,0x403842,0x42404d][i%4]
-   side(x-.043,1.419,Z,.963,.784,sky,5)
+   side(x-.00774,1.419,Z,.963,.784,sky,5)
    const u=Z+.261*sin(n),V=2.002+.046*cos(n),r=.064+.019*sin(i)
-   const ray=a=>[x-.05,V+r*sin(a*pi/7),u+r*cos(a*pi/7)]
-   for(let k=0;k<14;k++)m.tri(ray(k),ray(k+1),[x-.05,V,u],j===1?0xe9ccb2:0xbba16c)
-   side(x-.053,1.422,Z,.965,.362,sea)
+   const ray=a=>[x-.009,V+r*sin(a*pi/7),u+r*cos(a*pi/7)]
+   for(let k=0;k<14;k++)m.tri(ray(k),ray(k+1),[x-.009,V,u],j===1?0xe9ccb2:0xbba16c)
+   side(x-.00954,1.422,Z,.965,.362,sea)
    if(n%3===0){
     const U=Z+.139*cos(n)
-    m.tri([x-.062,1.782,U-.284],[x-.062,1.782,U],[x-.062,2.151,U],j<0?0xdec594:0x2d2726)
-    m.tri([x-.062,1.778,U+.016],[x-.062,1.778,U+.201],[x-.062,2.117,U+.016],0x773b2d)
-    side(x-.078,1.719,U-.024,.521,.049,ink)
+    m.tri([x-.01116,1.782,U-.284],[x-.01116,1.782,U],[x-.01116,2.151,U],j<0?0xdec594:0x2d2726)
+    m.tri([x-.01116,1.778,U+.016],[x-.01116,1.778,U+.201],[x-.01116,2.117,U+.016],0x773b2d)
+    side(x-.01404,1.719,U-.024,.521,.049,ink)
    }else if(n%3===1){
     for(let t=-3;t<=3;t++){
      const U=Z+.129*t,h=.092+.042*cos(t*n)
-     side(x-.073,1.73,U,.112,h,ink)
-     m.tri([x-.074,1.73+h,U-.057],[x-.074,1.73+h,U+.057],[x-.074,1.73+h+(t===i?.211:.052),U],ink)
-     side(x-.081,1.748,U,.025,.038,gilt)
+     side(x-.01314,1.73,U,.112,h,ink)
+     m.tri([x-.01332,1.73+h,U-.057],[x-.01332,1.73+h,U+.057],[x-.01332,1.73+h+(t===i?.211:.052),U],ink)
+     side(x-.01458,1.748,U,.025,.038,gilt)
     }
    }else{
     for(let k=0;k<6;k++){
      const h=.029+.023*cos(k)
-     side(x-.075,1.772+k*.045,Z+j*.188,.123-k*.009,.046,k%2?ivory:wine)
-     side(x-.083,1.773+k*.045,Z-j*.123,.124,h,0x201e24)
+     side(x-.0135,1.772+k*.045,Z+j*.188,.123-k*.009,.046,k%2?ivory:wine)
+     side(x-.01494,1.773+k*.045,Z-j*.123,.124,h,0x201e24)
     }
-    side(x-.078,2.045,Z+j*.188,.146,.06,ink)
-    side(x-.08,2.054,Z+j*.188,.075,.037,ivory)
+    side(x-.01404,2.045,Z+j*.188,.146,.06,ink)
+    side(x-.0144,2.054,Z+j*.188,.075,.037,ivory)
    }
-   for(let k=0;k<9;k++)side(x-.084,1.457+.031*k,Z+.246*sin(i+j+k),.12+.099*cos(n+k),.011,0xb79c75)
-   side(x-.077,1.113,Z,.362,.084,stone)
+   for(let k=0;k<9;k++)side(x-.01512,1.457+.031*k,Z+.246*sin(i+j+k),.12+.099*cos(n+k),.011,0xb79c75)
+   b(x-.011,1.155,Z,.092,.111,.399,bronze)
+   side(x-.059,1.113,Z,.362,.084,stone)
   }
  }
  bulb(-6.43,2.142,-7.24,8.146,0x9ec1e6)
