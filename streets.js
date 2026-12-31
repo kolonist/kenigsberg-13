@@ -28,19 +28,30 @@ function streetDetails({job,wall,plant,light,spot,walks}){
         m.quad([-.158,y+.103,.196],[.158,y+.103,.196],[.138,y+.094,.368],[-.138,y+.094,.368],iron);
       }
       m.glow(0,3.23,.255,.97,0xff361b);
-      m.box(.355*offset,2.745,-.047,.79,.047,.067,metal);
       const u=.684*offset;
-      m.box(u,2.745,0,.897,.897,.056,0xb7bd54);
-      panel(m,u,2.745,.032,.725,.725,0x244780);
-      m.tri([u-.34,2.443,.038],[u+.34,2.443,.038],[u,3.045,.038],0xe8eced);
-      const mark=(x,y)=>[u+x,2.694+y,.046];
-      for(const sign of [-1,1]){
-        m.beam(mark(0,-.013),mark(sign*.093,-.167),.032,dark);
-        m.beam(mark(.012,.065),mark(-sign*.093,.033-sign*.052),.026,dark);
-        panel(m,u+sign*.181,2.479,.044,.086,.038,dark);
+      // The clamp ends inside the edge. Paint both faces in the same
+      // physical direction, so the pair of walkers heads towards the road.
+      for(const h of [2.478,3.012])m.box(.196*offset,h,0,.161,.047,.044,metal);
+      m.box(u,2.745,0,.897,.897,.056,0xcac958);
+      for(const face of [-1,1]){
+        const p=(x,y,d=.041)=>[u+x,2.745+y,face*d]
+        panel(m,u,2.745,face*.031,.746,.746,0x184689)
+        m.tri(p(-.351,-.309,.036),p(.351,-.309,.036),p(0,.307,.036),0xf5f3ed)
+        for(let i=-2;i<=2;i++)panel(m,u+.132*i,2.464,face*.041,.076,.034,dark)
+        function stroke(x,y,X,Y,r){
+          const n=r/hypot(X-x,Y-y),a=(y-Y)*n,b=(X-x)*n
+          m.quad(p(x+a,y+b),p(X+a,Y+b),p(X-a,Y-b),p(x-a,y-b),dark)
+        }
+        stroke(-.019,-.082,.04,.042,.034)
+        stroke(-.003,-.077,-.114,-.244,.019)
+        stroke(-.003,-.081,.062,-.148,.022)
+        stroke(.062,-.134,.099,-.243,.019)
+        stroke(.032,.026,-.058,-.023,.016)
+        stroke(-.053,-.017,-.107,-.096,.016)
+        stroke(.025,.025,.076,-.049,.016)
+        stroke(.068,-.044,.143,-.071,.016)
+        disk(m,u+.051,2.836,face*.042,.041,dark,0,18)
       }
-      m.beam(mark(0,-.037),mark(.033,.099),.047,dark);
-      disk(m,u+.04,2.836,.052,.04,dark,0,7);
     },true,a);
   }
   for(const {x,z,w,a,lit} of walks)if(lit){
