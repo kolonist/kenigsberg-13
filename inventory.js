@@ -29,6 +29,16 @@ for(const [id,key] of Object.entries(apartmentKeys)){
   key.number=Number(id.slice(4))
   instruments[id]=[key.title,key.note]
 }
+// The first digit on a brass plate is its position on the exchange.
+const keepsakes={
+ lace:{key:'flat15',digit:'3',title:'Янтарная ласточка',note:'Брошь с детской варежки. Крыло починили красной шёлковой ниткой. На спине приклёпана пластинка.'},
+ wire:{key:'flat12',digit:'9',title:'Телефонный капсюль',note:'На мембране дрожит капля чая. По краю нацарапано «Слышно в обе стороны». На обороте что-то выбито.'},
+ ships:{key:'flat4',digit:'0',title:'Значок капитана',note:'«Витязь» под синей эмалью. Соскабливаю соль с застёжки. Под ней две цифры.'},
+ kite:{key:'flat9',digit:'1',title:'Катушка с синей леской',note:'Между витками зажата шерстяная нитка. На обратной стороне деревянной щёчки две цифры.'},
+ film:{key:'flat6',digit:'3',title:'Шестой отпечаток',note:'Вокзал тонет в молоке. Отцовское пальто узнаю по зашитому локтю. К обороту приклеен кусочек латуни.'}
+}
+for(const [id,k] of Object.entries(keepsakes))instruments[id]=[k.title,k.note]
+const bagPrints=['key','reel','fuse','lens','orbit','veil','bone','sprat','watch',...Object.keys(apartmentKeys),...Object.keys(keepsakes)]
 function keyThreads(){
  const notes=[]
  for(const [id,k] of Object.entries(apartmentKeys)){
@@ -125,13 +135,19 @@ function evidence(gpu){
   const title=objectName(id)+(other?' · '+objectName(other):'')
   const choice=get?button('take-'+id,'Взять'):other?button('connect','Сблизить')+button('compare','Сменить предмет'):
     (pairable?button('compare','Сопоставить'):'')+(extra?button('read-'+id,'Прочитать запись'):'')
-  overlay('inspect','<article class="exam"><p class="examTop">'+(get?'Осмотр предмета':mode==='gift'?'Со дна Преголи  ·  В сумке':other?'На одной частоте':'В сумке')+'</p>'+
+  overlay('inspect','<article class="exam"><p class="examTop">'+(get?'Осмотр предмета':keepsakes[id]?'Ночная смена  ·  В сумке':mode==='gift'?'Со дна Преголи  ·  В сумке':other?'На одной частоте':'В сумке')+'</p>'+
    '<h2>'+title+'</h2><div class="turntable" aria-label="Вращение предмета"></div><footer><div class="examHelp">Тянуть — повернуть &nbsp; · &nbsp; колесо — приблизить</div><p id="pairNote" aria-live="polite">'+(other?'В наушнике шорох. А если поднести их друг к другу?':note(id))+'</p><nav>'+
-   choice+button('flip','Перевернуть')+(other?'':button('zoom','Приблизить'))+button('back',get?'Оставить':mode==='gift'?'Закрыть':'Назад')+'</nav></footer></article>')
+   choice+button('flip','Перевернуть')+(other?'':button('zoom','Приблизить'))+button('back',get?'Оставить':mode==='gift'||mode==='tenant'?'Закрыть':'Назад')+'</nav></footer></article>')
   const pad=panel.querySelector('.turntable')
   pad.onpointerdown=e=>{drag=[e.clientX,e.clientY];spin=false;pad.setPointerCapture(e.pointerId)}
   pad.onpointermove=e=>{if(!drag)return;twist-=(e.clientX-drag[0])*.012;pitch+=(e.clientY-drag[1])*.016;drag=[e.clientX,e.clientY];hold=Infinity}
-  pad.onpointerup=pad.onpointercancel=()=>drag=null
+  pad.onpointerup=pad.onpointercancel=()=>{
+    drag=null
+    if(keepsakes[obj]){
+      if(cos(pitch)<-.75)nightShift.stamp(obj)
+      else $('pairNote').textContent=note(obj)
+    }
+  }
   pad.onwheel=e=>{e.preventDefault();zoom=clamp(zoom-e.deltaY*.0027,.63,1.45)}
  }
  function draw(dt){
@@ -211,7 +227,15 @@ function evidence(gpu){
  return {draw,show,compare,connect,pair(id){
     if(id!==obj&&memory.pocket.includes(obj)&&memory.pocket.includes(id))show(obj,'bag',id)
    },back(){if(mode==='bag')game.command('bag');else resume()},
-   flip(){spin=pitch+PI;hold=Infinity},zoom(){zoom=zoom>1?1:1.39;panel.querySelector('[data-act=zoom]').textContent=zoom>1?'Отдалить':'Приблизить'}}
+   flip(){
+     if(keepsakes[obj]){
+       const reverse=Math.cos(pitch)>0
+       spin=reverse?PI:2*PI;twist=0
+       if(reverse)nightShift.stamp(obj)
+       else $('pairNote').textContent=note(obj)
+     }else spin=pitch+PI
+     hold=Infinity
+   },zoom(){zoom=zoom>1?1:1.39;panel.querySelector('[data-act=zoom]').textContent=zoom>1?'Отдалить':'Приблизить'}}
 }
 function bag(){
  const list=remaining()
@@ -221,7 +245,7 @@ function bag(){
   hell:'От узла и печати слышны шаги. Линия отвечает на последнюю пару.',
   sky:'Сквозь линзу и диск слышна улица. Линия отвечает на последнюю пару.'
  })[memory.heardPair===kind?kind:'lost']:''
- const prints=['key','reel','fuse','lens','orbit','veil','bone','sprat','watch',...Object.keys(apartmentKeys)]
+ const prints=bagPrints
  const things=list.map(id=>'<button data-act="inspect-'+id+'"><i aria-hidden="true" style="--at:'+prints.indexOf(id)/(prints.length-1)*100+'%"></i><span>'+objectName(id)+'</span></button>').join('')
  if(page!=='inspect'&&page!=='pair')sound.fx('satchel')
  overlay('bag','<article class="satchel"><h2>Сумка</h2><div class="leather"><div class="strap" aria-hidden="true"></div>'+
@@ -232,6 +256,6 @@ function bag(){
 }
 function tryLock(room){
  const [title,text]=sockets[room]
- const bag=remaining(),list=bag.filter(id=>!apartmentKeys[id])
- overlay('fit','<article class="panel"><h2>'+title+'</h2><p>'+text+'</p><p id="rejection">'+(list.length?'Что здесь подойдёт?':bag.length?'В сумке только квартирные ключи.':'Сумка пуста.')+'</p><nav>'+list.map(id=>button('use-'+id,objectName(id))).join('')+back+'</nav></article>')
+ const bag=remaining(),list=bag.filter(id=>!apartmentKeys[id]&&!keepsakes[id])
+ overlay('fit','<article class="panel"><h2>'+title+'</h2><p>'+text+'</p><p id="rejection">'+(list.length?'Что здесь подойдёт?':bag.length?'Здесь мои находки не пригодятся.':'Сумка пуста.')+'</p><nav>'+list.map(id=>button('use-'+id,objectName(id))).join('')+back+'</nav></article>')
 }

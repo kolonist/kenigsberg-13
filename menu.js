@@ -52,7 +52,7 @@ function selectIndex(i){
  let list=Array.from((panel.hidden?home:panel).querySelectorAll('nav button, .foot button,.booklist button'))
  activeIndex=(i+list.length)%list.length||0
  list.forEach((b,j)=>b.classList.toggle('chosen',j==activeIndex))
- if(page=='book'||page==='directory'||page==='bag')list[activeIndex]?.scrollIntoView({block:'nearest'})
+ if(page=='book'||page==='directory'||page==='bag'||page==='tenant')list[activeIndex]?.scrollIntoView({block:'nearest'})
  return list[activeIndex]
 }
 function overlay(id,html){
@@ -82,6 +82,7 @@ function resume(){
 function goBack(){
  if(page==='read')sound.eject()
  if(page=='home')return
+ if(page==='tenant'){nightShift.close();return}
  if(page==='slip'){game.command('close-slip');return}
  if(page=='inspect')game.examine.back()
  else if(page==='pair')game.command('bag')
@@ -144,7 +145,7 @@ function loadScript(name){
  }))
  return scripts.get(name)
 }
-const assets=['render','actor','car','phone','landmarks','district','elevations','terrain','viaduct','gallery','wharf','pregolya','entrances','university','market','office','frontages','facades','exchange','leninsky','october','north','fish','port','centre','pond','south','uptown','island','east','square','westend','lowbank','midway','yards','streets','sidewalks','frost','gardens','wreck','routes','city','case','streetlife','courtlife','sculpture','props','inventory','papers','last','map','game']
+const assets=['render','actor','car','phone','landmarks','district','elevations','terrain','viaduct','gallery','wharf','pregolya','entrances','university','market','office','frontages','facades','exchange','leninsky','october','north','fish','port','centre','pond','south','uptown','island','east','square','westend','lowbank','midway','yards','streets','sidewalks','frost','gardens','wreck','routes','city','case','streetlife','courtlife','sculpture','props','inventory','papers','tenants','last','map','game']
 // file:// can block web fonts and taint the shared WebGL texture canvas.
 // If the optional bundle is missing, keep the system font and generated tiles.
 const graphics=location.protocol==='file:'
@@ -250,6 +251,16 @@ document.addEventListener('keydown',e=>{
     return
   }
   let d=['ArrowDown','KeyS'].includes(k)?1:['ArrowUp','KeyW'].includes(k)?-1:0
+  if(page==='tenant'){
+    if(['ArrowRight','KeyD'].includes(k))d=1
+    if(['ArrowLeft','KeyA'].includes(k))d=-1
+    if(/^(Digit|Numpad)\d$/.test(k)){
+      const n=+k.slice(-1),pad=panel.querySelector('.digits')
+      const b=pad?pad.querySelector('[data-act="tenant-'+n+'"]'):panel.querySelectorAll('nav button')[n-1]
+      if(b){e.preventDefault();b.click()}
+      return
+    }
+  }
   if(page==='bag'){
     const items=[...panel.querySelectorAll('nav button')]
     if(d&&items.length){
@@ -283,7 +294,7 @@ function loop(ms){
   sound.update(dt,'menu',0)
  }else if(page=='world')game.frame(dt)
  else if(page=='inspect'){game.examine.draw(dt);sound.update(dt,'study',0)}
- else sound.update(dt,page==='end'?'end':['passage','fit','pair'].includes(page)?'lock':['read','book','exhibit','sms','bag'].includes(page)?'study':'pause',0)
+ else sound.update(dt,page==='end'?'end':['passage','fit','pair','tenant'].includes(page)?'lock':['read','book','exhibit','sms','bag'].includes(page)?'study':'pause',0)
  }catch(e){problem(e)}
  document.body.classList.toggle('filming',page==='world'&&(scene!=='play'||$('hud').classList.contains('sequence')))
  requestAnimationFrame(loop)

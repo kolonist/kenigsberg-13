@@ -1,0 +1,351 @@
+'use strict'
+// A station can be used before its letter. Only the five keepsakes count
+// towards the private exchange, never towards the main line or a relic pair.
+const nightShift=(()=>{
+ const stories={
+  lace:{
+   title:'Семь стежков',paper:'Квитанция из ателье',place:'Пяльцы',fx:'winder',
+   letter:'«Вера, пришей ласточку на левую варежку. Мама теперь путает улицы. Я ей вышила дорогу от нашей двери до Медового. Сказала, что нитка одна и потеряться ей негде».',
+   hint:'На изнанке отмечены начало и конец. От первой булавки можно уйти вниз, к пятой. Длинный стежок между первой и четвёртой лучше оставить напоследок.',
+   task:'Протяните нить от 1 до 4 по всем семи намёткам. По каждой можно пройти только раз.',
+   finish:'Вытягиваю иглу. Из подкладки выпадает ласточка. На лапке зацепилась синяя шерстинка.\n\nВ трубке старого домофона смеются. «Верочка, я дома. Погляди, я сама дошла!» И женщина внизу третий раз за ночь звонит в ту же дверь.'
+  },
+  wire:{
+   title:'Пока кипит чайник',paper:'Журнал радиолюбителя',place:'Приёмник',fx:'duty',
+   letter:'«Октябрьская. В 05:48 поймал кухню на другом берегу. Женщина чистит картошку, считает вслух. На седьмой замолчала. Стукнул ложкой по батарее. Сказала спасибо».',
+   hint:'Мелом на корпусе выведено «На ширину экрана четыре полные волны. В начале обе идут вверх». Маленькой ручкой сдвигают волну, когда частота уже совпала.',
+   task:'Совместите светлую волну с пунктиром. Подберите частоту и сдвиг сигнала.',
+   finish:'Шипение стихает. Слышно, как на той стороне ставят на стол вторую чашку.\n\n«Я знаю, вы там на дежурстве. Не обязательно разговаривать. Можно я до свистка чайника послушаю, как вы дышите?»\n\nПод чашкой на моём столе лежит ещё один наушник.'
+  },
+  ships:{
+   title:'Вахта в бутылке',paper:'Лист судового журнала',place:'Модель «Витязя»',fx:'ship',
+   letter:'«В море я показывал сыну звёзды по телефону. Теперь сижу на кухне у Биржи, а он в рейсе. Мы договорились, что в Новый год на моём „Витязе“ будут гореть все пять кают. Хоть один из нас увидит дом целиком».',
+   hint:'На полях отпечаток пальца у крайнего левого выключателя. Начните слева. Если каюта осталась тёмной, сосед справа ещё может её зажечь.',
+   task:'Зажгите все пять иллюминаторов. Каждый выключатель меняет свет в своей каюте и в соседних.',
+   finish:'Маленький матрос снимает бескозырку. Свет в каютах гаснет разом. Выглядываю в окно. На настоящем «Витязе» загораются пять огней.\n\nИз узкого горлышка выкатывается тяжёлый значок. На обороте детским почерком выцарапано «Папе от капитана».'
+  },
+  kite:{
+   title:'Выше проводов',paper:'Листок в косую линейку',place:'Воздушный змей',fx:'smallstep',
+   letter:'«Мам, я из окна Северного увидел наш дом. Ты в окошке совсем маленькая. Я научу змея приносить тебе письма, тогда ты сможешь ночевать в больнице и всё равно читать мне перед сном».',
+   hint:'Стрелку зашили в хвост. От старта надо подняться на один ряд, потом поймать ветер вправо. Не тратьте леску на обратную дорогу.',
+   task:'Доведите змея до жёлтого окна за шесть ходов. Ветер сдвигает ещё на клетку бесплатно. Берегитесь проводов.',
+   finish:'Из детского шарфа выпадает катушка. На конце лески бумажный кулёк с запиской.\n\n«Получила. На третьем этаже теперь все просят сказку. Вчера дошли до места, где девочка открыла дверь. Дальше будем читать дома».\n\nПод окном кто-то трижды тянет за нитку.'
+  },
+  film:{
+   title:'Между поездами',paper:'Конверт из фотолаборатории',place:'Контактная печать',fx:'shutter',
+   letter:'«Фотографировал их на Южном, пока ждали поезд на Балтийск. Девушка просила убрать прохожего. Я его вырезал. Утром он опять был на снимке, только уже держал её за руку».',
+   hint:'На конверте пометка «У часов одна и та же минута. Чемодан никто не успел сдвинуть». На двух таких кадрах разница останется только в проходе.',
+   task:'Найдите два негатива с одинаковым временем и положением чемодана. Совместите их на просвет.',
+   finish:'На просвет исчезают вокзал, пара, чемодан. В проходе остаётся мальчик. Он тянет за рукав человека за камерой.\n\nНа обороте отпечатка моим почерком написано «Папа, хоть на одной фотографии встань с нами». Теперь я узнаю его пальто.'
+  }
+ }
+ const ids=Object.keys(stories)
+ const done=id=>memory.items?.includes(id)
+ const full=()=>ids.every(done)
+ const count=()=>ids.filter(done).length
+ const state=id=>((memory.tenants??={})[id]??={})
+ const address=id=>{
+   const k=apartmentKeys[keepsakes[id].key]
+   return addresses[k.home]+', кв. '+k.number
+ }
+ const number=()=>ids.map(id=>keepsakes[id].digit).join('')
+ const marks=()=>ids.map(id=>memory.tenants?.[id]?.stamp?keepsakes[id].digit:'·').join(' ')
+ const line='Ночная смена'
+ let current='',fromBook=false,digits='',failed=false
+ const entry=(id,title,sub)=>button('tenant-'+id,`<span>${title}</span><small>${sub}</small>`)
+ function entries(){
+   const notes=ids.filter(id=>memory.tenants?.[id]||done(id)).map(id=>
+     entry(id,stories[id].title,(done(id)?'Находка':stories[id].place)+' · '+address(id)))
+   if(full())notes.unshift(entry('line',line,memory.nightReply?'Таксофон · Ответ получен':'Таксофон · Пять отметок'))
+   return notes
+ }
+ function stamp(id){
+   if(!done(id)||!keepsakes[id])return
+   if(!state(id).stamp){state(id).stamp=true;write(saveKey,memory)}
+   $('pairNote').textContent=`На обороте две цифры. Мелкая — ${ids.indexOf(id)+1}, крупная — ${keepsakes[id].digit}. В блокноте проступает номер  ${marks()}`
+ }
+ const body=text=>text.split('\n\n').map(s=>`<p>${s}</p>`).join('')
+ function sheet(heading,title,text,controls){
+   overlay('tenant',`<article class="shift letter"><header>${heading}</header><h2>${title}</h2>${body(text)}<nav>${controls}</nav></article>`)
+ }
+ function read(id,book=false,byWindow=false){
+   current=id;fromBook=book
+   if(id==='line'){exchange(false);return}
+   const t=stories[id],s=state(id)
+   if(!book&&!byWindow){s.letter=true;write(saveKey,memory)}
+   sound.fx('paper')
+   let text=s.letter?t.letter:'В прихожей у двери что-то приколото к стене.'
+   if(done(id))text+='\n\n'+t.finish+'\n\nВ сумке — '+keepsakes[id].title.toLowerCase()+'.'
+   else text+='\n\n'+(s.letter?t.hint+' ':'')+`В дальней комнате у окна — ${t.place.toLowerCase()}.`
+   if(s.stamp)text+='\n\nОтметки на обороте   '+marks()
+   sheet(address(id)+'  /  '+t.paper,t.title,text,button('back',book?'В блокнот':byWindow?'Отойти':'Сложить листок'))
+ }
+ function station(id){
+   current=id;fromBook=false
+   if(done(id)){read(id,false,true);return}
+   const s=state(id)
+   s.work??=puzzles[id].start()
+   write(saveKey,memory)
+   render()
+ }
+ function finish(){
+   const t=stories[current]
+   if(!done(current))memory.items.push(current)
+   delete state(current).work
+   const ok=write(saveKey,memory)
+   sound.fx(t.fx)
+   const extra=full()?'\n\nВсе пять вещей у меня. В блокноте появилась запись «Ночная смена». Надо найти таксофон.':''
+   sheet(`${address(current)}  /  ${count()} из 5  ·  ${ok?'В блокноте':'До перезагрузки'}`,t.title,t.finish+extra,
+     button('tenant-see','Осмотреть · '+instruments[current][0])+button('back','Отойти'))
+ }
+ const connection='— Дежурный? Нашли его. На Медовом. В машине горит свет.\n\nЩёлкают ножницы. Свистит чайник. Гудит пароход. Ребёнок просит дочитать сказку. И совсем близко, за спиной, щёлкает затвор.\n\n— Каждый год в эту ночь вы обзваниваете нас, чтобы никто не остался один. Сегодня наша очередь.\n\n— Илюша, ты нас слышишь?'
+ const replies={
+  speak:'— Я здесь.\n\nСразу в пяти трубках выдыхают. Звенит чайная ложка. Женщина просит записать на листочке, что я ответил. Чтобы завтра, когда забудет, ей было чем себя утешить.',
+  tap:'Стучу два раза. В ответ дважды стукают в стекло будки. На улице никого.\n\n— Слышали? Живой. Смена, можно спать.\n\nИ пять раз подряд щёлкает рычаг.'
+ }
+ function exchange(dial){
+   current='line';fromBook=!dial
+   if(memory.nightReply){
+     sheet('Городская АТС  /  '+number(),line,(dial?'':connection+'\n\n')+replies[memory.nightReply]+'\n\nЗа стеклом гаснут окна. Одно остаётся гореть. Узнаю его по тени на занавеске. Это моё окно.',button('back',dial?'Положить трубку':'В блокнот'))
+   }else if(!dial){
+     sheet('Пять квартир  /  Таксофон',line,'На всех пяти вещах крошечные латунные пластинки. Мелкая цифра задаёт место в номере. Надо перевернуть каждую вещь в сумке и набрать крупные цифры у любого таксофона.\n\nВырисовывается номер   '+marks(),button('back','В блокнот'))
+   }else if(digits===number()){
+     sound.fx('relay13')
+     sheet('Соединение установлено  /  06:13',line,connection,button('tenant-speak','«Я здесь»')+button('tenant-tap','Постучать по трубке'))
+   }else{
+     sheet('Городская АТС  /  Внутренняя связь',line,(failed?'Короткие гудки. Попробую ещё раз.':'Номер с обратной стороны пяти находок.')+'\n\nВ блокноте   '+marks()+'\n\nНабрано   '+digits.padEnd(5,'_').split('').join(' '),
+       Array.from('1234567890',n=>button('tenant-'+n,n)).join('')+button('tenant-erase','Стереть')+button('back','Отбой'))
+     panel.querySelector('nav').classList.add('digits')
+   }
+ }
+ function call(){
+   digits='';failed=false;sound.fx('phone');exchange(true)
+ }
+ function close(){
+   if(fromBook)game.book()
+   else resume()
+ }
+ function command(a){
+   const op=a.slice(7)
+   if(page==='book'){
+     if((ids.includes(op)&&memory.tenants?.[op])||(op==='line'&&full()))read(op,true)
+     return
+   }
+   if(page==='directory'&&op==='call'&&full()){call();return}
+   if(page!=='tenant'||fromBook)return
+   if(current==='line'){
+     if(digits===number()&&replies[op]){
+       memory.nightReply=op;write(saveKey,memory);sound.fx(op==='tap'?'knock':'breath');exchange(true)
+     }else if(!memory.nightReply&&digits!==number()&&(/^\d$/.test(op)||op==='erase')){
+       digits=op==='erase'?digits.slice(0,-1):digits+op
+       failed=digits.length===5&&digits!==number()
+       if(failed)digits=''
+       sound.fx(failed?'locked':'dial');exchange(true)
+     }
+     return
+   }
+   if(op==='see'&&done(current)){game.examine.show(current,'tenant');return}
+   const s=state(current),p=puzzles[current]
+   if(!s.work||done(current))return
+   if(op==='hint'){render(s.letter?stories[current].hint:'Подсказка осталась на стене в прихожей этой квартиры.');return}
+   if(op==='reset')s.work=p.start()
+   else if(/^\d$/.test(op)&&+op<p.keys.length){
+     const msg=p.move(s.work,+op)
+     if(p.won(s.work)){finish();return}
+     if(msg)sound.fx('locked')
+     else sound.fx(p.sound||'select')
+     write(saveKey,memory);render(msg,+op);return
+   }else return
+   write(saveKey,memory);render()
+ }
+ function render(message='',index=0){
+   const t=stories[current],p=puzzles[current],w=state(current).work
+   const keys=p.keys.map((k,i)=>button('tenant-'+i,k)).join('')
+   const content=`<article class="shift bench ${current}"><header>${address(current)}  /  ${t.place}</header>
+     <h2>${t.title}</h2><p>${t.task}</p>
+     <svg class="study" viewBox="0 0 540 210" role="img" aria-label="${p.status(w)}">${p.draw(w)}${targets(w)}</svg>
+     <output aria-live="polite">${message||p.status(w)}</output>
+     <nav>${keys}</nav><div class="foot">${button('tenant-hint',state(current).letter?'Из записки':'Подсказка')}${button('tenant-reset','Сначала')}${button('back','Отойти')}</div></article>`
+   overlay('tenant',content)
+   const drawing=panel.querySelector('.study')
+   // The diagram and the keyboard controls share a single action.
+   drawing.onclick=e=>{
+     const hit=e.target.closest('[data-choice]')
+     if(hit)action('tenant-'+hit.dataset.choice)
+   }
+   selectIndex(index)
+ }
+
+ // Each drawing is regenerated only when a control changes. Text also
+ // describes the instrument, so hearing or colour perception isn't required.
+ const repeat=(n,fn)=>Array.from({length:n},(_,i)=>fn(i)).join('')
+ const text=(x,y,str,fill,size=15)=>`<text x="${x}" y="${y}" fill="${fill}" text-anchor="middle" font-size="${size}">${str}</text>`
+ const rect=(x,y,w,h,fill,r=0)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${fill}"/>`
+ const circle=(x,y,r,fill)=>`<circle cx="${x}" cy="${y}" r="${r}" fill="${fill}"/>`
+ const path=(d,c,w=1,extra='')=>`<path d="${d}" stroke="${c}" stroke-width="${w}" fill="none" ${extra}/>`
+ const cream='#f6ddb1',ink='#291b19',red='#9d3021'
+ const pegs=[[105,55],[435,163],[270,129],[435,55],[105,163]]
+ const edges=[[0,4],[4,2],[2,0],[2,1],[1,3],[3,2],[0,3]]
+ const span=(a,b)=>edges.findIndex(e=>a!==b&&e.includes(a)&&e.includes(b))
+ const sewn=w=>w.slice(1).map((b,i)=>span(w[i],b))
+ const unlit=n=>[1,2,3,4,5].filter(i=>!(n&1<<(i-1)))
+ const wave=(f,phase)=>repeat(321,i=>`${i?'L':'M'}${56+i} ${(102-46*Math.sin(Math.PI*(i*f/160+phase/4))).toFixed(2)}`)
+ const wind={13:1,16:-6,8:-1,19:-6,3:1}
+ const wires=[6,9,20,22,1]
+ const cells=n=>[82+n%6*75,29+Math.floor(n/6)*50]
+ const shots=[[12,1,0],[9,0,1],[12,0,2],[9,1,3],[9,0,4]]
+ const minute=i=>'06:'+String(shots[i][0]).padStart(2,'0')
+ const match=(i,j)=>shots[i][0]===shots[j][0]&&shots[i][1]===shots[j][1]
+ function targets(w){
+   const area=(i,x,y,b=60,h=60)=>`<rect data-choice="${i}" x="${x-b/2}" y="${y-h/2}" width="${b}" height="${h}" fill="transparent"/>`
+   if(current==='lace')return pegs.map(([x,y],i)=>area(i,x,y)).join('')
+   if(current==='film')return repeat(5,i=>area(i,57+i*106,105,104,200))
+   if(current==='ships')return repeat(5,i=>area(i,126+i*68,125))
+   if(current==='wire')return area(1,471,48,92,92)+area(3,471,148,92,92)
+   const a=w.at(-1)
+   return [-6,1,6,-1].map((step,i)=>{
+     const n=a+step
+     if(n<0||n>23||Math.abs(n%6-a%6)>1)return ''
+     const [x,y]=cells(n)
+     return area(i,x,y,72,48)
+   }).join('')
+ }
+ const puzzles={
+  lace:{
+   keys:['1','2','3','4','5','Распороть'],sound:'winder',start:()=>[0],
+   move(w,i){
+     if(i===5){if(w.length>1)w.pop();return}
+     const e=span(w.at(-1),i)
+     if(e===-1)return 'Нет намётки до этой булавки.'
+     if(sewn(w).includes(e))return 'Этот стежок уже сделан. Можно распороть последний.'
+     w.push(i)
+   },
+   won:w=>w.length===8&&w.at(-1)===3,
+   status:w=>`Стежков на льне  ${w.length-1} / 7   ·   Игла у ${w.at(-1)+1}   ·   Дальше  ${edges.flatMap(([a,b],i)=>sewn(w).includes(i)?[]:a===w.at(-1)?[b+1]:b===w.at(-1)?[a+1]:[]).join(', ')||'тупик. Распорите стежок.'}`,
+   draw:w=>rect(0,0,540,210,'#d7bd94')+
+     repeat(135,i=>rect(4*i,0,1,210,'#69482922'))+repeat(53,i=>rect(0,4*i,540,1,'#fffae03a'))+
+     path('M-10 91 Q88 106 164 83 T382 87 T550 92 M124 93 Q192 191 284 175 T421 92','#53777377',17)+
+     path('M221 126h98M232 126V99l13-38 9 38h34l9-21 7 21v27M234 98h72m-54 9v19m11-19v19m11-19v19m11-19v19','#57362785',2)+
+     edges.map(([a,b])=>path('M'+pegs[a]+'L'+pegs[b],'#5d4032',2,'stroke-dasharray="5 6"')).join('')+
+     path('M'+w.map(i=>pegs[i]).join('L'),red,4)+
+     pegs.map(([x,y],i)=>circle(x+2,y+3,17,'#51302366')+circle(x,y,17,i===w.at(-1)?red:ink)+circle(x-5,y-10,2,'#ffe7b0aa')+text(x,y+6,i+1,cream,19)).join('')+
+     text(105,24,'ДОМ',ink)+text(435,24,'МЕДОВЫЙ',ink)+text(270,202,'К Н А Й П Х О Ф',ink,13)
+  },
+  wire:{
+   keys:['Частота −','Частота +','Сдвиг −','Сдвиг +'],sound:'signal',start:()=>[2,3],
+   move(w,i){const j=i>>1,n=j?8:6;w[j]=(w[j]+(i%2?1:n-1))%n},
+   won:w=>w[0]===3&&w[1]===0,
+   status:([f,p])=>`Волн  ${f+1}   ·   Сдвиг  ${p}/8 оборота   ·   ${f===3?'Частота поймана. Слышно ложку.':'Голос тонет в шуме.'}`,
+   draw:([f,p])=>rect(0,0,540,210,'#4e4b40')+rect(12,10,398,190,'#171a16',24)+rect(18,16,386,178,'#0e2d27',21)+
+     repeat(17,i=>rect(56+i*20,24,1,156,'#85bf9344'))+repeat(9,i=>rect(36,22+i*20,356,1,'#85bf9344'))+
+     path(wave(4,0),'#fad691',2.8,'stroke-dasharray="4 6"')+path(wave(f+1,p),'#81ffb533',8)+path(wave(f+1,p),'#b2ffc5',2.2)+
+     repeat(46,i=>rect(25,18+3.75*i,371,1,'#031d1d39'))+
+     [f,p].map((v,i)=>{
+       const y=49+i*100,n=i?8:6
+       return circle(471,y,40,'#282820')+repeat(n,j=>`<g transform="rotate(${j*360/n} 471 ${y})">${rect(470,y-39,2,7,cream)}</g>`)+
+       circle(471,y,27,'#131413')+circle(471,y-2,24,'#35352e')+`<g transform="rotate(${v*360/n} 471 ${y})">${rect(469,y-25,4,16,'#f8eaca')}</g>`+
+       text(471,y+52,i?'ФАЗА':'КГЦ',cream,12)
+     }).join('')
+  },
+  ships:{
+   keys:['1','2','3','4','5'],sound:'relay13',start:()=>[14],
+   move(w,i){w[0]^=((1<<i)*7>>1)&31},
+   won:w=>w[0]===31,
+   status:([n])=>'Без света остаются каюты   '+unlit(n).join('  ·  '),
+   draw:([n])=>rect(0,0,540,210,'#13262c')+repeat(49,i=>circle(i*71%538,i*47%134,1.3,'#e1e9d8a8'))+
+     circle(442,44,28,'#ccc7a5')+circle(431,36,23,'#13262c')+
+     path('M91 115V77H173V60H235V36H273V60H335V85H399V117Z','#bca884',2,'style="fill:#3f4640"')+
+     path('M116 88V20L196 92M366 87V27L272 68M60 106L116 20Q266 62 366 27L455 104','#dfc8a9',1.5)+
+     rect(234,32,40,9,red)+repeat(6,i=>rect(182+i*26,68,17,9,'#171e1d'))+
+     path('M34 102L495 102 440 171H85Z','#eadab8',2,'style="fill:#202122"')+
+     path('M64 148H455L438 170H85Z',red,1,'style="fill:#84382a"')+text(396,96,'ВИТЯЗЬ',cream,13)+
+     repeat(5,i=>{
+       const x=126+i*68,lit=n&1<<i
+       return circle(x,125,18,'#b49460')+circle(x,125,15,lit?'#ffe477':'#0a161c')+
+         (lit?circle(x,125,23,'#ffd44a33')+rect(x-9,181,18,8,'#f7ba6477',4):'')+text(x,131,i+1,lit?ink:cream,18)
+     })+repeat(52,i=>rect(i*71%520,173+i*17%34,18,1,'#b0d7e055'))
+  },
+  kite:{
+   keys:['↑ Вверх','→ Вправо','↓ Вниз','← Влево','Смотать'],sound:'winder',start:()=>[18],
+   move(w,i){
+     if(i===4){if(w.length>1)w.pop();return}
+     if(w.length===7)return 'Леска кончилась. Смотайте её на один ход или начните сначала.'
+     const a=w.at(-1),b=a+[-6,1,6,-1][i]
+     if(b<0||b>23||Math.abs(b%6-a%6)>1)return 'Дальше ветер не пускает.'
+     const c=b+(wind[b]||0)
+     if(wires.includes(c)||wires.includes(b))return 'Там провода. Отвожу змея в сторону.'
+     w.push(c)
+   },
+   won:w=>w.at(-1)===5,
+   status:w=>`Ряд сверху  ${1+Math.floor(w.at(-1)/6)}   ·   Столбец  ${w.at(-1)%6+1}   ·   Осталось ходов  ${7-w.length}`,
+   draw:w=>rect(0,0,540,210,'#23384a')+circle(334,56,47,'#dbe7db26')+
+     repeat(14,i=>rect(i*41,127+i*67%82,40,88,'#101d2b'))+repeat(76,i=>circle(i*67%539,i*47%210,1.6,'#e6eeff99'))+
+     repeat(24,i=>{
+       const [x,y]=cells(i)
+       return i===5?rect(x-17,y-18,34,36,'#ffcc6d')+rect(x-2,y-18,4,36,ink)+rect(x-17,y-3,34,4,ink):
+         wires.includes(i)?path(`M${x-31} ${y-10}q31 12 62 0m-62 8q31 12 62 0M${x} ${y-19}v35`,'#ed8e74',3):
+         wind[i]?text(x,y+10,wind[i]===1?'→':wind[i]===-1?'←':'↑','#83e1f3',36):circle(x,y,4,'#b0d4df')
+     })+path('M'+w.map(cells).join('L'),cream,2,'stroke-dasharray="5 3"')+
+     `<g transform="translate(${cells(w.at(-1))})"><path d="M0 -21 19 -3 0 23 -19 -3Z" fill="#d64f3c" stroke="#fff0cf" stroke-width="2"/><path d="M0 -20 0 22 -18 -3 18 -3Z" fill="#ffda98"/></g>`
+  },
+  film:{
+   keys:['1','2','3','4','5','Проявить'],sound:'shutter',start:()=>[],
+   move(w,i){
+     if(i===5){
+       if(w.length!==2)return 'Сначала нужны два кадра.'
+       if(match(...w))w.push('print')
+       else return shots[w[0]][0]!==shots[w[1]][0]?'У часов двоятся стрелки. Кадры сняты в разные минуты.':'Остаются два чемодана. Ищу другой кадр.'
+     }else if(w.includes(i))w.splice(w.indexOf(i),1)
+     else{if(w.length===2)w.shift();w.push(i)}
+   },
+   won:w=>w[2]==='print',
+   status:w=>w.length?w.map(i=>`№ ${i+1}  ·  ${minute(i)}  ·  багаж ${shots[i][1]?'справа':'слева'}`).join('   /   '):'Пять кадров. По краям ещё пахнет уксусом.',
+   draw:w=>rect(0,0,540,210,'#2b1410')+repeat(34,i=>rect(i*16+1,6,9,9,'#b47f5c',2)+rect(i*16+1,195,9,9,'#b47f5c',2))+
+     shots.map(([,right,j])=>`<g transform="translate(${7+j*106} 22)">
+      ${rect(0,0,101,166,w.includes(j)?'#ffd59b':'#743b26')+rect(3,3,95,160,w.includes(j)?'#bb7653':'#83442e')}
+      ${path('M5 84V27L50 12 96 27V84M5 84L96 84M22 84L15 128M75 84L84 128','#e0a57b',2)}
+      ${circle(50,40,23,ink)+text(50,45,minute(j),cream,14)}
+      ${[39,60].map((x,i)=>circle(x,82-i*4,7,ink)+rect(x-7,89-i*4,14,32+i*4,ink,4)).join('')}
+      ${circle(16+j*17,70,3+j,'#ffcf9c')+rect(13+j*16,74,6+j*2,9+j*5,'#ffcf9c',3)}
+      ${rect(right?71:8,107,22,15,cream,2)+rect(right?77:14,103,10,5,cream,2)}
+      ${rect(3,132,95,31,ink)+text(50,154,'0'+(j+1),cream,19)}
+      </g>`).join('')
+  }
+ }
+ // A solved puzzle leaves something visible in the flat when Ilya returns.
+ function trace(m,s,t){
+   m.at(s.x,s.z-.55,0,s.y)
+   const warm=0xffbc68
+   if(s.souvenir==='lace'){
+     const at=i=>[(pegs[i][0]-270)/318,2.38-pegs[i][1]/177,.173]
+     for(const [a,b] of edges)m.beam(at(a),at(b),.025,0xda5033)
+     for(let i=0;i<5;i++)m.box(...at(i),.04,.04,.055,warm,-1)
+   }else if(s.souvenir==='ships'){
+     for(let i=-2;i<=2;i++){
+       m.box(i*.182-.137,1.238,.16,.047,.046,.013,warm,-1)
+       m.glow(i*.182-.137,1.238,.178,.117,warm)
+     }
+   }else if(s.souvenir==='wire'){
+     const x=-.13+.135*Math.sin(t*.7)
+     m.box(x,1.144,.204,.014,.134,.009,0xff603a,-1)
+     m.glow(x,1.144,.21,.128,warm)
+   }else if(s.souvenir==='kite'){
+     m.beam([0,1.13,0],[.29,1.27,.138],.009,0x68a1c2)
+     m.box(.31,1.158,.136,.324,.214,.016,0xe1ceab)
+     for(const a of [-1,1])m.beam([.31+.156*a,1.255,.147],[.31,1.136,.147],.009,0x88674b)
+     m.box(.31,1.136,.153,.045,.045,.015,0x972719)
+   }else if(s.souvenir==='film'){
+     m.at(s.x+.43,s.z-.55,0,s.y+.029)
+     m.box(0,1.152,.184,.491,.431,.019,0xeff1df)
+     m.box(0,1.181,.196,.448,.325,.01,0x7d6859)
+     for(const a of [-1,1]){
+       const h=a<0?.173:.107
+       m.box(a*.077,1.059+h/2,.21,.072,h,.012,0x151617)
+       m.box(a*.077,1.087+h,.21,.051,.056,.012,0x171719)
+     }
+     m.box(0,1.113,.218,.14,.02,.014,0x151617)
+   }
+   m.at()
+ }
+ return {station,read,entries,stamp,close,command,full,trace}
+})()

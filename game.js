@@ -274,13 +274,14 @@ function createGame(){
  }
  function directory(tel){
    const others=city.phones.filter(t=>mayDial(tel,t))
-   if(!others.length){call(tel);return}
+   const night=nightShift.full()?button('tenant-call','<small>АТС</small>Ночная смена'):''
+   if(!others.length&&!night){call(tel);return}
    const destinations=others.map(t=>{
      const n=city.phones.indexOf(t)
      return button('ring-'+n,'<small>39 – 13 – '+String(n+1).padStart(2,'0')+'</small>'+t[2])
    })
    sound.fx('click')
-   overlay('directory','<article class="panel directory"><header>Городская АТС　/　01.01</header><h2>'+tel[2]+'</h2><p>Если набрать знакомый номер, я очнусь у другого аппарата. Последнее сохранение не изменится.</p><nav>'+button('redial','Сохранить у этого телефона')+destinations.join('')+'</nav>'+back+'</article>')
+   overlay('directory','<article class="panel directory"><header>Городская АТС　/　01.01</header><h2>'+tel[2]+'</h2><p>Если набрать знакомый номер, я очнусь у другого аппарата. Последнее сохранение не изменится.</p><nav>'+button('redial','Сохранить у этого телефона')+night+destinations.join('')+'</nav>'+back+'</article>')
  }
  function call(tel,to=null){
    callback=to
@@ -374,7 +375,8 @@ function createGame(){
  }
  function book(){
   sound.fx('paper')
-  let list=memory.found.filter(id=>archive[id]),count=list.length
+  const residents=nightShift.entries()
+  let list=memory.found.filter(id=>archive[id]),count=list.length+residents.length
   let sms=memory.sms?'<button class="smslink" data-act="sms">АТС-13  ·  СМС  ·  06:13</button>':''
   threads=[[null,leads(room?outside:P,room,pinAddress)],...keyThreads(),...margins()]
   if(memory.score)threads.splice(1,0,[null,'Проба № 13. Пианино в классе. '+scoreMark])
@@ -385,7 +387,7 @@ function createGame(){
   const rotate=threads.length>1?button('thought','На полях ↻'):''
   const slips=(memory.episodes||[]).filter(k=>endingNames[k]).map(k=>
     button('slip-'+k,'<span>'+endingNames[k][0]+'</span><small>После развязки · АТС</small>')).join('')
-  overlay('book','<article class="book"><header><h2>Блокнот</h2>'+rotate+'</header><p id="thought" aria-live="polite">'+threads[0][1]+'</p>'+sms+(scene=='play'?'<div class="bookTools">'+button('bag','Сумка · '+remaining().length)+ (memory.chart?button('map','Карта'):'')+'</div>':'')+'<div class="count">Записей в блокноте · '+count+'</div><div class="booklist">'+list.reverse().map(id=>{
+  overlay('book','<article class="book"><header><h2>Блокнот</h2>'+rotate+'</header><p id="thought" aria-live="polite">'+threads[0][1]+'</p>'+sms+(scene=='play'?'<div class="bookTools">'+button('bag','Сумка · '+remaining().length)+ (memory.chart?button('map','Карта'):'')+'</div>':'')+'<div class="count">Записей в блокноте · '+count+'</div><div class="booklist">'+residents.join('')+list.reverse().map(id=>{
     let [title,place,type]=archive[id]
     return button('read-'+id,'<span>'+title+'</span><small>'+type+' · '+place+'</small>')
    }).join('')+slips+(count?'':'<p>Пока здесь пусто. Осмотрю машину.</p>')+'</div>'+back+'</article>')
@@ -859,6 +861,8 @@ function createGame(){
      nearest()
      return
    }
+   if(target.tenant){nightShift.read(target.tenant);return}
+   if(keepsakes[target.souvenir]){nightShift.station(target.souvenir);return}
    if(kind==='inspect'&&id==='rupp'){
      direct('rupp',rupp.x,rupp.z,'Юлиус Рупп… На камне иней, а бронза тёплая.',4.39)
      return
@@ -983,6 +987,7 @@ function createGame(){
    }else readItem(id||room+(kind=='detail'?'+':''),'world')
  }
  function command(a){
+  if(a.startsWith('tenant-')){nightShift.command(a);return}
   if(page==='errand'&&a.startsWith('attempt-')){
     const quest=errands[room]
     resume()
@@ -1200,6 +1205,7 @@ function createGame(){
       label=action+(d.number?' · кв. '+d.number:' дверь')
     }
     if(target.label)label=target.label
+    if(keepsakes[target.souvenir]&&collected(target.souvenir))label='Вспомнить историю'
     if(target.id==='loft'&&target.kind==='story'){
       const cards=Object.keys(errands)
       label='Рассмотреть макет · '+cards.filter(k=>memory.found.includes(k+'+')).length+' из '+cards.length
@@ -2145,6 +2151,15 @@ function createGame(){
       }
     }
     if(visits[room]){
+      for(const s of inside.spots){
+        const note=s.tenant,station=keepsakes[s.souvenir]
+        if((note&&!memory.tenants?.[note]?.letter||station&&!collected(s.souvenir))&&inside.visible(P,s)){
+          const d=note?.079:.177
+          m.glow(note?s.mark:s.x,s.y+(note?1.68:1.24),s.z,d*(1+.24*sin(time*2.7)),note?0xffd08d:0x96eddf)
+        }else if(station&&collected(s.souvenir)&&abs(P.y-s.y)<.1&&dist(s.x,s.z)<8){
+          nightShift.trace(m,s,time)
+        }
+      }
       for(const s of inside.spots)if(s.kind==='story'&&inside.visible(P,s)){
         const read=memory.found.includes(s.id)
         const y=s.id===room?1.44:1.04

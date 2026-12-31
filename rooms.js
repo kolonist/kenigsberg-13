@@ -1671,6 +1671,11 @@ function makeRoom(m,id,items={},saved={}){
         if(kind==='kite'){
           const pts=[[x,2.74,z],[x+.67,2.19,z],[x,1.13,z],[x-.67,2.19,z]];
           for(let j=0;j<4;j++)m.tri(pts[j],pts[(j+1)%4],[x,2.19,z+.16],[tone,cream,rust,brass][j],5);
+          for(let j=0;j<7;j++){
+            const Y=1.29+j*.159;
+            b(x,Y,z+.083,.184,.161,.021,j%2?rust:0xd3ac68,5);
+          }
+          for(let j=-3;j<=3;j++)line([x+j*.025,1.22,z+.081],[x+j*.031,1.007+.04*cos(j),z+.143],.012,cream);
           wiring([[x,1.13,z],[x-.15,.89,z+.28],[x+.68,.89,z+.23]],.012);
         }else if(kind==='film'){
           for(let k=0;k<2;k++){
@@ -1682,7 +1687,18 @@ function makeRoom(m,id,items={},saved={}){
               b(x+.412*i,y,z+.04,.034,.132,.029,oak);
             }
           }
-          light(x,1.48,z+.31,3.66,0xff3d1a,.27);
+          // Red safelight, enlarger column, focus wheel and fixing bath.
+          pad(x-.636,.912,z,.633,.096,.603,iron,.037);
+          b(x-.816,1.366,z-.181,.041,.904,.046,iron);
+          pad(x-.642,1.62,z+.044,.41,.243,.35,black,.038);
+          disc(x-.828,1.567,z+.237,.065,brass);
+          m.cone(x-.642,1.367,z+.047,.077,.131,.148,iron);
+          m.cone(x-.642,1.354,z+.047,.075,.075,.018,black);
+          flat(x-.634,.963,z+.042,.433,.351,bone);
+          pad(x+.487,.905,z+.047,.917,.108,.606,bone,.036);
+          flat(x+.487,.961,z+.047,.839,.534,0x3c302d);
+          for(let i=0;i<3;i++)m.cone(x+.408+i*.181,.854,z-.344,.065,.044,.269,i?green:rust);
+          light(x-.63,1.294,z+.213,2.86,0xe7391a,.11);
         }else{
           for(const a of [-1,1])line([x+a*.81,Y,z],[x+a*.53,2.41,z],.081,oak,8);
           frame(x,1.78,z+.065,2);
@@ -1709,13 +1725,45 @@ function makeRoom(m,id,items={},saved={}){
           }
         }else for(let j=-1;j<2;j++)for(let i=0;i<6;i++)b(x+.47*j,.94+.177*i,z+.316,.19,.037,.023,black);
         b(x,1.952,z,1.87,.096,.76,tone,8);
-      }else if(kind==='boats'||kind==='ships'){
+      }else if(kind==='ships'){
+        // A bottle on two oak cradles. Outline the curved glass with
+        // narrow reflections, leaving a clear view of the five portholes.
+        const X=x-.137,Y=1.414;
+        pad(X,.904,z,1.614,.096,.686,walnut,.023);
+        for(const a of [-1,1])pad(X+.463*a,.994,z,.144,.158,.58,oak,.049);
+        const section=(u,r,t)=>[X+u,Y+r*sin(t),z+r*cos(t)];
+        const profile=[[-.78,.332],[-.747,.401],[-.691,.421],[.519,.421],[.616,.366],[.771,.141],[1.046,.141]];
+        for(const [u,r] of [...profile.slice(0,2),[.52,.42],[.78,.142],[1.012,.15],[1.047,.15]]){
+          for(let j=0;j<20;j++)line(section(u,r,pi*j/10),section(u,r,pi*(j+1)/10),.013,glass);
+        }
+        for(const a of [1.01,1.22,-1.23,pi/2,-pi/2]){
+          for(let j=1;j<profile.length;j++)line(section(...profile[j-1],a),section(...profile[j],a),a===1.01?.013:.007,a===1.01?cream:glass);
+        }
+        line([X+.982,Y,z],[X+1.123,Y,z],.165,oak,8);
+        pad(X,1.224,z,1.215,.164,.297,0x243b46,.063);
+        pad(X,1.166,z,1.011,.092,.259,rust,.039);
+        b(X,1.321,z,1.169,.043,.278,cream);
+        b(X,1.406,z,.698,.142,.206,bone);
+        b(X,1.534,z,.116,.174,.133,rust);
+        b(X,1.612,z,.132,.052,.15,black);
+        for(let j=-3;j<=3;j++)face(X+j*.085,1.412,z+.105,.056,.046,black);
+        for(let j=-2;j<=2;j++){
+          disc(X+j*.182,1.238,z+.153,.046,brass);
+          disc(X+j*.182,1.238,z+.156,.031,black);
+        }
+        for(const a of [-1,1]){
+          b(X+a*.418,1.512,z,.019,.415,.019,oak);
+          line([X+a*.59,1.32,z],[X+a*.418,1.718,z],.009,black);
+          line([X+a*.418,1.718,z],[X,1.462,z],.008,black);
+        }
+        sign(X,.938,z+.351,.574,.102,'ВИТЯЗЬ','#ffdf94','#273337',0,'enamel');
+        frame(x,2.426,N+.16,2);
+      }else if(kind==='boats'){
         for(let j=-1;j<=1;j++){
           const X=x+.642*j;
           pad(X,.98,z,.59,.131,.206,oak,.059);
           b(X,1.25,z,.019,.51,.018,walnut);
           m.tri([X,1.5,z],[X+.26,1.091,z],[X,1.091,z],j?cream:tone);
-          if(kind==='ships')hoop(X,1.24,z+.081,.322,glass,.018);
         }
         frame(x,2.14,N+.16,2);
       }else{
@@ -1897,6 +1945,19 @@ function makeRoom(m,id,items={},saved={}){
           else lamp(entry,-.8,shape===3?soft:blue);
           const win=(l+r)/2+side*1.38,Y=(l+r)/2-side*1.64;
           radiatorWindow(win,N,2.03);
+          // The resident's letter hangs on the inside wall, past the
+          // door swing. Keep the centre of the passage and its view clear.
+          if(keepsakes[memory[0]]){
+            const X=entry+side*1.04,Z=-1.87;
+            b(X,1.614,Z,.059,.785,.624,walnut,8);
+            b(X-side*.036,1.614,Z,.027,.716,.569,oak,8);
+            b(X-side*.061,1.598,Z,.016,.545,.421,cream,14);
+            b(X-side*.089,1.84,Z,.047,.061,.061,rust);
+            for(let j=0;j<5;j++)b(X-side*.072,1.73-j*.068,Z,.006,.014,j===4?.156:.314,iron);
+            const slip=spot('inspect',X-side*.26,Z);
+            Object.assign(slip,{tenant:memory[0],mark:X-side*.106,label:'Прочитать записку на стене'});
+            light(X-side*.42,2.1,Z,2.72,warm,0);
+          }
           souvenir(Y,N+1.21,...memory);
           if(shape===2||shape===4)runner((l+r)/2,end-1.47,3.34,1.96);
           else{
@@ -1904,7 +1965,8 @@ function makeRoom(m,id,items={},saved={}){
             chair(Y,end-1.41,tone);
           }
           ivy(win+side*1.12,.03,N+1.24,.75+rand()*.79);
-          lamp(Y,N+2.42,shape===3?0xffa773:soft);
+          if(keepsakes[memory[0]])bulb(Y,N+2.42,3.08,memory[0]==='film'?0xae5136:0xdbac79,3.76);
+          else lamp(Y,N+2.42,shape===3?0xffa773:soft);
         }
         tone=home[1];
         lamp(-3.56,4.13);tube(3.66,4.21);

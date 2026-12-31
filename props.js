@@ -151,6 +151,86 @@ var {propModel,propHeight}=(()=>{
       for(let i=0;i<3;i++)rim(0,0,-.001,.226+.015*i,.232+.015*i,-.002,brown,56);
       text('ИЛЬЕ',-.17,-.05,.0118,.91,ink,(x,z)=>[x,-.002,-z]);
       marks(0,0,-.003,.125,.287,108,patina);
+    }else if(['lace','wire','ships','kite','film'].includes(id)){
+      const blue=0x215474,sea=0x347372,gold=0xd49533;
+      if(id==='lace'){
+        // Amber cabochons set in a brass swallow with a forked tail.
+        for(const s of [-1,1]){
+          const wing=[[0,.08],[.26,.105],[.62,-.28],[.29,-.218],[0,-.106]];
+          plate(wing.map(([x,z])=>[x*s,z]),0,.045,brass);
+          for(let j=0;j<4;j++){
+            const t=j/4,u=t+.208;
+            plate([[s*(.026+t*.154),.055],[s*(.215+t*.34),-.16-t*.087],
+              [s*(.215+u*.34),-.16-u*.087],[s*(.026+u*.154),.062]],.046,.066,[0xba5820,gold,0xf5bd4b,0x96401c][j]);
+          }
+          plate([[0,.067],[.183*s,.369],[0,.247]],0,.056,gold);
+        }
+        turned(0,.01,28,[[0,.127],[.072,.141,brass],[.085,.127,light],[.09,.115,brown],[.127,.094,0xb54816],[.162,.059,gold],[.17,0,light]]);
+        turned(.03,-.171,20,[[0,.067],[.071,.078,brown],[.095,0,gold]]);
+        rim(.046,-.198,.099,0,.014,.099,ink);
+        plate([[.063,-.211],[.148,-.247],[.09,-.176]],.03,.057,light);
+        for(let j=0;j<3;j++)stroke([-.31-j*.018,-.217,-.24-j*.018,.082],.011,red,flat(.073));
+      }else if(id==='wire'){
+        turned(0,0,64,[[0,0],[0,.4,iron],[.018,.441,steel],[.12,.45,ink],[.14,.46,brown],[.158,.44,ink],[.164,.402,brass],[.181,.383,light],[.182,.357,ink],[.19,.309,brown],[.194,.292,zinc],[.185,0,steel]]);
+        for(let j=1;j<=4;j++)for(let i=0;i<j*7;i++){
+          const [x,z]=circle(0,0,.06*j,i*tau/(j*7));
+          rim(x,z,.197,0,.014,.197,ink,9);
+        }
+        for(const dx of [-.35,.35])screw(dx,0,.189,.034);
+        for(let i=0;i<6;i++)rim(0,0,.156,.419+i*.005,.422+i*.005,.156,0x994722,56);
+        turned(-.188,-.102,14,[[.2,.041],[.213,.04,0xa57533],[.234,.025,light],[.241,0,ivory]]);
+      }else if(id==='ships'){
+        turned(0,0,48,[[0,0],[0,.454,brass],[.055,.481,brass],[.071,.466,light],[.062,.422,brass],[.061,0,blue]]);
+        for(let i=0;i<32;i++){
+          const [x,z]=circle(0,0,.442,i*tau/32);
+          rim(x,z,.072,0,.012,.072,ivory,8);
+        }
+        tile(-.02,-.058,.458,.139,.064,.08,ivory);
+        tile(0,-.19,.1,.132,.066,.094,red);
+        for(const s of [-1,1]){
+          tile(s*.238,-.112,.022,.286,.061,.084,light);
+          stroke([s*.327,-.02,s*.235,-.26,0,-.115],.009,light,flat(.096));
+        }
+        plate([[-.386,0],[.386,0],[.294,.158],[-.239,.158]],.081,.105,ink);
+        for(let j=-2;j<3;j++)rim(.104*j,.054,.107,0,.022,.107,light);
+        for(let j=0;j<3;j++)stroke([-.301+j*.038,.201+j*.043,-.119,.174+j*.043,.051,.211+j*.043,.241-j*.033,.185+j*.043],.015,ivory,flat(.083));
+      }else if(id==='kite'){
+        // Horizontal wooden bobbin, individual wraps, scarf knot.
+        turned(.174,0,36,[[-.468,0],[-.468,.197,brown],[-.423,.221,light],[-.35,.221,brass],[-.324,.16,brown],[.324,.16,blue],[.354,.221,brown],[.419,.221,brass],[.468,.197,light],[.468,0,brown]],true);
+        for(let i=0;i<34;i++){
+          const x=-.323+.019*i,r=.165+.013*rand();
+          turned(.174,0,28,[[x,r],[x+.009,r+.007,i%4?0x417cb1:0x9abdc5],[x+.02,r,blue]],true);
+        }
+        stroke([-.18,-.34,-.03,-.06,.02,.205,.26,.23,.297,.294,.206,.332],.017,0x98c2df,flat(.364));
+        for(const s of [-1,1])plate([[0,-.053],[.103*s,-.193],[.092*s,-.03],[.01,.012]],.366,.391,red);
+        tile(0,-.044,.051,.082,.393,.414,ivory);
+      }else{
+        tile(0,0,.97,.774,0,.018,linen);
+        tile(0,-.035,.887,.632,.019,.022,0x948574);
+        for(let i=-2;i<=2;i++){
+          tile(.18*i,-.063,.149,.395,.023,.024,0xcac1ae);
+          tile(.18*i,-.152,.008,.221,.024,.026,steel);
+        }
+        stroke([-.425,-.201,0,-.323,.425,-.201],.021,ash,flat(.027));
+        for(let j=0;j<7;j++)tile(0,.069+.03*j,.874,.006,.029,.03,ash);
+        for(const [x,z,k] of [[-.09,-.125,1],[.128,.01,.59]]){
+          rim(x,z,.033,0,.067*k,.033,ink);
+          plate([[x-.072*k,z+.066*k],[x+.072*k,z+.066*k],[x+.112*k,z+.278*k],[x-.094*k,z+.278*k]],.034,.036,ash);
+          for(const s of [-1,1])tile(x+.046*s*k,z+.321*k,.048*k,.147*k,.037,.039,ink);
+        }
+        stroke([-.099,-.003,.014,.059,.13,.09],.037,brown,flat(.044));
+        marks(0,0,.051,.03,.337,160,ivory,.064);
+        text('06 13',.159,.304,.007,.94,brown,flat(.04));
+      }
+      // The inspection camera flips around X. Cut the stamp in reverse Z.
+      const underside=(x,z)=>[x,-.064,-z];
+      tile(0,0,.41,.178,-.06,-.035,light);
+      tile(0,0,.372,.149,-.062,-.06,brass);
+      for(const x of [-.163,.163])screw(x,0,-.062,.013,iron,-1);
+      const n=Object.keys(keepsakes).indexOf(id)+1;
+      text(String(n),-.1,-.032,.008,1.3,ink,underside);
+      stroke([-.017,-.064,-.017,.064],.008,brown,underside);
+      text(keepsakes[id].digit,.039,-.062,.014,1.14,ink,underside);
     }else if(/^flat\d+$/.test(id)){
       // A stamped cylinder key, with a split ring and a painted address tag.
       const number=id.slice(4),paint={15:0x9f4334,12:0x315e81,4:0x326b62,9:0xba812e,6:0x583951}[number];
