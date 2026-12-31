@@ -111,9 +111,9 @@ function createGame(){
   where.textContent=lastPlace=s;where.style.opacity=1;titleT=3
  }
  function say(s,d=3.35){lineT=d;caption.textContent=s}
- function setPose(x,z,a){
+ function setPose(x,z,a,y=0){
   arrival=null
-  Object.assign(P,{x,z,a,y:room?0:city.surface(x,z,city.grade(x,z))+(memory.gangway?rescue.height(x,z):0)});stop();climbing=0;boom=1;angleZone=null;camA=a;phase=pan=pitch=viewT=manualT=0;cam=look=null
+  Object.assign(P,{x,z,a,y:room?y:city.surface(x,z,city.grade(x,z))+(memory.gangway?rescue.height(x,z):0)});stop();climbing=0;boom=1;angleZone=null;camA=a;phase=pan=pitch=viewT=manualT=0;cam=look=null
  }
  function key(k,down){
   if(!down){keys.delete(k);return}
@@ -387,14 +387,14 @@ function createGame(){
     if(id==='cellar')trail.push({id:'church',x:4.7,z:-12.93,a:PI})
    }
    const trailReturn=exit?trail.pop():null
-   if(!exit&&!via)trail.push({id:room,x:P.x,z:P.z,a:P.a+PI})
+   if(!exit&&!via)trail.push({id:room,x:P.x,z:P.z,y:P.y,a:P.a+PI})
    let from=room;room=id
    if(roomBuffer){gpu.free(roomBuffer);roomBuffer=null}
    if(room){
     let m=new Mesh();inside=room==='museum'?museumHall(m):makeRoom(m,room,visits[room]?{}:{note:atlas.paper(room),detail:atlas.paper(room+'+')});putThings(inside,room);roomBuffer=gpu.upload(m)
     if(exit){
      let p=trailReturn
-     setPose(p.x,p.z,p.a)
+     setPose(p.x,p.z,p.a,p.y)
     }else if(via==='reverse')setPose(...crossings[id].entry)
     else setPose(0,5,0)
     flashPlace(names[id])
@@ -1446,7 +1446,7 @@ function createGame(){
   signal=max(signal,vision*.81)
  }
  function overlap(box,h){
-   if(inside)return true
+   if(inside&&!inside.surface)return true
    if(box.winch&&memory.winch||box.latePass&&bridgeOpen())return false
    if(box.rescue&&memory.gangway||box.openRail&&!memory.gangway)return false
    const bottom=box[5]??box.ground??0
@@ -1547,9 +1547,9 @@ function createGame(){
       }
       if(!slid)break
     }
-    if(!inside){
-     const y=city.surface(P.x,P.z,P.y)+(memory.gangway?rescue.height(P.x,P.z):0)
-     if(abs(y-P.y)>.26)return false
+    if(!inside||inside.surface){
+     const y=inside?inside.surface(P.x,P.z,P.y):city.surface(P.x,P.z,P.y)+(memory.gangway?rescue.height(P.x,P.z):0)
+     if(y===null||abs(y-P.y)>.26)return false
      P.y=y
     }
     return true
@@ -1580,7 +1580,7 @@ function createGame(){
   if(!real&&abs(strideSpeed)<.035)strideSpeed=0
   let ground=inside?null:city.locate(P.x,P.z,P.y)
   const path=scripted===null&&(!inside||inside.onStairs)?stairPath(inside||city,P):null
-  const upstairs=!!path||(!inside&&city.stairsAt(P.x,P.z)!==null)
+  const upstairs=!!path||(inside?inside.onStairs?.(P.x,P.z):city.stairsAt(P.x,P.z)!==null)
   climbing=mix(climbing,upstairs?1:0,1-Math.exp(-dt*13))
   if(real>2.7){effort=min(runLimit,effort+dt);if(effort>=runLimit)tired=true}
   else {effort=max(0,effort-dt*runLimit/catchBreath);if(effort<=.00001)tired=false}
@@ -1608,7 +1608,7 @@ function createGame(){
   const landing=pivotPose&&turnInPlace(pivotPose,P.a,turn,dt)
   const walkingStep=real&&floor(phase/PI)!=floor(last/PI)
   if(walkingStep||landing&&!real){
-   const floorType=inside?inside.tread?.(P.x,P.z)||'stone':
+   const floorType=inside?inside.tread?.(P.x,P.z,P.y)||'stone':
      flight?.blend>.5?'stone':ground[1]===1?'asphalt':ground[1]===3?'wood':ground[1]?'stone':'snow'
    sound.step(floorType,abs(strideSpeed)>2.7,room,walkingStep?1:.53)
    if(!inside&&!ground[1]&&floorType==='snow'){
@@ -1677,7 +1677,7 @@ function createGame(){
     const sx=1/(dx||1e-8),sz=1/(dz||1e-8)
     let a=(x-w)*sx,c=(x+w)*sx,e=(z-d)*sz,f=(z+d)*sz
     let lo=max(min(a,c),min(e,f),0),hi=min(max(a,c),max(e,f),limit)
-    const bottom=inside?0:(b[5]??b.ground??0)-P.y
+    const bottom=(b[5]??b.ground??0)-P.y
     if(lo>hi||1.56+min(lo*dy,hi*dy)>bottom+h+.14||1.56+max(lo*dy,hi*dy)<bottom-.14)continue
     limit=min(limit,gap>0?mix(lo,1,smooth(gap/margin)):lo)
    }
@@ -1690,7 +1690,7 @@ function createGame(){
  function camera(dt){
    let dest,focus=[P.x,1.02,P.z],fixed=inside&&manualT<=0
    if(fixed){
-    dest=inside.camera(P.x,P.z,P.a,dt)
+    dest=inside.camera(P.x,P.z,P.a,dt,P.y)
     if(dest.aim)focus=dest.aim
    }
    else{
@@ -1738,6 +1738,21 @@ function createGame(){
       if(viaduct.lens)viaduct.lens(P,dest,focus)
      }
      traceLens(dest,dt)
+    }
+   }
+   if(inside?.surface){
+    // Leave the cached tracking lens in player-relative coordinates.
+    const aim=dest.aim
+    dest=dest.slice();dest.aim=aim
+    focus=focus.slice()
+    dest[1]+=P.y;focus[1]+=P.y
+    if(P.x>6.2){
+      inside.boundLens(P,dest)
+      if(cam&&look&&abs(focus[1]-look[1])<.56){
+        const blend=1-Math.exp(-dt*12)
+        focus[1]=mix(look[1],focus[1],blend)
+        if(abs(dest[1]-cam[1])<.45)dest[1]=mix(cam[1],dest[1],blend)
+      }
     }
    }
    if(!room){
@@ -1876,6 +1891,11 @@ function createGame(){
   choices.push(['home','В главное меню'])
   simple('end',title,'<p>'+description+'</p><p>Записи останутся в блокноте.</p><nav>'+navigation(choices)+'</nav>')
  }
+ // The fitted socket, not possession of the spare, restores mains power.
+ function blackoutHeight(){
+   if(room==='bunker'&&!memory.slots.includes('bunker'))return 100
+   return inside?.lowest<0?-.12:-100
+ }
  function paint(dt){
    if(!cam&&scene!=='lift')return
    let factor=pref.quality=='auto'?quality:pref.quality=='low'?.65:1.49
@@ -1915,6 +1935,13 @@ function createGame(){
    }
    if(room){
     buffers.push(roomBuffer);lights=inside.lightsAt?.(P)||inside.lights
+    if(room==='bunker'){
+      const powered=memory.slots.includes('bunker'),colour=powered?0x5bdd8b:0xff3718
+      const [x,y,z]=inside.spots.find(s=>s.kind==='down').pos
+      m.box(x,y+.357,z+.064,.103,.08,.037,colour,-1)
+      m.glow(x,y+.357,z+.107,.34,colour)
+      if(!powered)lights=[[x,y+.357,z+.21,1.61,colour]]
+    }
     if(room==='loft'){
       const cards=Object.keys(errands)
       let total=0
@@ -2104,7 +2131,7 @@ function createGame(){
    }else if(take?.id==='rupp'||take?.id==='homlin'&&take.t>=1.13){
      lights.unshift([cam[0],cam[1]+.51,cam[2],1.46,0xf6d8b8])
    }else if(!gallery){
-   let y=room?.026:scene==="intro"?P.y+.045:max(P.y+.023,city.locate(P.x,P.z,P.y)[2])
+   let y=room?P.y+.026:scene==="intro"?P.y+.045:max(P.y+.023,city.locate(P.x,P.z,P.y)[2])
    if(phone)y=mix(city.grade(phone[0],phone[1])+.026,y,smooth((timer-2.55)/1.39))
    m.at(P.x,P.z,-P.a,y)
    m.shadow(0,.013,.08,1.21,.97)
@@ -2113,8 +2140,9 @@ function createGame(){
    // The collision point stays on its usual surface. Move the visual
    // root through the weight transfer instead of snapping at each riser.
    if(flight)m.at(P.x,P.z,-P.a,mix(y,flight.base+.008,flight.blend))
-   const support=!room&&scene==='play'&&!ending?(x,z)=>{
-     const h=city.stairsAt(P.x+x*m.c+z*m.s,P.z-x*m.s+z*m.c)
+   const support=(!room||inside?.surface)&&scene==='play'&&!ending?(x,z)=>{
+     const u=P.x+x*m.c+z*m.s,v=P.z-x*m.s+z*m.c
+     const h=inside?inside.surface(u,v,P.y):city.stairsAt(u,v)
      return h===null?0:clamp(h-P.y,-.072,.207)
    }:null
    const listening=take?.id==='wireDesk'?1.76*smooth((take.t-.586)/1.33)*(1-smooth((take.t-3.18)/1.186)):-1
@@ -2124,7 +2152,7 @@ function createGame(){
    dynamic=gpu.upload(m,dynamic);buffers.push(dynamic)
    snowTime+=dt*(encounter=='snow'?1-vision*2.7:1)
    casters.push(dynamic)
-   gpu.draw(buffers,cam,look,P,time,!!room,lights,{casters,horizon,room:inside,interiorRange:room==='museum'?51:29,post:pref.quality=="high"||pref.quality=="auto"&&quality>.78,snowTime,snow:Math.round((1-(shot?.day||0))*(pref.quality=='low'?1750:3700)),radio:signal,fov:gallery?gallery.view.fov():scene=='call'?1.79:room?(cam.aim?1.27:1.43):1.81,fog:fog(),...shot})
+   gpu.draw(buffers,cam,look,P,time,!!room,lights,{casters,horizon,room:inside,blackout:blackoutHeight(),interiorRange:room==='museum'?51:29,post:pref.quality=="high"||pref.quality=="auto"&&quality>.78,snowTime,snow:Math.round((1-(shot?.day||0))*(pref.quality=='low'?1750:3700)),radio:signal,fov:gallery?gallery.view.fov():scene=='call'?1.79:room?(cam.aim?1.27:1.43):1.81,fog:fog(),...shot})
    if(pref.quality=='auto'){
     samples++;fpsTime+=dt
     if(fpsTime>2.6){
@@ -2231,6 +2259,10 @@ function createGame(){
     }
     const oldX=P.x,oldZ=P.z
     walk(dt);camera(dt);nearest()
+    if(inside&&P.y<blackoutHeight()&&!events.has('blackout')){
+      events.add('blackout')
+      if(!P.lamp)say('Темно. Где мой фонарь?  ·  '+($('torch').offsetWidth?'Свет':'F'),4.1)
+    }
     if(!room&&!memory.sms&&!events.has('creation')&&dist(creation.x,creation.z)<1){
       const [u,v]=creation.local(P.x,P.z),[,prev]=creation.local(oldX,oldZ)
       if(abs(u)<.781&&prev*v<=0&&prev!==v){

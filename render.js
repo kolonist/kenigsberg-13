@@ -848,6 +848,14 @@ function renderer(canvas){
  outColor=vec4(film(stratus(dir)),1.);}`)
  // Stabilise the light-space grid in world metres as the camera moves.
  const sunGrid=`
+ // Share the outdoor depth target with the chest lamp. Perspective
+ // projection from the light, independent of the third-person camera.
+ vec4 torchClip(vec3 p){
+   vec3 forward=normalize(aim),side=normalize(cross(forward,vec3(0.,1.,0.)));
+   vec3 d=p-man;
+   float z=dot(d,forward);
+   return vec4(dot(d,side),dot(d,cross(side,forward)),1.00837*z-.20084,z);
+ }
  const vec3 sunAxis=normalize(vec3(-.72,.59,-.60));
  vec3 sunClip(vec3 p){
    vec3 horizontal=normalize(cross(sunAxis,vec3(0.,1.,0.)));
@@ -862,7 +870,7 @@ function renderer(canvas){
  void main(){
    float k=round(uvw.z);
    spray=vec3(uvw.xy,k-285.);
-   gl_Position=color.r>1.5||k==310.?vec4(2.,2.,2.,1.):vec4(sunClip(pos),1.);
+   gl_Position=indoors>0.?torchClip(pos):color.r>1.5||k==310.?vec4(2.,2.,2.,1.):vec4(sunClip(pos),1.);
  }`,`
  in vec3 spray;
  uniform highp sampler2DArray detailMap;
@@ -888,11 +896,22 @@ function renderer(canvas){
  uniform highp sampler2DArray tiles;
  uniform highp sampler2D faultMap,streetMap,tabby,roomField;
  uniform bool hasField;
+ uniform float storey,blackout,lowest;
  uniform highp samplerCube carMap;
  uniform vec4 carCentre;
  uniform highp sampler2DArray detailMap;
  uniform highp sampler2DShadow shadeMap;
  uniform bool sunOn;
+ float torchVisibility(vec3 p,vec3 n){
+   vec4 clip=torchClip(p);
+   if(!sunOn||clip.w<=.1)return 1.;
+   vec3 uv=.5+.5*clip.xyz/clip.w;
+   float slope=1.-abs(dot(normalize(p-man),n));
+   uv.z-=(.00023+.00072*slope)/clip.w;
+   vec2 d=vec2(.00067,.00034);
+   return .25*(texture(shadeMap,uv+vec3(d,0.))+texture(shadeMap,uv-vec3(d,0.))+
+     texture(shadeMap,uv+vec3(d.y,-d.x,0.))+texture(shadeMap,uv-vec3(d.y,-d.x,0.)));
+ }
  float shade(vec3 p,vec3 n){
    vec3 uv=sunClip(p);
    float weight=1.-smoothstep(.72,.99,max(abs(uv.x),abs(uv.y)));
@@ -964,7 +983,11 @@ function renderer(canvas){
     // deck and the traveller above it. The steel toes use the cliff material.
     if(abs(v.x+300.)>1.41||v.y<11.685)discard;
   }
-  float groundY=indoors==0.?v.y-man.y+1.32:v.y;
+  float level=storey>0.?clamp(floor((v.y+.04)/storey),lowest,2.):0.;
+  float groundY=indoors==0.?v.y-man.y+1.32:v.y-level*storey;
+  bool dark=hasField&&v.y<blackout;
+  bool emergency=dark&&blackout>0.&&distance(v,lamps[0].xyz)<.29;
+  if(dark&&m== -1.&&!emergency)m=0.;
   float fog=smoothstep(.03,1.,dist/visibility);
   fog=mix(fog,1.-exp(-dist*1.68/visibility),indoors==0.?.37:.64);
   if(indoors==0.){
@@ -977,6 +1000,7 @@ function renderer(canvas){
   if(visibility>180.)fog=mix(fog,1.,smoothstep(180.,228.,visibility)*smoothstep(102.,140.,dist)*(1.-smoothstep(.1,10.8,v.y)));
   fog=mix(fog,smoothstep(.57,1.,dist/visibility),day);
   if(m== -2.){
+    if(dark&&!emergency)discard;
     float z=length(tex.xy);
     float falloff=1.-smoothstep(.19,1.,z/max(.01,abs(tex.z+2.)*100.));
     outColor=vec4(c*(.39*exp(-z*3.1)+.72*exp(-z*11.))*(1.-fog)*falloff,1.);return;
@@ -1339,11 +1363,18 @@ function renderer(canvas){
    float directWeight=1.;
    if(hasField){
      vec2 uv=(v.xz+vec2(16.,26.))*.025;
-     vec4 bounce=texture(roomField,uv+norm.xz*.005);
-     float floorMix=(1.-smoothstep(.08,.72,v.y))*max(norm.y,0.);
+     uv+=norm.xz*.005;
+     if(storey>0.)uv.y=(level-lowest+uv.y)/(3.-lowest);
+     vec4 bounce=texture(roomField,uv);
+     float floorMix=(1.-smoothstep(.08,.72,v.y-level*storey))*max(norm.y,0.);
      directWeight=1.-.83*floorMix;
      lit*=vec3(.77,.797,.824);
      lit+=bounce.rgb*(.28+.86*floorMix);
+     if(dark){
+       lit=vec3(.147,.184,.226)*(.86+.21*incidence)*ao;
+       shine*=.15;
+       directWeight=blackout>0.?1.:.037;
+     }
      lit*=1.-bounce.a*floorMix*.84;
      if(m==6.||m==7.||m==10.||m==20.||m==258.){
        float age=texture(tiles,vec3(vec2(v.x+v.z,v.y*.46)*.74,1.)).r;
@@ -1358,7 +1389,7 @@ function renderer(canvas){
     vec3 d=lamps[i].xyz-v;
     float q=length(d);float f=clamp(1.-q/max(.1,lamps[i].w),0.,1.);
     lit+=hues[i]*f*f*directWeight*(.65+max(0.,dot(norm,d/max(q,.01))));
-    if(varnish>0.&&f>0.){
+    if(varnish>0.&&f>0.&&!dark){
       float reflection=max(0.,dot(reflect(dir,norm),d/max(q,.01)));
       shine+=varnish*hues[i]*f*(.37*pow(reflection,13.)+1.27*pow(reflection,72.));
     }
@@ -1382,7 +1413,21 @@ function renderer(canvas){
    vec3 beam=v-man;
    float len=length(beam);float k=dot(normalize(beam),aim);
    float cone=smoothstep(.78,.97,k)*1.12+smoothstep(.958,.996,k)*.86;
-   lit+=lamp*vec3(1.,.945,.84)*cone*pow(clamp(1.-len/17.,0.,1.),1.8)*(.48+.6*max(0.,dot(norm,-normalize(beam))));
+   if(hasField&&lamp>0.){
+     // A warm spot, a soft penumbra and a little reflected light on
+     // nearby floorboards and the coat, even under a steep camera.
+     vec3 spill=dark?vec3(.414,.394,.337):vec3(.123,.112,.1);
+     lit+=spill*(1.-smoothstep(.25,4.36,len));
+     if(k>.72&&len<16.){
+       float edge=smoothstep(.72,.93,k);
+       float hot=smoothstep(.91,.995,k);
+       float power=(.87*edge+1.12*hot)*pow(1.-len/16.,1.38)*(dark?1.23:.82);
+       float mask=torchVisibility(v,norm);
+       float scatter=mix(.77,1.,abs(dot(norm,normalize(beam))));
+       lit+=vec3(1.,.932,.79)*power*mask*scatter;
+       shine+=vec3(.16,.15,.117)*power*varnish*mask*pow(max(0.,dot(reflect(dir,norm),-normalize(beam))),22.);
+     }
+   }else lit+=lamp*vec3(1.,.945,.84)*cone*pow(clamp(1.-len/17.,0.,1.),1.8)*(.48+.6*max(0.,dot(norm,-normalize(beam))));
    if(groundLayer==1 && m>=1. && m<=3.){
     // Lamp halos beyond the eight live lights, broken up by snow and thaw.
     lit+=pools*(.57+.66*smoothstep(8.,22.,dist));
@@ -1471,7 +1516,7 @@ function renderer(canvas){
     return;
    }
   }
-  outColor=vec4(film(mix(col,sky(dir),fog)),1.-.46*puddle);
+  outColor=vec4(film(mix(col,dark?vec3(.063,.079,.102):sky(dir),fog)),1.-.46*puddle);
  }`)
  streetMaterials(gl,city.p)
  // Bake a light field once on entry. Sweep rays to wall corners, clipping each
@@ -1485,8 +1530,27 @@ function renderer(canvas){
  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE)
  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(4))
  gl.activeTexture(gl.TEXTURE0)
+ const blackoutLocation=gl.getUniformLocation(city.p,"blackout")
+ const lowestLocation=gl.getUniformLocation(city.p,"lowest")
+ const storeyLocation=gl.getUniformLocation(city.p,"storey")
  let baked=null
  function bakeRoom(area){
+   // Pack independent irradiance and contact masks vertically. The same
+   // XZ coordinate may be a doorway upstairs and a solid wall below.
+   const count=area.storey?3-area.lowest:1,S=512
+   gl.activeTexture(gl.TEXTURE9);gl.bindTexture(gl.TEXTURE_2D,field)
+   gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,S,S*count,0,gl.RGBA,gl.UNSIGNED_BYTE,null)
+   for(let f=0;f<count;f++){
+     const y=(f+area.lowest)*area.storey
+     const walls=count===1?area.walls:area.walls.filter(b=>b[5]===y)
+     const sources=count===1?area.sources||area.lights:area.sources.filter(a=>a[1]>=y&&a[1]<y+area.storey)
+       .map(([x,h,z,r,c])=>[x,h-y,z,r,c])
+     gl.texSubImage2D(gl.TEXTURE_2D,0,0,f*S,S,S,gl.RGBA,gl.UNSIGNED_BYTE,roomLayer({walls,sources}))
+   }
+   gl.activeTexture(gl.TEXTURE0)
+   baked=area
+ }
+ function roomLayer(area){
    const image=document.createElement('canvas'),S=image.width=image.height=512
    const c=image.getContext('2d',{alpha:false,willReadFrequently:true})
    c.setTransform(12.8,0,0,12.8,16*12.8,26*12.8)
@@ -1532,10 +1596,7 @@ function renderer(canvas){
    }
    const mask=c.getImageData(0,0,S,S).data
    for(let i=0;i<mask.length;i+=4)pixels.data[i+3]=mask[i]
-   gl.activeTexture(gl.TEXTURE9);gl.bindTexture(gl.TEXTURE_2D,field)
-   gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,S,S,0,gl.RGBA,gl.UNSIGNED_BYTE,pixels.data)
-   gl.activeTexture(gl.TEXTURE0)
-   baked=area
+   return pixels.data
  }
  // A separate RGBA sampler keeps the fur and whiskers out of the sign atlas.
  gl.uniform1i(gl.getUniformLocation(city.p,'tabby'),7)
@@ -1920,28 +1981,37 @@ function renderer(canvas){
   for(let i=0;i<min(8,lights.length);i++){
     let [x,y,z,rad,k]=lights[i];lamps.set([x,y,z,rad],i*4);hues.set([(k>>16&255)/193,(k>>8&255)/193,(k&255)/193],i*3)
   }
+  let slope=-.18
+  if(opts.room?.surface&&player.lamp&&player.x>6.75){
+    const y=opts.room.surface(player.x+sin(player.a)*1.3,player.z-cos(player.a)*1.3,player.y)
+    if(y!==null&&abs(y-player.y)<.96)slope+=.69*(y-player.y)
+  }
+  const lampScale=opts.room?1/Math.hypot(1,slope):.98
   function use(shader){
     gl.useProgram(shader.p);let a=shader.u
     gl.uniform3fv(a.eye,cam);gl.uniform3fv(a.front,f);gl.uniform3fv(a.rightV,r);gl.uniform3fv(a.upV,u)
     gl.uniform2f(a.size,W,H);gl.uniform1f(a.t,shader===flakes?opts.snowTime:time);gl.uniform1f(a.indoors,+inside);gl.uniform1f(a.distortion,opts.radio)
     gl.uniform1f(a.fov,opts.fov*min(1,W/H*1.08));gl.uniform1f(a.visibility,inside?(opts.interiorRange||29):opts.fog)
-    gl.uniform3f(a.man,player.x,1.32+(inside?0:player.y||0),player.z);gl.uniform3f(a.aim,sin(player.a)*.98,-.18,-cos(player.a)*.98)
+    gl.uniform3f(a.man,player.x,1.32+(player.y||0),player.z);gl.uniform3f(a.aim,sin(player.a)*lampScale,opts.room?slope*lampScale:-.18,-cos(player.a)*lampScale)
     gl.uniform1f(a.day,opts.day||0);gl.uniform1f(a.fire,opts.fire||0);gl.uniform1f(a.macro,opts.macro?1:0)
     gl.uniform1f(a.lamp,player.lamp?1:0);gl.uniform4fv(a.lamps,lamps);gl.uniform3fv(a.hues,hues)
   }
-  const cast=post&&!inside&&shadowsReady
+  const cast=shadowsReady&&(inside?!!opts.room&&player.lamp:post)
   if(cast){
    gl.bindFramebuffer(gl.FRAMEBUFFER,shadowFbo);gl.viewport(0,0,shadowSize,shadowSize)
    gl.clear(gl.DEPTH_BUFFER_BIT);gl.enable(gl.DEPTH_TEST);gl.disable(gl.BLEND)
    gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(1.6,2.)
    use(winterSun)
-   for(const b of opts.casters)batch(b,b.n,0)
+   if(inside)batch(buffers[0],buffers[0].n,0)
+   else for(const b of opts.casters)batch(b,b.n,0)
    gl.disable(gl.POLYGON_OFFSET_FILL);gl.bindVertexArray(null)
-   gl.bindFramebuffer(gl.FRAMEBUFFER,target);gl.viewport(0,0,W,H)
+   gl.bindFramebuffer(gl.FRAMEBUFFER,post?target:null);gl.viewport(0,0,W,H)
   }
   gl.clear(gl.DEPTH_BUFFER_BIT);gl.disable(gl.DEPTH_TEST);gl.disable(gl.BLEND)
   use(sky);gl.drawArrays(gl.TRIANGLES,0,3)
-  gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);use(city);gl.uniform1i(sunOn,+cast);gl.uniform1i(hasField,opts.room?1:0)
+  gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);use(city);gl.uniform1i(sunOn,+cast);gl.uniform1i(hasField,opts.room?1:0);gl.uniform1f(storeyLocation,opts.room?.storey||0)
+  gl.uniform1f(blackoutLocation,opts.blackout??-100)
+  gl.uniform1f(lowestLocation,opts.room?.lowest||0)
   function batch(b,n,start){
    if(!n)return
    gl.bindVertexArray(b.vao)
