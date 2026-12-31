@@ -2563,6 +2563,8 @@ function makeRoom(m,id,items={},saved={}){
           }
           furnish(front,u,split,2,right-left);
           furnish(rear,u,end,split,right-left);
+          // Keep the blind pocket between the table and cupboard closed.
+          if(id==='flatsea'&&f===1&&i===1)chair(u,split-.44,0x765143,-1);
           if(shape<3)runner(entry,0,1.34,3.31);
           else lamp(entry,-.8,shape===3?soft:blue);
           const win=(l+r)/2+side*1.38,Y=(l+r)/2-side*1.64;
@@ -3591,7 +3593,9 @@ function makeRoom(m,id,items={},saved={}){
     b(X+.48,2.1,Z-.91,.49,.034,.034,0xb6c1bd,10);
     pad(X+.64,1.91,Z-.91,.153,.31,.087,0xaab8ad,.04,306);
     wiring([[X+.64,1.76,Z-.91],[X+.61,1.03,Z-.23],[X+.48,.49,Z+.26]],.013,0xb9c4bd);
-    note(3.73,-7.51,0x82948b);chair(3.73,-8.51,0x427671,-1);
+    note(3.73,-7.51,0x82948b);
+    // The pair of chairs closes off the recess behind the ward desk.
+    for(const x of [3.09,3.73])chair(x,-8.51,0x427671,-1);
     block(3.52,N+.45,2.4,2.23,.72,0x9ca99e);
     for(let x of [2.91,4.13]){
       face(x,1.51,N+.823,1.03,1.14,0x6f8584,16);
@@ -5325,8 +5329,7 @@ function makeRoom(m,id,items={},saved={}){
   }
   if(wing)buildWing();
 
-  // Authored views are targets. The game moves the lens between them
-  // and handles clearance for the entire transition, including manual pans.
+  // The automatic camera composes still shots from these room bounds.
   const ceiling=Math.min(id==='lab'?3.19:id==='hall'?3.5:id==='mall'?3.74:3.58,H-.72);
   // The keyway, fuse holder and empty spindle each get an over-shoulder cut.
   if(id==='church'){

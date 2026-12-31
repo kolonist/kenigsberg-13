@@ -35,8 +35,51 @@ function adaptiveQuality(){
 
 // Fixed plans share the room builder's partitions and floor heights. Split
 // long aisles into overlapping views. All coordinates here are floor-local.
-function roomFrames(room){
+function roomFrames(room,id){
  const frames=[]
+ // Start with long views down the principal aisles. Smaller overlapping
+ // zones below fill blind spots behind pillars and inside side rooms.
+ function wide(X,h,Z,x,z,fov=1.32,y=0){
+   const zone={x,z,w:14,d:14,y,angles:[]}
+   const c=[X,h,Z]
+   c.frame=[x,1.04,z];c.fov=fov;c.zone=zone;c.main=true
+   zone.angles.push(c);frames.push(zone)
+ }
+ if(id==='church'){
+   wide(3.42,5.25,7.1,0,2.4,1.33)
+   wide(-.58,4.35,-.67,1,-7.85,1.43)
+   wide(1.68,2.18,-7.87,8.5,-7.87,1.6)
+   wide(10.61,3.54,3.41,10.6,-1.2)
+ }else if(id==='museum'){
+   wide(-1.47,2.38,7.02,0,1.6)
+   for(const side of [-1,1]){
+     const x=side*6.19
+     wide(x,2.94,6.8,x,.1,1.44)
+     wide(x,2.78,-1.24,x,-8.1,1.4)
+     wide(x,2.38,-10.16,x,-17.35,1.46)
+   }
+ }else if(id==='school'){
+   wide(7.13,2.67,7.18,9.23,5.08,1.19)
+ }else if(id==='hospital'){
+   wide(2.62,2.17,1.18,2.68,5.4)
+ }else if(id==='cellar'){
+   wide(0,2.19,7.25,0,.8,1.48)
+   wide(0,2.19,-1.2,0,-7.6,1.48)
+ }else if(id==='loft')wide(-1.48,3.33,7.13,0,2.1,1.43)
+ if(room.storey){
+   for(let floor=room.lowest;floor<=2;floor++){
+     const y=floor*room.storey
+     wide(7.92,2.88,-.36,7.92,4.32,1.25,y)
+     wide(-6.31,2.67,7.22,0,4.56,1.32,y)
+     wide(10.92,2.46,6.87,5.1,5.93,1.38,y)
+   }
+   for(const {views,y} of room.frames){
+     if(!views||views.length!==2||views[0][1]!==2.16)continue
+     const x=views[0][0]
+     wide(x,2.04,5.63,x,-1.14,1.34,y)
+     wide(x,2.07,-3.18,x,-10.24,1.32,y)
+   }
+ }
  for(const {l,r,n,s,views=[],y=0} of room.frames){
    const nx=Math.ceil((r-l)/7.6),nz=Math.ceil((s-n)/7.6)
    for(let i=0;i<nx;i++)for(let j=0;j<nz;j++){
@@ -48,7 +91,7 @@ function roomFrames(room){
        const length=hypot(X-x,Z-z)
        if(length<1.38||length>8)return
        const eye=[X,h,Z]
-       eye.zone=zone;eye.tripod=true;eye.frame=[x,1.04,z]
+       eye.zone=zone;eye.frame=[x,1.04,z]
        zone.angles.push(eye)
      }
      for(const v of views)offer(...v)
@@ -61,71 +104,93 @@ function roomFrames(room){
  }
  return frames
 }
-function fixedView(room,{x,y,z},aspect,previous,interest,travelX=0,travelZ=0){
+function fixedView(room,{x,y,z},aspect,previous,interest,travelX=0,travelZ=0,id){
  const {occluders,overhead}=room.lensSpace(y)
- const zoom=1.43*min(1,aspect*1.08)
  const prop=interest?.pos&&abs((interest.y||0)-y)<.2&&hypot(interest.x-x,interest.z-z)<2.2?interest.pos:null
  let best=null,score=Infinity
  function consider(c,hold){
-   const [X,h,Z]=c,dx=X-x,dz=Z-z,d=hypot(dx,dz)
-   if(d<(hold?2.24:2.52)||d>(hold?7.34:6.62))return false
-   const ax=c.frame[0]-X,az=c.frame[2]-Z,ay=c.frame[1]-h
-   const r=hypot(ax,az),len=hypot(r,ay)
-   // Use the renderer's perspective including its portrait FOV correction.
+   const [X,H,Z]=c,h=H+c.zone.y-y,dx=X-x,dz=Z-z,d=hypot(dx,dz)
+   const tight=!!c.fov&&!c.main
+   if(d<(tight?(hold?0:.84):hold?1.44:1.9)||d>(c.main?(hold?12.4:11.5):hold?10.3:8.6))return false
+   const ax=c.frame[0]-X,az=c.frame[2]-Z,ay=c.frame[1]-H
+   const r=hypot(ax,az),len=hypot(r,ay),zoom=(c.fov||1.27)*min(1,aspect*1.08)
    function fits(u,v,w,width,pad){
      const along=(u*ax+w*az)/r,depth=(along*r+v*ay)/len
      return (abs(w*ax-u*az)/r+width)*zoom<depth*aspect*pad&&
        abs(v*r-along*ay)*zoom<depth*len*pad
    }
-   const margin=hold?.92:.81
-   if(!fits(-dx,.02-h,-dz,.29,margin)||!fits(-dx,1.94-h,-dz,.35,margin))return false
-   if(prop&&!fits(prop[0]-X,prop[1]-h,prop[2]-Z,.12,.95))return false
-   // Prefer a small change of bearing, then a centred, medium-wide shot.
-   const turn=previous?(dx*(previous[0]-x)+dz*(previous[2]-z))/
-     (d*max(.1,hypot(previous[0]-x,previous[2]-z))):dz/d
-   const cost=abs(d-4.45)*.34+abs(dx*az-dz*ax)/(r*d)+(previous?1.6:.55)*(1-turn)
-   if(cost>=score)return false
-   // A stationary lens can see through a doorway right up to the jamb.
-   // Leave the shot while there is still room to turn toward the opening.
+   function framed(u,v,pad){
+     return fits(u,.02-h,v,.48,pad)&&fits(u,1.94-h,v,.38,pad)&&
+       fits(u-.48*ax/r,-h,v-.48*az/r,0,pad)&&fits(u+.18*ax/r,1.94-h,v+.18*az/r,0,pad)&&
+       fits(u-.18*ax/r,1.94-h,v-.18*az/r,0,pad)
+   }
+   if(!framed(-dx,-dz,hold?.98:tight?.88:.81))return false
+   if(hold&&c.recess)return true
+   const ix=1/(dx||1e-8),iz=1/(dz||1e-8)
    function clear(u,v,k){
-     const ix=1/(u-X||1e-8),iz=1/(v-Z||1e-8)
+     const a=1/(u-X||1e-8),b=1/(v-Z||1e-8)
      for(const [l,r,n,s,top] of occluders){
        if(top<1.17)continue
-       const a=(l-k-X)*ix,b=(r+k-X)*ix,f=(n-k-Z)*iz,g=(s+k-Z)*iz
-       if(max(min(a,b),min(f,g),0)<=min(max(a,b),max(f,g),1))return false
+       const p=(l-k-X)*a,q=(r+k-X)*a,f=(n-k-Z)*b,g=(s+k-Z)*b
+       if(max(min(p,q),min(f,g),0)<=min(max(p,q),max(f,g),1))return false
      }
      return !room.doors?.blocked(u,v,y,X-u,Z-v)
    }
-   const k=hold?.155:.24,ix=1/(dx||1e-8),iz=1/(dz||1e-8)
+   const k=hold?.07:tight?.13:.24
    if(!clear(x,z,k))return false
-   const lead=hold?.8:1
-   if((travelX||travelZ)&&!clear(x+travelX*lead,z+travelZ*lead,k))return false
    for(const [l,r,n,s,top] of overhead){
      const a=(l-k-x)*ix,b=(r+k-x)*ix,u=(n-k-z)*iz,v=(s+k-z)*iz
      const end=min(max(a,b),max(u,v),1)
-     if(end>=max(min(a,b),min(u,v),0)&&mix(1.86,h,end)>top-.15)return false
+     if(end>=max(min(a,b),min(u,v),0)&&mix(1.86,h,end)>top-.11)return false
    }
-   if(room.stairView&&!room.stairView(x,z,y,c))return false
-   // Stop just short of the mounting surface of a note or door handle.
-   if(prop){
-     const u=prop[0]-X,v=prop[2]-Z,end=1-.33/max(.33,hypot(u,v))
-     if(room.doors?.blocked(X,Z,y,u*end,v*end,interest))return false
-     for(const [l,r,n,s,top] of occluders){
-       if(top<1.53)continue
-       const a=(l-X)/(u||1e-8),b=(r-X)/(u||1e-8),f=(n-Z)/(v||1e-8),g=(s-Z)/(v||1e-8)
-       if(max(min(a,b),min(f,g),0)<min(max(a,b),max(f,g),end))return false
+   if(room.stairView&&!room.stairView(x,z,y,[X,h,Z]))return false
+   // Once composed, a shot survives turns, changes of target and stops.
+   // Walking direction only affects the choice of the NEXT shot.
+   if(hold)return true
+   let cost=abs(d-5.3)*.23+abs(dx*az-dz*ax)/(r*d)
+   if(c.main)cost-=3
+   if(previous){
+     const turn=(dx*(previous[0]-x)+dz*(previous[2]-z))/(d*max(.1,hypot(previous[0]-x,previous[2]-z)))
+     cost+=.83*(1-turn)
+   }else cost+=.55*(1-dz/d)
+   if(prop&&!fits(prop[0]-X,prop[1]-h,prop[2]-Z,.12,.95))cost+=3
+   for(const [u,v,w,depth,height,base=0] of room.walls){
+     if(base!==y||height>1.17||height<.14)continue
+     const a=(u-w/2-x)*ix,b=(u+w/2-x)*ix,f=(v-depth/2-z)*iz,g=(v+depth/2-z)*iz
+     const t=max(0,min(a,b),min(f,g))
+     if(t<=min(1,max(a,b),max(f,g))&&mix(.09,h,t)<height){cost+=2;break}
+   }
+   if(travelX||travelZ){
+     for(const t of [.28,.5,1]){
+       const u=travelX*t,v=travelZ*t
+       if(!framed(u-dx,v-dz,.94)||!clear(x+u,z+v,.12))cost+=t<.4?8:4
      }
    }
-   score=cost;best=c
+   if(cost<score){score=cost;best=c}
    return true
  }
- // Wider exit margins prevent switching back and forth at the edge.
- if(previous?.zone.y===y&&consider(previous,true))return previous
- for(const zone of room.plans??=roomFrames(room)){
-   if(zone.y!==y||abs(zone.x-x)>zone.w+.24||abs(zone.z-z)>zone.d+.24)continue
+ if(previous&&consider(previous,true))return previous
+ for(const zone of room.plans??=roomFrames(room,id)){
+   if(zone.y!==y||abs(zone.x-x)>zone.w+.45||abs(zone.z-z)>zone.d+.45)continue
    for(const c of zone.angles)consider(c,false)
  }
- return best
+ if(best&&score<3)return best
+ // Between authored zones (especially stairs and doorways), compose a
+ // stationary shot once. Its height belongs to the building, not the feet.
+ for(const d of [5.4,3.6,2.2,1.45,.95]){
+   for(let i=0;i<16;i++){
+     const a=i*PI/8,c=[x+d*sin(a),2.13,z+d*cos(a)]
+     if(room.stairView&&!room.stairView(x,z,y,c,true))continue
+     c.zone={y};c.frame=[x,1.03,z];c.fov=d>2?1.19:d>1?1.04:.88
+     consider(c,false)
+   }
+   if(score<2)break
+ }
+ if(best)return best
+ // A last, steep close-up for a recess narrower than the shortest arm.
+ const c=[x,2.46,z+.12]
+ c.zone={y};c.frame=[x,1,z];c.fov=.86;c.recess=true
+ return c
 }
 
 function createGame(){
@@ -2081,47 +2146,40 @@ function createGame(){
    dest[0]=P.x+k*vx;dest[2]=P.z+k*vz
    dest[1]=1.56+dy*k+(inside?.51:.78)*(1-smooth(k/.47))
  }
- // Resolve the desired shot in polar coordinates about Ilya. Interpolating
- // two world positions would take the camera through him on a half turn.
+ // The automatic camera only cuts. Manual look has its own moving arm.
  let orbit=null
+ function fixedCamera(){
+   const {x,y,z}=P,previous=cam?.plan
+   const dx=previous?x-cam.lastX:0,dz=previous?z-cam.lastZ:0
+   const ahead=2.8/max(.001,hypot(dx,dz))
+   const plan=fixedView(inside,P,innerWidth/innerHeight,previous,target,dx*ahead,dz*ahead,room)
+   if(previous!==plan){
+     const base=plan.zone.y
+     cam=[plan[0],base+plan[1],plan[2]]
+     cam.plan=plan;cam.fov=plan.fov||1.27;cam.backdrop=true
+     look=[plan.frame[0],base+plan.frame[1],plan.frame[2]]
+     cam.lightOrigin={x:look[0],y:base,z:look[2]}
+   }
+   cam.lastX=x;cam.lastZ=z
+ }
  function indoorCamera(dest,focus,dt){
    const {x,z,y}=P,space=inside.lensSpace(y)
    const bearing=Math.atan2(x-dest[0],dest[2]-z),reach=dist(dest[0],dest[2])
-   const fov=dest.aim?1.27:1.43
    const fresh=!cam||!orbit||orbit.room!==inside
-   // The projection, moving doors and sightline were just checked. Keep
-   // the exact image and only update the origin of the next transition.
-   if(!fresh&&cam.backdrop&&dest===orbit.view){
-     orbit.x=x;orbit.z=z;orbit.a=bearing;orbit.d=reach
-     orbit.lead=focus[0]-x;orbit.ahead=focus[2]-z
-     return
-   }
-   if(fresh)orbit={room:inside,x,z,a:bearing,d:reach,h:dest[1],floor:y,rate:0,fov,track:1,pull:0,rise:0,
+   if(fresh)orbit={room:inside,x,z,a:bearing,d:reach,h:dest[1],floor:y,rate:0,pull:0,rise:0,
      lead:focus[0]-x,lift:focus[1],ahead:focus[2]-z}
    const o=orbit,k=1-Math.exp(-dt*8),vx=dt?(x-o.x)/dt:0,vz=dt?(z-o.z)/dt:0
-   // Keep a settled tripod in world space even as the actor walks across
-   // the frame. Only the aim follows him. A drag can always take over.
-   const locked=dest.tripod&&o.locked&&hypot(cam[0]-dest[0],cam[2]-dest[2])<.36
-   o.view=dest.zone?dest:null
-   // Ease in the walking velocity when releasing a stationary view.
-   o.track=dest.frame||locked?0:mix(o.track,1,k)
-   if(!fresh&&o.track<.999){
-     const u=cam[0]+vx*dt*o.track,v=cam[2]+vz*dt*o.track
-     o.a=Math.atan2(x-u,v-z)
-     o.d=dist(u,v)
-   }
    let error=delta(bearing-o.a)
    if(abs(error)>2.94&&o.rate*error<0)error-=Math.sign(error)*2*PI
    const speedLimit=min(2.52,9/max(1,o.d))
    const rate=clamp(error*8,-speedLimit,speedLimit)
-   o.rate=locked?0:mix(o.rate,rate,1-Math.exp(-dt*12))
+   o.rate=mix(o.rate,rate,1-Math.exp(-dt*12))
    const start=o.a
-   o.a+=locked?error*k:o.rate*dt
+   o.a+=o.rate*dt
    o.x=x;o.z=z
    o.floor=mix(o.floor,y,1-Math.exp(-dt*12))
-   o.lead-=vx*dt*(1-o.track);o.ahead-=vz*dt*(1-o.track)
    o.lead=mix(o.lead,focus[0]-x,k);o.ahead=mix(o.ahead,focus[2]-z,k)
-   o.lift=mix(o.lift,focus[1],k);o.fov=mix(o.fov,fov,k)
+   o.lift=mix(o.lift,focus[1],k)
    let dx=-sin(o.a),dz=cos(o.a)
    // Test the whole arm, including intermediate angles between two shots.
    // Look ahead along the actual walk and turn so a grazing column starts
@@ -2151,7 +2209,7 @@ function createGame(){
      return d
    }
    let goal=reach,advance=1
-   if(!locked&&abs(o.rate)+abs(vx)+abs(vz)>.02){
+   if(abs(o.rate)+abs(vx)+abs(vz)>.02){
      for(let i=1;i<=14;i++){
        const t=i*.055
        const allowance=max(0,t-.11)*5.5
@@ -2200,7 +2258,6 @@ function createGame(){
    o.pull=mix(o.pull,pull,1-Math.exp(-dt*15))
    o.d=max(.06,min(limit,o.d+o.pull*dt))
    if(fresh)o.d=max(.06,min(reach,limit))
-   o.locked=dest.tripod&&abs(error)<.035&&abs(o.d-reach)<.09
    const d=o.d,close=1-smooth((d-.4)/1.8)
    // Duck under lintels instead of pulling the camera back through the
    // opening. Ease down before the lens reaches the edge of the soffit.
@@ -2210,7 +2267,7 @@ function createGame(){
      const gap=max(l-u,u-r,n-v,v-s,0)
      // Start ducking earlier on fast sideways sweeps, including the
      // braking distance of the vertical spring.
-     if(!dest.zone||!o.locked)height=min(height,h-.18+max(0,gap-1.42)*.34)
+     height=min(height,h-.18+max(0,gap-1.42)*.34)
      const a=(l-.12-x)/(dx||1e-8),b=(r+.12-x)/(dx||1e-8)
      const c=(n-.12-z)/(dz||1e-8),e=(s+.12-z)/(dz||1e-8)
      const end=min(d,max(a,b),max(c,e))
@@ -2225,11 +2282,8 @@ function createGame(){
    o.h=min(top,fresh?height:o.h+o.rise*dt)
    const previous=cam,aim=look
    cam=[x+dx*d,o.floor+o.h,z+dz*d]
-   cam.fov=o.fov
-   // Frame the actor first during a change of angle. Aiming straight at
-   // the next room centre can point backwards halfway through an orbit.
-   const centring=dest.frame?smooth(1-hypot(cam[0]-dest[0],cam[2]-dest[2])/2.8):
-     1-smooth((hypot(o.lead,o.ahead)/d-.43)/.48)
+   cam.fov=1.43
+   const centring=1-smooth((hypot(o.lead,o.ahead)/d-.43)/.48)
    look=[x+mix(o.lead*centring,-dx*.72,close),o.floor+mix(o.lift,1.31,close),z+mix(o.ahead*centring,-dz*.72,close)]
    // Smooth the direction separately. A sudden change of focus must
    // not start at full pan speed or reverse the pan in a single frame.
@@ -2245,26 +2299,12 @@ function createGame(){
      o.pan=next.map((v,i)=>(v/length-dir[i])/dt)
      look=next.map((v,i)=>cam[i]+v*len/length)
    }else o.pan=[0,0,0]
-   if(dest.frame&&o.locked&&cam.every((v,i)=>abs(v-dest[i]-(i===1?y:0))<.003)&&look.every((v,i)=>abs(v-focus[i]-(i===1?y:0))<.003)){
-     cam=[dest[0],y+dest[1],dest[2]];cam.fov=fov;cam.backdrop=true
-     look=[focus[0],y+focus[1],focus[2]]
-     cam.lightOrigin={x:look[0],y,z:look[2]}
-     o.h=dest[1];o.floor=y;o.fov=fov;o.rate=o.pull=o.rise=o.track=0;o.pan=[0,0,0]
-   }
  }
  function camera(dt){
    let dest,focus=[P.x,1.02,P.z],fixed=inside&&manualT<=0
    if(fixed){
-    camA=P.a
-    dest=inside.camera(P.x,P.z,P.a,dt,P.y)
-    if(!dest.frame){
-      const last=cam&&orbit?.room===inside?orbit:null
-      const dx=last?P.x-last.x:0,dz=last?P.z-last.z:0
-      const ahead=dt?min(.63/dt,1.55/max(.001,hypot(dx,dz))):0
-      dest=fixedView(inside,P,innerWidth/innerHeight,last?.view,target,dx*ahead,dz*ahead)||dest
-    }
-    if(dest.frame)focus=dest.frame
-    else if(dest.aim)focus=dest.aim
+     camA=P.a;orbit=null
+     return fixedCamera()
    }
    else{
     camA+=delta(P.a-camA)*(1-Math.exp(-dt*(abs(strideSpeed)>3?5:7)))
@@ -2834,6 +2874,7 @@ function createGame(){
      return h===null?0:clamp(h-P.y,-.072,.207)
    }:null
    const listening=take?.id==='wireDesk'?1.76*smooth((take.t-.586)/1.33)*(1-smooth((take.t-3.18)/1.186)):-1
+   if(room&&scene==='play'&&!take&&!shot&&manualT<=0)m.actorStart=m.used
    const head=drawActor(m,phase,scene==="play"||take?strideSpeed:speed,time,turn,crouch,phone?timer:listening,ending,scene==='play'||take?reaction:null,hypot(cam[0]-P.x,cam[2]-P.z),support,support?climbing:0,scene==='play'&&!take?pace:null,listening>=0?deskPose(take.t):undefined,scene==="play"||take?bootPlants:null,scene==="play"&&!take?pivotPose:null,scene==='play'&&!take?idle:null,flight)
    if(!room&&scene=='play')frostBreath(m,P,time,head)
    }
