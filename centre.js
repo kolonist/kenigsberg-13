@@ -434,7 +434,7 @@ const centre=(()=>{
           B(0,h-H-.061,.141,W,.152,.19,blue)
           B(0,h-2*H-.339,.145,W,.481,.42,0x4092ba)
         }
-        if(front&&q===0)m.label(0,2.61,.376,1.1,1.11,name,'#fff9ee','#2a5587',0,'enamel')
+        if(front&&q===0)m.address(.27,0,2.61,.376,1.1,1.11,name,'#fff9ee','#2a5587',0,'enamel')
       }else if(kind==='copper'){
         const strip=Math.ceil(W/.533),w=W/strip
         const hue=[0x286a71,0x3f828d,0x4fa9aa,0x80afa6,0x467c85,0x21707c,0x49878f,0x295666]
@@ -590,7 +590,7 @@ const centre=(()=>{
       if(!street){
        const X=-k*.5
        entrance(m,X,ground,.214,0x382e29)
-       m.label(X+1.41,ground+1.74,.184,.692,.41,String(25+i*2),'#f8f8e9','#284562',0,'enamel')
+       m.address(0,X+1.41,ground+1.74,.184,.692,.41,String(25+i*2),'#f8f8e9','#284562',0,'enamel')
        B(X,ground+2.49,.582,2.52,.205,1.344,mortar,21)
       }else pane(m,-k*.5,.596,.116,1.232,1.129,0xe7d8c1,29)
      },false,a,g)
@@ -692,7 +692,7 @@ const centre=(()=>{
       const mid=kind==='front'?4.63:0
       B(mid,3.29,.125,5.917,.816,.172,0xa54a37,6)
       m.label(mid,3.292,.218,5.64,.654,'ГИМНАЗИЯ № 22','#f7eee3','#a54a37',0,'office')
-      if(kind==='front')m.label(-2.034,1.774,.177,.67,.48,'23','#eeeeea','#384c61',0,'enamel')
+      if(kind==='front')m.address(.022,-2.034,1.774,.077,.67,.48,'23','#eeeeea','#384c61',0,'enamel')
       else{
        B(-1.91,1.493,.158,.817,1.097,.125,wood)
        pane(m,-1.91,1.011,.231,.66,.97,0xf5debd,atlas.paper?.('register')??13)
@@ -925,7 +925,7 @@ const centre=(()=>{
        entrance(m,0,d+.014,Z+.046,orange?0x6f311f:0x372b23)
        B(0,d+2.588,Z+.491,2.787,.203,1.341,orange?0x915444:0xeadaad,11)
        B(0,d+2.458,Z+.841,1.155,.054,.21,0xffdda3,-1)
-       m.label(1.05,d+1.759,Z+.128,.474,.315,orange?'33':'3','#efeedc','#253950',0,'enamel')
+       m.address(Z,.984,d+1.759,Z+.094,.368,.315,orange?'33':'3','#efeedc','#253950',0,'enamel')
        if(!orange)for(let s of [-1,1])B(s*1.268,d+1.251,Z+.933,.085,2.564,.085,wood)
      }
     },false,a,g)
@@ -1111,7 +1111,7 @@ const centre=(()=>{
      m.box(0,2.583,.534,2.67,.435,1.078,0xe5e1d7)
      m.box(0,2.853,.541,2.73,.107,1.159,snow,3)
      m.label(-.68,2.601,1.087,.81,.354,'ВТБ','#1f4568','#eee9db')
-     m.label(1.43,1.98,.088,.32,.282,'5','#ffffff','#214569')
+     m.address(0,1.43,1.98,.042,.32,.282,'5','#ffffff','#214569')
     },false,a,g+grade(d))
     ctx.spot(...at(d,.799),'locked',undefined,a)
    })
@@ -1169,7 +1169,7 @@ const centre=(()=>{
      }
     }
     for(let i=-9;i<=9;i++)m.beam([i*.133,3.349,0],[i*.133,3.06,1.49],.151,0xa73626)
-    m.label(-1.419,2.142,.095,.417,.289,'10А','#efeee3','#1f4664')
+    m.address(0,-1.419,2.142,.095,.417,.289,'10А','#efeee3','#1f4664')
     m.glow(-.039,2.812,.574,.751,0xffca80)
    },false,a,g+grade(d))
    ctx.lineWall(...at(d-.984,1.462),...at(d+2.626,1.462),.055,1.7)

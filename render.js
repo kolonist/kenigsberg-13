@@ -526,6 +526,13 @@ class Mesh{
    if(R)this.tri(p(i,R,y+h),p(i+1,R,y+h),[x,y+h,z],k,t)
   }
  }
+ // The local +Z axis points into the street. Sink the backing into
+ // the named wall plane, including on facades with projecting brick trim.
+ address(wall,x,y,z,w,h,...copy){
+   const back=wall-.008,front=z-.004
+   this.box(x,y,(back+front)/2,w+.017,h+.017,front-back,0x263344,10)
+   this.label(x,y,z,w,h,...copy)
+ }
  label(x,y,z,w,h,text,fg='#ede8da',bg='#253444',yaw=0,style){
    let u=w/2*cos(yaw),v=-w/2*sin(yaw)
    const tile=atlas.label(text,fg,bg,style,w/h)

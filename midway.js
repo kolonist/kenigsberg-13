@@ -449,7 +449,7 @@ const midway=(()=>{
      door(m,X,u,.048,brick?0x8c4334:0x764133,modern||slab)
      if(osm===77691335||osm===102953154)canopy(m,X,u,12,2.34)
      else cap(m,X,u+2.694,.33,min(2.124,pitch),.837,steel)
-     if(e.number&&X+1.281<w/2)m.label(X+.989,u+2.113,.129,.406,.244,e.number)
+     if(e.number&&X+1.281<w/2)m.address(0,X+.989,u+2.113,.129,.406,.244,e.number)
      if(brick)for(let s of [-1,1]){
        m.beam([X+s*.872,u+1.029,.401],[X+s*.872,u+.852,.978],.047,steel)
        m.beam([X+s*.872,u+.852,.978],[X+s*.872,u,.978],.047,steel)
@@ -603,7 +603,7 @@ const midway=(()=>{
      door(m,0,y,.532,0x9c6a43,true,1.461)
      cap(m,0,y+2.674,.839,2.042,.766,0x654130)
      for(let q=0;q<3;q++)m.tread(0,y+.045-q*.044,.883+.183*q,1.962,.089,.256,0x716966,21)
-     m.label(1.11,y+2.734,.973,.532,.311,'39')
+     m.address(.94,1.09,y+2.917,.977,.194,.217,'39')
    }
  }
  function cross(m,x,y,z,size){
@@ -801,7 +801,7 @@ const midway=(()=>{
    }
    door(m,0,y,.162,0x865030,true)
    cap(m,0,y+2.686,.448,2.14,1.172,lead)
-   m.label(1.46,y+1.863,.206,.574,.291,'5А')
+   m.address(.103,1.46,y+1.863,.206,.574,.291,'5А')
    cap(m,0,H,.291,w+.091,.806,c)
    if(i===14)for(let s of [-1,1]){
      const x=s*W*.34
@@ -862,7 +862,7 @@ const midway=(()=>{
      if(entrance){
        door(m,x,y,.048,dark,true,1.247)
        cap(m,x,y+2.687,.36,2.185,1.09,fascia)
-       m.label(x+.932,y+1.822,.151,.483,.318,number,'#f3f5ec','#293d61')
+       m.address(0,x+.932,y+1.822,.151,.483,.318,number,'#f3f5ec','#293d61')
        for(const s of [-1,1])m.beam([x+s*.91,y+2.16,.071],[x+s*.91,y+2.57,.82],.039,lead)
      }
      for(let q=entrance?1:0;q<2;q++){
@@ -1041,7 +1041,7 @@ const midway=(()=>{
        if(!bol)pane(m,x,.691,.027,pitch*.798,H-.824,tint(col,.83),21,.61,N*.77)
        door(m,x,g,.073,bol?0x864637:cosmic?0x415444:0x3e474b,bol,1.118)
        cap(m,x,g+2.505,.433,1.815,1.011,steel)
-       m.label(x+.676,g+2.081,.206,.321,.229,number,'#f1e7d0','#324c64')
+       m.address(0,x+.676,g+2.081,.206,.321,.229,number,'#f1e7d0','#324c64')
        for(let s of [-1,1])m.beam([x+s*.641,g+1.949,.101],[x+s*.641,g+2.396,.797],.044,lead)
      }
      for(let q=landing||optician?1:0;q<N;q++){
@@ -1080,7 +1080,7 @@ const midway=(()=>{
        door(m,x,g,.091,0x353330,true,1.078)
        pane(m,x-.94,g+.111,.103,.624,1.986,0x21201e)
        m.label(x-.94,g+1.412,.134,.562,.193,'ПИВО','#fff0b0','#302820')
-       m.label(x+.949,g+1.136,.129,.421,.435,'25А','#e6d9cd','#504338')
+       m.address(0,x+.949,g+1.136,.044,.421,.435,'25А','#e6d9cd','#504338')
      }else{
        windowAt(m,x,.75,.062,front&&j===5?1.251:1.917,1.48,j,cream,31)
        if(front&&j===5){
@@ -1250,7 +1250,7 @@ const midway=(()=>{
    }
   }
   if(front)door(m,0,y,.041,0x704638,true,1.12)
-  if(i===0)m.label(w*.407,2.483,.136,.48,.263,'44')
+  if(i===0)m.address(0,w*.407,2.483,.136,.48,.263,'44')
  }
  function model(ctx,osm,N,p,t,plan){
   const [style,face,col,nBays,c,rise=0,text='',skip=[],number='']=plan

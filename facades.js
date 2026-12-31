@@ -134,11 +134,11 @@ function frontDoor(m,k,style,number,street='',use='',store='',variant=0,porch=''
  }
  if(number){
   const U=w*.5+(porch==='slab'?1.32:wood||porch==='vestibule'?1.062:.838),W=number.length>3?.659:.42
-  m.box(U,1.987,.095,W+.064,.413,.092,0x303d55)
+  m.box(U,1.987,.068,W+.064,.413,.15,0x303d55)
   m.label(U,1.987,.151,W,.373,number,'#f2efe1','#204469',0,'enamel')
   if(street){
    const label=street.replace('улица','ул.').replace('проспект','пр-т').toUpperCase()
-   m.box(U,1.634,.079,1.027,.276,.106,0x263346)
+   m.box(U,1.634,.062,1.027,.276,.141,0x263346)
    m.label(U,1.634,.137,.992,.253,label,'#ece8dd','#224665',0,'way')
   }
  }

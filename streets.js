@@ -200,6 +200,7 @@ function streetDetails({job,wall,plant,light,spot,walks}){
     }
     m.box(0,5.399,5.178,1.226,.051,.172,dark);
     m.box(0,4.268,3.908,1.205,.045,.045,metal);
+    m.box(-.576,1.779,8.65,.296,.497,.043,iron);
     m.label(-.576,1.847,8.677,.283,.342,'5','#30291f','#c9bc94');
   },false,.251);
 

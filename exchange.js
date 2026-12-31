@@ -306,7 +306,7 @@ const exchange=(()=>{
    disc(m,x,6.12,.235,.127,lightStone)
    rect(m,x,2.144,.209,1.238,2.72,tint(ochre,.954),6)
    if(west&&i===1){
-    m.label(x,2.235,.243,.421,.235,'83','#edf1ed','#1b3654')
+    m.address(.2,x,2.235,.243,.421,.235,'83','#edf1ed','#1b3654')
     m.label(x,2.044,.243,.783,.132,'ЛЕНИНСКИЙ','#edf1ed','#1b3654')
    }
    if(west&&i===-1){
@@ -704,7 +704,7 @@ const exchange=(()=>{
     windows(m,j)
     shop(m,W/sections,5,corner?4:j)
     if(!corner&&j===2)streetKit(m,'bookstall',W/sections*.268,.034,.914,13)
-    if(!corner&&j===3)m.label(4.882,3.361,.215,.593,.251,'85','#edf1ed','#1b3654')
+    if(!corner&&j===3)m.address(.065,4.882,3.361,.115,.593,.251,'85','#edf1ed','#1b3654')
    })
     projected(...point(t,0),m=>m.flat(0,.032,1.956,W/sections-.009,3.91,0xbbb5ab,291,1.302),false,yaw)
    spot(...point(t,.518),'locked',undefined,yaw)

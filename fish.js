@@ -212,7 +212,7 @@ function fish(ctx,osm,k,n,p,t){
        panel(m,0,2.177,.335,.483,.077,0xecc88a,-1)
        m.glow(0,2.192,.386,.524,0xffc475)
      }
-     if(signs[side])m.label(w*.5+.392,1.822,.095,.535,.331,signs[side],'#ecf2e7','#2c4965',0,'street')
+     if(signs[side])m.address(0,w*.5+.392,1.822,.04,.535,.331,signs[side],'#ecf2e7','#2c4965',0,'street')
    }
    function balcony(m,x,y,w,c,r,open=false){
      const z=.444,glass=!open&&r()<.86

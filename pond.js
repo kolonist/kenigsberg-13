@@ -295,7 +295,7 @@ function pond(ctx,osm,k,n,p,t){
        panel(m,u,v,.096,.142,.197,q===1?0xe2c37b:ivory)
        for(let line=0;line<4;line++)panel(m,u,v+.058+line*.03,.111,.095,.011,steel)
      }
-     if(site==='sev15'&&k===2)m.label(doorX-1.071,2.185,.071,.448,.33,'21')
+     if(site==='sev15'&&k===2)m.address(0,doorX-1.071,2.185,.071,.448,.33,'21')
      trim(m,x,1.848,.091,.069,.797,.066,0xb29b60)
      trim(m,x,1.231,.021,.321,.632,.149,0x848078,23)
      for(let j=0;j<4;j++)panel(m,x,1.56+j*.051,.183,.263,.019,coal)
@@ -339,7 +339,7 @@ function pond(ctx,osm,k,n,p,t){
        }
      }
    }
-   if(e===door)m.label(1.39,1.877,.105,.609,.376,site.slice(4),'#ededda','#3d5067',0,'street')
+   if(e===door)m.address(0,1.39,1.877,.04,.609,.376,site.slice(4),'#ededda','#3d5067',0,'street')
  }
  function concreteTint(i){return i%3===0?0xcbb9a5:0xb5b0aa}
  function centre(m,e){
