@@ -2042,7 +2042,7 @@ function makeRoom(m,id,items={},saved={}){
       b(W+.1,storey-.102,(jamb-1)/2,.2,.208,jamb+1,cream,6);
       // A waist-high return with a timber cap separates ascending and
       // descending traffic. Keep the centre impassable even at the turns.
-      walls.push([spine,(start+turn)/2,.136,start-turn,storey,base]);
+      wall(spine,(start+turn)/2,.136,start-turn,storey);
       for(let j=0;j<2;j++){
         const X=W+half*(j+.5),dir=j?1:-1;
         if(f===2){

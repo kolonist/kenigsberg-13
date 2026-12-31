@@ -61,7 +61,7 @@ function roomFrames(room){
  }
  return frames
 }
-function fixedView(room,{x,y,z},aspect,previous,interest){
+function fixedView(room,{x,y,z},aspect,previous,interest,travelX=0,travelZ=0){
  const {occluders,overhead}=room.lensSpace(y)
  const zoom=1.43*min(1,aspect*1.08)
  const prop=interest?.pos&&abs((interest.y||0)-y)<.2&&hypot(interest.x-x,interest.z-z)<2.2?interest.pos:null
@@ -85,18 +85,27 @@ function fixedView(room,{x,y,z},aspect,previous,interest){
      (d*max(.1,hypot(previous[0]-x,previous[2]-z))):dz/d
    const cost=abs(d-4.45)*.34+abs(dx*az-dz*ax)/(r*d)+(previous?1.6:.55)*(1-turn)
    if(cost>=score)return false
-   const k=hold?.155:.24,ix=1/(dx||1e-8),iz=1/(dz||1e-8)
-   for(const [l,r,n,s,top] of occluders){
-     if(top<1.17)continue
-     const a=(l-k-x)*ix,b=(r+k-x)*ix,u=(n-k-z)*iz,v=(s+k-z)*iz
-     if(max(min(a,b),min(u,v),0)<=min(max(a,b),max(u,v),1))return false
+   // A stationary lens can see through a doorway right up to the jamb.
+   // Leave the shot while there is still room to turn toward the opening.
+   function clear(u,v,k){
+     const ix=1/(u-X||1e-8),iz=1/(v-Z||1e-8)
+     for(const [l,r,n,s,top] of occluders){
+       if(top<1.17)continue
+       const a=(l-k-X)*ix,b=(r+k-X)*ix,f=(n-k-Z)*iz,g=(s+k-Z)*iz
+       if(max(min(a,b),min(f,g),0)<=min(max(a,b),max(f,g),1))return false
+     }
+     return !room.doors?.blocked(u,v,y,X-u,Z-v)
    }
+   const k=hold?.155:.24,ix=1/(dx||1e-8),iz=1/(dz||1e-8)
+   if(!clear(x,z,k))return false
+   const lead=hold?.8:1
+   if((travelX||travelZ)&&!clear(x+travelX*lead,z+travelZ*lead,k))return false
    for(const [l,r,n,s,top] of overhead){
      const a=(l-k-x)*ix,b=(r+k-x)*ix,u=(n-k-z)*iz,v=(s+k-z)*iz
      const end=min(max(a,b),max(u,v),1)
      if(end>=max(min(a,b),min(u,v),0)&&mix(1.86,h,end)>top-.15)return false
    }
-   if(room.doors?.blocked(x,z,y,dx,dz)||room.stairView&&!room.stairView(x,z,y,c))return false
+   if(room.stairView&&!room.stairView(x,z,y,c))return false
    // Stop just short of the mounting surface of a note or door handle.
    if(prop){
      const u=prop[0]-X,v=prop[2]-Z,end=1-.33/max(.33,hypot(u,v))
@@ -2087,28 +2096,30 @@ function createGame(){
      orbit.lead=focus[0]-x;orbit.ahead=focus[2]-z
      return
    }
-   if(fresh)orbit={room:inside,x,z,a:bearing,d:reach,h:dest[1],floor:y,rate:0,fov,
+   if(fresh)orbit={room:inside,x,z,a:bearing,d:reach,h:dest[1],floor:y,rate:0,fov,track:1,pull:0,rise:0,
      lead:focus[0]-x,lift:focus[1],ahead:focus[2]-z}
    const o=orbit,k=1-Math.exp(-dt*8),vx=dt?(x-o.x)/dt:0,vz=dt?(z-o.z)/dt:0
    // Keep a settled tripod in world space even as the actor walks across
    // the frame. Only the aim follows him. A drag can always take over.
    const locked=dest.tripod&&o.locked&&hypot(cam[0]-dest[0],cam[2]-dest[2])<.36
    o.view=dest.zone?dest:null
-   const anchor=dest.frame&&!fresh
-   if(locked||anchor){
-     o.a=Math.atan2(x-cam[0],cam[2]-z)
-     o.d=dist(cam[0],cam[2])
+   // Ease in the walking velocity when releasing a stationary view.
+   o.track=dest.frame||locked?0:mix(o.track,1,k)
+   if(!fresh&&o.track<.999){
+     const u=cam[0]+vx*dt*o.track,v=cam[2]+vz*dt*o.track
+     o.a=Math.atan2(x-u,v-z)
+     o.d=dist(u,v)
    }
    let error=delta(bearing-o.a)
    if(abs(error)>2.94&&o.rate*error<0)error-=Math.sign(error)*2*PI
    const speedLimit=min(2.52,9/max(1,o.d))
    const rate=clamp(error*8,-speedLimit,speedLimit)
-   o.rate=locked?0:mix(o.rate,rate,1-Math.exp(-dt*19))
+   o.rate=locked?0:mix(o.rate,rate,1-Math.exp(-dt*12))
    const start=o.a
    o.a+=locked?error*k:o.rate*dt
    o.x=x;o.z=z
    o.floor=mix(o.floor,y,1-Math.exp(-dt*12))
-   if(anchor){o.lead-=vx*dt;o.ahead-=vz*dt}
+   o.lead-=vx*dt*(1-o.track);o.ahead-=vz*dt*(1-o.track)
    o.lead=mix(o.lead,focus[0]-x,k);o.ahead=mix(o.ahead,focus[2]-z,k)
    o.lift=mix(o.lift,focus[1],k);o.fov=mix(o.fov,fov,k)
    let dx=-sin(o.a),dz=cos(o.a)
@@ -2139,16 +2150,26 @@ function createGame(){
      }
      return d
    }
-   let limit=distance(x,z,dx,dz),goal=min(reach,limit)
+   let goal=reach,advance=1
    if(!locked&&abs(o.rate)+abs(vx)+abs(vz)>.02){
      for(let i=1;i<=14;i++){
        const t=i*.055
        const allowance=max(0,t-.11)*5.5
        if(allowance>=goal)break
        const a=o.a+o.rate*t
-       goal=min(goal,distance(x+vx*t,z+vz*t,-sin(a),cos(a))+allowance)
+       const clearance=distance(x+vx*t,z+vz*t,-sin(a),cos(a))
+       goal=min(goal,clearance+allowance)
+       // Brake the sideways sweep before the boom reaches a corner.
+       // Retraction continues even when the turn itself has to wait.
+       if(t<.24&&clearance<o.d-6*t)advance=min(advance,t/.24)
      }
    }
+   if(advance<1){
+     o.a=mix(start,o.a,advance)
+     dx=-sin(o.a);dz=cos(o.a)
+   }
+   let limit=distance(x,z,dx,dz)
+   goal=min(goal,limit)
    // If a corner still catches the arm, slide along its near face while
    // retracting. Slow this turn instead of snapping to the shorter radius.
    if(!fresh&&limit<o.d-6*dt){
@@ -2173,7 +2194,11 @@ function createGame(){
      limit=distance(x,z,dx,dz)
    }
    const change=goal-o.d
-   o.d=max(.06,min(limit,o.d+clamp(change*(change<0?1-Math.exp(-dt*22):k),-7*dt,4*dt)))
+   // Ramp the radial speed up from rest. Keep the hard visibility limit
+   // independent so the lens can never drift through the corner.
+   const pull=clamp(change*(change<0?14:8),-7,4)
+   o.pull=mix(o.pull,pull,1-Math.exp(-dt*15))
+   o.d=max(.06,min(limit,o.d+o.pull*dt))
    if(fresh)o.d=max(.06,min(reach,limit))
    o.locked=dest.tripod&&abs(error)<.035&&abs(o.d-reach)<.09
    const d=o.d,close=1-smooth((d-.4)/1.8)
@@ -2183,7 +2208,9 @@ function createGame(){
    for(const [l,r,n,s,h] of space.overhead){
      const u=x+dx*d,v=z+dz*d
      const gap=max(l-u,u-r,n-v,v-s,0)
-     if(!dest.zone||!o.locked)height=min(height,h-.16+max(0,gap-.62)*.39)
+     // Start ducking earlier on fast sideways sweeps, including the
+     // braking distance of the vertical spring.
+     if(!dest.zone||!o.locked)height=min(height,h-.18+max(0,gap-1.42)*.34)
      const a=(l-.12-x)/(dx||1e-8),b=(r+.12-x)/(dx||1e-8)
      const c=(n-.12-z)/(dz||1e-8),e=(s+.12-z)/(dz||1e-8)
      const end=min(d,max(a,b),max(c,e))
@@ -2194,7 +2221,8 @@ function createGame(){
      inside.stairView(x,z,y,c,true)
      height=c[1]+y-o.floor
    }
-   o.h=min(top,fresh?height:o.h+clamp((height-o.h)*k,-3*dt,3*dt))
+   o.rise=mix(o.rise,clamp((height-o.h)*8,-3,3),1-Math.exp(-dt*16))
+   o.h=min(top,fresh?height:o.h+o.rise*dt)
    const previous=cam,aim=look
    cam=[x+dx*d,o.floor+o.h,z+dz*d]
    cam.fov=o.fov
@@ -2203,20 +2231,25 @@ function createGame(){
    const centring=dest.frame?smooth(1-hypot(cam[0]-dest[0],cam[2]-dest[2])/2.8):
      1-smooth((hypot(o.lead,o.ahead)/d-.43)/.48)
    look=[x+mix(o.lead*centring,-dx*.72,close),o.floor+mix(o.lift,1.31,close),z+mix(o.ahead*centring,-dz*.72,close)]
-   // Filter the viewing direction as well as the lens. Close to a wall,
-   // a few centimetres of movement would otherwise cause a sharp tilt.
-   if(!fresh){
+   // Smooth the direction separately. A sudden change of focus must
+   // not start at full pan speed or reverse the pan in a single frame.
+   if(!fresh&&dt){
      const a=aim.map((v,i)=>v-previous[i]),b=look.map((v,i)=>v-cam[i])
-     const length=hypot(...b),scale=length/max(.001,hypot(...a))
-     const angle=Math.acos(clamp(a.reduce((sum,v,i)=>sum+v*b[i],0)*scale/max(.001,length*length),-1,1))
-     const u=min(1-Math.exp(-dt*20),dt*4.25/max(angle,.001))
-     look=look.map((v,i)=>mix(cam[i]+a[i]*scale,v,u))
-   }
+     const old=max(.001,hypot(...a)),len=max(.001,hypot(...b))
+     const dir=a.map(v=>v/old),error=b.map((v,i)=>v/len-dir[i])
+     const speed=min((1-Math.exp(-dt*13))/dt,3.8/max(.001,hypot(...error)))
+     const dv=error.map((v,i)=>v*speed-o.pan[i])
+     const ease=min(1,dt*26/max(.001,hypot(...dv)))
+     const next=dir.map((v,i)=>v+dt*(o.pan[i]+dv[i]*ease))
+     const length=max(.001,hypot(...next))
+     o.pan=next.map((v,i)=>(v/length-dir[i])/dt)
+     look=next.map((v,i)=>cam[i]+v*len/length)
+   }else o.pan=[0,0,0]
    if(dest.frame&&o.locked&&cam.every((v,i)=>abs(v-dest[i]-(i===1?y:0))<.003)&&look.every((v,i)=>abs(v-focus[i]-(i===1?y:0))<.003)){
      cam=[dest[0],y+dest[1],dest[2]];cam.fov=fov;cam.backdrop=true
      look=[focus[0],y+focus[1],focus[2]]
      cam.lightOrigin={x:look[0],y,z:look[2]}
-     o.h=dest[1];o.floor=y;o.fov=fov;o.rate=0
+     o.h=dest[1];o.floor=y;o.fov=fov;o.rate=o.pull=o.rise=o.track=0;o.pan=[0,0,0]
    }
  }
  function camera(dt){
@@ -2225,8 +2258,10 @@ function createGame(){
     camA=P.a
     dest=inside.camera(P.x,P.z,P.a,dt,P.y)
     if(!dest.frame){
-      const previous=cam&&orbit?.room===inside?orbit.view:null
-      dest=fixedView(inside,P,innerWidth/innerHeight,previous,target)||dest
+      const last=cam&&orbit?.room===inside?orbit:null
+      const dx=last?P.x-last.x:0,dz=last?P.z-last.z:0
+      const ahead=dt?min(.63/dt,1.55/max(.001,hypot(dx,dz))):0
+      dest=fixedView(inside,P,innerWidth/innerHeight,last?.view,target,dx*ahead,dz*ahead)||dest
     }
     if(dest.frame)focus=dest.frame
     else if(dest.aim)focus=dest.aim
