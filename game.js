@@ -77,7 +77,7 @@ function createGame(){
  const bootPlants=[]
  let pivotPose=null,idle=null
  let strideSpeed=0,climbing=0,boom=1,angleZone=null
- let flight=null,stepMotion=0
+ let flight=null,stepMotion=0,pace=null
  let signalTime=0,time=0,timer=0,phase=0,speed=0,turn=0,crouch=0,door=0,camA=0,pan=0,pitch=0,viewT=0,manualT=0,cam=null,look=null
  let titleT=0,lineT=0,tutorial=0,lastPlace='',stick=null,drag=null,mx=0,my=0,phone=null,dropped=new Set(),phoneOK=false,quality=1,samples=0,fpsTime=0
  let lastGuide='',earlyUse=0
@@ -87,7 +87,7 @@ function createGame(){
   bootPlants.length=0
   pivotPose=null
   idle=null
-  flight=null;stepMotion=0
+  flight=null;stepMotion=0;pace=null
   braking=0;earlyUse=0;keys.clear();resetStick();drag=null;strideSpeed=speed=turn=0;run.classList.remove('active')
  }
  touch.onpointerdown=e=>{const b=touch.getBoundingClientRect();touch.setPointerCapture(e.pointerId);stick={x:b.x+b.width/2,y:b.y+b.height/2};touch.onpointermove(e)}
@@ -1461,7 +1461,7 @@ function createGame(){
    return bottom<h+1.78&&bottom+box[4]>h+.12
  }
  const runLimit=69,catchBreath=13
- let braking=0,brakeStart=0,brakePhase=0,effort=0,breathWait=0,tired=false
+ let braking=0,brakeStart=0,effort=0,breathWait=0,tired=false
  function walk(dt,scripted=null){
   let held=(a,b)=>Number(keys.has(a)||keys.has(b))
   let forward=clamp(held('KeyW','ArrowUp')-held('KeyS','ArrowDown')+my,-1,1)
@@ -1475,9 +1475,20 @@ function createGame(){
     const cap=max(.22,flight.width)*cadence*abs(forward)
     v=mix(v,clamp(v,-cap,cap),flight.blend)
   }
-  if(v||scripted!==null)braking=0
-  else if(!braking&&speed>2.91&&strideSpeed>2.7){
-   braking=.58;brakeStart=speed;brakePhase=phase
+  // Respond to input on this frame, including a restart halfway
+  // through a stop. Stairs and scripted walks own their own contacts.
+  const free=scripted===null&&!flight&&!crouch
+  if(!free||v)braking=0
+  if(!free)pace=null
+  else if(v){
+   if(pace&&pace.kind!=='start')pace=changePace('start',phase,strideSpeed,bootPlants,pace)
+  }else if(!pace||pace.kind==='start'){
+   if(speed>2.91&&strideSpeed>2.7){
+    braking=brakeDuration;brakeStart=speed
+    pace=changePace('brake',phase,strideSpeed,bootPlants,pace)
+   }else if(speed&&strideSpeed){
+    pace=changePace('stop',phase,strideSpeed,bootPlants,pace)
+   }else pace=null
   }
   if(reaction?.brink&&forward>0)v*=1-.56*sin(PI*reaction.t)**2
   turn=mix(turn,rotate,1-Math.exp(-14*dt))
@@ -1486,9 +1497,9 @@ function createGame(){
   let power=abs(v)>abs(speed)?8.4:12.5
   const brakingNow=braking>0
   if(brakingNow){
+    const left=brakeDistance(brakeStart,braking)
     braking=max(0,braking-dt)
-    const f=braking/.58
-    speed=brakeStart*f*(.36+.64*f)
+    speed=dt?(left-brakeDistance(brakeStart,braking))/dt:0
   }else speed+=clamp(v-speed,-dt*power,dt*power)
   let vx=sin(P.a)*speed,vz=-cos(P.a)*speed
   if(!inside&&abs(P.x-38)<14&&abs(P.z-59)<14){
@@ -1582,7 +1593,14 @@ function createGame(){
     let beat=floor(phase/PI)
     // Keep the loaded leg down when a turn flows into a stride.
     if(pivotPose?.step&&beat%2!==Number(pivotPose.step.f.side>0))beat++
-    phase=last=PI*(beat+.46)
+    if(free&&!pivotPose?.step&&v){
+      // Push off the loaded leg when an idle weight shift is interrupted.
+      const load=idle?mix(idle.from,idle.to,smooth(idle.shift/1.26))*smooth(idle.blend):0
+      if(abs(load)>.24&&beat%2!==Number(load<0))beat++
+      phase=last=PI*(beat+.32)
+      pace=changePace('start',phase,0,bootPlants,pace)
+      if(load&&!pace.resume)pace.from[Number(load<0)].pitch=-.096*abs(load)
+    }else phase=last=PI*(beat+.46)
   }
   strideSpeed=mix(strideSpeed,real,1-Math.exp(-dt*(real?19:31)))
   if(!real&&abs(strideSpeed)<.035)strideSpeed=0
@@ -1594,15 +1612,26 @@ function createGame(){
   else {effort=max(0,effort-dt*runLimit/catchBreath);if(effort<=.00001)tired=false}
   if(tired&&(breathWait-=dt)<=0){sound.fx('pant',0,.19+.81*effort/runLimit);breathWait=1.86-.78*effort/runLimit+.08*sin(time*4)}
   if(!tired)breathWait=0
-  if(brakingNow){
-    if(real)phase=brakePhase+2*PI*clamp((.58-braking)/.53)
-    else braking=0
+  if(path){pace=null;braking=0}
+  if(brakingNow&&braking>.09&&(!real||abs(real)<speed*.55)){
+    // A wall has taken the momentum. Do not play a phantom second step.
+    pace=changePace('stop',phase,strideSpeed,bootPlants,pace)
+    pace.blocked=true
+    speed=braking=0
+  }
+  if(brakingNow&&pace?.kind==='brake'){
+    phase=pace.phase+2*PI*clamp((brakeDuration-braking)/.53)
+    if(!braking)speed=0
   }else phase+=moved*PI/stepLength(strideSpeed,climbing)
   stepMotion=clamp(stepMotion+(real?1:-1)*dt*5.5)
   flight=path?stairPose(path,phase,smooth(stepMotion)):null
   if(flight&&real)phase=mix(phase,flight.phase,flight.blend)
-  if(strideSpeed)plantBoots(bootPlants,P,phase,strideSpeed,climbing,sin(PI*braking/.58))
+  if(strideSpeed)plantBoots(bootPlants,P,phase,strideSpeed,climbing)
   else bootPlants.length=0
+  if(pace){
+    if(!real&&(pace.kind==='start'||abs(turn)>.02))pace=null
+    else pace=advancePace(pace,dt,real*dt,phase,strideSpeed,bootPlants,brakeDistance(brakeStart,braking))
+  }
   if(scripted!==null||abs(strideSpeed)>=1.29)pivotPose=null
   else if(!pivotPose&&!real&&abs(turn)>.02){
     const feet=[-1,1].map(side=>({side,a:previousHeading,lift:0,pitch:0}))
@@ -1614,16 +1643,21 @@ function createGame(){
   }
   if(pivotPose&&!real)pivotPose.blend=min(1,pivotPose.blend+dt*6)
   const landing=pivotPose&&turnInPlace(pivotPose,P.a,turn,dt)
-  const walkingStep=real&&floor(phase/PI)!=floor(last/PI)
+  const settling=pace&&pace.kind!=='start'
+  const walkingStep=settling?(!pace.blocked&&pace.hit):real&&floor(phase/PI)!=floor(last/PI)
   if(walkingStep||landing&&!real){
    const floorType=inside?inside.tread?.(P.x,P.z,P.y)||'stone':
      flight?.blend>.5?'stone':ground[1]===1?'asphalt':ground[1]===3?'wood':ground[1]?'stone':'snow'
-   sound.step(floorType,abs(strideSpeed)>2.7,room,walkingStep?1:.53)
+   const hard=pace?.kind==='brake'&&pace.hit===-pace.support
+   sound.step(floorType,hard||abs(strideSpeed)>2.7,room,settling?(hard?1:.63):walkingStep?1:.53)
    if(!inside&&!ground[1]&&floorType==='snow'){
     const boot=bootPlants[1-floor(phase/PI)%2]
     if(!walkingStep){
       const {x,z,a}=landing,c=cos(P.a),s=sin(P.a)
       footprints.push([P.x+c*x-s*z,P.z+s*x+c*z,-a,P.y])
+    }else if(settling){
+      const {x,z,yaw}=pace.feet[Number(pace.hit>0)],c=cos(P.a),s=sin(P.a)
+      footprints.push([P.x+c*x-s*z,P.z+s*x+c*z,yaw-P.a,P.y])
     }else if(boot?.down)footprints.push([boot.x,boot.z,-P.a,P.y])
     if(footprints.length>35)footprints.shift()
    }
@@ -2154,7 +2188,7 @@ function createGame(){
      return h===null?0:clamp(h-P.y,-.072,.207)
    }:null
    const listening=take?.id==='wireDesk'?1.76*smooth((take.t-.586)/1.33)*(1-smooth((take.t-3.18)/1.186)):-1
-   const head=drawActor(m,phase,scene==="play"||take?strideSpeed:speed,time,turn,crouch,phone?timer:listening,ending,scene==='play'||take?reaction:null,hypot(cam[0]-P.x,cam[2]-P.z),support,support?climbing:0,sin(PI*braking/.58),listening>=0?deskPose(take.t):undefined,scene==="play"||take?bootPlants:null,scene==="play"&&!take?pivotPose:null,scene==='play'&&!take?idle:null,flight)
+   const head=drawActor(m,phase,scene==="play"||take?strideSpeed:speed,time,turn,crouch,phone?timer:listening,ending,scene==='play'||take?reaction:null,hypot(cam[0]-P.x,cam[2]-P.z),support,support?climbing:0,scene==='play'&&!take?pace:null,listening>=0?deskPose(take.t):undefined,scene==="play"||take?bootPlants:null,scene==="play"&&!take?pivotPose:null,scene==='play'&&!take?idle:null,flight)
    if(!room&&scene=='play')frostBreath(m,P,time,head)
    }
    dynamic=gpu.upload(m,dynamic);buffers.push(dynamic)
@@ -2292,7 +2326,7 @@ function createGame(){
       }
     }
     hauntings(dt);tutorial-=dt
-    const waiting=!speed&&!strideSpeed&&abs(turn)<.015&&!pivotPose?.step&&!reaction&&!take&&!crouch&&!ending
+    const waiting=!pace&&!speed&&!strideSpeed&&abs(turn)<.015&&!pivotPose?.step&&!reaction&&!take&&!crouch&&!ending
     idle=idleMotion(idle,dt,waiting,!room)
     if(!take&&smsDelay>0&&(smsDelay-=dt)<=0){
      memory.sms=true;write(saveKey,memory);say('');sound.fx('sms');showSMS(false);return
