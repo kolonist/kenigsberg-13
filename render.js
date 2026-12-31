@@ -314,9 +314,48 @@ function textures(gl){
  // Separately mipmap the current page; a new address never overwrites an
  // earlier one when the museum textures or an inventory card load in between.
  const pages={}
- function sign(text,fg,bg,style,aspect){
+ function sign(text,fg,bg,style,aspect,pixels){
    const type=style||signStyle(text),key=[text,fg,bg,type].join('/')
    if(labels.has(key))return labels.get(key)
+   if(pixels)ct.putImageData(pixels,0,0)
+   else paintSign(ct,text,fg,bg,type,aspect)
+   // Number plates use two columns. Keep the full width for street names
+   // and the full height of the licence plates and small clue graphics.
+   const size=signCapacity(text,type)
+   if(!pages[size]){
+     const sheet=document.createElement('canvas')
+     sheet.width=sheet.height=S
+     pages[size]={ctx:sheet.getContext('2d',{alpha:false,willReadFrequently:true}),slot:size}
+   }
+   const page=pages[size]
+   if(page.slot===size){
+     if(layer>=256)throw Error('Атлас переполнен')
+     page.slot=0;page.layer=layer++
+   }
+   const cols=size>=6?2:1,W=S/cols,H=floor(S*cols/size)
+   const left=page.slot%cols*W,top=floor(page.slot++/cols)*H
+   page.ctx.drawImage(canvas,0,0,256,84,left,top,W,H)
+   ct.drawImage(page.ctx.canvas,0,0);uploadSlice(page.layer)
+   const id=[page.layer,(top+1.5)/S,(top+H-1.5)/S,(left+1.25)/S,(left+W-1.25)/S]
+   labels.set(key,id);return id
+ }
+ const docs=new Map()
+
+ return {paper(id){
+    if(docs.has(id))return docs.get(id)
+    if(typeof paperArt!='function'||!archive[id])return 13
+    ct.save();paperArt(id,canvas);ct.restore()
+    const n=push();docs.set(id,n);return n
+ },art(id,paint){
+    if(docs.has(id))return docs.get(id)
+    ct.save();paint(ct,S);ct.restore()
+    const n=push();docs.set(id,n);return n
+ },label:sign}
+}
+// Same strokes and text metrics on the page and in the city worker.
+function paintSign(ct,text,fg,bg,type,aspect){
+   function rect(color,x=0,y=0,w=256,h=84){ct.fillStyle=color;ct.fillRect(x,y,w,h)}
+   function line(color,width,...a){ct.beginPath();ct.lineWidth=width;ct.strokeStyle=color;for(let i=0;i<a.length;i+=2)ct.lineTo(a[i],a[i+1]);ct.stroke()}
    const w=256,h=84,r=rng([...text].reduce((a,c)=>a*19+c.charCodeAt(0)|0,132))
    ct.save()
    const box=(x,y,W,H,ink,b=1)=>{ct.lineWidth=b;ct.strokeStyle=ink;ct.strokeRect(x,y,W,H)}
@@ -505,38 +544,6 @@ function textures(gl){
    rect(g,0,0,256,84)
    for(let j=0;j<175;j++)rect(r()<.57?'#0c09081f':'#e1daca1d',r()*w,r()*h,1+r()*1.7,r()*1.65)
    ct.restore()
-   // Number plates use two columns. Keep the full width for street names
-   // and the full height of the licence plates and small clue graphics.
-   const size=signCapacity(text,type)
-   if(!pages[size]){
-     const sheet=document.createElement('canvas')
-     sheet.width=sheet.height=S
-     pages[size]={ctx:sheet.getContext('2d',{alpha:false,willReadFrequently:true}),slot:size}
-   }
-   const page=pages[size]
-   if(page.slot===size){
-     if(layer>=256)throw Error('Атлас переполнен')
-     page.slot=0;page.layer=layer++
-   }
-   const cols=size>=6?2:1,W=S/cols,H=floor(S*cols/size)
-   const left=page.slot%cols*W,top=floor(page.slot++/cols)*H
-   page.ctx.drawImage(canvas,0,0,w,h,left,top,W,H)
-   ct.drawImage(page.ctx.canvas,0,0);uploadSlice(page.layer)
-   const id=[page.layer,(top+1.5)/S,(top+H-1.5)/S,(left+1.25)/S,(left+W-1.25)/S]
-   labels.set(key,id);return id
- }
- const docs=new Map()
-
- return {paper(id){
-    if(docs.has(id))return docs.get(id)
-    if(typeof paperArt!='function'||!archive[id])return 13
-    ct.save();paperArt(id,canvas);ct.restore()
-    const n=push();docs.set(id,n);return n
- },art(id,paint){
-    if(docs.has(id))return docs.get(id)
-    ct.save();paint(ct,S);ct.restore()
-    const n=push();docs.set(id,n);return n
- },label:sign}
 }
 function signCapacity(text,type){
    // Two short names fit side by side. Keep the larger slots for codes.
@@ -707,6 +714,43 @@ class FrameMesh extends Mesh{
    b[i]=this.offsetX+this.x+this.c*x+this.s*z;b[i+1]=this.y+a[1];b[i+2]=this.offsetZ+this.z+this.c*z-this.s*x
    b[i+3]=(C>>16&255)/255;b[i+4]=(C>>8&255)/255;b[i+5]=(C&255)/255
    b[i+6]=u;b[i+7]=v;b[i+8]=t;this.used=i+9
+ }
+ // Each vertex of the coat, limbs and gloves belongs to up to six
+ // triangles. Transform it once and reuse the last two rows, keeping
+ // the triangle order and normal encoding of the general Mesh path.
+ surfaceRows(rows,col,colors,material,open,flip){
+   const N=rows[0].length,L=rows.length,stride=N*9
+   this.reserve((L-1)*(N-Number(open))*54)
+   if(!this.strip||this.strip.length<2*stride)this.strip=new Float32Array(max(1024,2*stride))
+   const v=this.strip,d=this.data,c=this.c,s=this.s,x0=this.offsetX+this.x,z0=this.offsetZ+this.z
+   let out=this.used
+   for(let i=0;i<L;i++){
+     const row=rows[i],lo=rows[max(0,i-1)],hi=rows[min(L-1,i+1)]
+     const cur=(i&1)*stride,prev=stride-cur
+     for(let j=0;j<N;j++){
+       const a=row[j?j-1:open?0:N-1],b=row[j<N-1?j+1:open?N-1:0],p=row[j]
+       const x=b[0]-a[0],y=b[1]-a[1],z=b[2]-a[2]
+       const X=hi[j][0]-lo[j][0],Y=hi[j][1]-lo[j][1],Z=hi[j][2]-lo[j][2]
+       const u=y*Z-z*Y,w=z*X-x*Z,t=x*Y-y*X
+       const scale=(flip?-1:1)/Math.sqrt(u*u+w*w+t*t+1e-18)
+       const k=colors?colors(i,j):col[i]??col,h=cur+j*9
+       v[h]=x0+c*p[0]+s*p[2];v[h+1]=this.y+p[1];v[h+2]=z0+c*p[2]-s*p[0]
+       v[h+3]=(k>>16&255)/255;v[h+4]=(k>>8&255)/255;v[h+5]=(k&255)/255
+       v[h+6]=(c*u+s*t)*scale;v[h+7]=w*scale;v[h+8]=material+.4*(c*t-s*u)*scale
+     }
+     if(!i)continue
+     for(let j=open?9:0;j<stride;j+=9){
+       const k=j?j-9:stride-9
+       for(let q=0;q<9;q++){
+         d[out+q]=d[out+27+q]=v[prev+k+q]
+         d[out+9+q]=v[prev+j+q]
+         d[out+18+q]=d[out+36+q]=v[cur+j+q]
+         d[out+45+q]=v[cur+k+q]
+       }
+       out+=54
+     }
+   }
+   this.used=out
  }
  // Fuse joint and actor rotations once for rigid parts (head and boots).
  rigid(points,o,X,Y,Z){
@@ -1182,11 +1226,12 @@ function renderer(canvas){
    float z=dot(d,forward);
    return vec4(dot(d,side),dot(d,cross(side,forward)),1.00837*z-.20084,z);
  }
+ uniform vec3 sunOrigin;
  const vec3 sunAxis=normalize(vec3(-.72,.59,-.60));
  vec3 sunClip(vec3 p){
    vec3 horizontal=normalize(cross(sunAxis,vec3(0.,1.,0.)));
    mat3 basis=mat3(horizontal,cross(horizontal,sunAxis),-sunAxis);
-   vec3 centre=man*basis;
+   vec3 centre=sunOrigin*basis;
    centre.xy=floor(centre.xy*32.)/32.;
    return (p*basis-centre)/vec3(32.,32.,94.);
  }`
@@ -2330,6 +2375,22 @@ function renderer(canvas){
  gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.TEXTURE_2D,shadowDepth,0)
  gl.drawBuffers([gl.NONE]);gl.readBuffer(gl.NONE)
  const shadowsReady=gl.checkFramebufferStatus(gl.FRAMEBUFFER)===gl.FRAMEBUFFER_COMPLETE
+ // A second depth attachment holds only stationary outdoor geometry.
+ // The flashlight and moving casters always use the live attachment.
+ const sunView=gl.getUniformLocation(winterSun.p,'sunOrigin')
+ const sunSample=gl.getUniformLocation(city.p,'sunOrigin')
+ const sunCentre=new Float32Array(3)
+ let streetDepth=null,staticCasters=null
+ function allocateStreetDepth(){
+   const fbo=gl.createFramebuffer(),depth=gl.createRenderbuffer()
+   gl.bindFramebuffer(gl.FRAMEBUFFER,fbo);gl.bindRenderbuffer(gl.RENDERBUFFER,depth)
+   gl.renderbufferStorage(gl.RENDERBUFFER,gl.DEPTH_COMPONENT24,shadowSize,shadowSize)
+   gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.RENDERBUFFER,depth)
+   gl.drawBuffers([gl.NONE]);gl.readBuffer(gl.NONE)
+   if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)===gl.FRAMEBUFFER_COMPLETE)return fbo
+   gl.deleteRenderbuffer(depth);gl.deleteFramebuffer(fbo)
+   return false
+ }
  gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.activeTexture(gl.TEXTURE0)
  const flakes=program(project+viaduct.canopy+`
  out float alpha;out vec3 crystal;
@@ -2853,21 +2914,42 @@ function renderer(canvas){
   }
   const cast=shadowsReady&&(inside?!!opts.room&&player.lamp:post)
   if(cast){
-   gl.bindFramebuffer(gl.FRAMEBUFFER,shadowFbo);gl.viewport(0,0,shadowSize,shadowSize)
-   gl.clear(gl.DEPTH_BUFFER_BIT);gl.enable(gl.DEPTH_TEST);gl.disable(gl.BLEND)
+   gl.viewport(0,0,shadowSize,shadowSize)
+   gl.enable(gl.DEPTH_TEST);gl.disable(gl.BLEND)
    gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(1.6,2.)
    use(winterSun)
    if(inside){
+     gl.bindFramebuffer(gl.FRAMEBUFFER,shadowFbo);gl.clear(gl.DEPTH_BUFFER_BIT)
      batch(buffers[0],buffers[0].n,0)
      if(opts.room.doors)batch(buffers[1],buffers[1].n,0)
+   }else{
+     const list=opts.casters,x=player.x,y=1.32+(player.y||0),z=player.z
+     // The final buffer changes on every frame. Invalidate on any
+     // streamed VBO change, even if the number of cells stays constant.
+     const last=list.length-1,cache=last>0&&list[last].dynamic&&(streetDepth??=allocateStreetDepth())
+     const rebuild=!cache||!staticCasters||staticCasters.length!==last||
+       (x-sunCentre[0])**2+(y-sunCentre[1])**2+(z-sunCentre[2])**2>4||
+       staticCasters.some((b,i)=>b!==list[i])
+     if(rebuild){
+       sunCentre[0]=x;sunCentre[1]=y;sunCentre[2]=z
+       gl.uniform3fv(sunView,sunCentre)
+       gl.bindFramebuffer(gl.FRAMEBUFFER,cache||shadowFbo);gl.clear(gl.DEPTH_BUFFER_BIT)
+       staticCasters=cache?list.slice(0,last):null
+       for(const b of staticCasters||list)batch(b,b.n,0)
+     }
+     if(cache){
+       gl.bindFramebuffer(gl.READ_FRAMEBUFFER,cache)
+       gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,shadowFbo)
+       gl.blitFramebuffer(0,0,shadowSize,shadowSize,0,0,shadowSize,shadowSize,gl.DEPTH_BUFFER_BIT,gl.NEAREST)
+       batch(list[last],list[last].n,0)
+     }
    }
-   else for(const b of opts.casters)batch(b,b.n,0)
    gl.disable(gl.POLYGON_OFFSET_FILL);gl.bindVertexArray(null)
    gl.bindFramebuffer(gl.FRAMEBUFFER,post?target:null);gl.viewport(0,0,W,H)
   }
   gl.clear(gl.DEPTH_BUFFER_BIT);gl.disable(gl.BLEND)
   gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);use(city);gl.uniform1i(sunOn,+cast);gl.uniform1i(hasField,opts.room?1:0);gl.uniform1f(storeyLocation,opts.room?.storey||0)
-  if(!inside)streamLight(cam[0],cam[2])
+  if(!inside){gl.uniform3fv(sunSample,sunCentre);streamLight(cam[0],cam[2])}
   gl.uniform1fv(fixedBulb,fixedMask)
   gl.uniform1f(roomDim,1-(opts.vision||0)*(.46+.17*sin(time*4)))
   gl.uniform1i(mapped,opts.room&&buffers[0].mapped?1:0)

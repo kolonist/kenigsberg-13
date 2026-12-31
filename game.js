@@ -132,6 +132,9 @@ function createGame(){
  }
  let room='',inside=null,roomBuffer=null,dynamic=null,outside=null,trail=[],target=null,signal=0
  const frameMesh=new FrameMesh()
+ // Build the head, boots and coat patterns for both camera distances
+ // under the loading fade, including when the intro is skipped.
+ for(const distance of [2,4])drawActor(frameMesh.reset(),0,0,0,0,0,-1,null,null,distance)
  const props=new Map(),footprints=[],events=new Set()
  const courts=courtLife(city),street=streetLife(city),flock=pigeons(city),birds=extras(city),examine=evidence(gpu)
  const [callX,callZ]=city.phones.find(t=>t[2]==='Эстакадный мост')
@@ -2292,7 +2295,7 @@ function createGame(){
  // Keep only a handful of transferable buffers in flight. Local launches,
  // jumps and slow or unavailable workers use the same synchronous generators.
  let builder=null,ready=false
- const pending=new Map()
+ const pending=new Map(),builderStart=performance.now()
  function stopBuilder(){
    builder?.terminate();builder=null;ready=false;pending.clear()
  }
@@ -2316,12 +2319,12 @@ function createGame(){
  }
  function applyTile(v,tile){
    if(tile.args){
-     const [layer,y,Y,x,X]=atlas.label(...tile.args)
+     const [layer,y,Y,x,X]=atlas.label(...tile.args,tile.pixels)
      for(const i of tile.indices){
        v[i]=layer;v[i-2]=mix(x,X,v[i-2]);v[i-1]=mix(y,Y,v[i-1])
      }
    }else{
-     const layer=atlas.paper(tile.id)
+     const layer=tile.art?atlas.art(tile.art,ctx=>ctx.putImageData(tile.pixels,0,0)):atlas.paper(tile.id)
      for(const i of tile.indices)v[i]=layer
    }
  }
@@ -2371,7 +2374,12 @@ function createGame(){
      if(!immediate&&performance.now()>deadline)break
      continue
    }
-   if(job&&!immediate&&g.priority>=36&&now-job.start<600)continue
+   // A full worker queue is backpressure, not a reason to run the fifth
+   // (often very large) building on the animation thread. Only take over
+   // for urgent cells, unsupported murals or an unresponsive worker.
+   if(!immediate&&builder&&!g.local&&g!==partial?.g&&g.priority>=36){
+     if(job?now-job.start<1200:ready||now-builderStart<2500)continue
+   }
    pending.delete(g)
    if(!partial||partial.g!==g)partial={g,m:new Mesh(),index:0}
    const m=partial.m
@@ -2391,7 +2399,7 @@ function createGame(){
   const factor=resolution()
   if(gallery&&!gallery.deck)return factor<.78?124:178
   const view=room?0:clamp((P.y-city.grade(P.x,P.z)-1.5)/6)
-  return shot?.fog||((factor<.6?56+24*view:factor<.78?67+26*view:85+58*view)-(room?0:vision*32))
+  return shot?.fog||((factor<.6?53+24*view:factor<.78?63+26*view:80+58*view)-(room?0:vision*32))
  }
  async function startFinal(){
   if(staging||busy||scene!='play')return

@@ -121,27 +121,42 @@ function settings(){
  '<label class="row fps-switch">Счётчик FPS<input type="checkbox" role="switch" data-set="fps" '+(pref.fps?'checked':'')+'></label>'+
  '<p>В блокнот автоматически попадают все найденные материалы. Сохранения хранятся в этом браузере.</p>'+back)
 }
-// Count full frame intervals, including stalls. Start a fresh window after
-// menus and hidden tabs. Only touch the DOM twice a second or on a mode change.
+// RAF timestamps can be older than the callback. Measure the actual
+// intervals at the start of the loop, before the simulation clamps dt.
+// Keep decreasing peaks so a brief stall remains readable for 3 seconds.
 const fpsMeter=(()=>{
- const box=$('fps'),[rate,mode,detail]=box.children
- let start=0,frames=0,previous=0,width=0,height=0,selection
+ const box=$('fps'),[rate,mode,detail,peak]=box.children
+ let start=0,frames=0,previous=0,width=0,height=0,selection,last=0
+ const peaks=[]
  function reset(){
    if(!box.hidden)box.hidden=true
  }
  function update(adaptive,factor){
+   const now=frameStart||performance.now()
    if(box.hidden){
-     start=lastTime;frames=previous=0
+     start=now;frames=previous=peaks.length=0
      box.hidden=false
-     rate.textContent='— FPS'
-   }else{
+     rate.textContent='— FPS';peak.textContent='Макс. за 3 с · — мс'
+     peak.classList.remove('slow')
+   }else if(now>last){
+     const gap=now-last
+     while(peaks.length&&peaks[0].at<=now-3000)peaks.shift()
+     while(peaks.length&&peaks[peaks.length-1].gap<=gap)peaks.pop()
+     peaks.push({at:now,gap})
      frames++
-     if(lastTime-start>=500){
-       const value=Math.round(1000*frames/(lastTime-start))+' FPS'
+     const refresh=now-start>=500
+     if(refresh){
+       const value=Math.round(1000*frames/(now-start))+' FPS'
        if(rate.textContent!==value)rate.textContent=value
-       start=lastTime;frames=0
+       start=now;frames=0
+     }
+     if(refresh||gap>=40&&gap===peaks[0].gap){
+       const text='Макс. за 3 с · '+Math.round(peaks[0].gap)+' мс'
+       if(peak.textContent!==text)peak.textContent=text
+       peak.classList.toggle('slow',peaks[0].gap>=40)
      }
    }
+   last=now
    if(previous===factor&&selection===pref.quality&&width===stage.width&&height===stage.height)return
    previous=factor;selection=pref.quality;width=stage.width;height=stage.height
    const manual=manualStep(selection),step=manual||adaptive.step
@@ -301,7 +316,9 @@ document.addEventListener('keydown',e=>{
 document.addEventListener('keyup',e=>game?.key(e.code,false))
 document.addEventListener('visibilitychange',()=>{sound.muteForTab(document.hidden);if(document.hidden&&scene=='play'&&page=='world')pause()})
 window.addEventListener('blur',()=>game?.stop())
+let frameStart=0
 function loop(ms){
+ if(pref.fps)frameStart=performance.now()
  const elapsed=(ms-lastTime)*.001
  lastTime=ms
  const dt=page==='world'?elapsed:Math.min(.06,elapsed)

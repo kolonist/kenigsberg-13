@@ -433,6 +433,8 @@ function drawActor(m, phase, speed, time, turn=0, crouch=0, phoneTime=-1, ending
   // the tangent along the profile are shared by all triangles at a vertex.
   function skinRows(rows,col,material=cloth,open=false,flip=false){
     const L=rows.length,N=rows[0].length,colors=typeof col==='function'?col:null;
+    if(mesh.surfaceRows&&!record&&!cabinShade&&!fallPoint)
+      return mesh.surfaceRows(rows,col,colors,material,open,flip);
     let prev,prior;
     for(let i=0;i<L;i++){
       const row=rows[i],lo=rows[max(0,i-1)],hi=rows[min(L-1,i+1)];
@@ -590,7 +592,7 @@ function drawActor(m, phase, speed, time, turn=0, crouch=0, phoneTime=-1, ending
   function shoeShape(s){
     record=[];
     const curve=x=>Math.sign(x)*abs(x)**.79;
-    const steps=far?16:24;
+    const steps=far?12:24;
     const profile=[
       [-.102,.067,.137,-.054,0x211e1d],[-.098,.070,.141,-.054,0x312c29],
       [-.087,.072,.143,-.054,0x473d35],[-.083,.073,.144,-.054,0x292323],
@@ -830,23 +832,40 @@ function drawActor(m, phase, speed, time, turn=0, crouch=0, phoneTime=-1, ending
     [.511,.223,.139,.005,0x574f4b],[.536,.208,.126,.003,0x4e4743],
     [.554,.176,.112,0,0x423c39],[.591,.092,.081,-.008,0x24211f]
   ];
-  const breadth=far?24:36;
-  function crease(x,y,z,a,j){
-    const u=sin(a),v=cos(a),rear=max(0,v),chest=max(0,-v);
+  const breadth=far?20:36;
+  // Cut the pattern once per detail level. Only the phase of the folds,
+  // the pull at the hem and the pose change during a stride.
+  const patterns=drawActor.patterns??=[];
+  const pattern=patterns[breadth]??=coat.map(([y,,,,color],i)=>{
     const waist=1-ease(abs(y-.142)/.231),blade=ease((y-.211)/.161)*(1-ease((y-.41)/.138));
-    const hem=1-ease((y+.108)/.27),follow=(hipYaw-torsoYaw)*hem;
-    const ripple=.0036*sin(a*8+y*11.3)+.0023*cos(a*13-y*6)+.0017*sin(a*4-.32);
-    const ridge=sin(77*y-3.1*a+.48*walk*cycle+.34*sin(7*a));
-    const pleat=.0058*ridge+.0031*cos(121*y+a*5.7)+.004*abs(u)*sin(2*a-y*39);
-    const shoulder=.006*cos(7*a-y*9)+.0042*sin(12*a+y*32);
-    const draw=waist*pleat*.76+blade*shoulder+ripple+.004*sin(a*9+y*10)*hem;
-    const tuck=.018*sin(2*a+1.38)+.0095*sin(5*a+11*y)+.018*cos(3*a-8*y+.5*walk*cycle);
-    const lift=hem*(.008*sin(3*a+walk*sin(p))+.021*walk*max(0,u*cycle)*chest);
-    const b=y+waist*tuck+lift+.009*blade*cos(a*3+1.5);
+    const hem=1-ease((y+.108)/.27);
+    return Array.from({length:breadth},(_,j)=>{
+      const a=tau*j/breadth,u=sin(a),v=cos(a);
+      const ripple=.0036*sin(a*8+y*11.3)+.0023*cos(a*13-y*6)+.0017*sin(a*4-.32);
+      const pleat=.0031*cos(121*y+a*5.7)+.004*abs(u)*sin(2*a-y*39);
+      const shoulder=.006*cos(7*a-y*9)+.0042*sin(12*a+y*32);
+      const sides=abs(u)**3*(.16+.31*ease((y-.03)/.29));
+      const wear=.055*sin(18.64*j+1.13*i)+.074*sin(2.94*j-i*.97);
+      const buckle=max(0,1-abs(u*.211+y*.64-.182)*19)*max(0,v);
+      const neck=.21*ease((y-.457)/.116)*(1-u*u);
+      return {u,v,waist,hem,ridge:77*y-3.1*a+.34*sin(7*a),
+        draw:waist*pleat*.76+blade*shoulder+ripple+.004*sin(a*9+y*10)*hem,
+        tuck:.018*sin(2*a+1.38)+.0095*sin(5*a+11*y),height:y+.009*blade*cos(a*3+1.5),
+        color:tint(color,.94+wear-sides-buckle*.31-neck)};
+    });
+  });
+  const swing=walk*sin(p),flutter=.81+.19*sin(p*2);
+  function crease(x,y,z,a,j,i){
+    const piece=pattern[j][i],{u,v,waist,hem}=piece,rear=max(0,v),chest=max(0,-v);
+    const follow=(hipYaw-torsoYaw)*hem;
+    const draw=piece.draw+waist*.0058*.76*sin(piece.ridge+.48*walk*cycle);
+    const tuck=piece.tuck+.018*cos(3*a-8*y+.5*walk*cycle);
+    const lift=hem*(.008*sin(3*a+swing)+.021*walk*max(0,u*cycle)*chest);
+    const b=piece.height+waist*tuck+lift;
     // Gather the leather over the lap without reversing any adjacent rows.
     const seated=crouch*chest*(1-sat((y+.102)/.537));
     const walkUp=chest*hem*walk*(.053+.066*run);
-    const tail=hem*rear*walk*(.017+.034*run)*(.81+.19*sin(p*2));
+    const tail=hem*rear*walk*(.017+.034*run)*flutter;
     const lateral=x+u*draw+z*follow*.77;
     const depth=z+v*(.015*u*u+draw)-x*follow*.77+tail-.057*seated;
     // The longer skirt gathers at the hips when he sits or kneels.
@@ -859,42 +878,44 @@ function drawActor(m, phase, speed, time, turn=0, crouch=0, phoneTime=-1, ending
     return body(lateral+(.016*skirt+drape)*u,b+.303*seated+walkUp-skirt*(.123-.049*walk-.036*run-.022*split-.079*raised*chest),
       depth+skirt*v*(.013+.022*walk+.037*run-.021*split)-drape*chest);
   }
-  const leather=shell(breadth,body,coat,waxed,crease,(i,j)=>{
-    const a=tau*j/breadth,u=sin(a),v=cos(a),y=coat[i][0];
-    const sides=abs(u)**3*(.16+.31*ease((y-.03)/.29));
-    const wear=.055*sin(18.64*j+1.13*i)+.074*sin(2.94*j-i*.97);
-    const buckle=max(0,1-abs(u*.211+y*.64-.182)*19)*max(0,v);
-    const neck=.21*ease((y-.457)/.116)*(1-u*u);
-    return tint(coat[i][4],.94+wear-sides-buckle*.31-neck);
-  });
+  const leather=shell(breadth,body,coat,waxed,crease,(i,j)=>pattern[i][j].color);
   cap(leather[0],body(0,-.076,0),0x171514);
   cap(leather.at(-1),body(0,.595,0),0x191716);
   // Sew details against the deformed rows. Distances are measured along
   // the undeformed pattern so a running stitch follows the moving cloth.
   const origin=body(0,0,0),outward=body(0,0,1).map((a,i)=>a-origin[i]);
+  // The seams sample the same four vertices every frame even when
+  // the coat moves. Recompute the weights only for a sliding strap.
+  const seams=pattern.seams??=[];
+  let seamIndex=0;
   function onCoat(x,y,face=1,pad=.004){
-    let j=0;
-    while(j<coat.length-2&&coat[j+1][0]<y)j++;
-    function sample(i){
-      const theta=Math.asin(max(-.995,min(.995,x/coat[i][1])));
-      const q=((face>0?theta:PI-theta)/tau+1)*breadth;
-      const k=Math.floor(q);
-      return lerp(leather[i][k%breadth],leather[i][(k+1)%breadth],q-k);
+    let sample=seams[seamIndex++];
+    if(!sample||sample.x!==x||sample.y!==y||sample.face!==face){
+      let j=0;
+      while(j<coat.length-2&&coat[j+1][0]<y)j++;
+      const column=i=>{
+        const theta=Math.asin(max(-.995,min(.995,x/coat[i][1])));
+        return ((face>0?theta:PI-theta)/tau+1)*breadth;
+      };
+      const u=column(j),v=column(j+1),a=Math.floor(u),b=Math.floor(v);
+      sample=seams[seamIndex-1]={x,y,face,j,l:a%breadth,r:(a+1)%breadth,
+        L:b%breadth,R:(b+1)%breadth,u:u-a,v:v-b,t:sat((y-coat[j][0])/(coat[j+1][0]-coat[j][0]))};
     }
-    const a=lerp(sample(j),sample(j+1),sat((y-coat[j][0])/(coat[j+1][0]-coat[j][0])));
-    for(let i=0;i<3;i++)a[i]+=outward[i]*pad*face;
-    return a;
+    const {j,l,r,L,R,u,v,t}=sample,a=leather[j][l],b=leather[j][r],c=leather[j+1][L],d=leather[j+1][R];
+    const p=[0,0,0];
+    for(let i=0;i<3;i++)p[i]=mix(mix(a[i],b[i],u),mix(c[i],d[i],v),t)+outward[i]*pad*face;
+    return p;
   }
   const front=(x,y,k)=>onCoat(x,y,-1,k);
   function binding(left,right,shade,edge,highlight=false){
     for(let i=1;i<left.length;i++){
       const a=left[i-1],b=right[i-1],c=left[i],d=right[i];
       line(a,b,c,d,shade,5);
-      line(a,lerp(a,b,.14),c,lerp(c,d,.14),edge);
-      if(highlight)line(lerp(a,b,.91),b,lerp(c,d,.91),d,0x635a56);
+      if(!far||highlight)line(a,lerp(a,b,.14),c,lerp(c,d,.14),edge);
+      if(highlight&&!far)line(lerp(a,b,.91),b,lerp(c,d,.91),d,0x635a56);
     }
   }
-  const row=Array.from({length:27},(_,j)=>(j-13)*.0137);
+  const row=Array.from({length:far?14:27},(_,j)=>(j*(far?2:1)-13)*.0137);
   const yoke=(x,h,pad)=>onCoat(x,.417-.025*(x/.205)**2+h,1,pad);
   const flapEdge=[[-.008,.004],[-.005,.009],[-.001,.009],[.003,.009],[.012,.006],[.035,.002]];
   const shoulder=flapEdge.map(([h,pad])=>row.map(x=>yoke(x,h,pad)));
@@ -906,9 +927,9 @@ function drawActor(m, phase, speed, time, turn=0, crouch=0, phoneTime=-1, ending
     binding(seam.map(([x,y])=>backSeam(x,y)),seam.map(([x,y])=>backSeam(x+.008,y)),0x312c2a,0x736863);
     const frontPart=(x,y,k)=>front(x*s,y,k);
     // Pleated chest pockets and leather flaps rolled over the top edge.
-    const px=[.041,.051,.069,.086,.093,.099,.111,.127,.144,.158,.171,.179];
+    const px=far?[.041,.069,.093,.099,.144,.179]:[.041,.051,.069,.086,.093,.099,.111,.127,.144,.158,.171,.179];
     const pocket=(x,y,k)=>frontPart(x,y+.13*(x-.05),k);
-    const pleats=[.001,.006,.008,.01,.004,.012,.014,.011,.008,.007,.005,.001];
+    const pleats=far?[.001,.008,.004,.012,.008,.001]:[.001,.006,.008,.01,.004,.012,.014,.011,.008,.007,.005,.001];
     const clothPiece=(rows,tints,fold)=>skinRows(rows.map(([y,pad])=>px.map((x,j)=>
       pocket(x,y+(fold?.008:-.006)*(abs((x-.11)/.07))**3,pad+pleats[j]*(fold?.21:1)))),tints,waxed,true,s>0);
     clothPiece([[.269,.002],[.275,.012],[.306,.011],[.343,.009],[.363,.009]],
@@ -924,7 +945,7 @@ function drawActor(m, phase, speed, time, turn=0, crouch=0, phoneTime=-1, ending
     const lapel=[[.014,.429],[.043,.467],[.095,.507],[.12,.546]];
     binding(lapel.map(([x,y])=>frontPart(x,y,.016)),lapel.map(([x,y],j)=>frontPart(x+[.015,.057,.06,.021][j],y-.021,.019)),0x2e2927,0x564e4a);
     // Melted snow collects along the raised seams, with a few bright grains.
-    for(let j=0;j<(far?21:48);j++){
+    for(let j=0;j<(far?10:48);j++){
       const x=.076+.108*(.5+.49*sin(j*77.1+s)),y=.466+.072*(.5+.49*cos(j*71.73));
       const d=.0012+.003*(.5+.5*cos(j*53.2));
       m.tri(backSeam(x,y),backSeam(x+d,y-.002),backSeam(x+d*.63,y+d*.6),j%4?0x969da4:0xd9d8d0);
@@ -932,7 +953,7 @@ function drawActor(m, phase, speed, time, turn=0, crouch=0, phoneTime=-1, ending
   }
   const vent=coat.slice(0,9).map(([y])=>y);
   binding(vent.map(y=>onCoat(-.012,y)),vent.map(y=>onCoat(.002,y)),0x221f21,0x554e49);
-  const waist=Array.from({length:29},(_,i)=>(i-14)*.0133);
+  const waist=Array.from({length:far?15:29},(_,i)=>(i*(far?2:1)-14)*.0133);
   binding(waist.map(x=>onCoat(x,.052)),waist.map(x=>onCoat(x,.064)),0x282426,0x6a6053);
   const placket=coat.slice(1,26).map(q=>q[0]);
   binding(placket.map(y=>front(-.022,y,.007)),placket.map(y=>front(.017,y,.007)),0x322d2b,0x59514d,true);
@@ -968,7 +989,7 @@ function drawActor(m, phase, speed, time, turn=0, crouch=0, phoneTime=-1, ending
     [.057,.11,.115,-.004,0xb52f22],[.049,.079,.087,-.001,0x741916],
     [.027,.05,.058,-.003,0x47100f]
   ];
-  const ribs=far?23:34;
+  const ribs=far?16:34;
   shell(ribs,scarf,wrap,cloth,(x,y,z,a,i)=>{
     const rib=.0041*sin(6*a+y*26)+.0021*sin(11*a-y*14);
     const pull=snug*max(0,-cos(a-.19))**2;
@@ -1137,7 +1158,7 @@ function drawActor(m, phase, speed, time, turn=0, crouch=0, phoneTime=-1, ending
       const z=C>0?C*(113+lift)*(1-.32*(1-ease((h+8)/88))):-((-C)**.83)*(124+lift);
       return mm(x+7*q+4*fore*wave,h,8+z*radius-9*q);
     }
-    const locks=far?38:68;
+    const locks=far?30:68;
     const spread=far?[-.011,0,.071,.18,.33,.51,.69,.83,.94,1]:[-.011,0,.026,.067,.137,.22,.33,.449,.56,.67,.769,.861,.938,.981,1];
     const crown=spread.map((q,i)=>Array.from({length:locks},(_,k)=>scalp(k*tau/locks,q,i===0?-14:0)));
     skinRows(crown,(i,j)=>{
@@ -1148,7 +1169,7 @@ function drawActor(m, phase, speed, time, turn=0, crouch=0, phoneTime=-1, ending
     // Tapered ridges lift away from the head and break the outline.
     // Keep the main locks in exactly the same places at both distances.
     const steps=far?[0,.27,.54,.79,1]:[0,.13,.31,.52,.71,.88,1];
-    for(let i=0;i<(far?46:72);i++){
+    for(let i=0;i<(far?30:72);i++){
       const high=i%2, t=(i+sin(i*51.7)*.29)*2.39996;
       const fore=max(0,-cos(t)),wave=sin(i*41.71),bend=cos(i*13.9);
       const start=high?.874+.059*bend:.58+.15*wave;
@@ -1208,7 +1229,7 @@ function drawActor(m, phase, speed, time, turn=0, crouch=0, phoneTime=-1, ending
       const x=32*s+u*14.4,y=58.6+.94*s*u+h+.37*s;
       return head(...face.front(x,y,1.29+5.36*(1-u*u)-.062*h*h+depth));
     };
-    const lidU=far?[-1,-.71,-.43,-.27,0,.27,.43,.71,1]:
+    const lidU=far?[-1,-.5,0,.5,1]:
       [-1,-.91,-.76,-.55,-.41,-.35,-.24,-.14,0,.14,.24,.35,.41,.55,.76,.91,1];
     const rim=(u,f)=>((f*(1-blink))-.85)*(1-u*u)**.76;
     const eyes=[[-3.4,0],[-2.2,.06],[0,.18],[2.5,.19],[4.4,.15],[4.4,.51],[4.4,.36],[4.4,.05],[4.4,-.78]];
@@ -1398,7 +1419,7 @@ function drawActor(m, phase, speed, time, turn=0, crouch=0, phoneTime=-1, ending
     const capY=axis(origin,body(0,1,0)),capX=axis(origin,body(1,0,0));
     const armX=transport(capX,capY,upperArm);
     const cuffX=transport(armX,upperArm,lower);
-    const around=far?12:16;
+    const around=far?8:16;
     let ringIndex=0;
     const armRing=(center,y,w,d,crease=0)=>{
       y=normal(...y);
@@ -1471,7 +1492,7 @@ function drawActor(m, phase, speed, time, turn=0, crouch=0, phoneTime=-1, ending
     }
     const panels=sleeves.slice(6,31);
     binding(panels.map(a=>sleeveLine(a,.03)),panels.map(a=>sleeveLine(a,.241)),0x312c2a,0x6e645f);
-    for(let j=0;j<(far?19:35);j++){
+    for(let j=0;j<(far?9:35);j++){
       const i=28+j%6,k=(around+(s>0?around/4:3*around/4)+Math.round(around*.18*sin(j*71+s)))%around;
       const flake=(u,v)=>lerp(lerp(sleeves[i][k],sleeves[i][(k+1)%around],u),lerp(sleeves[i+1][k],sleeves[i+1][(k+1)%around],u),v);
       const u=.47+.39*sin(13.71*j),v=.41+.29*cos(j*7.71);
@@ -1525,7 +1546,7 @@ function drawActor(m, phase, speed, time, turn=0, crouch=0, phoneTime=-1, ending
     const curl=sat(.265+walk*(.059-.037*lag)+.329*run+.69*grasp-.233*grab-.24*rest
       +adjust*(s>0?.24+.114*snug:.34+.174*tug));
     const close=mix(curl,contact?.curl??.88,contact?.weight||0);
-    const palm=shell(12,hand,[
+    const palm=shell(far?8:12,hand,[
       [-.095,.014,.036,.001,0x29211f],[-.086,.021,.044,.001,0x422f28],
       [-.078,.024,.047,.001,0x655040],[-.068,.022,.047,.001,0x4f3d32],
       [-.055,.024,.046,0,0x5b4638],[-.032,.023,.039,.001,0x42362f],
@@ -1534,7 +1555,7 @@ function drawActor(m, phase, speed, time, turn=0, crouch=0, phoneTime=-1, ending
     ],cloth,(x,y,z,a,i)=>hand(x+.0028*s*cos(a*4)*(i<5),y+.009*max(0,cos(a))*(i<4),z));
     cap(palm[0],hand(0,-.09,0),0x2d2828);
     cap(palm.at(-1),hand(0,.026,0),0x2b2223);
-    const fingerCount=far?6:8;
+    const fingerCount=far?4:8;
     for(let i=0;i<4;i++){
       const z=-.032+.0215*i,l=[.073,.081,.076,.062][i];
       const flex=sat(close*(.884+i*.079)+.032*sin(i*3.1));
@@ -1542,7 +1563,7 @@ function drawActor(m, phase, speed, time, turn=0, crouch=0, phoneTime=-1, ending
       const girth=[.0108,.0114,.0106,.00945][i];
       let u=.004*s,v=[-.081,-.085,-.081,-.073][i],last=0,prev=.016+.73*flex;
       const rows=[];
-      const sections=far?[[0,1.08],[.23,1.07],[.28,.97],[.48,.93],[.74,.81],[.94,.76],[1,.37]]:
+      const sections=far?[[0,1.08],[.25,1.07],[.48,.93],[.74,.81],[1,.58]]:
         [[0,1.08],[.183,1.06],[.24,1.1],[.271,.991],[.411,.918],[.49,1.01],
           [.56,.931],[.695,.83],[.754,.89],[.843,.814],[.907,.82],[.959,.72],[1,.4]];
       for(const [t,r] of sections){
