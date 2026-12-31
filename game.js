@@ -525,20 +525,21 @@ function createGame(){
  }
  const scorePairs=['① + ③','② + ⑤','① + ③']
  const scoreMark=scorePairs.join('　 ')
+ const pairLabels=scorePairs.map(pair=>'<span>'+pair+'</span>').join('')
  function showScore(from){
    returnPage=from
    sound.fx('paper')
-   const pairs=scorePairs.map(pair=>'<span>'+pair+'</span>').join('')
    simple('score','Проба № 13','<p>Для пианино в классе. Брать по две клавиши. После каждой пары слушать телефон.</p>'+
-     '<h3 class="scorePairs">'+pairs+'</h3>'+(from==='book'?'<div class="foot">'+button('back','В блокнот')+'</div>':'<p>Переписал в блокнот.</p>'+back))
+     '<h3 class="scorePairs">'+pairLabels+'</h3>'+(from==='book'?'<div class="foot">'+button('back','В блокнот')+'</div>':'<p>Переписал в блокнот.</p>'+back))
  }
  const transmission='Листок из гардероба. «Пост № 13, приём. Вход в аппаратную под бункером на Университетской, 2А. На маяке остался журнал частот».'
  let heldNote=0
  function upright(){
    if(memory.waitingPair){say('Обе клавиши так и остались внизу. С вахты доносится треск.');return}
    stop();heldNote=0
-   overlay('piano',`<article class="upright"><header>Проба № 13</header>
-    <p>${memory.score?'На слоновой кости остались следы детских пальцев.':'На крышке карандашом выведено «Партия для двух пальцев. Лист на сцене в актовом зале».'}</p>
+   const peek=memory.score?'<button data-act="peek-score" aria-controls="pianoScore" aria-expanded="false" aria-keyshortcuts="J"><span>Подсмотреть ноты</span> <kbd>J</kbd></button>':''
+   overlay('piano',`<article class="upright"><header>Проба № 13${peek}</header>
+    ${memory.score?'<div class="musicStand"><p>На слоновой кости остались следы детских пальцев.</p><div id="pianoScore" class="scorePairs" hidden></div></div>':'<p>На крышке карандашом выведено «Партия для двух пальцев. Лист на сцене в актовом зале».</p>'}
     <div class="ivories">${['До','Ре','Ми','Фа','Соль'].map((name,i)=>'<button data-act="tone-'+(i+1)+'">'+name+'</button>').join('')}</div>
     <output aria-live="polite"></output>${back}</article>`)
  }
@@ -1008,6 +1009,15 @@ function createGame(){
       sound.fx(quest[5])
       readItem(room+'+','world')
     }
+    return
+  }
+  if(page==='piano'&&a==='peek-score'&&memory.score){
+    const sheet=$('pianoScore'),toggle=panel.querySelector('[data-act="peek-score"]')
+    if(!sheet.hasChildNodes())sheet.innerHTML=pairLabels
+    sheet.hidden=!sheet.hidden
+    toggle.setAttribute('aria-expanded',String(!sheet.hidden))
+    toggle.querySelector('span').textContent=sheet.hidden?'Подсмотреть ноты':'Убрать ноты'
+    sound.fx('paper')
     return
   }
   if(page==='piano'&&/^tone-[1-5]$/.test(a)){strike(+a.slice(-1));return}

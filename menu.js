@@ -254,6 +254,7 @@ document.addEventListener('keydown',e=>{
   e.preventDefault();if(page!='world')goBack();else if(scene=='play')pause();else game?.command('skip');return
  }
  if(page!='world'){
+  if(page==='piano'&&k==='KeyJ'){e.preventDefault();game.command('peek-score');return}
   if(page==='piano'&&/^(Digit|Numpad)[1-5]$/.test(k)){
    e.preventDefault();game.command('tone-'+k.slice(-1));return
   }
