@@ -1286,7 +1286,7 @@ function createGame(){
    const bottom=box[5]??box.ground??0
    return bottom<h+1.78&&bottom+box[4]>h+.12
  }
- const runLimit=23,catchBreath=17
+ const runLimit=69,catchBreath=13
  let braking=0,brakeStart=0,brakePhase=0,effort=0,breathWait=0,tired=false
  function walk(dt,scripted=null){
   let held=(a,b)=>Number(keys.has(a)||keys.has(b))
