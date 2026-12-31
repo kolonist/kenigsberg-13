@@ -600,6 +600,56 @@ const sound = (() => {
         hit(168,59,.23,.102*strength,side)
         hit(893,90,.16,.23*strength,side,.001,0,.9)
         break;
+      case 'valve':
+        hit(716,263,.42,.13*strength,side,.025,0,8)
+        hit(163,119,.51,.062*strength,side,.04,.06)
+        hit(1805,73,.18,.27*strength,side,.002,.25,1.4)
+        break;
+      case 'pipes':
+      case 'tap': {
+        // Continuous turbulence under individual drops and water hammer.
+        // The shortening air column rings higher as the basin fills.
+        const tap=name==='tap',duration=tap?2.68:2.33,now=ac.currentTime+.006
+        for(const [lo,hi,q,level] of tap?[[2900,2010,.76,.072],[511,857,3.8,.12],[221,381,12,.13]]:
+            [[112,247,1.8,.29],[249,677,.69,.147]]){
+          const src=noiseSource(),pipe=filter('bandpass',lo,q),env=gain(pan(props,side))
+          src.connect(pipe);pipe.connect(env)
+          if(reverb)env.connect(gain(reverb,.39))
+          pipe.frequency.setValueAtTime(lo,now)
+          pipe.frequency.exponentialRampToValueAtTime(hi,now+duration)
+          env.gain.setValueAtTime(0,now)
+          for(let d=tap?.09:.27;d<duration-.17;d+=rnd(.07,.18))
+            env.gain.linearRampToValueAtTime(level*strength*rnd(.79,1.1),now+d)
+          env.gain.linearRampToValueAtTime(0,now+duration)
+          src.start(now,rnd(0,noise.duration));src.stop(now+duration+.01)
+        }
+        if(tap){
+          for(let d=.12;d<duration;d+=rnd(.021,.069)){
+            const f=rnd(480,1710)
+            hit(f,1.41*f,.074,rnd(.009,.028)*strength,side,.003,d,9)
+            hit(f,1.9*f,.04,rnd(.003,.012)*strength,side,.003,d)
+          }
+          break
+        }
+        for(let j=0;j<8;j++){
+          const pan=side*(1-j/8),d=.13*j+.011*j*j
+          hit(143,66,.42,.12*strength/(1+j*.31),pan,.005,d)
+          hit(610,118,.34,.29*strength/(1+j*.35),pan,.006,d,3.6)
+          hit(821-j*29,751-j*37,.19,.023*strength,pan,.004,d)
+        }
+        break;
+      }
+      case 'dryTap':
+        hit(3362,547,.35,.17,side,.024,0,1.11)
+        hit(845,226,.18,.13,side,.012,.33,1.5)
+        hit(383,659,.082,.043,side,.013,.53)
+        break;
+      case 'bubble':
+        for(const [d,f] of [[0,364],[.126,537],[.31,282],[.42,470]]){
+          hit(f,2.27*f,.12,.064,side,.024,d)
+          hit(1285,630,.19,.14,side,.006,d,.97)
+        }
+        break;
       case 'winder':
         hit(2370,871,.058,.15*strength,side,.001,0,2.1)
         hit(682,638,.059,.026*strength,side,.001,.023)

@@ -231,6 +231,20 @@ var {propModel,propHeight}=(()=>{
       text(String(n),-.1,-.032,.008,1.3,ink,underside);
       stroke([-.017,-.064,-.017,.064],.008,brown,underside);
       text(keepsakes[id].digit,.039,-.062,.014,1.14,ink,underside);
+    }else if(id==='floatKey'){
+      // Cork, red lead paint and a small brass warded key.
+      turned(.16,0,24,[[-.046,.075],[.052,.075,brown],[.067,.091,light],[.056,.116,brass],[-.046,.116,brown],[-.046,.075,brass]]);
+      turned(0,0,16,[[-.57,0],[-.57,.087,brown],[-.55,.139,red],[-.37,.147,red],[-.344,.148,ivory],[-.132,.144,0xcc9658],[-.115,.118,light],[-.115,0,brown]],true);
+      turned(0,0,12,[[-.12,.025],[.078,.025,steel]],true);
+      turned(0,0,12,[[.25,.04],[.289,.04,brass],[.31,.062,light],[.333,.036,brown],[.617,.036,brass],[.631,.025,light],[.631,0,brass]],true);
+      tile(.529,.059,.123,.114,-.023,.024,brass);
+      for(const x of [.48,.566])tile(x,.134,.039,.056,-.024,.025,light);
+      for(let j=0;j<68;j++){
+        const a=tau*rand(),x=-.31+.162*rand();
+        const p=(u,v)=>[u,.149*cos(v),.149*sin(v)];
+        tri(p(x,a),p(x+.014,a),p(x+.007,a+.067),brown);
+      }
+      text('13',-.306,-.055,.012,1,ink,(x,z)=>[x,Math.sqrt(.15**2-z*z),z]);
     }else if(/^flat\d+$/.test(id)){
       // A stamped cylinder key, with a split ring and a painted address tag.
       const number=id.slice(4),paint={15:0x9f4334,12:0x315e81,4:0x326b62,9:0xba812e,6:0x583951}[number];

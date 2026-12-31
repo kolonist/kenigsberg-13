@@ -1682,6 +1682,79 @@ function makeRoom(m,id,items={},saved={}){
       for(const s of [-1,1])disc(x+.2+s*.109,y+.111,z+.196,.052,brass);
       line([x-.31,y+.427,z],[x-.58,y+1.12,z],.014,bone);
     }
+    function kitchenSink(X,Z){
+      const nickel=0xb6b8af,ceramic=0xb5b7a8;
+      // Pressed enamel, from the skirt over the rolled lip down into the waste.
+      const exterior=[
+        [.953,.382,.263,.42],[.963,.409,.288,.55],[.982,.427,.309,.67],
+        [1.029,.439,.323,.86],[1.121,.447,.331,.96],[1.132,.448,.332,.88],
+        [1.135,.454,.338,.63],[1.142,.458,.342,.82],[1.152,.456,.34,.97],
+        [1.158,.449,.333,1.05],[1.16,.438,.322,1],[1.159,.418,.302,1],
+        [1.155,.405,.289,.98],[1.144,.395,.279,.93],[1.13,.391,.275,.88],
+        [1.065,.375,.259,.84],[1.044,.362,.246,.78],[1.023,.337,.221,.7],
+        [1.012,.302,.189,.73],[1.007,.267,.165,.79],[1.001,.175,.119,.83,3],
+        [.997,.103,.081,.8,2.4],[.995,.062,.062,.67,2],[.991,.055,.055,.52,2],
+        [.987,.05,.05,.34,2]]
+      const curve=(q,n)=>Math.sign(q)*Math.pow(abs(q),2/n);
+      loft(exterior,96,([h,w,d,k,n=4.8],a)=>[X+w*curve(cos(a),n),h,Z+d*curve(sin(a),n)],
+        ([h,w,d,k],a)=>tint(ceramic,k*(.973+.027*cos(3*a))),322);
+      // A missing stopper leaves the dark throat visible between the fittings.
+      turned(X,Z,[[.99,.059],[.996,.058],[.997,.055],[.997,.045],[.995,.042],[.984,.038],[.971,.037]],nickel,56,321);
+      m.cone(X,.97,Z,.039,.039,.003,0x151515,48);
+      for(let j=0;j<6;j++){
+        const a=j*pi/3,x=X+.05*cos(a),z=Z+.05*sin(a);
+        m.cone(x,.997,z,.0037,.0037,.0006,0x241e1a,10);
+      }
+      // Ceramic backsplash with aged mortar and a dark green border.
+      b(X,1.348,Z-.532,1.445,.824,.208,0x625e50,10);
+      for(let j=-4;j<=4;j++)for(let i=0;i<5;i++){
+        const ink=i===4?0x356562:((j*7+i*19)%5?0xc2c3ad:0xaeb8aa);
+        pad(X+j*.16,1.051+i*.16,Z-.419,.157,.157,.024,ink,.006,320);
+      }
+      // Wall plates and scalloped taps. Two paired escutcheons carry the
+      // mixer, with the packing nuts and thin rubber gaskets modelled separately.
+      const axial=(x,y,profile,c=nickel,t=321,n=28)=>loft(profile,n,([z,r],a)=>
+        [X+x+r*cos(a),y-r*sin(a),Z+z],()=>c,t);
+      for(const side of [-1,1]){
+        const x=side*.19,h=1.289;
+        axial(x,h,[[-.413,.068],[-.404,.069],[-.4,.066],[-.397,.054],[-.38,.043],[-.374,.033],[-.371,.024],[-.265,.024]]);
+        axial(x,h,[[-.363,.035],[-.358,.04],[-.332,.04],[-.328,.034]],nickel,321,6);
+        axial(x,h,[[-.325,.028],[-.322,.029],[-.317,.029]],0x262525,306);
+        axial(x,h,[[-.305,.025],[-.288,.046],[-.257,.05],[-.224,.043],[-.207,.032],[-.203,.034],[-.195,.033],[-.19,.023],[-.126,.018]]);
+        axial(x,h,[[-.186,.027],[-.18,.029],[-.167,.029],[-.163,.024]],0xc3aa7c,321,8);
+        axial(x,h,[[-.132,.027],[-.122,.034],[-.084,.033],[-.077,.029],[-.076,.021]]);
+        axial(x,h,[[-.078,.022],[-.075,.021],[-.072,.016],[-.071,.001]],side<0?0xa0261c:0x124780,320);
+        // Faint limescale crescents around the fixture.
+        for(let i=0;i<18;i++){
+          const a=i*.079+.58;
+          m.cone(X+x+.066*cos(a),h-.066*sin(a),Z-.405,.0016,.001,.003,0x82755a,5);
+        }
+      }
+      loft([[-.194,.036],[-.165,.038],[-.116,.029],[-.048,.033],[0,.044],[.048,.033],[.116,.029],[.165,.038],[.194,.036]],28,
+        ([u,r],a)=>[X+u,1.289+r*cos(a),Z-.258-r*sin(a)],()=>nickel,321);
+      turned(X,Z-.258,[[1.272,.047],[1.326,.048],[1.336,.043],[1.342,.028],[1.35,.028],[1.354,.032],[1.369,.032],[1.373,.02],[1.426,.019]],nickel,36,321);
+      // A continuous swan neck with a threaded aerator at the free end.
+      loft(Array.from({length:45},(_,j)=>j*pi/44),24,(a,b)=>{
+        const r=.152+.0188*sin(b);
+        return [X+.0188*cos(b),1.425+r*sin(a),Z-.106-r*cos(a)];
+      },()=>nickel,321);
+      turned(X,Z+.046,[[1.364,.017],[1.365,.023],[1.37,.026],[1.392,.026],[1.395,.024],[1.396,.019],[1.428,.019]],nickel,36,321);
+      turned(X,Z+.046,[[1.393,.025],[1.395,.025]],0x1e1b19,32,306);
+      m.cone(X,1.362,Z+.046,.019,.019,.003,0x1c2223,32);
+      for(let i=-2;i<=2;i++)line([X-.013,1.361,Z+.046+i*.004],[X+.013,1.361,Z+.046+i*.004],.0012,iron);
+      // An old stoneware soap dish with ridges, a sliver of laundry soap
+      // and the small chain that used to hold the missing plug.
+      const soap=X-.604;
+      turned(soap,Z+.045,[[.968,.072,.118,.63],[.983,.082,.135],[1.015,.095,.15],[1.021,.092,.146],[1.017,.084,.137],[.99,.068,.121]],0x557578,40);
+      for(let j=-3;j<=3;j++)pad(soap,.996,Z+.045+.033*j,.13,.01,.012,0x577878,.004,320);
+      pad(soap,1.029,Z+.052,.117,.052,.171,0xb78046,.025,320);
+      pad(soap,1.055,Z+.052,.06,.003,.098,0xa06c3d,.001,320);
+      for(let j=0;j<35;j++){
+        const k=j/34,x=X-.195-.162*k+.021*sin(6.28*k),h=1.255-.127*sin(k*2.45),z=Z-.253+.054*k;
+        turned(x,z,[[h-.005,.0015],[h-.003,.0048],[h,.0054],[h+.004,.004],[h+.005,.001]],nickel,8,321);
+      }
+      Object.assign(spot('inspect',X,Z+.34,[X,1.1,Z]),{id:'basin',label:'Открыть кран'});
+    }
     function furnish(kind,x,n,s,width,primary=false){
       const z=n+.72,mid=(n+s)/2,d=s-n,w=Math.min(width-1.11,3.06);
       if(kind==='sleep'){
@@ -1734,14 +1807,16 @@ function makeRoom(m,id,items={},saved={}){
         }
         pad(x,.93,z,w+.055,.072,.862,bone,.027);
         for(let j=0;j<4;j++)m.cone(x+w/5+(j%2-.5)*.251,.97,z+(Math.floor(j/2)-.5)*.303,.115,.115,.024,iron);
-        tea(x-.41,.972,z);
-        ivy(x-1.13,.97,z,.558);
+        if(id==='postbox'&&!base)kitchenSink(x-.54,z+.044);
+        else tea(x-.41,.972,z);
+        if(id!=='postbox'||base)ivy(x-1.13,.97,z,.558);
         wall(x,mid+.68,1.47,1.47,.84);
         m.cone(x,.03,mid+.68,.33,.063,.76,oak);
         m.cone(x,.79,mid+.68,.739,.739,.066,oak,28);
         tea(x,.861,mid+.68);
         chair(x-.64,mid+1.44);chair(x+.61,mid+1.44);
-        light(x,1.68,z+.34,2.68,0xffde9d,.11);
+        if(id==='postbox'&&!base)light(x,1.69,z+.19,1.64,0xa18b69,0);
+        else light(x,1.68,z+.34,2.68,0xffde9d,.11);
         if(!base)inspect(x,mid+.92,'Чай ещё обжигает. В обеих чашках по три куска сахара.','knock','Потрогать чашку');
       }else if(['books','pantry','bags','files','cloth'].includes(kind)){
         bookcase(x,n+.44,w,kind);
@@ -2200,14 +2275,13 @@ function makeRoom(m,id,items={},saved={}){
         block(x,-1.21,.873,.82,.92,oak,8);
         for(const a of [-1,1])b(x+a*.312,.422,-.747,.082,.828,.053,walnut,8);
       }
-      for(let j=0;j<5;j++){
-        const x=2.63+j*.72;
-        b(x,1.62,n+.34,.15,3.24,.15,j%2?rust:iron,23);
-        line([x,1.57,n+.34],[x,1.57,n+.78],.073,brass);
-        hoop(x,1.57,n+.82,.207,rust,.039);
-        for(let a=0;a<6;a++)line([x,1.57,n+.82],[x+.207*cos(a*pi/3),1.57+.207*sin(a*pi/3),n+.82],.028,rust);
-      }
-      inspect(4.05,n+1.04,'Перекрывал воду по очереди в каждой квартире. Когда закрыл тринадцатую, в трубах перестали дышать.','splash','Повернуть вентили');
+      // The risers and wheels move together during the pressure surge.
+      for(let j=0;j<5;j++)for(const y of [.23,2.88])
+        b(2.63+j*.72,y,n+.24,.244,.114,.28,iron,23);
+      wall(4.07,n+.47,3.38,.88,1.84);
+      sign(4.07,2.18,n+.52,1.71,.32,'ВОДА   ·   КВ. 13','#eee3c5','#284345',0,'enamel');
+      Object.assign(spot('inspect',4.07,n+1.04,[4.07,1.57,n+.82]),{
+        id:'valves',label:'Осмотреть вентили',faces:[[2.63,n+1.04],[5.51,n+1.04]]});
       // Torn-out subscriber box, a last wire still running to the roof.
       b(0,1.46,n+.193,1.43,1.44,.289,green,10);
       face(0,1.46,n+.351,1.31,1.33,black);
@@ -2395,6 +2469,11 @@ function makeRoom(m,id,items={},saved={}){
       furnish('books',-4.2,N,-4.64,4.71);
       furnish('art',4.2,N,-4.64,4.71);
       find(4.21,N+1.84,true,'Развернуть чертёж');
+      // A locked fishing chest against the eastern attic partition.
+      block(3.63,3.67,1.04,.67,.76,walnut,8);
+      for(const a of [-1,1])b(3.63+a*.364,.341,4.059,.063,.65,.025,iron);
+      sign(3.63,.37,4.078,.41,.186,'13','#f6dfb4','#2a4944',0,'enamel');
+      Object.assign(spot('inspect',3.63,4.19,[3.63,.67,3.67]),{id:'tackle',label:'Осмотреть ящик № 13'});
       frame(0,1.83,-4.5,2);
       lamp(0,4.63);lamp(-2.01,-1.23);lamp(2.82,-2.14);
       // A tiny island between two channels of the Pregolya, with a red

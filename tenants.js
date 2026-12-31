@@ -349,3 +349,219 @@ const nightShift=(()=>{
  }
  return {station,read,entries,stamp,close,command,full,trace}
 })()
+
+// Separate from the exchange, its five stamps and the main case.
+const waterworks=(()=>{
+ const names=['Ввод','Слив','Верх','Низ','Кв. 13']
+ const note='«Коля, нижнюю трубу прихватило, шов разошёлся. До сварки дай воду на кухню в тринадцатую по целой ветке. Проследи, чтобы в подвал ни капли».'
+ const letter='На дне лежат тринадцать поплавков. На каждом выжжено имя. Под последним — сложенный вчетверо листок.\n\n«Илюша, когда потеряешься в тумане, стучи по трубе. Два раза коротко, потом один длинный. Я услышу с чердака. Папа».\n\nСтучу костяшками по трубе. Из пустой кухни этажами ниже отвечают два коротких и один длинный.'
+ const initial=10 // Drain and lower branch open after winter shutdown.
+ const mask=()=>memory.water?.mask??initial
+ const running=()=>mask()===21
+ function pressure(){
+   const bits=mask()
+   if(!(bits&1))return 'В трубах тихо.'
+   if(bits&2)return 'Вода хлещет в подвальный слив.'
+   if(bits&8)return 'Из лопнувшего шва бьёт струйка.'
+   if(!(bits&4))return 'Вода гудит перед развилкой.'
+   if(!(bits&16))return 'У последнего вентиля дрожит труба.'
+   return 'Под потолком стукнуло. Вода пошла на кухню в квартиру № 13.'
+ }
+ function refresh(){
+   panel.querySelectorAll('.manifold button').forEach((b,i)=>{
+     const open=!!(mask()&(1<<i))
+     b.setAttribute('aria-pressed',open)
+     b.querySelector('small').textContent=open?'Открыт':'Закрыт'
+   })
+   panel.querySelector('output').textContent=pressure()
+ }
+ function valves(index=0){
+   const wheels=names.map((name,i)=>button('wheel-'+i,`
+     <span>${i+1}</span><svg viewBox="-42 -42 84 84" aria-hidden="true">
+     <circle r="33" fill="none" stroke="currentColor" stroke-width="9"/>
+     <path d="M0 -33V33 M-29 -16.5L29 16.5 M-29 16.5L29 -16.5" stroke="currentColor" stroke-width="5"/>
+     <path d="M-5 -39H5V-17H-5Z" fill="#ffdfa1"/>
+     <path d="M-11 0L-6 -10H6L11 0L6 10H-6Z" fill="#ac946d" stroke="#38271e" stroke-width="2"/>
+     </svg>${name}<small></small>`)).join('')
+   overlay('valves',`<article class="shift plumbing"><header>Эпроновская, 33　/　Подвал</header>
+     <h2>Записка слесаря</h2><p>${note}</p>
+     <nav class="manifold">${wheels}</nav>
+     <output aria-live="polite"></output><div class="foot">${button('back','Отойти')}</div></article>`)
+   refresh();selectIndex(index)
+ }
+ function turn(i,s,start){
+   memory.water.mask=mask()^(1<<i)
+   write(saveKey,memory)
+   resume()
+   start(s,i,running(),pressure())
+ }
+ function read(book){
+   returnPage=book?'book':'world'
+   const w=memory.water
+   const lines=[]
+   if(w.valves)lines.push(note)
+   if(w.open)lines.push(...letter.split('\n\n'))
+   else if(collected('floatKey'))lines.push(instruments.floatKey[1])
+   else{
+     if(w.lock)lines.push('На чердаке заперт рыбацкий ящик № 13. Под замком записка. «Ключ на поплавке. Опять провалился в слив на кухне».')
+     if(w.full)lines.push('В кухонной раковине плавает пробка. К ней что-то привязано.')
+     else if(running())lines.push('Вода дошла до кухни в квартире № 13.')
+     else if(w.basin||w.lock)lines.push('На кухне в тринадцатой сухой кран. Воду перекрыли в подвале.')
+   }
+   overlay('waterNote',`<article class="shift letter"><header>Эпроновская, 33　/　Кв. 13</header><h2>Обратное течение</h2>${lines.map(l=>'<p>'+l+'</p>').join('')}<nav>${button('back',book?'В блокнот':'Отойти')}</nav></article>`)
+ }
+ function label(id){
+   if(id==='tackle')return memory.water?.open?'Перечитать письмо':collected('floatKey')?'Отпереть ящик № 13':'Осмотреть ящик № 13'
+   if(memory.water?.full)return collected('floatKey')?'Заглянуть в раковину':'Достать поплавок'
+   return running()?'Наполнить раковину':'Открыть кран'
+ }
+ function use(s,start,say,examine){
+   const w=memory.water??={}
+   if(s.id==='valves'){
+     w.valves=true;write(saveKey,memory);valves()
+   }else if(s.id==='basin'){
+     w.basin=true;write(saveKey,memory)
+     if(collected('floatKey'))say('Вода стоит до краёв. В ней отражаются стропила чердака.')
+     else if(w.full)examine.show('floatKey')
+     else start(s,null,running(),running()?'Из слива всплыл поплавок. На кольце что-то блеснуло.':'Нет воды.')
+   }else{
+     w.lock=true
+     if(!w.open&&collected('floatKey')){start(s);return}
+     else sound.fx(w.open?'paper':'locked')
+     write(saveKey,memory);read(false)
+   }
+ }
+ // The control, palm and wrist use the same path in the shot and in the world.
+ function motion(q){
+   const t=q.t,basin=q.id==='basin',reach=clamp(t/.39)*clamp((1.29-t)/.33)
+   const f=clamp((t-.38)/.58),turn=f*f*(3-2*f)
+   const angle=basin?-turn*PI*.52:(mask()&(1<<q.index)?1-turn:turn)*PI/2
+   const u=basin?.19:.18*sin(angle),v=basin?1.289:1.57+.18*cos(angle)
+   const target=[u-q.offset,v-.026,basin?-.797:-.54]
+   const wrist=[target[0]-.014,target[1]+(basin?.071:-.034),target[2]+.095]
+   const lift=basin?0:clamp((t-1.22)/.87)*clamp((3.91-t)/.62)
+   return {angle,pose:{t:0,lean:-(basin?.398:.12)*reach,nod:basin?-.48:-.08+.54*lift,
+     glance:basin?-.14:-.29*reach+.58*lift*sin(3.2*t),
+     contact:{weight:reach,wrist,target,pole:[.57,-1,.12],back:[cos(angle),-sin(angle),0],curl:.86}}}
+ }
+ // A four-lobed porcelain grip, including the scallop under each finger.
+ // Build the surface once. Both taps share the same centre and rotation
+ // as their stems, leaving the hot and cold indices visible in the hubs.
+ let gripMesh
+ function grip(m,x,y,z,angle){
+   if(!gripMesh){
+     const rows=[[-.043,.029],[-.04,.04],[-.032,.053],[-.024,.058],[-.012,.059],[-.004,.056],[.001,.05],[.004,.039],[.002,.033],[-.001,.03]]
+     const grid=rows.map(([h,r])=>Array.from({length:64},(_,i)=>{
+       const a=i*PI/32,k=r+.018*max(0,(r-.034)/.025)*cos(4*a)
+       return [k*cos(a),k*sin(a),h]
+     }))
+     const mesh=new Mesh()
+     const ring=grid.map((row,j)=>row.map(([u,v,h],i)=>{
+       const prev=row[(i+63)%64],next=row[(i+1)%64]
+       const lo=grid[max(0,j-1)][i],hi=grid[min(grid.length-1,j+1)][i]
+       const X=next[0]-prev[0],Y=next[1]-prev[1],Z=hi[2]-lo[2]
+       const nx=Y*Z,ny=-X*Z,nz=X*(hi[1]-lo[1])-Y*(hi[0]-lo[0]),l=hypot(nx,ny,nz)
+       return [[u,v,h],[nx/l,ny/l,nz/l]]
+     }))
+     for(let j=1;j<ring.length;j++)for(let i=0;i<64;i++){
+       const k=(i+1)%64,A=ring[j-1],B=ring[j]
+       for(const p of [A[i],A[k],B[k],A[i],B[k],B[i]])mesh.smooth(...p,0xcac8b6,322)
+     }
+     gripMesh=new Float32Array(mesh.v)
+   }
+   const a=cos(angle),b=sin(angle),v=gripMesh
+   m.reserve(v.length)
+   const start=m.used
+   m.data.set(v,start);m.used+=v.length
+   for(let j=0;j<v.length;j+=9){
+     const i=start+j
+     m.data[i]=x+a*v[j]-b*v[j+1];m.data[i+1]=y+b*v[j]+a*v[j+1];m.data[i+2]=z+v[j+2]
+     m.data[i+6]=a*v[j+6]-b*v[j+7];m.data[i+7]=b*v[j+6]+a*v[j+7]
+   }
+ }
+ function draw(m,s,time,take){
+   const [x,y,z]=s.pos
+   if(s.id==='valves'){
+     const q=take?.id==='valves'?take:null
+     const surge=q?.wet?clamp((q.t-.93)*9)*clamp((3.4-q.t)/1.94):0
+     for(let i=0;i<5;i++){
+       const a=q?.index===i?q.motion.angle:mask()&(1<<i)?0:PI/2
+       const shake=surge*.033*sin(43*time-i*2.7)
+       m.at(x+(i-2)*.72+shake,z,sin(i)*shake,s.y)
+       const pipe=i%2?0xa35032:0x626468
+       m.box(0,1.62,-.48,.15,3.24,.15,pipe,23)
+       for(const y of [.53,1.27,1.88,2.58])m.box(0,y,-.48,.186,.094,.186,0x443d36,23)
+       m.beam([0,1.57,-.48],[0,1.57,0],.073,0xb18457)
+       const p=(u,r)=>[r*sin(u),1.57+r*cos(u),0]
+       for(let j=0;j<24;j++){
+         const u=a+j*PI/12
+         m.beam(p(u,.207),p(u+PI/12,.207),.043,0xba4626)
+         if(j%4===0)m.beam([0,1.57,0],p(u,.207),.029,j?0xb74928:0xffe6a2)
+       }
+       m.box(0,1.57,0,.082,.082,.078,0xc79959)
+     }
+     m.at();return
+   }
+   if(s.id==='tackle'){
+     const t=take?.id==='tackle'?take.t:memory.water?.open?4:0
+     if(t>0&&t<1.17){
+       const twist=clamp((t-.33)*3.1)
+       placeModel(m,'floatKey',x,y+.01,z+.559+.124*clamp((.36-t)*3)+.29*clamp((t-.86)*3.2),.249,time,0,-twist*PI/2,PI/2)
+     }
+     m.at(x,z,0,y)
+     m.flat(0,.004,0,.948,.686,0x231e19)
+     m.flat(.15,.012,.02,.375,.463,0xffe6bc,14)
+     for(let j=0;j<13;j++){
+       const u=-.401+.084*(j%4),v=(Math.floor(j/4)-1.5)*.136
+       m.cone(u,.01,v,.032,.031,.034,0xb87c45)
+       m.cone(u,.044,v,.031,.027,.039,0xb73823)
+     }
+     m.box(0,.014,.417,.126,.184,.049,0xcf994c)
+     m.box(0,.008,.445,.024,.062,.015,0x282521)
+     if(!t)m.glow(0,.022,.479,.106+.027*sin(time*3),0xffcf80)
+     // Swing the lid and both bands about the same rear hinge.
+     const f=clamp((t-1.17)/1.13),a=1.56*f*f*(3-2*f)
+     const end=(u,v)=>[u,.104+v*sin(a),-.384+v*cos(a)]
+     for(let j=-5;j<=5;j++)m.beam(end(.096*j,0),end(.096*j,.78),.096,j%2?0x674430:0x805034,8)
+     for(const k of [-1,1])m.beam(end(.364*k,0),end(.364*k,.805),.109,0x49453b)
+     m.beam(end(-.534,.78),end(.534,.78),.096,0x694029,8)
+     m.at();return
+   }
+   const q=take?.id==='basin'?take:null
+   const a=q?q.motion.angle*clamp(((q.wet?3.77:1.88)-q.t)*4):0
+   grip(m,x-.19,1.289,z-.083,.38)
+   grip(m,x+.19,1.289,z-.083,a+.18)
+   const t=q?.wet?q.t-.76:memory.water?.full?6:0
+   if(t<.31){if(!q)m.glow(x,1.36,z+.046,.048+.012*sin(time*3),0xc0eaff);return}
+   const h=.992+.136*clamp((t-.32)/2.64)
+   const flow=clamp((t-.31)*9)*clamp((3.03-t)*8)
+   if(flow){
+     const top=1.365,drop=(top-h)*clamp((t-.31)*6)
+     const point=(j,k)=>{
+       const y=j/18,r=(.0123-.004*y+.0012*cos(85*y-37*t))*flow
+       return [[x+r*cos(k),top-y*drop,z+.046+r*sin(k)+.0017*y*sin(61*y-21*t)],[cos(k),.045*sin(85*y-37*t),sin(k)]]
+     }
+     for(let j=0;j<18;j++)for(let i=0;i<12;i++){
+       const a=i*PI/6,b=a+PI/6
+       const A=point(j,a),B=point(j,b),C=point(j+1,b),D=point(j+1,a)
+       for(const p of [A,B,C,A,C,D])m.smooth(...p,0xaed8e2,324)
+     }
+     if(t>.51)for(let i=0;i<22;i++){
+       const f=(t*5.6+i*.379)%1,r=.009+.049*f,k=i*7.31
+       m.cone(x+r*cos(k),h+.047*f*(1-f)*(1+i%4),z+.046+r*sin(k),.0025,.001,.005,0xb7e6ea,5)
+     }
+   }
+   // The bowl itself masks the edges as the horizontal section grows.
+   const colour=(Math.round(255*clamp((4.36-t)/1.46))<<16)|(Math.round(255*flow)<<8)
+   for(const i of [0,1,2,0,2,3]){
+     const u=i===1||i===2?.391:-.391,v=i>=2?.275:-.275
+     m.point([x+u,h,z+v],colour,323,u,v)
+   }
+   if(t>2.21&&!collected('floatKey')){
+     const rise=clamp((t-2.21)/1.07)
+     placeModel(m,'floatKey',x-.037*rise,h-.086*(1-rise)+.003*sin(4*time),z+.033*rise,.315,time,-.28+.07*sin(2*time),0,(rise-1)*1.21)
+     if(!q)m.glow(x+.063,h+.04,z,.045*rise,0xffd393)
+   }
+ }
+ return {label,use,read,turn,draw,valves,motion}
+})()

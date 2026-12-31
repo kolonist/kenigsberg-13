@@ -377,6 +377,7 @@ function createGame(){
  function book(){
   sound.fx('paper')
   const entries=nightShift.entries()
+  if(memory.water)entries.unshift(button('water-note','<span>Обратное течение</span><small>Эпроновская, 33 · Квартира 13</small>'))
   if(memory.score)entries.unshift(button('score','<span>Проба № 13</span><small>Партия для пианино · Школа искусств</small>'))
   let list=memory.found.filter(id=>archive[id]),count=list.length+entries.length
   let sms=memory.sms?'<button class="smslink" data-act="sms">АТС-13  ·  СМС  ·  06:13</button>':''
@@ -638,9 +639,75 @@ function createGame(){
    take={id,x,z,line,duration,t:0,start:P.a,angle:Math.atan2(x-P.x,P.z-z)}
    scene='vignette';target=null;buttonHint.hidden=true;signal=0;say('')
  }
+ // Cut to the working side of the fixture, with room for the arm and
+ // a clear retreat. The normal collision solver owns the step backwards.
+ function startWater(s,index,wet,line){
+   if(s.id==='tackle'){
+     direct('tackle',s.pos[0],s.pos[2],'',3.24)
+     return
+   }
+   const basin=s.id==='basin',offset=basin?.063:-.215
+   const x=s.pos[0]+(basin?0:(index-2)*.72),z=s.pos[2]
+   const lamp=P.lamp
+   setPose(x+offset,z+(basin?.714:.54),0,s.y)
+   direct(s.id,x+offset,z,line,basin?(wet?5.87:3.37):(wet?4.05:1.32))
+   Object.assign(take,{x,index,offset,wet,lamp,angle:0})
+   P.lamp=!basin
+ }
+ function waterFrame(q,dt,cue){
+   const {x,z,t,wet}=q,basin=q.id==='basin'
+   q.motion=waterworks.motion(q)
+   reaction=q.motion.pose
+   const pan=basin?.14:(q.index-2)*.31
+   if(cue(.38))sound.fx('valve',pan,basin?.54:1)
+   if(basin){
+     if(cue(1.07))sound.fx(wet?'tap':'dryTap',pan)
+     if(t<1.38){
+       cam=[x+1.062,1.62,z+.81];look=[x+.093,1.397,z+.223]
+       shot={fov:1.86}
+     }else{
+       const f=smooth((t-1.38)/2.74)
+       cam=[x+.31-.19*f,1.895,z+.96-.24*f]
+       look=[x,1.256-.124*f,z-.035]
+       shot={fov:(1.77+.38*f)*min(1,innerWidth/innerHeight*1.04),macro:true}
+     }
+     if(wet&&cue(3.04))sound.fx('bubble')
+     if(wet&&cue(3.47))sound.fx('key',.12,.52)
+     if(wet&&cue(4.04)){memory.water.full=true;write(saveKey,memory)}
+     if(cue(wet?4.01:1.92))say(q.line,2.71)
+   }else{
+     if(wet&&cue(.98))sound.fx('pipes',pan)
+     const retreat=wet?clamp((t-1.27)/.92):0
+     walk(dt,-1.27*sin(PI*retreat))
+     const f=smooth((t-1.06)/1.62)
+     cam=[x+.83-.24*f,P.y+1.81+.28*f,z+.88+2.31*f]
+     look=[x-.09+(.21*(2-q.index))*f,P.y+1.56-.165*f,z+.14+.26*f]
+     shot={fov:1.93-.54*f}
+     if(wet&&cue(2.18))say(q.line,3.31)
+   }
+   if(t<q.duration)return
+   P.lamp=q.lamp
+   shot=take=reaction=null;scene='play';stop();camA=P.a;cam=null;camera(0);nearest()
+   if(!basin&&!wet)waterworks.valves(q.index)
+ }
  function directFrame(dt){
    const q=take,t=q.t+=dt,before=t-dt
    const cue=n=>before<n&&t>=n
+   if(q.id==='basin'||q.id==='valves'){waterFrame(q,dt,cue);return}
+   if(q.id==='tackle'){
+     const f=smooth((t-.76)/1.78)
+     cam=[q.x-.37,1.139+.89*f,q.z+1.334-.55*f]
+     look=[q.x,.632+.123*f,q.z+.42-.41*f]
+     shot={fov:1.92*min(1,innerWidth/innerHeight*1.25)}
+     if(cue(.39))sound.fx('key')
+     if(cue(1.16))sound.fx('door',-.19,.43)
+     if(t>=q.duration){
+       memory.water.open=true;write(saveKey,memory)
+       shot=take=null;scene='play';stop();cam=null;camera(0);nearest()
+       sound.fx('knock',-.24,.52);waterworks.read(false)
+     }
+     return
+   }
    const wire=q.id==='wireDesk',house=q.id==='house'
    const progress=smooth(t/.54)
    P.a=q.start+delta(q.angle-q.start)*progress
@@ -873,6 +940,9 @@ function createGame(){
      nearest()
      return
    }
+   if(id==='valves'||id==='basin'||id==='tackle'){
+     waterworks.use(target,startWater,say,examine);return
+   }
    if(target.tenant){nightShift.read(target.tenant);return}
    if(keepsakes[target.souvenir]){nightShift.station(target.souvenir);return}
    if(kind==='inspect'&&id==='rupp'){
@@ -999,6 +1069,8 @@ function createGame(){
    }else readItem(id||room+(kind=='detail'?'+':''),'world')
  }
  function command(a){
+  if(a==='water-note'){waterworks.read(true);return}
+  if(page==='valves'&&a.startsWith('wheel-')){waterworks.turn(+a.slice(6),inside.spots.find(s=>s.id==='valves'),startWater);return}
   if(a.startsWith('tenant-')){nightShift.command(a);return}
   if(page==='errand'&&a.startsWith('attempt-')){
     const quest=errands[room]
@@ -1227,6 +1299,7 @@ function createGame(){
       label=action+(d.number?' · кв. '+d.number:' дверь')
     }
     if(target.label)label=target.label
+    if(target.id==='basin'||target.id==='tackle')label=waterworks.label(target.id)
     if(keepsakes[target.souvenir]&&collected(target.souvenir))label='Вспомнить историю'
     if(target.id==='loft'&&target.kind==='story'){
       const cards=Object.keys(errands)
@@ -2209,6 +2282,8 @@ function createGame(){
     }
     if(visits[room]){
       for(const s of inside.spots){
+        if((s.id==='basin'||s.id==='valves'||s.id==='tackle')&&dist(s.x,s.z)<10&&abs(P.y-(s.y||0))<.32)
+          waterworks.draw(m,s,time,take)
         const note=s.tenant,station=keepsakes[s.souvenir]
         if((note&&!memory.tenants?.[note]?.letter||station&&!collected(s.souvenir))&&inside.visible(P,s)){
           const d=note?.079:.177
@@ -2386,7 +2461,9 @@ function createGame(){
     }
    }
    if(!ending)animateThings(m,P,time,room,inside)
-   if(take?.id==='archCall'||take?.id==='creation'&&take.t>1.59){
+   if(take?.id==='tackle'){
+     lights=[[cam[0],cam[1]+.17,cam[2],2.08,0xffd49a],...lights.slice(0,7)]
+   }else if(take?.id==='basin'&&take.t>=1.38||take?.id==='archCall'||take?.id==='creation'&&take.t>1.59){
      // The second shot is from Ilya's eyes.
    }else if(take?.id==='rupp'||take?.id==='homlin'&&take.t>=1.13){
      lights.unshift([cam[0],cam[1]+.51,cam[2],1.46,0xf6d8b8])

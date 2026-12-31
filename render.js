@@ -1269,6 +1269,40 @@ function renderer(canvas){
     float falloff=1.-smoothstep(.19,1.,z/max(.01,abs(tex.z+2.)*100.));
     outColor=vec4(c*(.39*exp(-z*3.1)+.72*exp(-z*11.))*(1.-fog)*falloff,1.);return;
   }
+  if(m==324.){
+    vec3 n=normalize(vec3(tex.xy,(tex.z-m)*2.5));
+    float glint=pow(abs(dot(n,normalize(vec3(.55,0.,.84)))),14.);
+    float edge=pow(1.-abs(dot(n,dir)),2.);
+    float bead=textureLod(tiles,vec3(v.x*5.,v.y*2.7+t*2.6,1.),2.).r;
+    vec3 water=mix(vec3(.153,.212,.221),vec3(.58,.68,.67),bead);
+    water+=vec3(.68,.81,.94)*(.71*glint+.8*edge);
+    outColor=vec4(film(water),1.);return;
+  }
+  if(m==323.){
+    // Local coordinates on the rising waterline. The stream and last
+    // waves die away independently, leaving the window in the surface.
+    vec2 p=tex.xy,offset=p-vec2(0.,.046);
+    float r=length(offset),depth=clamp((v.y-.991)*7.,0.,1.);
+    vec2 u=offset/max(r,.001);
+    vec2 noise=textureLod(tiles,vec3(p*1.42+vec2(.04,-.11)*t,1.),2.6).rg-.5;
+    float phase=126.*r-18.*t+noise.x*1.7;
+    vec2 slope=u*(cos(phase)+.41*sin(phase*1.64))*.126*exp(-5.*r)*c.r;
+    slope+=noise*(.018+c.r*(.043+.52*exp(-23.*r)));
+    vec3 n=normalize(vec3(slope.x,1.,slope.y)),R=reflect(dir,n);
+    float d=length(p+.039*depth*dir.xz+slope*.071);
+    float waste=(1.-smoothstep(.049,.06,d))*(1.-smoothstep(.09,.73,depth));
+    float edge=pow(pow(abs(p.x/.396),4.8)+pow(abs(p.y/.283),4.8),1./4.8);
+    vec3 pool=mix(vec3(.54,.56,.47),vec3(.113,.25,.251),depth);
+    pool*=.78+.22*smoothstep(-.22,.11,p.y)-.36*smoothstep(.79,1.,edge);
+    pool*=1.-waste*(.42+.47*(1.-smoothstep(.036,.039,d)));
+    vec2 windowUV=R.xz/max(.01,R.y);
+    float pane=(1.-smoothstep(.47,.64,abs(windowUV.x+.38)))*smoothstep(-1.5,-1.23,windowUV.y);
+    pane*=smoothstep(.009,.058,abs(windowUV.x+.34))*smoothstep(.008,.066,abs(windowUV.y+.89));
+    pool+=vec3(.42,.58,.68)*pane*(.28+pow(1.-abs(dot(n,dir)),2.));
+    pool+=vec3(.87,.75,.53)*(.38*exp(-32.*abs(windowUV.y+.68))+.13*exp(-13.*abs(windowUV.y+.63)));
+    pool+=vec3(.69,.85,.82)*(c.g*exp(-r*36.)*(.6+noise.x)+.33*exp(-119.*abs(edge-.958)));
+    outColor=vec4(film(pool),1.);return;
+  }
   if(m==312.){
     vec4 fur=texture(tabby,tex.xy,-.27);
     if(fur.a<.32)discard;
@@ -1586,6 +1620,26 @@ function renderer(canvas){
       float nap=texture(tiles,vec3(p*vec2(2.1,.81),1.)).g;
       albedo*=.53+.33*fleck+.39*nap;
       shine+=vec3(.078,.081,.09)*rim;
+    }
+    if(m==321.||m==322.){
+      // Kitchen reflections. Broad enamel highlights, sharp chrome edges,
+      // an amber strip light, the window mullion and a dark counter line.
+      vec3 r=reflect(dir,norm);
+      float wear=texture(tiles,vec3(v.xz*4.6+v.y*3.1,1.)).g;
+      float y=r.y+.023*(wear-.5);
+      float strip=exp(-81.*abs(y-.59))+.61*exp(-47.*abs(y+.37));
+      float window=(1.-smoothstep(.43,.51,abs(r.x+.28)))*smoothstep(-.25,.04,y)*smoothstep(.03,.069,abs(r.x+.28));
+      vec3 env=mix(vec3(.073,.064,.057),vec3(.63,.67,.68),smoothstep(-.19,.28,y));
+      env+=vec3(.86,.95,1.)*window+vec3(1.,.839,.61)*strip;
+      env+=vec3(.47,.413,.357)*(1.-smoothstep(-.74,-.45,y));
+      env*=1.-.81*exp(-15.*abs(y+.09));
+      if(m==321.){
+        shine+=env*(.64+.29*rim)*(.81+.22*wear);
+        albedo*=.124;
+      }else{
+        albedo*=.84+.105*wear;
+        shine+=env*(.055+.196*rim)+.13*sheen;
+      }
     }
     if(m==320.){
       vec3 r=reflect(dir,norm);

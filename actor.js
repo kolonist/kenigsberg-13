@@ -579,7 +579,7 @@ function drawActor(m, phase, speed, time, turn=0, crouch=0, phoneTime=-1, ending
   const torsoYaw=(driver?.shoulders||0)-chest-.18*twist*(1-turning)-.19*lead+.16*lagYaw+.028*look-.16*grip*(1-listen)+.12*recoil
     +scan*.32+.121*fear-.172*shock-(reaction?.alarm?.105:.32)*wary*sideLook
     -.27*shoulderTurn-.053*balance+.112*wrapHand-.127*slingHand;
-  const lean=driver?driver.lean+.009*breath:-.038-.052*walk-.143*run-walk*(.014+.014*run)*sin(impact-.52)+.012*breath-.14*crouch-.117*grip*(1-listen)+.142*recoil
+  const lean=driver?driver.lean+.009*breath:(reaction?.lean||0)-.038-.052*walk-.143*run-walk*(.014+.014*run)*sin(impact-.52)+.012*breath-.14*crouch-.117*grip*(1-listen)+.142*recoil
     -.311*kneel-.467*slump+.157*upward+.188*fear+.233*shock+.067*rest+.073*startle-.061*wary-.115*driveOff+.118*press-.065*follow
     -.069*huddle-.047*slingHand+.052*tug-stepping*(flight?.up?.125:.013);
   const tilt=(driver?.roll||0)+walk*(.024*sin(p-.87)-.011-.013*run*cos(p))-(.09+.085*run-.075*turning)*twist-.035*shift-.01*look+.043*grip-.127*recoil+.083*fear-.16*shock+.043*sideLook*wary;
@@ -977,11 +977,11 @@ function drawActor(m, phase, speed, time, turn=0, crouch=0, phoneTime=-1, ending
   },(i,j)=>tint(dye(wrap[i][4],0x361c29,.32),.81+.11*cos(2.94*j+.38*i)+.074*sin(1.33*j)));
   // Face, ears and swept hair are rigid. Build their smooth local surface once,
   // then carry it with the head joint. Eyelids and gaze remain independent.
-  const nod=driver?driver.nod+.025*breath:-.069+.025*breath-.24*crouch+.039*driveOff-.067*press-.031*follow-walk*(.013+.011*run)*cos(impact-.75)+.176*recoil
+  const nod=driver?driver.nod+.025*breath:(reaction?.nod||0)-.069+.025*breath-.24*crouch+.039*driveOff-.067*press-.031*follow-walk*(.013+.011*run)*cos(impact-.75)+.176*recoil
     -(lost?.26+.451*kneel+.513*slump:0)+1.046*upward+.336*fear+.342*shock+.255*rest
     +.14*startle+(.083+(reaction?.focus||0))*wary-.141*huddle+.106*snug-.203*slingHand+.102*tug+.073*lookAside
     -stepping*(flight?.up?.066:.29);
-  const headYaw=torsoYaw+.84*chest+.021*walk*sin(p-.54)-(.49-.14*turning)*twist-.113*look-.226*recoil+.68*scan+(driver?.glance||0)-glance
+  const headYaw=torsoYaw+.84*chest+.021*walk*sin(p-.54)-(.49-.14*turning)*twist-.113*look-.226*recoil+.68*scan+(driver?.glance||reaction?.glance||0)-glance
     -.81*lookAside+.155*slingHand+.105*huddle;
   const headRoll=tilt*.3+.012*look+.138*grip*listen+.476*rest-.048*sideLook*wary-.063*lookAside+.091*huddle;
   const head=frame(body(.009*walk*sin(p-.84),.693-.011*crouch+(.006+.006*run)*walk*bob,-.043-.011*walk),headYaw,nod,headRoll);
@@ -1330,7 +1330,7 @@ function drawActor(m, phase, speed, time, turn=0, crouch=0, phoneTime=-1, ending
     const adjust=s>0?wrapHand:slingHand;
     const catchStrap=adjust+(1-adjust)*(s===sideLook?clutch:0);
     const grab=lost?cue(2.56+s*.119,4.104+s*.142):catchStrap||(s>0?shield:0);
-    const restFore=fore,contact=driver?.hand[(s+1)/2];
+    const restFore=fore,contact=driver?.hand[(s+1)/2]||(s===1&&reaction?.contact);
     if(contact && contact.weight>0) {
       const a=contact.weight;
       wrist=lerp(wrist,contact.wrist,a);
@@ -1340,7 +1340,7 @@ function drawActor(m, phase, speed, time, turn=0, crouch=0, phoneTime=-1, ending
       // shoulder frame. The former car-space pole could flip as the
       // shoulder turned past the door post.
       const f=n[0]*sin(yaw)+n[2]*cos(yaw)
-      const pole=lerp(contact.pole,[s*.47*cos(yaw)-n[1]*sin(yaw),f,-s*.47*sin(yaw)-n[1]*cos(yaw)],driver.transfer)
+      const pole=lerp(contact.pole,[s*.47*cos(yaw)-n[1]*sin(yaw),f,-s*.47*sin(yaw)-n[1]*cos(yaw)],driver?.transfer||0)
       const dot=n.reduce((v,k,i)=>v+k*pole[i],0);
       const plane=pole.map((v,i)=>v-dot*n[i]);
       const x=(len*len+.302**2-.257**2)/(2*len);
@@ -1498,7 +1498,7 @@ function drawActor(m, phase, speed, time, turn=0, crouch=0, phoneTime=-1, ending
       const a=contact.weight;
       const palmAxis=axis(contact.target,contact.wrist),armAxis=axis(wrist,elbow)
       const angle=Math.acos(sat((dot(palmAxis,armAxis)+1)*.5)*2-1)
-      const limit=mix(PI,.59,driver.straighten)
+      const limit=mix(PI,.59,driver?.straighten||0)
       const up=angle<limit?palmAxis:normal(...armAxis.map((v,i)=>v*sin(angle-limit)+palmAxis[i]*sin(limit)))
       const out=contact.back.map(k=>k*s);
       const base=frame(wrist,torsoYaw+.2*s,restFore-.07,-s*.02);

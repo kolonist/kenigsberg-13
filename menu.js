@@ -92,6 +92,8 @@ function resume(){
 function goBack(){
  if(page==='read')sound.eject()
  if(page=='home')return
+ if(page==='waterNote'&&returnPage==='book'){game.book();return}
+ if(page==='valves'||page==='waterNote'){resume();return}
  if(page==='tenant'){nightShift.close();return}
  if(page==='slip'){game.command('close-slip');return}
  if(page=='inspect')game.examine.back()
@@ -264,7 +266,7 @@ document.addEventListener('keydown',e=>{
     return
   }
   let d=['ArrowDown','KeyS'].includes(k)?1:['ArrowUp','KeyW'].includes(k)?-1:0
-  if(page==='tenant'){
+  if(page==='tenant'||page==='valves'){
     if(['ArrowRight','KeyD'].includes(k))d=1
     if(['ArrowLeft','KeyA'].includes(k))d=-1
     if(/^(Digit|Numpad)\d$/.test(k)){
@@ -307,7 +309,7 @@ function loop(ms){
   sound.update(dt,'menu',0)
  }else if(page=='world')game.frame(dt)
  else if(page=='inspect'){game.examine.draw(dt);sound.update(dt,'study',0)}
- else sound.update(dt,page==='end'?'end':['passage','fit','pair','tenant'].includes(page)?'lock':['read','book','exhibit','sms','bag'].includes(page)?'study':'pause',0)
+ else sound.update(dt,page==='end'?'end':['passage','fit','pair','tenant','valves'].includes(page)?'lock':['read','book','exhibit','sms','bag'].includes(page)?'study':'pause',0)
  }catch(e){problem(e)}
  document.body.classList.toggle('filming',page==='world'&&(scene!=='play'||$('hud').classList.contains('sequence')))
  requestAnimationFrame(loop)

@@ -1,5 +1,6 @@
 'use strict'
 const instruments={
+ floatKey:['Ключ с поплавком','Пробка от бутылки, выкрашенная суриком. К ней на медном кольце подвешен ключик. На боку поплавка выжжено «13». На бородке мелко нацарапано «Чердак».'],
  sprat:['Килька в томате','Балтийская, в томатном соусе. На донышке нацарапано «02». Банка целая, а пахнет речной тиной.'],
  watch:['Карманные часы','Из-под стекла вытекает вода. Шесть тринадцать. Секундная стрелка идёт назад. На крышке знакомая надпись.'],
  key:['Латунный ключ','Бородка сточена с одной стороны. В навершии — четырёхлистник, как в окне собора. Зубцы разной высоты.'],
@@ -38,7 +39,7 @@ const keepsakes={
  film:{key:'flat6',digit:'3',title:'Шестой отпечаток',note:'Вокзал тонет в молоке. Отцовское пальто узнаю по зашитому локтю. К обороту приклеен кусочек латуни.'}
 }
 for(const [id,k] of Object.entries(keepsakes))instruments[id]=[k.title,k.note]
-const bagPrints=['key','reel','fuse','lens','orbit','veil','bone','sprat','watch',...Object.keys(apartmentKeys),...Object.keys(keepsakes)]
+const bagPrints=['key','reel','fuse','lens','orbit','veil','bone','sprat','watch',...Object.keys(apartmentKeys),...Object.keys(keepsakes),'floatKey']
 // Shared with tests/satchel.cjs. Keep the print sheet compact on high-DPI screens.
 const bagColumns=5,bagRows=Math.ceil(bagPrints.length/bagColumns)
 function keyThreads(){
@@ -260,6 +261,6 @@ function bag(){
 }
 function tryLock(room){
  const [title,text]=sockets[room]
- const bag=remaining(),list=bag.filter(id=>!apartmentKeys[id]&&!keepsakes[id])
+ const bag=remaining(),list=bag.filter(id=>id!=='floatKey'&&!apartmentKeys[id]&&!keepsakes[id])
  overlay('fit','<article class="panel"><h2>'+title+'</h2><p>'+text+'</p><p id="rejection">'+(list.length?'Что здесь подойдёт?':bag.length?'Здесь мои находки не пригодятся.':'Сумка пуста.')+'</p><nav>'+list.map(id=>button('use-'+id,objectName(id))).join('')+back+'</nav></article>')
 }
