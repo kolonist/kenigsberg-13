@@ -23,7 +23,7 @@ function streetLife(city){
    q.prev=-1
    q.start=time+(id==='tram'?.94:0)
  }
- function draw(m,P,cam,look,lights,time,fx){
+ function draw(m,P,cam,look,lights,time,fx,notice){
    const dx=look[0]-cam[0],dz=look[2]-cam[2],len=hypot(dx,dz)||1
    for(const q of acts){
      const {x,z,r,length}=q
@@ -45,7 +45,13 @@ function streetLife(city){
          if(q.prev<at&&t>=at&&t-at<.16&&facing>.55)
            fx(name,pan,power*clamp(1.3-d/(r*1.6)))
        }
-       q.draw(m,t,lights,P,cue,q.side,cam)
+       if(notice&&ready&&facing>.89&&t>1.17&&t<3.64){
+         if(q.draw===keeper&&t>1.81)notice('keeper',pan)
+         if(q.draw===periscope&&t>2.12)notice('scope',pan)
+         if(q.draw===gust&&t<2.1)notice('gust',pan)
+         if(q.draw===gulls&&t<2.8)notice('gulls',pan)
+       }
+       q.draw(m,t,lights,P,cue,q.side,cam,time)
      }
      q.prev=t
    }
@@ -113,16 +119,19 @@ function streetLife(city){
  }
  // The tabby's coat is projected onto a shallow relief. The shoulders,
  // muzzle, legs and tail have different depths, and the feet stay on the mat.
- function tabby(m,t){
-   const cols=18,rows=26
+ function tabby(m,t,bend){
+   const cols=32,rows=44
    const fur=(i,j)=>{
      const u=i/cols,v=j/rows
      const dome=(x,y,w,h)=>Math.sqrt(max(0,1-((u-x)/w)**2-((v-y)/h)**2))
-     const chest=(.115+.005*sin(2.98*max(t,0)))*dome(.52,.56,.32,.38)
+     const chest=(.115+.011*sin(3.43*t))*dome(.52,.56,.32,.38)
      const head=.127*dome(.48,.204,.242,.16)+.045*dome(.406,.261,.115,.076)
      const paws=max(.093*dome(.406,.783,.09,.241),.092*dome(.55,.778,.092,.244))
      const tail=.103*dome(.698,.863,.172,.051)
-     return [[.452+.356*(u-.5),1.656+.534*(.965-v),8.314+max(chest,head,paws,tail)],u,v]
+     const flick=smooth((u-.61)/.19)*smooth((v-.755)/.065)*.021*sin(5*t)
+     const p=[.452+.356*(u-.5),1.656+.534*(.965-v)+flick,8.314+max(chest,head,paws,tail)]
+     if(v<.2&&u>.55)p[1]+=.013*smooth((u-.55)/.12)*sin(11*t)*Math.exp(-((t-.72)**2)*13)
+     return [bend(p,1-smooth((v-.32)/.21)),u,v]
    }
    let row
    for(let j=0;j<=rows;j++){
@@ -134,16 +143,28 @@ function streetLife(city){
      row=next
    }
  }
- function tram(m,t,lights,P,cue){
+ function tram(m,t,lights,P,cue,side,cam,time){
    cue(.48,'purrCall',.55)
    m.at(35.05,-10,.251,city.grade(35.05,-10))
    m.shadow(.471,1.659,8.351,.421,.543)
-   tabby(m,t)
+   // Turn towards the bell, cock the head, then settle. Rotate the cap
+   // around the same neck joint as the head. Paws stay on the seat.
+   const phase=t>=0?t:time%6
+   const alert=smooth((phase-.28)/.56)*(1-smooth((phase-1.76)/.72))
+   const yaw=.31*alert+.045*sin(2.8*phase),roll=-.159*alert+.036*sin(4*phase)
+   const bend=([x,y,z],w=1)=>{
+     const u=x-.448,h=y-1.973,d=z-8.381
+     const U=u*cos(yaw)+d*sin(yaw)
+     return [mix(x,.448+U*cos(roll)-h*sin(roll),w),
+       mix(y,1.973+h*cos(roll)+U*sin(roll)+.011*alert,w),
+       mix(z,8.381+d*cos(yaw)-u*sin(yaw),w)]
+   }
+   tabby(m,phase,bend)
    // A miniature uniform cap rests between the ear roots. The curved peak
    // projects past the forehead, still well inside the swept glass.
    const crown=(i,r,h,d)=>{
      const a=i*PI/16
-     return [.449+r*sin(a),2.105+h-.005*sin(a)-.003*cos(a),8.414+d*cos(a)]
+     return bend([.449+r*sin(a),2.105+h-.005*sin(a)-.003*cos(a),8.414+d*cos(a)])
    }
    const bands=[[.049,0,.04],[.051,.004,.046],[.052,.019,.045],[.075,.034,.064],[.073,.04,.063],[.059,.045,.049],[0,.048,0]]
    for(let i=0;i<32;i++)for(let j=0;j<bands.length-1;j++){
@@ -156,9 +177,9 @@ function streetLife(city){
      m.beam(edge(i,1),edge(i+1,1),.0014,0x43403d)
      m.beam(crown(i,.052,.011,.047),crown(i+1,.052,.011,.047),.0025,0xab844b)
    }
-   oval(m,.449,2.127,8.472,.01,.011,.005,0xb99456)
-   disc(m,.449,2.127,8.478,.0069,0x583e28)
-   disc(m,.449,2.127,8.479,.004,0xe6bf69)
+   oval(m,...bend([.449,2.127,8.472]),.01,.011,.005,0xb99456)
+   disc(m,...bend([.449,2.127,8.478]),.0069,0x583e28)
+   disc(m,...bend([.449,2.127,8.479]),.004,0xe6bf69)
 
    // Two opposed wipers pivot on the lower seal, outside the pane.
    const wipe=sin(PI*clamp((t-.05)/1.39))**2

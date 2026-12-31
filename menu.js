@@ -104,10 +104,12 @@ function settings(){
  range('music','Музыка')+'<label class="row">Графика<select data-set="quality">'+[['auto','Автоматически'],['high','Высокая'],['low','Экономная']].map(([k,v])=>'<option value="'+k+'" '+(pref.quality==k?'selected':'')+'>'+v+'</option>').join('')+'</select></label>'+
  '<p>В блокнот автоматически попадают все найденные материалы. Сохранения хранятся в этом браузере.</p>'+back)
 }
+// Keep deferred loads (rooms, endings, maps) on this page's release.
+const assetQuery=new URL(document.currentScript.src).search
 const scripts=new Map()
 function loadScript(name){
  if(!scripts.has(name))scripts.set(name,new Promise((ok,fail)=>{
-   const s=document.createElement('script');s.src=name+'.js';s.async=false;s.onload=ok;s.onerror=()=>{scripts.delete(name);fail(Error('Не удалось загрузить '+name+'.js'))};document.head.appendChild(s)
+   const s=document.createElement('script');s.src=name+'.js'+assetQuery;s.async=false;s.onload=ok;s.onerror=()=>{scripts.delete(name);fail(Error('Не удалось загрузить '+name+'.js'))};document.head.appendChild(s)
  }))
  return scripts.get(name)
 }
@@ -116,7 +118,7 @@ const assets=['render','actor','car','phone','landmarks','district','elevations'
 // If the optional bundle is missing, keep the system font and generated tiles.
 const graphics=location.protocol==='file:'
  ?loadScript('local-assets').then(()=>localAssets).catch(e=>{console.warn(e);return {}})
- :Promise.resolve({font:'oswald.ttf',masonry:'masonry.webp',tabby:'tabby.webp'})
+ :Promise.resolve({font:'oswald.ttf'+assetQuery,masonry:'masonry.webp'+assetQuery,tabby:'tabby.webp'+assetQuery})
 graphics.then(({font:src})=>{
  if(!src)return
  const font=new FontFace('Oswald','url('+src+')',{weight:'200 700',display:'swap'})

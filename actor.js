@@ -156,9 +156,9 @@ function drawActor(m, phase, speed, time, turn=0, crouch=0, phoneTime=-1, ending
   const react=(!driver&&!ending&&phoneTime<0&&reaction)?sat(reaction.t):0;
   const sideLook=reaction?.side===-1?-1:1;
   const envelope=(a,b,c,d)=>ease((react-a)/(b-a))*(1-ease((react-c)/(d-c)));
-  const startle=envelope(.014,.117,.141,.32);
+  const startle=envelope(.014,.117,.141,.32)*(reaction?.alarm?2.18:1);
   const wary=envelope(.054,.34,.67,.99);
-  const glance=(reaction?.focus ? .085 : 1)*sideLook*(envelope(0,.224,.52,.9)*.91-.158*envelope(.54,.65,.82,.99));
+  const glance=(reaction?.alarm?.045:reaction?.focus ? .085 : 1)*sideLook*(envelope(0,.224,.52,.9)*.91-.158*envelope(.54,.65,.82,.99));
   const clutch=envelope(.035,.31,.674,.991);
   const stand=1-crouch, velocity=abs(speed);
   const reach=ease((phoneTime-.04)/.76), listen=ease((phoneTime-.8)/.65);
@@ -174,7 +174,7 @@ function drawActor(m, phase, speed, time, turn=0, crouch=0, phoneTime=-1, ending
   const hipYaw=(.135-.048*run)*cycle*walk-.095*twist;
   const hips=frame([side,hipY,hipZ],hipYaw,0,.032*walk*sin(p));
   const torsoYaw=(driver?.shoulders||0)-.145*cycle*walk-.015*run*cycle-.18*twist+.028*look-.16*grip*(1-listen)+.12*recoil
-    +scan*.32+.121*fear-.172*shock-.32*wary*sideLook;
+    +scan*.32+.121*fear-.172*shock-(reaction?.alarm?.105:.32)*wary*sideLook;
   const lean=driver?driver.lean+.009*breath:-.038-.04*walk-.097*run+.012*breath-.14*crouch-.117*grip*(1-listen)+.142*recoil
     -.311*kneel-.467*slump+.157*upward+.188*fear+.233*shock+.067*rest+.073*startle-.061*wary+.165*brake;
   const tilt=(driver?.roll||0)+.035*walk*sin(p-.35)-.09*twist-.01*look+.043*grip-.127*recoil+.083*fear-.16*shock+.043*sideLook*wary;

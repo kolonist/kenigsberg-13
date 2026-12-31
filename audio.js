@@ -5,7 +5,9 @@ const sound = (() => {
   let cabin, passenger, scream, water, duet, punchUntil=0, duckUntil=0;
   let scene = 'menu', volume = .85, music = .8, muted = false, hidden = false, film;
   let elapsed = 0, tick = 0, far = 12, foot = 1, sleepTimer, reverb, phoneReady = 0;
-  const url = new URL('waves.mp3', document.currentScript?.src || location.href);
+  const source = new URL(document.currentScript?.src || location.href);
+  const recording = name => new URL(name + source.search, source);
+  const url = recording('waves.mp3');
   const rnd = (lo, hi) => lo + Math.random() * (hi - lo);
   const sat = x => Math.max(0, Math.min(1, x || 0));
   // Score level, wind exposure, reflected sound, ventilation resonance, score low-pass.
@@ -85,7 +87,7 @@ const sound = (() => {
     let active=false, carrier=null, dropout=0, next=0, drift=0, level=0, still=0, loaded=false;
     async function tune() {
       if (url.protocol==='file:') return;
-      const response=await fetch(new URL('receiver.mp3',url));
+      const response=await fetch(recording('receiver.mp3'));
       if (!response.ok) return;
       const buffer=await ac.decodeAudioData(await response.arrayBuffer());
       const samples=buffer.getChannelData(0), n=Math.floor(buffer.sampleRate*.16);
@@ -367,7 +369,7 @@ const sound = (() => {
       reflections = gain(limiter);
       roomResponse();
       duet=players(limiter);
-      if(url.protocol!=='file:')fetch(new URL('line.mp3',url))
+      if(url.protocol!=='file:')fetch(recording('line.mp3'))
         .then(res=>res.arrayBuffer()).then(buf=>ac.decodeAudioData(buf))
         .then(buf=>scream=buf).catch(()=>console.warn('Запись таксофона недоступна'));
       noise = ac.createBuffer(1, ac.sampleRate * 5, ac.sampleRate);
@@ -377,13 +379,13 @@ const sound = (() => {
       windR = bed(378, 1.32, .74);
       vent = bed(115, 3.8, -.19);
       receiver = makeRadio();
-      if(url.protocol!=='file:')fetch(new URL('panting.mp3',url))
+      if(url.protocol!=='file:')fetch(recording('panting.mp3'))
         .then(res=>res.arrayBuffer()).then(buf=>ac.decodeAudioData(buf))
         .then(buf=>panting=buf).catch(()=>console.warn('Запись дыхания недоступна'));
-      if(url.protocol!=='file:')fetch(new URL('drain.mp3',url))
+      if(url.protocol!=='file:')fetch(recording('drain.mp3'))
         .then(res=>res.arrayBuffer()).then(buf=>ac.decodeAudioData(buf))
         .then(buf=>water=buf).catch(()=>console.warn('Запись воды недоступна'));
-      if(url.protocol!=='file:')fetch(new URL('cabin.mp3',url))
+      if(url.protocol!=='file:')fetch(recording('cabin.mp3'))
         .then(res=>res.arrayBuffer()).then(buf=>ac.decodeAudioData(buf))
         .then(buf=>cabin=buf).catch(()=>console.warn('Запись из машины недоступна'));
       mix();

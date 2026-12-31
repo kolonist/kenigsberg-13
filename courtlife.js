@@ -50,7 +50,7 @@ function courtLife(city){
  }
  function reset(){for(const q of places){q.time=null;q.prev=-1}}
  reset()
- function draw(m,P,cam,look,lights,time,fx,play){
+ function draw(m,P,cam,look,lights,time,fx,play,notice){
    for(const q of places){
      const {x,z,h,a,range}=q
      if(abs(x-P.x)>34||abs(z-P.z)>34){q.time=null;continue}
@@ -78,6 +78,7 @@ function courtLife(city){
        lights.unshift([x+u*cos(a)+v*sin(a),h+y,z-u*sin(a)+v*cos(a),r,c])
      }
      m.at(x,z,a,h)
+     if(play&&notice&&dot>.88&&d<range&&t>.92&&t<3.7)notice(q.kind,pan)
      q.perform(m,q,t,light,cue,cam)
      q.prev=t
    }

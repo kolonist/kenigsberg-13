@@ -146,6 +146,7 @@ function createGame(){
   $('cinema').classList.remove('finale')
   callbackBell=knocks=lastRing=bellTime=traces=tramLight=pager=steam=-100;footTick=-1
   brink=quietWalk=0;lastDeadEnd=-100;echoStreet=lastCar=null;footprints.length=0;events.clear();deskTime=photographed=ignition=printTime=-100;snowTime=vision=echoT=0
+  for(const id of memory.firstLooks||[])events.add(id)
   stop();time=timer=0;dropped.clear();trail=[];room='';inside=outside=phone=null;lastPlace='';signal=0;P.lamp=false;door=crouch=0
   guide.textContent=lastGuide='';buttonHint.hidden=true;where.style.opacity=0
   if(roomBuffer){gpu.free(roomBuffer);roomBuffer=null}
@@ -509,14 +510,47 @@ function createGame(){
    const progress=smooth(t/.54)
    P.a=q.start+delta(q.angle-q.start)*progress
    const margin=wire?.79:q.id==='chart'?.91:1.55
-   const pace=q.id!=='catfish'&&t>.28&&t<1.17?clamp((dist(q.x,q.z)-margin)*3,0,1.24):0
+   const startled=q.id==='bell'||q.id==='tram'
+   const flinch=startled?clamp((t-3.03)/1.44):0
+   // Retreat through the normal movement solver. Never slide through a
+   // wall or over a kerb to hit a predetermined camera mark.
+   const pace=flinch>0&&flinch<.34?-1.28*sin(PI*flinch/.34):q.id!=='catfish'&&t>.28&&t<1.17?clamp((dist(q.x,q.z)-margin)*3,0,1.24):0
    walk(dt,pace)
    const f=smooth((t-.75)/1.53)
    reaction=wire?null:{t:clamp((t-.74)/(q.duration-.74)),side:q.side||-1,focus:house?.418:q.id==='chart'?-.56:q.id==='break'?-.41:0,brink:q.id==='break',fall:q.fall}
+   if(startled){
+     reaction.t=flinch
+     reaction.focus=q.id==='bell'?-.228:.081
+     reaction.alarm=true
+     if(cue(3.12))sound.fx('pant',0,.46)
+   }
    if(reaction?.brink)brink=mix(brink,.84,1-Math.exp(-dt*2))
    echoFrame(dt)
    camera(dt)
-   if(wire){
+   if(startled&&t>=3.03){
+     // Reverse shot on Ilya. Check both shoulders before moving the lens
+     // in front of him. Keep the chase view if there isn't room.
+     if(q.reverse===undefined){
+       const old=boom
+       let best=0
+       for(const side of [-1,1]){
+         const a=P.a+.71*side
+         const test=[P.x+1.94*sin(a),1.52,P.z-1.94*cos(a)]
+         boom=1;traceLens(test,0)
+         if(boom>best){best=boom;q.reverse=a}
+       }
+       boom=old
+       q.clear=best>.66
+     }
+     if(q.clear){
+       const a=q.reverse,d=1.94-.27*flinch
+       cam=[P.x+d*sin(a),1.52+.08*flinch,P.z-d*cos(a)]
+       const old=boom;boom=1;traceLens(cam,0);boom=old
+       cam[1]+=P.y
+       look=[P.x,P.y+1.403,P.z]
+       shot={fov:2.49}
+     }else shot={fov:2.04}
+   }else if(wire){
      const u=sin(P.a),v=cos(P.a)
      cam=[P.x-1.42*v-.35*u,1.63,P.z-1.42*u+.35*v]
      look=[P.x+.21*u,1.41,P.z-.21*v]
@@ -566,7 +600,8 @@ function createGame(){
      cam=[-1.13,2.18,7.19];look=[-2.67,1.19,5.92]
      if(cue(2.25)){memory.chart=true;showChart();write(saveKey,memory);sound.fx('paper')}
    }
-   const speech=wire?2.45:q.id==='catfish'?3.03:1.12
+   if(startled&&cue(1.71))say(q.id==='bell'?'Так… Стоп.':'А кто там за рулём?..',1.33)
+   const speech=startled?3.12:wire?2.45:q.id==='catfish'?3.03:1.12
    if(cue(speech))say(q.line,q.duration-speech+.88)
    if(t>=q.duration){
      shot=null
@@ -937,10 +972,34 @@ function createGame(){
    $('radio').style.opacity=signal>.08?min(1,signal+.29):0
    if(signal>.08)for(let child of $('radio').children)child.style.height=(3+signal*Math.random()*28)+'px'
  }
+ // These discoveries belong to a playthrough, independent of clue slots.
+ function rememberLook(id){
+   events.add(id)
+   ;(memory.firstLooks??=[]).push(id)
+   write(saveKey,memory)
+ }
+ const remarks={
+   keeper:'Он сейчас взял пенальти?! Снеговик?!',
+   scope:'Да он же за мной поворачивается… Эй, хватит!',
+   scarf:'Ветра нет. Кто тогда качается?',
+   arches:'Погоди. Это же наш дом… И в моём окне свет.',
+   flash:'Опять три коротких. Там же за рулём никого…',
+   beacon:'И здесь маяк… Постой. Они что, перемигиваются?',
+   amber:'Сам открылся?.. Нет уж, забирай своё добро.',
+   gust:'Вот это дунуло…',
+   gulls:'Да забирайте вы эту рыбу, только отстаньте!'
+ }
+ function noticeOddity(id,pan){
+   if(!remarks[id]||events.has('odd-'+id)||memory.sms||scene!=='play'||busy||take||
+      reaction||thought||arrival||lineT>.01||customer>=0||gallery)return
+   rememberLook('odd-'+id)
+   reaction={t:0,side:pan<0?-1:1,alarm:id==='keeper'||id==='scope'}
+   say(remarks[id],3.45)
+ }
  function haunt(kind,line,duration){
   if(take||events.has(kind)||memory.sms)return
   street.focus(kind,time)
-  events.add(kind);encounter=kind;echoT=duration
+  rememberLook(kind);encounter=kind;echoT=duration
   const focus={bell:[-33,-15],wire:[-167,-386],square:[-480,-744],tram:[37.45,.19],tracks:[11,11],ward:[-2,-4],school:[-4,-10],lab:[0,-6]}[kind]
   if(focus)direct(kind,...focus,line,duration)
   else say(line,3.8)
@@ -1168,11 +1227,13 @@ function createGame(){
     sound.fx('knock',side*.83)
    }
    if(time-knocks>=3.51&&time-knocks-dt<3.51)say('Три удара. И тишина. Опять на той же частоте.',3.4)
-   if(lineT<=0&&dist(-33,-10)<9)haunt('bell','Шесть тринадцать. Так и стоят…',4.5)
+   if(lineT<=0&&dist(-33,-8.6)<9.3)haunt('bell','Часы идут… Ногами?! Чё за хрень здесь происходит?!',4.78)
    if(dist(-167,-386)<9)haunt('wire','Провод под снегом дрожит.',4)
    if(dist(-480,-744)<11)haunt('square','На площади даже эха нет.',4)
    if(dist(37.45,.19)<10&&!events.has('tram')&&!memory.sms){
-     tramLight=time;haunt('tram','Слышишь? Кто-то пробивает билеты…',4.5);sound.fx('tram')
+     if(!take){
+       tramLight=time;haunt('tram','Что?! Кот-водитель?! Ещё и в фуражке…',4.78);sound.fx('tram')
+     }
    }
    if(memory.found.length>1&&!events.has('tracks')&&!memory.sms&&abs(P.z-11)<4.4&&(abs(P.x-2)<2||abs(P.x-21)<2)&&sin(P.a)*(11-P.x)>3){
      fromEast=P.x>11;traces=time;haunt('tracks','Слышно две пары шагов…',5.8)
@@ -1739,9 +1800,9 @@ function createGame(){
      if(dist(-51,-221)<76)
        houseWindows(m,take?.id==='house'?take.t:time%13)
      flock(m,P,time)
-     courts.draw(m,P,cam,look,lights,time,sound.fx,scene==='play'&&!gallery&&!extending&&!pulling)
+     courts.draw(m,P,cam,look,lights,time,sound.fx,scene==='play'&&!gallery&&!extending&&!pulling,noticeOddity)
      if((scene==='play'||take)&&!gallery&&!extending&&!pulling)
-       street.draw(m,P,cam,look,lights,time,sound.fx)
+       street.draw(m,P,cam,look,lights,time,sound.fx,noticeOddity)
      if(reaction?.fall)fallingStone(m,reaction.fall,reaction.t*2.5)
      if(dist(-334,-698)<43)streetRecorder(m,P,photographed<0?0:time-photographed,lights)
      if(time-ignition<7)emptySedan(m,time-ignition,lights)
