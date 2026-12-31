@@ -1,8 +1,13 @@
 "use strict";
 const $=s=>document.getElementById(s),home=$('home'),panel=$('screen'),stage=$('world'),splash=$('splash')
 const saveKey='kenigsberg-13.v1'
+const accessKey=saveKey+'.line'
+let unlocked=false,rehearsal=false
 function read(key,fallback){try{return JSON.parse(localStorage.getItem(key))||fallback}catch{return fallback}}
-function write(key,value){try{localStorage.setItem(key,JSON.stringify(value));return true}catch{return false}}
+function write(key,value){
+ if(rehearsal)return true // The phone still connects, but nothing leaves this session.
+ try{localStorage.setItem(key,JSON.stringify(value));return true}catch{return false}
+}
 let pref={volume:.85,music:.78,muted:false,quality:'auto',fps:false,...read(saveKey+'.sound',{})}
 const qualityNames=['Минимум','Низкая','Экономная','Средняя','Высокая','Улучшенная','Максимум']
 // Older browsers may still have the original two manual presets saved.
@@ -62,7 +67,7 @@ function selectIndex(i){
  let list=Array.from((panel.hidden?home:panel).querySelectorAll('nav button, .foot button,.booklist button'))
  activeIndex=(i+list.length)%list.length||0
  list.forEach((b,j)=>b.classList.toggle('chosen',j==activeIndex))
- if(page=='book'||page==='directory'||page==='bag'||page==='tenant')list[activeIndex]?.scrollIntoView({block:'nearest'})
+ if(page==='tools'||page=='book'||page==='directory'||page==='bag'||page==='tenant')list[activeIndex]?.scrollIntoView({block:'nearest'})
  return list[activeIndex]
 }
 function overlay(id,html){
@@ -73,14 +78,20 @@ function simple(id,title,content){overlay(id,'<div class="panel"><h2>'+title+'</
 const back='<button class="back" data-act="back">Назад</button>'
 function hasProgress(){return memory.phone||memory.chart||memory.wireFound||memory.score||memory.houseSeen||memory.found.length||memory.items?.length||memory.marks?.length}
 function mainMenu(){
+ if(rehearsal){
+  rehearsal=false
+  memory=read(saveKey,{found:[],phone:null})
+ }
  scene='menu';page='home';panel.hidden=true;home.innerHTML=navigation([
  ...(memory.phone?[['continue','Продолжить']]:hasProgress()?[['continue','Вернуться к машине']]:[]),
- ['new','Новая игра'],...(memory.found.length||memory.score?[['book','Блокнот']]:[]),['controls','Управление'],['settings','Настройки']
+ ['new','Новая игра'],...(memory.found.length||memory.score?[['book','Блокнот']]:[]),['controls','Управление'],['settings','Настройки'],
+ ...(unlocked?[['trial','Режим разработчика']]:[])
  ]);splash.hidden=$('utils').hidden=false;$('cinema').hidden=$('hud').hidden=true;$('captions').textContent=''
  selectIndex(0)
 }
 function pause(){
  if(scene!=='play')return
+ if(rehearsal){game.command('tools');return}
  simple('pause','Пауза','<nav>'+navigation([['resume','Вернуться'],...(memory.chart?[['map','Карта']]:[]),['book','Блокнот'],['bag','Сумка'],['controls','Управление'],['settings','Настройки'],['new','Начать заново'],['quit','В главное меню']])+'</nav>')
 }
 function resume(){
@@ -101,7 +112,7 @@ function goBack(){
  else if(page==='score'&&returnPage==='book')game.book()
  else if(['errand','cloakNote','piano','score','fit','bag','passage','exhibit','directory','west','supper'].includes(page))resume()
  else if(page=='error')mainMenu()
- else if(page=='pause')resume()
+ else if(page=='pause'||page==='tools')resume()
  else if((page=='read'||page=='sms')&&returnPage=='book')game.book()
  else if(['book','map','read','sms'].includes(page)&&scene=='play')resume()
  else if(scene=='menu')mainMenu()
@@ -193,14 +204,16 @@ function problem(e){
  console.error(e);busy=false;$('black').style.opacity=0
  simple('error','Ошибка','<p id="issue"></p>'+button('home','В главное меню'));$('issue').textContent=e.message
 }
-async function start(fresh){
+async function start(fresh,trial=false){
  if(busy)return
  busy=true;$('black').style.opacity=1
  try{
   await Promise.all([preheat(),new Promise(r=>setTimeout(r,370))])
   if(!game)game=createGame()
-  if(fresh){memory={found:[],phone:null};write(saveKey,memory)}
-  game.begin(fresh);resume();$('black').style.opacity=0;busy=false
+  if(trial){rehearsal=true;memory={found:[],phone:null,chart:true}}
+  else if(fresh){memory={found:[],phone:null};write(saveKey,memory)}
+  game.begin(fresh,trial?[19,11.12,-1.47]:null);resume();$('black').style.opacity=0;busy=false
+  if(trial)pause()
  }catch(e){problem(e)}
 }
 function action(act){
@@ -222,6 +235,13 @@ function action(act){
  updateVolumeButton()
  if(!['interact','read'].includes(act))sound.fx('click')
  switch(act){
+ case 'trial':if(unlocked&&page==='home')start(false,true);break
+ case 'disconnect':
+  if(rehearsal){
+   try{localStorage.removeItem(accessKey)}catch{}
+   unlocked=false;mainMenu()
+  }
+  break
  case 'new':
   if(hasProgress()||scene=='play')simple('reset','Новая игра','<p>Позиция у таксофона и все записи в блокноте будут удалены. Начать с первой сцены?</p><nav>'+navigation([['back','Отмена'],['fresh','Начать заново']])+'</nav>')
   else start(true)
@@ -266,7 +286,9 @@ document.addEventListener('input',e=>{
 document.addEventListener('keydown',e=>{
  if(e.ctrlKey||e.metaKey||e.altKey||busy)return
  const k=e.code
- if(e.repeat||e.target.matches('select,input')&&k!='Escape')return
+ if(e.repeat)return
+ if(page==='tools'&&k==='KeyM'){e.preventDefault();action('map');return}
+ if(e.target.matches('select,input')&&k!='Escape')return
  if(k=='Tab')return
  if(page!='world'&&e.target.offsetWidth&&(k=='Enter'||k=='Space')&&e.target.matches('button:focus-visible'))return
  if(k=='Escape'||k=='KeyM'&&page=='map'||k=='KeyJ'&&page=='book'||k=='KeyI'&&page=='bag'){
@@ -340,6 +362,25 @@ function loop(ms){
  requestAnimationFrame(loop)
 }
 applySound();mainMenu();requestAnimationFrame(loop)
+// A private bookmark can provision this origin once. Never send its fragment
+// to the server or keep it in the address bar. Only the digest ships.
+async function listen(){
+ const fragment=location.hash.slice(1)
+ const install=/^\d{10}$/.test(fragment)
+ const token=install?fragment:localStorage.getItem(accessKey)
+ if(!token)return
+ const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(token))
+ const hash=Array.from(new Uint8Array(bytes),n=>n.toString(16).padStart(2,'0')).join('')
+ if(hash!=='6085fee2997a53fe15f195d907590238ec1f717adf6ac7fd4d7ed137f91892aa')return
+ if(install){
+  history.replaceState(null,'',location.href.split('#')[0])
+  localStorage.setItem(accessKey,token)
+ }
+ unlocked=true
+ if(page==='home'&&!busy)mainMenu()
+}
+window.addEventListener('hashchange',()=>listen().catch(()=>{}))
+listen().catch(()=>{})
 if(!document.documentElement.requestFullscreen)$('utils').lastElementChild.hidden=true
 setTimeout(()=>preheat().catch(()=>{}),950)
 

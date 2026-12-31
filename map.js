@@ -1,7 +1,7 @@
 'use strict';
 // The plate is shared between openings. The pencil layer is rebuilt from the
 // current save only. No undiscovered entrances, passages or items are indexed.
-async function cityMap(city,player,roomId,memory) {
+async function cityMap(city,player,roomId,memory,jump) {
   const cold=cityMap.plate?.data!==district||!cityMap.plate.base;
   const d=district,pi=Math.PI,TAU=2*pi;
   const {min,max,sin,cos,hypot}=Math;
@@ -213,7 +213,8 @@ async function cityMap(city,player,roomId,memory) {
   }
   let street=null;
   function hint(){
-    if(street)describe(street.name,'Убрать выделение — коснитесь пустого места на карте');
+    if(jump)describe(street?.name||'Перемещение','Нажмите на место, чтобы перейти туда.');
+    else if(street)describe(street.name,'Убрать выделение — коснитесь пустого места на карте');
     else if(roomId)describe(names[roomId],typeof addresses!=='undefined'?addresses[inside]:'');
     else if(matchMedia('(pointer:coarse)').matches)describe('Двигайте карту пальцем. Меняйте масштаб двумя.');
     else describe('Мышь или стрелки двигают карту. Колесо меняет масштаб. F открывает указатель улиц.');
@@ -303,6 +304,12 @@ async function cityMap(city,player,roomId,memory) {
   }
   if(cityMap.plate?.data!==d)cityMap.plate=prepare();
   const plate=cityMap.plate,[west,top,east,bottom]=plate.extent;
+  // Hit-test the original world paths, independent of pan, zoom and DPR.
+  const probe=jump&&document.createElement('canvas').getContext('2d');
+  function onFoot(x,z){
+    const covers=p=>probe.isPointInPath(p,x,z);
+    return covers(plate.edge)&&(covers(plate.land)||covers(plate.bridges))&&!plate.buildings.some(covers);
+  }
   const stock=paperPen.createPattern(plate.texture,'repeat');
   const runs=plate.words;
   const index=root.querySelector('.gazette'),query=index.querySelector('input'),options=index.querySelector('div')
@@ -1157,7 +1164,10 @@ async function cityMap(city,player,roomId,memory) {
         const q=pointer(e),[u,v]=screenToWorld(q.x,q.y),x=pxOnPaper(u),y=pyOnPaper(v)
         const hit=[...arrows,...visible].find(p=>hypot(x-p.x,y-p.y)<20||
           p.tx&&Math.abs(x-p.tx)<p.span/2+4&&Math.abs(y-p.ty)<16)
-        if(hit)describe(hit.title,hit.info)
+        if(jump){
+          if(!jump(u,v,onFoot))describe('Здесь не встать','Выберите улицу, мост или набережную.');
+        }
+        else if(hit)describe(hit.title,hit.info)
         else{if(street){street=inkView=null;refresh()}hint()}
       }
     }

@@ -345,7 +345,7 @@ function createGame(){
   if(k=='KeyX'){P.a+=PI;camA=P.a;pan=pitch=0;arrival=null;if(!inside)cam=null}
   if(k=='KeyC'){manualT=4;pan=pitch=0;if(!inside)cam=null;camA=P.a}
  }
- function begin(fresh){
+ function begin(fresh,spawn){
   street.reset();courts.reset();traceAtArch=null
   thought=null;customer=-1;take=null;effort=breathWait=0;tired=false
   if(memory.resonance&&memory.measure===undefined)memory.cloakNote=true
@@ -381,7 +381,10 @@ function createGame(){
   guide.textContent=lastGuide='';buttonHint.hidden=true;where.style.opacity=0
   freeInterior()
   let tel=city.phones.find(t=>t[2]==memory.phone)
-  if(fresh||!tel){
+  if(spawn){
+   scene='play';$('cinema').hidden=true;tutorial=0;target=approaching=orbit=null
+   setPose(...spawn);P.y=viaduct.topAt(P.x,P.z)??P.y;say('')
+  }else if(fresh||!tel){
    scene='intro';$('cinema').hidden=false;tutorial=0
    setPose(19,9.87,-PI/2);say('');sound.fx('crash')
   }else{
@@ -455,7 +458,7 @@ function createGame(){
      return button('ring-'+n,'<small>39 – 13 – '+String(n+1).padStart(2,'0')+'</small>'+t[2])
    })
    sound.fx('click')
-   overlay('directory','<article class="panel directory"><header>Городская АТС　/　01.01</header><h2>'+tel[2]+'</h2><p>Если набрать знакомый номер, я очнусь у другого аппарата. Последнее сохранение не изменится.</p><nav>'+button('redial','Сохранить у этого телефона')+night+destinations.join('')+'</nav>'+back+'</article>')
+   overlay('directory','<article class="panel directory"><header>Городская АТС　/　01.01</header><h2>'+tel[2]+'</h2><p>Если набрать знакомый номер, я очнусь у другого аппарата. Последнее сохранение не изменится.</p><nav>'+button('redial',rehearsal?'Проверить линию':'Сохранить у этого телефона')+night+destinations.join('')+'</nav>'+back+'</article>')
  }
  function call(tel,to=null){
    callback=to
@@ -512,7 +515,7 @@ function createGame(){
   look=[x-.1,1.46-.48*k+P.y,z+.57+k*.78]
   if(timer>=4.5){
    dropped.add(id);phone=null;scene='play';$('hud').hidden=false;cam=null
-   speed=0;if(phoneOK){lastPlace='';flashPlace('Сохранено   ·   '+id)}
+   speed=0;if(phoneOK){lastPlace='';flashPlace((rehearsal?'Без сохранения':'Сохранено')+'   ·   '+id)}
    if(callback){callback=null;flashPlace(id)}
   }
  }
@@ -1354,7 +1357,82 @@ function createGame(){
      sound.fx('locked');say(kind=='locked'?'Заперто с обратной стороны.':id==='river'&&memory.passages.includes('cellar')&&P.x>0?(P.z< -80.6?'Трос обмотан вокруг оси. А у перил что-то гудит.':'На днище висит жёлтая коробка с проводом.'):id==='river'&&memory.passages.includes('cellar')?(P.z< -80.6?'К острову можно вернуться через штольню. Вход у раскопок замка.':'На другой берег ведёт штольня из склепа собора.'):id==='river'?'Мост завален. На борту нацарапано «Под рекой звонят колокола».':id==='ridge'?(memory.passages.includes('hospital')?(P.z< -436?'К бункеру можно вернуться через санпропускник во дворе поликлиники.':'К площади ведёт коридор через рентген в поликлинике.'):'По ту сторону тоже есть окна поликлиники.'):id==='bus'?'Стёкла целы. Как выбрались пассажиры?':'Край осыпается. Я даже дна не вижу.',4.4)
    }else readItem(id||room+(kind=='detail'?'+':''),'world')
  }
+ // Start each jump with the normal scene reset, keeping the in-memory case.
+ // Test the same elevation, rail segments and facade edges used by walk().
+ function jump(x,z,onFoot){
+  if(!rehearsal||page!=='map'||busy)return false
+  function clear(x,z){
+   if(!onFoot(x,z))return false
+   const y=viaduct.topAt(x,z)??(city.surface(x,z,city.grade(x,z))+(memory.gangway?rescue.height(x,z):0))
+   for(const b of city.nearby(x,z)){
+    if(abs(x-b[0])>=b[2]/2+.33||abs(z-b[1])>=b[3]/2+.33||!overlap(b,y,true))continue
+    const s=b.segment
+    if(!s)return false
+    const t=clamp((x-s.x)*s.dx+(z-s.z)*s.dz,0,s.length)
+    if(hypot(x-s.x-t*s.dx,z-s.z-t*s.dz)<s.r+.01)return false
+   }
+   for(const e of city.facesAt(x,z)){
+    if(e.lo>=y+1.84||e.hi<=y+.148)continue
+    const t=clamp(((x-e.x)*e.dx+(z-e.z)*e.dz)*e.inv)
+    if(hypot(x-e.x-t*e.dx,z-e.z-t*e.dz)<.35)return false
+   }
+   return true
+  }
+  // Snap a click on a wall or a tree to a nearby free spot.
+  for(let r=0;r<=12;r+=.5){
+   const count=max(1,Math.ceil(r*6))
+   for(let i=0;i<count;i++){
+    const a=2*PI*i/count,u=x+r*sin(a),v=z+r*cos(a)
+    if(!clear(u,v))continue
+    begin(false,[u,v,r?Math.atan2(x-u,v-z):P.a])
+    resume();nearest()
+    if(r)say('Ближайшее свободное место · '+r+' м',2)
+    return true
+   }
+  }
+  return false
+ }
+ function trialDoors(){
+  const doors=city.spots.filter(s=>s.kind==='enter')
+  return doors.filter((d,i)=>d.portal||doors.findIndex(s=>s.id===d.id)===i)
+   .sort((a,b)=>names[a.id].localeCompare(names[b.id],'ru'))
+ }
+ function tools(){
+  const select=(label,id,options)=>'<label class="row">'+label+'<select id="'+id+'">'+options.map(([value,text])=>'<option value="'+value+'">'+text+'</option>').join('')+'</select></label>'
+  const place=room?names[room]:'X '+P.x.toFixed(1)+' · Z '+P.z.toFixed(1)
+  simple('tools','Режим разработчика',
+   '<style>.panel:has(#trial-door) .row select{width:75%}.panel:has(#trial-door) nav{margin-top:12px}'+
+   '@media(max-height:680px){.panel:has(#trial-door) h2,.panel:has(#trial-door) h2:before{margin-bottom:8px}'+
+   '.panel:has(#trial-door) .row{padding:5px 0}.panel:has(#trial-door) p{margin:8px 0}'+
+   '.panel:has(#trial-door) nav{gap:2px}.panel:has(#trial-door) nav button{min-height:34px;font-size:16px}}</style>'+
+   '<p>Без сохранений · '+place+'</p>'+
+   select('Вход','trial-door',trialDoors().map((d,i)=>[i,names[d.id]+(d.portal==='west'?' · запад':d.portal==='south'?' · юг':'')]))+
+   select('Финал','trial-end',Object.entries(endingNames).map(([id,[title]])=>[id,title]))+
+   '<nav>'+navigation([['map','Перейти по карте · M'],['trial-door','Войти в здание'],['trial-end','Смотреть финал'],['trial-walk','Подойти к финалу пешком'],['resume','Вернуться в игру'],['home','В главное меню'],['disconnect','Скрыть режим и выйти']])+'</nav>')
+ }
  function command(a){
+  if(rehearsal){
+   if(a==='tools'){
+    if(scene==='end')begin(false,[-136,-135,PI/2])
+    tools();return
+   }
+   if(page==='tools'&&a==='trial-door'){
+    const d=trialDoors()[$('trial-door').selectedIndex],p=outsideDoor(d,1.66)
+    begin(false,[p.x,p.z,-d.a]);target=d;resume();transition(d.id);return
+   }
+   if(page==='tools'&&(a==='trial-end'||a==='trial-walk')){
+    const pocket={lost:[],sky:['lens','orbit'],hell:['veil','bone']}[$('trial-end').value]
+    memory={found:[...papers,...pocket],pocket,phone:null,chart:true,sms:true,passages:['cellar','hospital']}
+    begin(false,[-136,-135,PI/2]);resume()
+    if(a==='trial-end')startFinal()
+    return
+   }
+   if(a==='map'&&scene==='play'){
+    sound.fx('paper')
+    cityMap(city,room?outside:P,room,memory,jump).catch(problem)
+    return
+   }
+  }
   if(take?.id==='mechanism'){
     if(a==='skip'&&take.t>.15)finishInsert()
     return
@@ -1566,7 +1644,7 @@ function createGame(){
    if(!target&&!room&&abs(strideSpeed)<2.4)target=viaduct.overlook(P)
    if(target){
     if(caption.textContent==='Здесь ничего нет.')say('',0)
-    let label={chart:'Взять план города',lineTest:'Поднять трубку',cloak:memory.resonance?'Прочитать записку':'Открыть шкафчик',piano:'Играть на пианино',score:'Прочитать партию',inspect:'Осмотреть',gallery:'Подняться на смотровую',enter:'Войти · '+names[target.id],phone:'Снять трубку · Сохранить',down:'Спуститься',exit:'Выйти',detail:'Рассмотреть плакат',note:'Прочитать',paper:target.id=='car'?'Открыть бардачок':'Рассмотреть',blocked:'Осмотреть',yard:'Осмотреть',locked:'Открыть дверь',final:'Прослушать запись'}[target.kind]
+    let label={chart:'Взять план города',lineTest:'Поднять трубку',cloak:memory.resonance?'Прочитать записку':'Открыть шкафчик',piano:'Играть на пианино',score:'Прочитать партию',inspect:'Осмотреть',gallery:'Подняться на смотровую',enter:'Войти · '+names[target.id],phone:rehearsal?'Снять трубку':'Снять трубку · Сохранить',down:'Спуститься',exit:'Выйти',detail:'Рассмотреть плакат',note:'Прочитать',paper:target.id=='car'?'Открыть бардачок':'Рассмотреть',blocked:'Осмотреть',yard:'Осмотреть',locked:'Открыть дверь',final:'Прослушать запись'}[target.kind]
     if(target.kind==='winch')label=target.id==='pendant'?'Нажать кнопку пульта':'Потянуть рычаг лебёдки'
     if(room==='mall'&&target.kind==='locked')label='Вызвать лифт'
     if(target.kind==='locker')label=memory.found.includes('locker')?'Перечитать талон':'Вынуть талон'
@@ -1579,7 +1657,7 @@ function createGame(){
     if(target.id==='creation')label=memory.sms&&allFound?'Пройти на звонок':'Осмотреть арку'
     if(target.id==='rupp')label='Рассмотреть барельеф'
     if(target.id==='Качели')label='Осмотреть шарф'
-    if(target.kind==='phone'&&((memory.lines.length>1&&memory.lines.includes(target.id))||(target.id!=='Остров Канта'&&memory.found.includes('hall'))))label='Сохранить · Набрать номер'
+    if(target.kind==='phone'&&((memory.lines.length>1&&memory.lines.includes(target.id))||(target.id!=='Остров Канта'&&memory.found.includes('hall'))))label=rehearsal?'Набрать номер':'Сохранить · Набрать номер'
     if(target.kind==='exhibit')label='Рассмотреть картину'
     if(target.kind==='passage')label=memory.passages.includes(target.id)?'Пройти · '+crossings[target.id].place:'Осмотреть замок'
     if(target.kind==='return')label=crossings[target.id].back
@@ -1929,8 +2007,8 @@ function createGame(){
   vision=mix(vision,echoT>1?1:0,1-Math.exp(-dt*3))
   signal=max(signal,vision*.81)
  }
- function overlap(box,h){
-   if(inside&&!inside.surface)return true
+ function overlap(box,h,street=false){
+   if(!street&&inside&&!inside.surface)return true
    if(box.winch&&memory.winch||box.latePass&&bridgeOpen())return false
    if(box.rescue&&memory.gangway||box.openRail&&!memory.gangway)return false
    const bottom=box[5]??box.ground??0
@@ -2603,8 +2681,9 @@ function createGame(){
   const choices=[['explore','Вернуться до развязки']]
   if((memory.pocket||memory.found).some(id=>relics.some(q=>q[0]==id)))choices.push(['rewind','Вернуть реликвии в тайники'])
   choices.push(['slip-'+kind,'Последняя телеграмма'])
+  if(rehearsal)choices.push(['tools','Другой финал'])
   choices.push(['home','В главное меню'])
-  simple('end',title,'<p>'+description+'</p><p>Записи останутся в блокноте.</p><nav>'+navigation(choices)+'</nav>')
+  simple('end',title,'<p>'+description+'</p><p>'+(rehearsal?'Режим разработчика · без сохранений':'Записи останутся в блокноте.')+'</p><nav>'+navigation(choices)+'</nav>')
  }
  // The fitted socket, not possession of the spare, restores mains power.
  function blackoutHeight(){
