@@ -14,7 +14,7 @@ function streetDetails({job,wall,plant,light,spot,walks}){
     m.quad([x,y-h/2,z+w/2],[x,y-h/2,z-w/2],[x,y+h/2,z-w/2],[x,y+h/2,z+w/2],col,t);
   }
   // The screens on the red lamps are hooded, with the other lenses unlit.
-  function signal(x,z,a,offset) {
+  function signal(x,z,a) {
     wall(x,z,.17,.17,3.8);
     light(x,3.23,z,5.9,0xee2719);
     job(x,z,m=>{
@@ -28,13 +28,13 @@ function streetDetails({job,wall,plant,light,spot,walks}){
         m.quad([-.158,y+.103,.196],[.158,y+.103,.196],[.138,y+.094,.368],[-.138,y+.094,.368],iron);
       }
       m.glow(0,3.23,.255,.97,0xff361b);
-      const u=.684*offset;
+      const u=.684;
       // The clamp ends inside the edge. Paint both faces in the same
       // physical direction, so the pair of walkers heads towards the road.
-      for(const h of [2.478,3.012])m.box(.196*offset,h,0,.161,.047,.044,metal);
+      for(const h of [2.478,3.012])m.box(.196,h,0,.161,.047,.044,metal);
       m.box(u,2.745,0,.897,.897,.056,0xcac958);
       for(const face of [-1,1]){
-        const p=(x,y,d=.041)=>[u+x,2.745+y,face*d]
+        const p=(x,y,d=.041)=>[u-x,2.745+y,face*d]
         panel(m,u,2.745,face*.031,.746,.746,0x184689)
         m.tri(p(-.351,-.309,.036),p(.351,-.309,.036),p(0,.307,.036),0xf5f3ed)
         for(let i=-2;i<=2;i++)panel(m,u+.132*i,2.464,face*.041,.076,.034,dark)
@@ -50,15 +50,12 @@ function streetDetails({job,wall,plant,light,spot,walks}){
         stroke(-.053,-.017,-.107,-.096,.016)
         stroke(.025,.025,.076,-.049,.016)
         stroke(.068,-.044,.143,-.071,.016)
-        disk(m,u+.051,2.836,face*.042,.041,dark,0,18)
+        disk(m,u-.051,2.836,face*.042,.041,dark,0,18)
       }
     },true,a);
   }
-  for(const {x,z,w,a,lit} of walks)if(lit){
-    for(const d of [-1,1]){
-      const offset=d*(w/2+.53)
-      signal(x+cos(a)*offset,z-sin(a)*offset,a+(d>0?PI:0),d)
-    }
+  for(const p of walks)if(p.lit){
+    for(const side of p.ends)signal(...signalSite(p,side))
   }
   for(let j=0;j<7;j++)wall(35.05+(.251*(j-3)*2.5),-10+(j-3)*2.5,2.4,2.55,3.55)
   light(37.2,.72,-.44,4.41,0xe9b870)

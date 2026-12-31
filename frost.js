@@ -12,10 +12,38 @@ function roadIndex(roads){
  }
  return (x,z)=>grid.get(cell(x,z))||[]
 }
-// A survey point is only a hint. Fit the entire marking, including both
-// stop bars, to one non-elevated strip. Local +Z runs down the road.
-function pedestrianWalks(roads){
- const walks=[],near=roadIndex(roads)
+// Fit each set of stripes and stop bars to a finite, non-elevated
+// carriageway. Local +Z runs down the road, local X across it.
+const zebraHalf=1.265
+function pedestrianWalks(roads,tracks){
+ const walks=[],near=roadIndex(roads),traffic=roadIndex(roads.concat(tracks))
+ // The survey stores each carriageway separately. Follow the normal to
+ // the opposite one only at a parallel, same-name section with room for
+ // a complete second set of stripes. Keep both local +Z axes aligned.
+ function opposite(p){
+   const c=cos(p.a),s=sin(p.a)
+   for(const segment of near(p.x,p.z)){
+     const [x,z,u,v,name,t,w]=segment
+     if(segment===p.segment||!name||name!==p.segment[4]||t>3)continue
+     const L=hypot(u-x,v-z),dx=(u-x)/L,dz=(v-z)/L,dot=dx*s+dz*c
+     if(abs(dot)<.995)continue
+     const along=((p.x-x)*s+(p.z-z)*c)/dot
+     if(along<2.6||along>L-2.6)continue
+     const X=x+along*dx,Z=z+along*dz,across=(X-p.x)*c-(Z-p.z)*s
+     const gap=abs(across)-(p.w+w)/2
+     if(gap<=0||gap>6.5||viaduct.contains(X,Z,1))continue
+     const side=Math.sign(across)
+     return {x:X,z:Z,w,a:Math.atan2(dx*Math.sign(dot),dz*Math.sign(dot)),segment,lit:true,ends:[side],gap}
+   }
+ }
+ function blocked(part,side){
+   const [px,pz]=signalSite(part,side)
+   return traffic(px,pz).some(([x,z,u,v,,type,width])=>{
+     if(type>3)return false
+     const h=clamp(((px-x)*(u-x)+(pz-z)*(v-z))/((u-x)**2+(v-z)**2))
+     return hypot(px-mix(x,u,h),pz-mix(z,v,h))<width/2+.42
+   })
+ }
  function place(i,j,lit){
    let best,score=lit?27:4
    for(const segment of lit?roads:near(i,j)){
@@ -26,30 +54,36 @@ function pedestrianWalks(roads){
      const X=x+d*dx,Z=z+d*dz,err=hypot(X-i,Z-j)
      if(err>=score||viaduct.contains(X,Z,1))continue
      const a=Math.atan2(dx,dz)
-     if(lit&&[-1,1].some(side=>{
-       const px=X+dz*side*(w/2+.53),pz=Z-dx*side*(w/2+.53)
-       return near(px,pz).some(([x,z,u,v,,type,width])=>{
-         if(type>3)return false
-         const h=clamp(((px-x)*(u-x)+(pz-z)*(v-z))/((u-x)**2+(v-z)**2))
-         return hypot(px-mix(x,u,h),pz-mix(z,v,h))<width/2+.12
-       })
-     }))continue
-     score=err;best={x:X,z:Z,a,w,lit,segment}
+     const p={x:X,z:Z,a,w,lit,segment,ends:[-1,1]}
+     const far=lit&&opposite(p)
+     if(far)p.ends=[-far.ends[0]]
+     const parts=far?[p,far]:[p]
+     if(lit&&parts.some(part=>part.ends.some(side=>blocked(part,side))))continue
+     score=err;best=parts
    }
-   if(best&&!walks.some(p=>hypot(p.x-best.x,p.z-best.z)<5.4))walks.push(best)
+   if(best&&!best.some(q=>walks.some(p=>hypot(p.x-q.x,p.z-q.z)<5.4)))walks.push(...best)
  }
- for(const [x,z] of [[37,12],[67,54],[26,-127],[-162,-145],[-316,-498],[-478,-684],[105,51]])place(x,z,true)
+ // Clear the side street at the south end of the Honey Bridge junction.
+ for(const [x,z] of [[39.04,11.74],[67,54],[26,-127],[-162,-145],[-316,-498],[-478,-684],[105,51]])place(x,z,true)
  for(const [x,z] of district.cross)place(x,z,false)
  return walks
+}
+// Looking into the approaching lane, +X is the driver's right and
+// +Z points upstream. The mast stands past the kerb, before the stripes.
+function signalSite({x,z,w,a},side){
+ const u=side*(w/2+.66),v=side*(zebraHalf+.595)
+ return [x+cos(a)*u+sin(a)*v,z-sin(a)*u+cos(a)*v,a+(side<0?PI:0)]
 }
 function winterStreets({roads,job,near,walks,parking}){
  function closest(x,z,[i,j,u,v]){
    let dx=u-i,dz=v-j,k=clamp(((x-i)*dx+(z-j)*dz)/(dx*dx+dz*dz))
    return [i+k*dx,j+k*dz,hypot(i+k*dx-x,j+k*dz-z)]
  }
- for(const {x,z,w,a,lit} of walks){
+ for(const {x,z,w,a,lit,ends,gap} of walks){
    job(x,z,m=>{
-     for(const side of [-1,1]){
+     // Pave the refuge between the two kerb cuts. Keep rails visible.
+     if(gap)m.flat(-ends[0]*(w+gap)/2,.035,0,gap+.08,2.61,0xaba9a4,291,1.14)
+     for(const side of ends){
        const u=side*(w*.5+.372)
        m.flat(u,.037,0,.596,2.46,0xb99c5a,21,.63)
        for(let i=-6;i<=6;i++)m.flat(u,.041,i*.179,.463,.039,0xf5c777,6)
@@ -57,10 +91,11 @@ function winterStreets({roads,job,near,walks,parking}){
      const span=w-.36,n=Math.max(3,Math.round(span/.81)),step=span/n
      for(let i=0;i<n;i++){
        let u=-span/2+step*(i+.5)
-       m.flat(u,.049,0,step*.54,2.53,0xf1eddd,281)
-       if(lit&&i<n-1)m.flat(u+step/2,.049,0,step*.44,2.53,0xcba65b,281)
+       m.flat(u,.049,0,step*.54,zebraHalf*2,0xf1eddd,281)
+       if(lit&&i<n-1)m.flat(u+step/2,.049,0,step*.44,zebraHalf*2,0xcba65b,281)
      }
-     for(const side of [-1,1])m.flat(side*span*.25,.048,side*2.35,span*.46,.26,0xe3ded0,281)
+     const divided=ends.length===1
+     for(const side of ends)m.flat(divided?0:side*span*.25,.048,side*2.35,span*(divided ? .96 : .46),.26,0xe3ded0,281)
    },true,a)
  }
  const r=rng(692)

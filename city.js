@@ -290,7 +290,9 @@ function buildCity(){
        const dx=u-i,dz=v-j,k=clamp(((X-i)*dx+(Z-j)*dz)/(dx*dx+dz*dz||1))
        return hypot(X-i-k*dx,Z-j-k*dz)<w/2+.39
      }
-     return !paths.some(hits)&&!roadsAt(X,Z).some(hits)&&!spots.some(p=>hypot(X-p.x,Z-p.z)<1.46)
+     if(walks.some(p=>abs((X-p.x)*sin(p.a)+(Z-p.z)*cos(p.a))<(p.lit?3.45:1.85)
+       &&abs((X-p.x)*cos(p.a)-(Z-p.z)*sin(p.a))<p.w/2+2.35))return false
+     return !paths.some(hits)&&!roadsAt(X,Z).some(hits)&&!railsAt(X,Z).some(hits)&&!spots.some(p=>hypot(X-p.x,Z-p.z)<1.46)
    }
    if(!clear(x,z)){
      let found=false
@@ -492,7 +494,7 @@ function buildCity(){
   }
  }
  const courtWindows=[]
- const walks=pedestrianWalks(roads)
+ const walks=pedestrianWalks(roads,tracks)
  const ctx={walks,stair,job,projected,wall,spots,roads,tracks,solid:(...box)=>{walls.push(box);return box},spot,light,tree,bench,lineWall,corners,courtWindows,plant,paths}
  wharf.build(ctx)
  bridgeFittings({...ctx,job:projected})
