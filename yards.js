@@ -1,4 +1,6 @@
 'use strict';
+// Shared origin for the gate, its lights, interaction and camera.
+const passageX=-394,passageZ=-606
 // Four service courts. +Z is the open side. Large silhouettes, fixtures and
 // collision proxies persist beyond the nearby chips, wires and snow traces.
 function backyards({job,wall,spot,light,tree,bench}) {
@@ -373,7 +375,7 @@ function backyards({job,wall,spot,light,tree,bench}) {
 
   // 04. A New Year's passage boarded up from the street side.
   {
-    const {draw,solid,bulb}=yard(-453,-609,'Проезд без номера',.72,-3.14);
+    const {draw,solid,bulb}=yard(passageX,passageZ,'Проезд без номера',.72,-3.14);
     solid(0,-6.27,15.46,3.05,6.09);solid(-7.18,-.34,.72,9.3,3.52);
     // Fill the recess out to the boards across both jambs, beyond the gifts.
     solid(.72,-4.35,4.9,.86,3.7);
@@ -381,7 +383,7 @@ function backyards({job,wall,spot,light,tree,bench}) {
     solid(-3.85,-2.16,2.351,2.36,3.81);solid(.72,-3.73,1.68,1.17,.77);
     solid(4.84,-2.41,2.36,1.63,1.66);solid(-5.43,3.85,3.11,.61,1.54);
     solid(4.92,2.92,3.73,.64,2.47);
-    tree(-458.97,-610.97,1.04);tree(-447.21,-608.46,1.29);
+    tree(passageX-5.97,passageZ-1.97,1.04);tree(passageX+5.79,passageZ+.54,1.29);
     bulb(-3.38,1.93,-1.37,5.81,0xd66a48);bulb(.52,3.54,-2.78,8.16,0xffcb89);
     bulb(3.66,1.09,-2.58,4.82,0x699ec8);
     const bulbs=[0xffb873,0xe54532,0x6799ba,0xbccda0];

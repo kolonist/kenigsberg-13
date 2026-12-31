@@ -1,7 +1,7 @@
 'use strict'
 // Victory Square. The two railway station buildings are on different streets.
 // Edge numbers follow the oriented rings of district.js. +Z faces the street.
-const {north,victorySquare}=(()=>{
+const {north,victorySquare,motherRussia,memorialGarden}=(()=>{
  const steel=0x343b41,iron=0x20282d,slate=0x57524e,warm=0xffdb9c,
        snow=0xd4d8db,ivory=0xf3eddb,oat=0xd0bfa3,pale=0xe6e1d3,
        wine=0x57312f,brass=0xc59853,gold=0xf1ba4d,grit=0x8c827a
@@ -661,6 +661,164 @@ const {north,victorySquare}=(()=>{
   },false,f.a,base)
   if(extension)ctx.lineWall(...f.at(-extension),...f.at(extension),r*1.87,.608)
   for(const i of extension?[-1,1]:[0])for(const t of [0,.67])ctx.wall(...f.at(i*extension),2*r*(1-t*.45),2*r*(.661+t*.5),.598)
+ }
+ // Preserve the city's planting sequence, but keep the stairs and the
+ // central sight line from the fountain free of random trees and fences.
+ function memorialGarden(X,Z){
+  const [[x,z],[u,v]]=district.motherRussia
+  const dx=X-x,dz=Z-z
+  if(abs(dx)>30||abs(dz)>30)return false
+  const a=Math.atan2(u-x,v-z),d=dx*sin(a)+dz*cos(a)
+  return hypot(dx,dz)<7.8||d>0&&d<29&&abs(dx*cos(a)-dz*sin(a))<3.65
+ }
+ function motherRussia(ctx){
+  const [[x,z],[u,v]]=district.motherRussia
+  const a=Math.atan2(u-x,v-z),f=axis(x,z,a),length=hypot(u-x,v-z)
+  const wall=(i,j,k,l,w,h)=>ctx.lineWall(...f.at(i,j),...f.at(k,l),w,h)
+  const granite=0x87554a,red=0x79443a,base=relief.grade(...f.at(0,5.75))
+  const n=9,rise=.147,run=.335,H=n*rise,D=2.74,F=D+n*run
+  // The axis is shared by the paver inlay, flight, plinth and statue.
+  ctx.projected(x,z,m=>{
+   const d=length-5.6
+   for(const [w,h,col] of [[6.94,.057,0xc39c8b],[4.61,.062,0xa37e6e],[.105,.068,0x645958]]){
+    m.flat(0,h,d/2,w,d,col,1,1.8)
+   }
+   for(let j=7;j<length-6;j+=2.34)m.flat(0,.071,j,6.94,.104,0xd3c2a8,2)
+  },false,a)
+  ctx.stair(x,z,a,-1.89,1.89,D,F,H,n,0,base)
+  ctx.stair(x,z,a,-2.62,2.62,-D,D,H,1,0,base)
+  // Low octagonal bank around the landing. Only the flight breaks its kerb.
+  const rim=[[2.24,F],[4.42,4.14],[6.04,1.29],[5.87,-2.46],[2.65,-5.62],[-2.65,-5.62],[-5.87,-2.46],[-6.04,1.29],[-4.42,4.14],[-2.24,F]]
+  const lip=[[2.24,D],[2.62,D],[2.62,.92],[2.62,-D],[1.58,-D],[-1.58,-D],[-2.62,-D],[-2.62,.92],[-2.62,D],[-2.24,D]]
+  const bank=[],foot=b=>relief.grade(...f.at(...b))-base
+  for(let i=1;i<rim.length;i++){
+   const l=rim[i-1],r=rim[i],h=foot(l)+.14,k=foot(r)+.14
+   const A=[l[0],h,l[1]],B=[r[0],k,r[1]]
+   const top=([u,v])=>[u,H-.04,v]
+   bank.push([A,B,top(lip[i])],[A,top(lip[i]),top(lip[i-1])])
+  }
+  // Sample the very same triangles for boots, so the bank can be crossed
+  // from either street and a previous position never ends up under snow.
+  function bankHeight(X,Z){
+   if(abs(X-x)>8||abs(Z-z)>8)return null
+   const dx=(X-x)*cos(a)-(Z-z)*sin(a),dz=(X-x)*sin(a)+(Z-z)*cos(a)
+   for(const [A,B,C] of bank){
+    const U=B[0]-A[0],V=B[2]-A[2],I=C[0]-A[0],J=C[2]-A[2]
+    const t=dx-A[0],w=dz-A[2],det=U*J-V*I
+    const b=(t*J-w*I)/det,c=(w*U-t*V)/det
+    if(b>=0&&c>=0&&b+c<=1)return base+A[1]+(B[1]-A[1])*b+(C[1]-A[1])*c
+   }
+   return null
+  }
+  for(const s of [-1,1]){
+   wall(s*2.08,D,s*2.08,F+.15,.38,H+.22)
+   wall(s*1.74,-1.68,s*1.74,1.68,.06,H+.36)
+   wall(-1.74,s*1.68,1.74,s*1.68,.06,H+.36)
+   wall(-.89,s*.89,.89,s*.89,.07,H+7.82)
+   wall(s*.89,-.89,s*.89,.89,.07,H+7.82)
+   const [X,Z]=f.at(3.48*s,4.53)
+   ctx.wall(X,Z,.36,.33,1.02)
+   ctx.light(X,1.16,Z,4.35,0x966d42)
+  }
+  ctx.job(x,z,m=>{
+   for(let i=0;i<bank.length;i+=2){
+    const [A,B,C]=bank[i],E=bank[i+1][2]
+    m.quad([A[0],A[1]-.25,A[2]],[B[0],B[1]-.25,B[2]],B,A,granite,21)
+    m.quad(A,B,C,E,snow,3,2,2)
+   }
+   m.box(0,H-.145,0,5.24,.29,2*D,granite,21)
+   m.flat(0,H+.005,0,5.21,D*2-.02,0xcabcb3,1,2.3)
+   for(let j=0;j<n;j++){
+    const h=(j+1)*rise,d=F-(j+.5)*run
+    m.box(0,h-.107,d,3.8,.214,run,red,21)
+    m.flat(0,h+.003,d,3.78,run,0xb49283,2)
+    for(let i=0;i<5;i++){
+     const w=.43+.31*cos(i*67+j*13)
+     m.flat((i-2)*.74,h+.007,d-.087,w,.108+.053*sin(i+j),snow,3)
+    }
+   }
+   for(const s of [-1,1]){
+    const L=s*1.88,R=s*2.3
+    for(const i of [L,R])m.quad([i,-.12,F],[i,.23,F],[i,H+.12,D],[i,-.12,D],red,21)
+    m.quad([L,.23,F],[R,.23,F],[R,H+.12,D],[L,H+.12,D],granite,21)
+    m.box(s*2.09,.06,F+.13,.53,.34,.31,red,21)
+    m.beam([s*2.27,.24,F],[s*2.27,H+.13,D],.046,snow,3)
+    const b=s*3.48
+    m.box(b,.35,4.53,.094,.53,.094,steel)
+    m.cushion(b,.664,4.53,.36,.33,.23,steel,.034)
+    m.quad([b-.147,.65,4.39],[b+.147,.65,4.39],[b+.147,.827,4.55],[b-.147,.827,4.55],warm,-1)
+    m.glow(b,.81,4.43,.28,warm)
+   }
+   // Red granite courses, recessed joints and a curled stone decree.
+   m.cushion(0,H+.142,0,3.49,.272,3.36,red,.018,314)
+   m.cushion(0,H+.368,0,2.59,.186,2.56,granite,.018,314)
+   m.box(0,H+1.79,0,1.68,2.68,1.68,0x402e30)
+   m.flat(0,H+.282,0,3.48,3.35,0xbdc1c1,3)
+   m.flat(0,H+.463,0,2.58,2.55,0xbec5c8,3)
+   for(let j=0;j<4;j++){
+    const w=1.83-j*.037,h=H+.47+j*.665
+    for(let i=-1;i<=1;i++)m.cushion(i*w/3,h+.327,0,w/3-.008,.654,w,j%2===0?red:0x824e42,.009,314)
+   }
+   m.cushion(0,H+3.208,0,1.73,.186,1.69,0x453e39,.016,314)
+   const slab=atlas.art?.('oblast-decree',ct=>{
+    ct.fillStyle='#cebc9f';ct.fillRect(0,0,256,256)
+    ct.strokeStyle='#776559';ct.lineWidth=2;ct.strokeRect(9,12,238,232)
+    ct.fillStyle='#59493d';ct.textAlign='center'
+    const lines=['УКАЗОМ','ПРЕЗИДИУМА ВЕРХОВНОГО СОВЕТА СССР','В 1946 ГОДУ','В СОСТАВЕ РСФСР ОБРАЗОВАНА','КАЛИНИНГРАДСКАЯ','ОБЛАСТЬ']
+    lines.forEach((s,i)=>{ct.font='bold '+(i===1||i===3?18:24)+'px serif';ct.fillText(s,128,49+i*33,220)})
+   })??6
+   const corner=(i,s)=>[i*.112,H+2.01+s*(.378+i*i*.001),.922+.0041*i*i]
+   for(let i=-6;i<6;i++){
+    for(const [j,t] of [[i,-1],[i+1,-1],[i+1,1],[i,-1],[i+1,1],[i,1]])
+     m.point(corner(j,t),0xfff4e0,slab,.5+j*.082,.5-t*.493)
+    for(const s of [-1,1])m.beam(corner(i,s),corner(i+1,s),.035,s>0?snow:oat)
+   }
+   for(const s of [-1,1])m.beam(corner(s*6,-1),corner(s*6,1),.061,oat)
+   castMother(m,H+3.3)
+  },false,a,base)
+  winterPool(ctx,u,v,a)
+  ctx.bench(...f.at(-4.2,14.4),a+PI/2)
+  ctx.bench(...f.at(5.96,19.65),a-PI/2)
+  for(const [i,d,h] of [[7.35,13.2,6.45],[7.21,16.5,5.21],[-7.84,18.43,5.65]]){
+   const [X,Z]=f.at(i,d)
+   if(!ctx.plant(X,Z,h*.21))continue
+   ctx.wall(X,Z,.54,.54,1.96)
+   ctx.job(X,Z,m=>snowSpruce(m,X,Z,h))
+  }
+  return bankHeight
+ }
+ function winterPool(ctx,x,z,a){
+  const r=3.6*.51,N=48
+  const pt=(i,R,h)=>[R*sin(i*tau/N),h,R*cos(i*tau/N)]
+  ctx.projected(x,z,m=>{
+   // Concentric granite bands and the radial brick pattern around the bowl.
+   for(let i=0;i<N;i++){
+    let inner=0
+    for(const [outer,k] of [[2.28,grit],[2.43,slate],[3.14,oat],[3.21,ivory],[5.19,i%2?0xa97262:0xa26b5b],[5.29,slate],[5.96,oat]]){
+     m.quad(pt(i,inner,.075),pt(i+1,inner,.075),pt(i+1,outer,.075),pt(i,outer,.075),k,1,1,1.5)
+     inner=outer
+    }
+    if(i%2===0)m.quad(pt(i,3.21,.08),pt(i+.09,3.21,.08),pt(i+.09,5.19,.08),pt(i,5.19,.08),oat,2)
+   }
+  },false,a)
+  ctx.job(x,z,m=>{
+   const section=[[r,-.15],[r,.19],[r-.04,.21],[r-.04,.42],[r+.04,.44],[r+.04,.61],[r-.18,.61],[r-.18,.29]]
+   for(let i=0;i<N;i++){
+    for(let j=1;j<section.length;j++){
+     const P=(k,l)=>pt(k,...section[l])
+     m.quad(P(i,j-1),P(i+1,j-1),P(i+1,j),P(i,j),[0,grit,slate,0xb5ada2,slate,i%3?0xc0b5a6:0xb0a599,snow,slate][j],j===6?3:21)
+    }
+    m.tri([0,.31,0],pt(i,r-.17,.31),pt(i+1,r-.17,.31),0xb7c5ca,3)
+    m.beam(pt(i,1.21,.35),pt(i+1,1.21,.35),.043,steel)
+    if(i%2===0)m.beam(pt(i,1.21,.344),pt(i,1.18,.43),.036,brass)
+   }
+   m.cone(0,.3,0,.24,.21,.128,steel,18)
+   m.cone(0,.428,0,.073,.067,.108,brass,12)
+  },false,a)
+  const f=axis(x,z,a),end=k=>{const [u,,v]=pt(k,r,0);return f.at(u,v)}
+  for(let i=0;i<N;i+=4){
+   ctx.lineWall(...end(i),...end(i+4),.12,.62)
+  }
  }
  function victorySquare(ctx){
   const x=-480,z=-744,a=-.705,base=relief.grade(x,z),f=axis(x,z,a)
@@ -1448,5 +1606,5 @@ const {north,victorySquare}=(()=>{
    default:return false
   }
  }
- return {north,victorySquare}
+ return {north,victorySquare,motherRussia,memorialGarden}
 })()

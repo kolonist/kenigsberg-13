@@ -520,27 +520,29 @@ function streetDetails({job,wall,plant,light,spot,walks}){
     // Keep even the outer skirt of the spruce off the cleared footway.
     if(!plant(x,z,h*.22))continue;
     wall(x,z,.529,.529,1.96);
-    job(x,z,m=>{
-      const r=rng(floor((x+120)*29+z));
-      m.shadow(0,.039,0,.721*h,.675*h);
-      m.cone(0,-.08,0,.153,.028,h,0x493a30,10,8);
-      for(let j=0;j<90;j++){
-        const f=j/90,w=h*(.24-.225*f)*(.75+r()*.33),y=h*(.36+.643*f),a=j*2.399+r()*.6;
-        const p=(l,d,k)=>[w*(cos(a)*l-sin(a)*d),y+w*k,w*(sin(a)*l+cos(a)*d)];
-        const bark=tint(0x2c4537,.59+r()*.55);
-        let q=p(0,0,0);
-        const fall=.51+r()*.32;
-        for(let i=1;i<=5;i++){
-          const t=i*.2,H=-fall*t-.12*sin(PI*t),tip=p(t,0,H);
-          for(let side of [-1,1]){
-            const leaf=p(t+.09,side*(.48-.36*t)*(.7+r()*.46),H-.11-r()*.11);
-            m.tri(q,tip,leaf,tint(bark,.77+.48*r()),5);
-            if(r()<.59)m.tri(p(t-.19,0,H+.148),p(t+.06,0,H-.035),p(t+.013,side*(.31-.23*t),H-.138),tint(0xbfc6bf,.54+r()*.49),3);
-          }
-          q=tip;
-        }
+    job(x,z,m=>snowSpruce(m,x,z,h));
+  }
+}
+
+function snowSpruce(m,x,z,h){
+  const r=rng(floor((x+120)*29+z));
+  m.shadow(0,.039,0,.721*h,.675*h);
+  m.cone(0,-.08,0,.153,.028,h,0x493a30,10,8);
+  for(let j=0;j<90;j++){
+    const f=j/90,w=h*(.24-.225*f)*(.75+r()*.33),y=h*(.36+.643*f),a=j*2.399+r()*.6;
+    const p=(l,d,k)=>[w*(cos(a)*l-sin(a)*d),y+w*k,w*(sin(a)*l+cos(a)*d)];
+    const bark=tint(0x2c4537,.59+r()*.55);
+    let q=p(0,0,0);
+    const fall=.51+r()*.32;
+    for(let i=1;i<=5;i++){
+      const t=i*.2,H=-fall*t-.12*sin(PI*t),tip=p(t,0,H);
+      for(let side of [-1,1]){
+        const leaf=p(t+.09,side*(.48-.36*t)*(.7+r()*.46),H-.11-r()*.11);
+        m.tri(q,tip,leaf,tint(bark,.77+.48*r()),5);
+        if(r()<.59)m.tri(p(t-.19,0,H+.148),p(t+.06,0,H-.035),p(t+.013,side*(.31-.23*t),H-.138),tint(0xbfc6bf,.54+r()*.49),3);
       }
-    });
+      q=tip;
+    }
   }
 }
 

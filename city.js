@@ -420,7 +420,7 @@ function buildCity(){
  // Run the seeded layout once. Reserve its footprint while planning, then
  // replace generic planting and furniture only inside hand-built parks.
  let planning=true
- const landscaped=(x,z)=>exchange.plaza(x,z)||planning&&islandGarden(x,z)
+ const landscaped=(x,z)=>exchange.plaza(x,z)||planning&&(islandGarden(x,z)||memorialGarden(x,z))
  const placeholders=new Set()
  function tree(x,z,size=1){
   if(!plant(x,z,.21*size))return
@@ -759,7 +759,7 @@ function buildCity(){
     if(!spots.some(s=>s.kind=='blocked'&&hypot(s.x-q,s.z-o)<13))gate(q,o,max(9,w*2),a)
    }
  })
- const safe=(x,z)=>abs(x+51)<19&&abs(z+221)<43||cloverSteps(x,z)||abs(z+436)<5.3||exchange.clear?.(x,z)||viaduct.contains(x,z,2.4)||abs(x+299)<3.54&&abs(z+702)<4.15||abs(x+194)<4.21&&abs(z+420)<2||abs(x-117)<7&&abs(z-68)<6||abs(x-73)<5.2&&abs(z-88)<6||abs(x-16)<6&&abs(z-167)<7||abs(x+269)<8&&abs(z+447)<9||abs(x+453)<9&&abs(z+609)<9||abs(x+148)<35&&abs(z+135)<9||abs(z+391)<5&&abs(x+167)<6||abs(z+20.4)<10&&abs(x+46)<24||abs(x+480)<19&&abs(z+744)<17||spots.some(p=>hypot(p.x-x,p.z-z)<2.57)
+ const safe=(x,z)=>abs(x+51)<19&&abs(z+221)<43||cloverSteps(x,z)||abs(z+436)<5.3||exchange.clear?.(x,z)||viaduct.contains(x,z,2.4)||abs(x+299)<3.54&&abs(z+702)<4.15||abs(x+194)<4.21&&abs(z+420)<2||abs(x-117)<7&&abs(z-68)<6||abs(x-73)<5.2&&abs(z-88)<6||abs(x-16)<6&&abs(z-167)<7||abs(x+269)<8&&abs(z+447)<9||abs(x+453)<10&&abs(z+609)<9||abs(x-passageX)<9&&abs(z-passageZ)<9||abs(x+148)<35&&abs(z+135)<9||abs(z+391)<5&&abs(x+167)<6||abs(z+20.4)<10&&abs(x+46)<24||abs(x+480)<19&&abs(z+744)<17||spots.some(p=>hypot(p.x-x,p.z-z)<2.57)
  for(let [x,z] of district.trees)if(!safe(x,z))tree(x,z,.92+rand()*.82)
  for(let x=-15;x>-77;x-=7)for(let s of [-1,1]){let z=10.4+(x+9)*.261+s*6.92;if(!safe(x,z))tree(x,z,1.51+rand()*.68)}
  // Street lighting, neighbour wires, light pools and silhouettes are resampled at metre intervals.
@@ -819,6 +819,7 @@ function buildCity(){
    if(landscaped(list[i][0],list[i][1]))list.splice(i,1)
  for(let i=walls.length-1;i>=0;i--)if(placeholders.has(walls[i]))walls.splice(i,1)
  planning=false
+ const memorialHeight=motherRussia(ctx)
  exchange.square(ctx)
  islandWalk(ctx,nearby)
  winterStreets({...ctx,job:projected,roads,near:roadsAt,railsAt})
@@ -838,12 +839,12 @@ function buildCity(){
  }
  function surface(x,z,y=0){
   const upper=viaduct.height(x,z,y)
-  return upper??stairsAt(x,z)??exchange.level?.(x,z)??wharf.level(x,z)??(grade(x,z)+bunkerLevel(x,z))
+  return upper??stairsAt(x,z)??memorialHeight(x,z)??exchange.level?.(x,z)??wharf.level(x,z)??(grade(x,z)+bunkerLevel(x,z))
  }
  function locate(x,z,y=0){
   const upper=viaduct.height(x,z,y)
   if(upper!==null)return ['Эстакадный мост',2,upper+.01]
-  const step=stairsAt(x,z)
+  const step=stairsAt(x,z)??memorialHeight(x,z)
   if(step!==null)return ['',2,step+.024]
   const bourse=exchange.level?.(x,z)
   if(bourse!=null)return ['Биржа',2,bourse+.024]

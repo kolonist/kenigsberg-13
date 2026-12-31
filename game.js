@@ -2356,7 +2356,7 @@ function createGame(){
   if(inside&&manualT>0&&(drag||abs(strideSpeed)>.16||abs(turn)>.08))manualT=max(.84,manualT-dt)
   else manualT-=dt
  }
- const shots=[[73,89,4.5,73.6,3.2,92.9],[16,166,4.62,13.3,4.17,169.9],[-269,-447,5.2,-267.21,2.38,-443.06],[-453,-609,5.8,-448.1,4.3,-603.98],[-63,-9.6,3.72,-67.61,3.33,-7.41]]
+ const shots=[[73,89,4.5,73.6,3.2,92.9],[16,166,4.62,13.3,4.17,169.9],[-269,-447,5.2,-267.21,2.38,-443.06],[passageX,passageZ,5.8],[-63,-9.6,3.72,-67.61,3.33,-7.41]]
  // Continuous swept lens against wall segments. Permit the camera to
  // retract immediately, but restore shoulder distance gradually after a corner.
  function traceLens(dest,dt){
@@ -2585,8 +2585,8 @@ function createGame(){
         focus=[mix(P.x,74.18,.61),1.497,P.z-2.29]
       }
       if(angleZone===shots[3]){
-        dest=[-451.88,2.96,max(-605.42,P.z+2.38)]
-        focus=[mix(P.x,-452.32,.42),1.88,P.z-2.47]
+        dest=[passageX+1.12,2.96,max(passageZ+3.58,P.z+2.38)]
+        focus=[mix(P.x,passageX+.68,.42),1.88,P.z-2.47]
       }
       // The A-frame hides the full silhouette from the courtyard camera.
       // Track along the overhead cable until the far side is clear.

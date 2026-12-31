@@ -11,7 +11,7 @@ function courtLife(city){
  add('catch',73,88,0,catchLine,10)
  add('scarf',16,167,0,swing,12)
  add('pipe',-269,-447,0,boiler,13)
- add('arches',-453,-609,0,lantern,12,17)
+ add('arches',passageX,passageZ,0,lantern,12,17)
  // Keep small details far enough apart that the same gag doesn't show up
  // twice in the same frame. Use world coordinates rather than runtime chance.
  for(const [x,z,id,pad,a] of city.additions){
