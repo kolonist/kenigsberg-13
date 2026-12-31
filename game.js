@@ -1,0 +1,1944 @@
+"use strict";
+function createGame(){
+ const gpu=renderer(stage),city=buildCity(),base=gpu.upload(city.base),P={x:19,z:11.05,y:0,a:-PI/2,lamp:false}
+ city.base=null;gpu.bake?.(city)
+ const keys=new Set(),caption=$('captions'),buttonHint=$('action'),where=$('loc'),guide=$('guide')
+ const delta=a=>Math.atan2(sin(a),cos(a)),smooth=x=>(x=clamp(x),x*x*(3-2*x))
+ const dist=(x,z)=>hypot(x-P.x,z-P.z),within=([x,z,w,d],radius=0)=>abs(x-P.x)<w/2+radius&&abs(z-P.z)<d/2+radius
+ let room='',inside=null,roomBuffer=null,dynamic=null,outside=null,trail=[],target=null,signal=0
+ const props=new Map(),footprints=[],events=new Set()
+ const street=streetLife(city),flock=pigeons(city),birds=extras(city),examine=evidence(gpu)
+ const [callX,callZ]=city.phones.find(t=>t[2]==='Эстакадный мост')
+ let lastRing=-100,callbackBell=-100
+ let pulling=0,scarfAt=-100,scarfTick=-1,callback=null
+ let extending=0
+ let knocks=-100,turnLock=null,reaction=null,arrival=null
+ let deskTime=-100,photographed=-100,ignition=-100,printTime=-100
+ putThings(city,'')
+ let charted=new Set(),lastCheck=[1e6,1e6]
+ const markID=s=>s.kind+'|'+s.x.toFixed(2)+'|'+s.z.toFixed(2)
+ function distanceTo(s){
+   if(s.halfDoor){
+    const u=clamp((P.x-s.x)*cos(s.a)-(P.z-s.z)*sin(s.a),-s.halfDoor,s.halfDoor)
+    return dist(s.x+cos(s.a)*u,s.z-sin(s.a)*u)
+   }
+   let r=dist(s.x,s.z)
+   if(s.faces)for(const p of s.faces)r=min(r,dist(p[0],p[1]))
+   return r
+ }
+ // Mark only the stretches of the break the walker could see, including
+ // footways that have no road label. Sample on the near lip, before the
+ // invisible collider. Query the wall index along the full sight line.
+ function traceRift(){
+   if(abs(P.z+436)>26||P.x< -469||P.x> -77)return false
+   const z=P.z< -436?-440.31:-431.69
+   let added=false
+   const known=memory.rift??=[]
+   for(let x=Math.ceil((P.x-22)/5)*5;x<=P.x+22;x+=5){
+     if(x< -445||x> -100||x> -238&&x< -210||known.includes(x)||dist(x,z)>22)continue
+     if(!districtContains(district.edge,x,z))continue
+     let hidden=false
+     for(let i=1,n=Math.ceil(dist(x,z)/.42);i<=n&&!hidden;i++){
+       const u=mix(P.x,x,i/n),v=mix(P.z,z,i/n)
+       for(const b of city.nearby(u,v))if(b[4]>1.45&&abs(u-b[0])<b[2]/2+.23&&abs(v-b[1])<b[3]/2+.23&&overlap(b,P.y)){
+         hidden=true;break
+       }
+     }
+     if(!hidden){known.push(x);added=true}
+   }
+   return added
+ }
+ function discover(){
+   if(room||hypot(P.x-lastCheck[0],P.z-lastCheck[1])<.52)return
+   lastCheck=[P.x,P.z]
+   let updated=traceRift(),near=null
+   for(let s of city.spots){
+    let limit=({return:10,enter:11,locked:1.75,phone:8,paper:3.34,notice:2.8,relic:2.55,blocked:9,yard:4.7,jack:12})[s.kind]
+    if(s.kind==='jack'&&P.z> -436)continue
+    if(s.id==='ridge'&&s.kind==='blocked'&&memory.rift?.some(x=>abs(x-s.x)<4))limit=22
+    if(!limit||abs(s.x-P.x)>limit+5||abs(s.z-P.z)>limit+5||distanceTo(s)>limit||charted.has(markID(s)))continue
+    if(abs((s.y??city.grade(s.x,s.z))-P.y)>2.5)continue
+    near??=city.nearby(P.x,P.z)
+    let hidden=false
+    for(let i=1;i<9&&!hidden;i++){
+     let x=mix(P.x,s.x,i*.1),z=mix(P.z,s.z,i*.1)
+     hidden=near.some(b=>b[4]>1.45&&overlap(b,P.y)&&abs(x-b[0])<b[2]/2&&abs(z-b[1])<b[3]/2&&hypot(s.x-x,s.z-z)>1.05&&!s.faces?.some(([u,v])=>abs(u-b[0])<b[2]/2+.2&&abs(v-b[1])<b[3]/2+.2))
+    }
+    if(hidden)continue
+    const {x,z,kind,id}=s;memory.marks.push({x,z,kind,id});charted.add(markID(s));updated=true
+   }
+   if(updated)write(saveKey,memory)
+ }
+ let gallery=null,ending=null,shot=null,smsDelay=0,allFound=false,staging=false
+ let thought=null,customer=-1,lastDeadEnd=-100,quietWalk=0,echoStreet=null,lastCar=null
+ const bridgeOpen=()=>memory.sms&&memory.passages?.includes('cellar')
+ let bellTime=-100,weatherZone='street',snowTime=0,echoT=0,vision=0,encounter='',traces=-100,footTick=-1,fromEast=false,tramLight=-100,pager=-100
+ let steam=-100
+ let strideSpeed=0,climbing=0,boom=1,angleZone=null
+ let time=0,timer=0,phase=0,speed=0,turn=0,crouch=0,door=0,camA=0,pan=0,pitch=0,viewT=0,manualT=0,cam=null,look=null
+ let titleT=0,lineT=0,tutorial=0,lastPlace='',stick=null,drag=null,mx=0,my=0,phone=null,dropped=new Set(),phoneOK=false,quality=1,samples=0,fpsTime=0
+ let lastGuide='',earlyUse=0
+ const touch=$('stick'),run=$('sprint')
+ function resetStick(){mx=my=0;stick=null;touch.firstElementChild.style.transform=''}
+ function stop(){
+  braking=0;earlyUse=0;keys.clear();resetStick();drag=null;strideSpeed=speed=turn=0;run.classList.remove('active')
+ }
+ touch.onpointerdown=e=>{const b=touch.getBoundingClientRect();touch.setPointerCapture(e.pointerId);stick={x:b.x+b.width/2,y:b.y+b.height/2};touch.onpointermove(e)}
+ touch.onpointermove=e=>{if(stick){let x=e.clientX-stick.x,y=e.clientY-stick.y,L=max(40,hypot(x,y));mx=x/L;my=-y/L;touch.firstElementChild.style.transform='translate('+mx*40+'px,'+(-my*40)+'px)'}}
+ touch.onpointerup=touch.onpointercancel=resetStick
+ run.onpointerdown=e=>{run.setPointerCapture(e.pointerId);keys.add('ShiftLeft');run.classList.add('active')}
+ run.onpointerup=run.onpointercancel=()=>{keys.delete('ShiftLeft');run.classList.remove('active')}
+ stage.onpointerdown=e=>{
+  if(page!='world'||scene!='play'||pulling||extending||customer>=0)return
+  stage.setPointerCapture(e.pointerId);drag=[e.clientX,e.clientY]
+ }
+ stage.onpointermove=e=>{
+  if(!drag)return
+  if(gallery){gallery.view.drag(e.clientX-drag[0],e.clientY-drag[1]);drag=[e.clientX,e.clientY];return}
+  pan-=.008*(e.clientX-drag[0]);pitch=clamp(pitch+.004*(e.clientY-drag[1]),-.58,.54)
+  drag=[e.clientX,e.clientY];viewT=2.2;manualT=3
+ }
+ stage.onpointerup=stage.onpointercancel=()=>drag=null
+ function flashPlace(s){
+  if(!s||lastPlace==s)return
+  where.textContent=lastPlace=s;where.style.opacity=1;titleT=3
+ }
+ function say(s,d=3.35){lineT=d;caption.textContent=s}
+ function setPose(x,z,a){
+  arrival=null
+  Object.assign(P,{x,z,a,y:room?0:city.surface(x,z,city.grade(x,z))+(memory.gangway?rescue.height(x,z):0)});stop();climbing=0;boom=1;angleZone=null;camA=a;phase=pan=pitch=viewT=manualT=0;cam=look=null
+ }
+ function key(k,down){
+  if(!down){keys.delete(k);return}
+  if(take)return
+  if(scene!='play'){if(['Space','Enter','KeyE'].includes(k))command('skip');return}
+  if(busy||customer>=0||pulling>0||extending>0||page!='world')return
+  keys.add(k)
+  if(['Enter','Space','KeyE'].includes(k))command('interact')
+  if(k=='KeyJ'||k=='KeyB')book()
+  if(k=='KeyI')bag()
+  if(k=='KeyM')command('map')
+  if(k=='KeyF')command('lamp')
+  if(k=='KeyX'){P.a+=PI;camA=P.a;pan=pitch=0;cam=arrival=null}
+  if(k=='KeyC'){manualT=4;pan=pitch=0;cam=null;camA=P.a}
+ }
+ function begin(fresh){
+  street.reset()
+  thought=null;customer=-1;take=null;effort=breathWait=0;tired=false
+  if(memory.resonance&&memory.measure===undefined)memory.cloakNote=true
+  showChart()
+  pockets()
+  // Keep the side of the river from an older telephone save. Old saves
+  // on the far side must still be able to walk all the way back.
+  if(!Array.isArray(memory.passages)){
+   const z=city.phones.find(t=>t[2]===memory.phone)?.[1]??11
+   memory.passages=z< -436?['cellar','hospital']:z< -100?['cellar']:[]
+   if(memory.passages.includes('cellar')&&!memory.slots.includes('church')){
+    memory.slots.push('church')
+    if(!memory.items.includes('key'))memory.items.push('key')
+   }
+   write(saveKey,memory)
+  }
+  pulling=extending=0;scarfAt=-100;scarfTick=-1;memory.yards??=[];turnLock=reaction=null
+  callback=null;memory.lines??=memory.phone?[memory.phone]:[]
+  charted=new Set(memory.marks.map(markID));lastCheck=[1e6,1e6]
+  gallery=ending=shot=null;staging=false;allFound=complete(memory.found);smsDelay=allFound&&!memory.sms ? .33 : 0
+  $('cinema').classList.remove('finale')
+  callbackBell=knocks=lastRing=bellTime=traces=tramLight=pager=steam=-100;footTick=-1
+  brink=quietWalk=0;lastDeadEnd=-100;echoStreet=lastCar=null;footprints.length=0;events.clear();deskTime=photographed=ignition=printTime=-100;snowTime=vision=echoT=0
+  stop();time=timer=0;dropped.clear();trail=[];room='';inside=outside=phone=null;lastPlace='';signal=0;P.lamp=false;door=crouch=0
+  guide.textContent=lastGuide='';buttonHint.hidden=true;where.style.opacity=0
+  if(roomBuffer){gpu.free(roomBuffer);roomBuffer=null}
+  let tel=city.phones.find(t=>t[2]==memory.phone)
+  if(fresh||!tel){
+   scene='intro';$('cinema').hidden=false;tutorial=0
+   setPose(19,9.87,-PI/2);say('');sound.fx('crash')
+  }else{
+   scene='play';$('cinema').hidden=true
+   setPose(tel[0],tel[1]+2.32,0);dropped.add(tel[2]);tutorial=5
+   say('Линия оборвалась.');flashPlace(memory.phone)
+  }
+  $('torch').textContent='Свет';$('torch').classList.remove('active')
+  stream(true)
+ }
+ function skipIntro(){
+  sound.leaveCabin()
+  scene='play';$('cinema').hidden=true;$('hud').hidden=false;door=crouch=0
+  setPose(19,11.12,-1.47);tutorial=13;say('В бардачке осталась квитанция.',3.1)
+  // Skip can run between frames. The first map or E input is already live.
+  nearest();discover()
+  flashPlace('Медовый мост   ·   06:13')
+ }
+ function intro(dt){
+   // Accelerate the weight transfer and the two steps clear of the car,
+   // retaining a pause to listen. Remap every sound cue on the same clock.
+   const beat=u=>u+1.47*smooth((u-4.77)/3.15)+.43*smooth((u-7.92)/1.44)
+   let old=beat(timer);timer+=dt
+   let t=beat(timer)
+   if(t>=13.14){skipIntro();return}
+   const crossed=at=>old<at&&t>=at
+   if(crossed(.55))say('Что случилось?..',2.2)
+   if(crossed(3.08))say('Что с моей машиной?..',2.65)
+   if(crossed(4.39)||crossed(9.12))sound.fx('door')
+   for(const at of [6.118,7.198,8.463,9.208,10.309,10.686])if(crossed(at))sound.step('asphalt',false)
+   if(crossed(6.14))say('Где все?',1.03)
+   if(crossed(7.81))sound.fx('passenger')
+   if(crossed(10.79))say('Девочка?.. Ты где?',2.23)
+   const pose=leaveCar(t)
+   door=pose.door;crouch=pose
+   P.x=19+pose.z;P.z=9.42-pose.x;P.a=-PI/2-pose.yaw
+   // Local car coordinates, so the lens moves with the seated driver's eyeline.
+   P.y=city.grade(19,9.42)
+   const view=(x,y,z)=>[19+z,P.y+y+.045,9.42-x]
+   if(t<2.04){
+     cam=view(-2.01-.55*t,.74+.151*t,4.57-.54*t);look=view(.08,1.022,.127)
+   }else if(t<4.81){
+     const k=(t-2.04)/2.77
+     cam=view(-1.32-.125*k,1.171+.018*k,-.574+.317*k);look=view(-.488,1.083+.012*k,-.228)
+   }else if(t<8.57){
+     const k=smooth((t-4.81)/3.76)
+     cam=view(-3.235-1.027*k,.86+.419*k,1.16+.42*k)
+     look=view(-.683-.592*k,.74+.245*k,-.023)
+   }else if(t<10.15){
+     const k=smooth((t-8.57)/1.58)
+     cam=view(-3.77-.22*k,1.485+.091*k,-2.61+.26*k);look=view(-1.421,1.074,.042)
+   }else{
+     const k=smooth((t-10.15)/2.99)
+     cam=view(-2.974+1.253*k,1.36+.635*k,4.92-1.147*k)
+     look=view(-.751-.796*k,1.942-.457*k,-4.21+2.748*k)
+   }
+ }
+ // The municipal letter gives a single public extension. Regular calls
+ // still require a saved connection at both ends.
+ function mayDial(from,to){
+   if(!from||!to||to===from)return false
+   if(to[2]==='Остров Канта'&&memory.found.includes('hall'))return true
+   return memory.lines.includes(from[2])&&memory.lines.includes(to[2])
+ }
+ function directory(tel){
+   const others=city.phones.filter(t=>mayDial(tel,t))
+   if(!others.length){call(tel);return}
+   const destinations=others.map(t=>{
+     const n=city.phones.indexOf(t)
+     return button('ring-'+n,'<small>39 – 13 – '+String(n+1).padStart(2,'0')+'</small>'+t[2])
+   })
+   sound.fx('click')
+   overlay('directory','<article class="panel directory"><header>Городская АТС　/　01.01</header><h2>'+tel[2]+'</h2><p>Если набрать знакомый номер, я очнусь у другого аппарата. Последнее сохранение не изменится.</p><nav>'+button('redial','Сохранить у этого телефона')+destinations.join('')+'</nav>'+back+'</article>')
+ }
+ function call(tel,to=null){
+   callback=to
+   phone=tel;stop();setPose(tel[0],tel[1]+.92,0);scene='call';timer=0;phoneOK=false
+   $('hud').hidden=true;say('');target=null
+ }
+ let echoReply=''
+ function connect(){
+  const lines=[...new Set([...memory.lines,phone[2]])]
+  const heard=memory.heard||[],found=id=>memory.found.includes(id)
+  // Heard motifs last across reloads. A busy line never cuts in on the
+  // first save or the first appearance of the second number.
+  const echoes=[
+    ['wing',memory.sms,'Слышишь? Это крылья.'],
+    ['loop',found('console'),'Сначала я выдохнул в трубке. А потом здесь.'],
+    ['shutter',found('police'),'Щёлкнул затвор. Кто меня снимает?'],
+    ['pulse',found('hospital'),'Как в палате. Только пульс мой.'],
+    ['whistle',found('school'),'Звонок на перемену. Первого января…'],
+    ['knock',memory.passages.includes('cellar'),'Три удара. Кто-то просит открыть.'],
+    ['water',found('boat')||found('tower'),'В трубке вода. Даже рукав мокрый.']
+  ]
+  const next=echoes.find(([key,ready])=>ready&&!heard.includes(key))
+  const other=lines.length===2&&memory.lines.length===1
+  const [tone,,reply]=other?['relay',true,'На пластине проступил ещё один номер…']:
+    !memory.lines.length?['first',true,'Я ведь даже не набрал номер…']:
+    next||['wire',true,'']
+  echoReply=reply
+  const data={...memory,phone:phone[2],lines,heard:[...new Set([...heard,tone])]}
+  phoneOK=write(saveKey,data)
+  if(phoneOK){memory.phone=data.phone;memory.lines=lines;memory.heard=data.heard;sound.fx('phone',0,1,tone)}
+  else say('Сохранить не удалось. Проверьте доступ к хранилищу браузера.',5)
+ }
+ function telephone(dt){
+  let old=timer;timer=min(timer+dt,4.52)
+  let t=timer,k=smooth((t-2.55)/1.39)
+  if(callback){
+   if(old<.77&&t>=.77)sound.fx('dial')
+   if(old<1.68&&t>=1.68)$('black').style.opacity=1
+   if(old<2.1&&t>=2.1){
+     dropped.add(phone[2]);phone=callback;setPose(phone[0],phone[1]+.92,0)
+     lastPlace='';stream(true);sound.fx('locked')
+   }
+   if(old<2.55&&t>=2.55)$('black').style.opacity=0
+   if(old<3.12&&t>=3.12)say('На том конце я слышал себя.',2.5)
+  }else if(old<.78&&t>=.78)connect()
+  const [x,z,id]=phone
+  if(old<2.53&&t>=2.53&&phoneOK)sound.fx('locked')
+  if(old<3.02&&t>=3.02&&phoneOK&&echoReply)say(echoReply,2.95)
+  if(old<2.94&&t>=2.94)sound.step('stone',false)
+  if(old<3.52&&t>=3.52)sound.step('stone',false)
+  P.z=z+.92+1.4*k;speed=-1.52*sin(k*PI);phase=k*2*PI
+  let j=clamp(1-abs(t-2.57)*4)
+  cam=[x-1.6-.99*k,1.56+.07*j+.49*k+P.y,z+1+.39*k+.055*sin(t*71)*j]
+  look=[x-.1,1.46-.48*k+P.y,z+.57+k*.78]
+  if(timer>=4.5){
+   dropped.add(id);phone=null;scene='play';$('hud').hidden=false;cam=null
+   speed=0;if(phoneOK){lastPlace='';flashPlace('Сохранено   ·   '+id)}
+   if(callback){callback=null;flashPlace(id)}
+  }
+ }
+ function record(id){
+  if(!memory.found.includes(id)){
+   memory.found.push(id)
+   sound.cue('nave',6)
+   if(!allFound){
+    const line=id==='cellar'&&!memory.items.includes('reel')?['Это только расшифровка. Сама плёнка здесь, в нише справа от входа. Надо её забрать.']:reflection(id,memory.found)
+    if(line)thought={line,until:time+11}
+    if(id==='market'&&room==='market')customer=0
+   }
+   if(!allFound&&complete(memory.found)){allFound=true;smsDelay=.52}
+   if(!write(saveKey,memory))return false
+  }
+  return true
+ }
+ function readItem(id,from){
+  const [title,place,type,body]=archive[id]
+  if(type=='Тайник'&&from=='world'&&memory.pocket&&!memory.pocket.includes(id)){
+   memory.pocket.push(id);write(saveKey,memory)
+  }
+  let fresh=!memory.found.includes(id),saved=record(id);returnPage=from
+  if(id==='console')sound.playTape()
+  else if(id==='tram'&&from==='world')sound.fx('ticket')
+  else sound.fx(id==='cellar'?'reel':id==='lab'?'breath':type=='Тайник'?'key':'paper')
+  overlay('read',paperView(id,'<div class="foot">'+button('back',from=='book'?'В блокнот':'Закрыть')+(fresh?'<small>'+(saved?'Записано в блокнот':'Только до перезагрузки')+'</small>':'')+'</div>'))
+ }
+ let leaf=0,threads=[]
+ function book(){
+  sound.fx('paper')
+  let list=memory.found.filter(id=>archive[id]),count=list.length
+  let sms=memory.sms?'<button class="smslink" data-act="sms">АТС-13  ·  СМС  ·  06:13</button>':''
+  threads=[[null,leads(room?outside:P,room)],...margins()]
+  if(memory.score)threads.splice(1,0,[null,'Проба № 13. Пианино в классе. '+scoreMark])
+  if(memory.cloakNote)threads.splice(1,0,[null,transmission])
+  else if(memory.resonance)threads.splice(1,0,[null,'На вахте я услышал, как в гардеробе лязгнул замок.'])
+  else if(memory.wireFound)threads.splice(1,0,[null,'Трубка осталась на вахте. '+(memory.waitingPair?'Из неё доносится треск.':'Щелчков в трубке — '+(memory.measure||0)+'.')])
+  leaf=0
+  const rotate=threads.length>1?button('thought','На полях ↻'):''
+  const slips=(memory.episodes||[]).filter(k=>endingNames[k]).map(k=>
+    button('slip-'+k,'<span>'+endingNames[k][0]+'</span><small>После развязки · АТС</small>')).join('')
+  overlay('book','<article class="book"><header><h2>Блокнот</h2>'+rotate+'</header><p id="thought" aria-live="polite">'+threads[0][1]+'</p>'+sms+(scene=='play'?'<div class="bookTools">'+button('bag','Сумка · '+remaining().length)+ (memory.chart?button('map','Карта'):'')+'</div>':'')+'<div class="count">Записей в блокноте · '+count+'</div><div class="booklist">'+list.reverse().map(id=>{
+    let [title,place,type]=archive[id]
+    return button('read-'+id,'<span>'+title+'</span><small>'+type+' · '+place+'</small>')
+   }).join('')+slips+(count?'':'<p>Пока здесь пусто. Осмотрю машину.</p>')+'</div>'+back+'</article>')
+ }
+ function inspectPainting({id,pos:[x,y,z]}){
+  const [title,,,body]=archive[id],fresh=!memory.found.includes(id)
+  const saved=record(id)
+  sound.fx(id==='flood'?'ship':'knock',-.62)
+  overlay('exhibit','<article class="painting"><small>Биржа　/　Холст, масло</small><h3>'+title+'</h3><p>'+body.split('\n\n')[0]+'</p><div class="foot">'+button('back','Отойти')+(fresh&&saved?'<small>В блокноте</small>':'')+'</div></article>')
+  const ratio=stage.width/stage.height,D=max(2.84,3.64*min(1.08,1/ratio)),Y=y-D*.213
+  // Reuse the artwork in the room VBO. Aim the camera so the caption sits
+  // entirely below the gilt frame and restore the player on the next step.
+  gpu.draw([roomBuffer],[x,Y,z+D],[x,Y,z],{x,z,a:0,lamp:false},time,true,inside.lightsAt?.(P)||inside.lights,{fov:1.75,post:true,radio:0,snowTime:0,snow:0,fog:27})
+ }
+ function pass(id){
+  const next=()=>transition('',true,'through')
+  if(memory.passages.includes(id)){next();return}
+  stop()
+  turnLock=passageLock(id,()=>{
+   memory.passages.push(id);const saved=write(saveKey,memory)
+   sound.cue('open',9);sound.fx('locked');turnLock=null;resume()
+   say(saved?'Засов отщёлкнулся.':'Засов открыт до перезагрузки.',2.5)
+  })
+ }
+ async function transition(id,exit=false,via=''){
+  if(busy)return
+  busy=true;reaction=null;stop();$('black').style.opacity=1;sound.fx('door');say('')
+  try{
+   await Promise.all([loadScript(id==='museum'?'museum':'rooms'),new Promise(r=>setTimeout(r,405))])
+   if(!room)outside={x:P.x,z:P.z,a:PI-(target?.a||0)}
+   if(via==='shortcut'){
+    outside=sill('cellar',1.66);trail=[]
+   }
+   if(via==='through'){
+    outside=sill(room,1.66);trail=[]
+   }
+   if(via==='reverse'){
+    const door=city.spots.find(s=>s.kind==='enter'&&s.id===crossings[id].site)
+    outside={x:door.x+sin(door.a)*1.27,z:door.z+cos(door.a)*1.27,a:PI-door.a}
+    trail=[{id:'',...outside}]
+    if(id==='cellar')trail.push({id:'church',x:4.7,z:-12.93,a:PI})
+   }
+   const trailReturn=exit?trail.pop():null
+   if(!exit&&!via)trail.push({id:room,x:P.x,z:P.z,a:P.a+PI})
+   let from=room;room=id
+   if(roomBuffer){gpu.free(roomBuffer);roomBuffer=null}
+   if(room){
+    let m=new Mesh();inside=room==='museum'?museumHall(m):makeRoom(m,room,{note:atlas.paper(room),detail:atlas.paper(room+"+")});putThings(inside,room);roomBuffer=gpu.upload(m)
+    if(exit){
+     let p=trailReturn
+     setPose(p.x,p.z,p.a)
+    }else if(via==='reverse')setPose(...crossings[id].entry)
+    else setPose(0,5,0)
+    flashPlace(names[id])
+   }else{
+    setPose(outside.x,outside.z,outside.a);inside=null;stream(true);lastPlace=''
+    if(via==='shortcut'){
+      flashPlace(crossings.cellar.place);sound.fx('splash',.32)
+      lastCheck=[1e6,1e6];discover()
+    }
+    if(from==='tower'&&!via){
+     // The door is recessed into a round tower with a projecting canopy.
+     // Start just past its lip, and turn the lens back toward the river.
+     const d=city.spots.find(s=>s.kind==='enter'&&s.id==='tower')
+     setPose(d.x+1.48*sin(d.a),d.z+1.48*cos(d.a),PI-d.a)
+     arrival={x:P.x,z:P.z,a:P.a,side:-1,t:0,walk:0}
+     pan=-2.39;pitch=.246
+    }
+    if(via==='through'){
+     const ruts=from==='hospital'&&!memory.items.includes('fuse')
+     if(ruts)camA=P.a=Math.atan2(-240-P.x,P.z+443.6)
+     // Keep the doorway in shot on the first arrival. Starting directly
+     // behind the actor here would press the lens against the exit wall.
+     if(!events.has('arrival-'+from)){
+      events.add('arrival-'+from)
+      const side=from==='cellar'?1:-1
+      arrival={x:P.x,z:P.z,a:P.a,side,t:0,walk:0,ruts}
+      pan=side*(ruts?.94:2.39);pitch=.246
+     }
+     flashPlace(crossings[from].place)
+     say(from==='cellar'?'Я на другом берегу. Изнутри доносится плеск.':memory.items.includes('fuse')?'Коридор был длиннее самого здания.':'Чёрные крошки… Уголь. Вон и колея.',3.8)
+     sound.fx(from==='cellar'?'splash':'signal',.44)
+     lastCheck=[1e6,1e6];discover()
+    }
+    if(from=='church'&&memory.found.includes('cellar'))haunt('snow','Снег… Он летит вверх.',7)
+    if(from=='tower'&&memory.found.includes('tower'))haunt('light','Под водой что-то мигает. Как в книге сигналов.',5)
+   }
+   target=null;buttonHint.hidden=true;signal=0;busy=false;$('black').style.opacity=0
+  }catch(e){problem(e)}
+ }
+ async function balcony(){
+   if(busy)return
+   busy=true;stop();say('');$('black').style.opacity=1
+   const up=!gallery
+   sound.fx('door')
+   for(const ms of [180,380,588])setTimeout(()=>sound.step('wood',false),ms)
+   await new Promise(resolve=>setTimeout(resolve,815))
+   if(up){
+     gallery={view:galleryView(P,memory),x:P.x,z:P.z,inside}
+     room='';inside=null;P.lamp=false
+     gallery.view.update(0,0,0,say)
+     cam=null;stream(true);flashPlace('Маяк   ·   Смотровая площадка')
+     $('torch').textContent='Ближе'
+   }else{
+     room='tower';inside=gallery.inside
+     const {a,lamp}=gallery.view.savedCamera
+     setPose(gallery.x,gallery.z,a+PI);P.lamp=lamp;gallery=null
+     $('torch').textContent='Свет';flashPlace(names.tower)
+   }
+   signal=vision=echoT=0;target=null;busy=false;$('black').style.opacity=0
+ }
+ function endMonitor(){
+   scene='play';stop();timer=signal=0
+   $('cinema').classList.remove('surveillance');stage.classList.remove('cctv')
+   $('cinema').hidden=true;$('hud').hidden=false
+   sound.fx('click');say('Камера в углу. Там ведь даже провода нет.',3.1)
+   camera(.016);nearest()
+ }
+ function finishLift(){
+   scene='play';stop();timer=signal=0;cam=null
+   $('cinema').hidden=true;$('hud').hidden=false
+   events.add('lift');memory.liftSeen=true;write(saveKey,memory)
+   say('А я ведь даже не вошёл в кабину.',3.1)
+   camera(.016);nearest()
+ }
+ const scoreMark='① + ③　 ② + ⑤　 ① + ③'
+ const transmission='Листок из гардероба. «Пост № 13, приём. Вход в аппаратную под бункером на Университетской, 2А. На маяке остался журнал частот».'
+ let heldNote=0
+ function upright(){
+   if(memory.waitingPair){say('Обе клавиши так и остались внизу. С вахты доносится треск.');return}
+   stop();heldNote=0
+   overlay('piano',`<article class="upright"><header>Проба № 13</header>
+    <p>${memory.score?'На слоновой кости остались следы детских пальцев.':'На крышке карандашом выведено «Партия для двух пальцев. Лист на сцене в актовом зале».'}</p>
+    <div class="ivories">${['До','Ре','Ми','Фа','Соль'].map((name,i)=>'<button data-act="tone-'+(i+1)+'">'+name+'</button>').join('')}</div>
+    <output aria-live="polite"></output>${back}</article>`)
+ }
+ function strike(n){
+   const key=panel.querySelector('[data-act="tone-'+n+'"]'),out=panel.querySelector('output')
+   const play=(i,g)=>sound.fx('piano',(i-3)*.17,g,[0,261.63,293.66,329.63,349.23,392][i])
+   play(n,1)
+   if(!heldNote||heldNote===n){
+    heldNote=n;key.classList.add('down')
+    out.textContent='Клавиша запала.'
+    return
+   }
+   play(heldNote,.66)
+   if(!memory.wireFound||memory.resonance){
+     heldNote=0;panel.querySelector('.down').classList.remove('down')
+     out.textContent=memory.resonance?'Теперь это просто старое пианино.':'На вахте что-то дребезжит.'
+     sound.fx('duty',.73,.45);return
+   }
+   memory.waitingPair=min(n,heldNote)*10+max(n,heldNote)
+   heldNote=0;write(saveKey,memory);resume();sound.fx('ring',.79,.32)
+   say('Обе запали. А звук идёт из коридора…')
+ }
+ function listenAtDesk(){
+   const chord=memory.waitingPair,beat=memory.measure||0
+   const correct=chord===[13,25,13][beat]
+   const step=correct?beat+1:0
+   const line=!memory.wireFound?'Провод обрезан. Зачем на вахте одна трубка?':
+    memory.resonance?'Тишина.':!chord?'Слышу только собственный пульс.':
+    !correct?'Глухой гудок… Обе клавиши отскочили.':
+    ['','Щелчок. Как будто кто-то открыл замок.','Два щелчка. И кто-то дышит.','Три… Это из гардероба!'][step]
+   direct('wireDesk',3.42,4.52,line,step===3?6.6:4.15)
+   take.step=step;take.chord=chord
+ }
+ function showChart(){
+   const icon=document.querySelector('#quick [data-act="map"]')
+   if(icon)icon.hidden=!memory.chart
+ }
+ // The approach goes through walk() so a chair or a rail still stops the actor.
+ let take=null
+ function direct(id,x,z,line,duration=4.26){
+   if(take||busy||scene!=='play')return
+   stop();arrival=null;drag=null;manualT=viewT=pan=pitch=0
+   take={id,x,z,line,duration,t:0,start:P.a,angle:Math.atan2(x-P.x,P.z-z)}
+   scene='vignette';target=null;buttonHint.hidden=true;signal=0;say('')
+ }
+ function directFrame(dt){
+   const q=take,t=q.t+=dt,before=t-dt
+   const cue=n=>before<n&&t>=n
+   const wire=q.id==='wireDesk',house=q.id==='house'
+   const progress=smooth(t/.54)
+   P.a=q.start+delta(q.angle-q.start)*progress
+   const margin=wire?.79:q.id==='chart'?.91:1.55
+   const pace=q.id!=='catfish'&&t>.28&&t<1.17?clamp((dist(q.x,q.z)-margin)*3,0,1.24):0
+   walk(dt,pace)
+   const f=smooth((t-.75)/1.53)
+   reaction=wire?null:{t:clamp((t-.74)/(q.duration-.74)),side:q.side||-1,focus:house?.418:q.id==='chart'?-.56:q.id==='break'?-.41:0,brink:q.id==='break',fall:q.fall}
+   if(reaction?.brink)brink=mix(brink,.84,1-Math.exp(-dt*2))
+   echoFrame(dt)
+   camera(dt)
+   if(wire){
+     const u=sin(P.a),v=cos(P.a)
+     cam=[P.x-1.42*v-.35*u,1.63,P.z-1.42*u+.35*v]
+     look=[P.x+.21*u,1.41,P.z-.21*v]
+     if(cue(2.07)){
+       sound.fx('cutWire',-.17,q.step)
+       memory.wireFound=true
+       if(q.chord&&q.step!==3){memory.measure=q.step;delete memory.waitingPair}
+       write(saveKey,memory)
+     }
+     if(q.step===3&&t>=3.51){
+       cam=[8.12,1.43,-8.17-f*.43];look=[8.75,1.04,-11.43]
+       if(cue(3.96)){
+        sound.fx('locked');sound.fx('door',-.21,.48)
+        memory.measure=3;delete memory.waitingPair;memory.resonance=true;write(saveKey,memory)
+       }
+     }
+   }else if(q.id==='catfish'&&t>=1.13){
+     const view=wharf.catfish(t)
+     cam=view.cam;look=view.look
+     if(cue(1.43))sound.fx('splash',-.38,.65)
+     if(cue(4.62))sound.fx('splash',.32,1)
+   }else if(q.id==='homlin'&&t>=1.13){
+     const a=q.yaw+.31-.19*f
+     look=[q.x,q.height+.277,q.z]
+     cam=[q.x+1.482*sin(a),q.height+.687,q.z+1.482*cos(a)]
+   }else if(q.id==='tram'&&t>=1.12){
+     const u=.02+.51*f,v=11.42-1.42*f
+     cam=[35.05+u*cos(.251)+v*sin(.251),2.04-.094*f,-10-u*sin(.251)+v*cos(.251)]
+     look=[37.347+.238*f,1.985-.076*f,-1.932]
+     shot={fov:2.43+1.14*f}
+   }else if(q.id==='bell'&&t>=1.12){
+     const x=-38+10*clamp((t-.36)/6.64)
+     cam=[x+1.06,1.16,-5.51];look=[x,.99,-8.55]
+     shot={fov:1.84}
+   }else if(q.id==='square'&&t>=1.12){
+     const h=city.grade(-467,-753)
+     cam=[-472.2+1.4*f,h+2.25,-742.2-1.8*f];look=[-467,h+4.53,-753]
+     shot={fov:1.65}
+   }else if(house){
+     if(cue(3.38))sound.fx('click',.32,.68)
+     look[0]=mix(look[0],q.x,f);look[2]=mix(look[2],q.z,f)
+     shot={fog:mix(85,134,f),fov:mix(1.81,1.39,f)}
+     look[1]=mix(look[1],city.grade(q.x,q.z)+19,f)
+   }else if(q.id==='chart'){
+     cam=[-1.13,2.18,7.19];look=[-2.67,1.19,5.92]
+     if(cue(2.25)){memory.chart=true;showChart();write(saveKey,memory);sound.fx('paper')}
+   }
+   const speech=wire?2.45:q.id==='catfish'?3.03:1.12
+   if(cue(speech))say(q.line,q.duration-speech+.88)
+   if(t>=q.duration){
+     shot=null
+     take=reaction=null;scene='play';stop();camA=P.a;cam=null;camera(0);nearest()
+   }
+ }
+ function deskPose(t){
+   const lift=smooth((t-1.12)/.97)*(1-smooth((t-3.04)/.87)),p=handsetPose(1.76)
+   const dx=3.55-P.x,dz=4.44-P.z,u=sin(P.a),v=cos(P.a)
+   return {x:mix(dx*v+dz*u,p.x,lift),z:mix(.92-dx*u+dz*v,p.z,lift),
+      y:mix(1.117,p.y,lift)+.117*sin(PI*lift),pitch:mix(PI/2,p.pitch,lift),twist:p.twist*lift}
+ }
+ function schoolProps(m,lights){
+   const t=take?.id==='wireDesk'?take.t:0
+   if(t){
+    // Use the same actor-local curve for the prop and the articulated fingers.
+    m.at(P.x,P.z,-P.a,.026)
+    const p=deskPose(t)
+    receiver(m,{...p,z:p.z-.92})
+   }else{
+    m.at(3.55,4.44)
+    receiver(m,{x:0,z:0,y:1.143,pitch:PI/2,twist:0})
+   }
+   const open=t&&take.step===3?smooth((t-3.96)/.58):+!!memory.resonance
+   const a=-1.24*open
+   m.at(8.492,-11.393,a)
+   m.box(.255,.978,0,.512,1.86,.047,0x557973,10)
+   for(let y of [.21,.27,1.73,1.79])m.box(.25,y,.026,.349,.029,.012,0x222522)
+   m.box(.447,1.14,.061,.033,.183,.09,0xb38a5a)
+   m.label(.25,1.469,.031,.18,.091,'13','#322719','#d7c6a9')
+   if(open){
+    m.at(8.748,-11.53)
+    m.box(0,1.073,.021,.314,.332,.017,0xeee1be,13)
+    m.glow(0,1.16,.104,.39,0x977435)
+    lights.unshift([8.87,1.42,-11.25,1.61,0xfab768])
+   }
+ }
+ function interact(){
+   if(customer>=0){customer=-1;if(target?.kind==='note')return}
+   if(gallery?.deck||target?.kind==='overlook'){
+    stop();sound.fx('click')
+    if(gallery){
+     Object.assign(P,gallery.view.savedCamera)
+     gallery=null;cam=null
+    }else{
+     gallery={deck:true,watch:target.fleet,view:islandView(P,target)}
+     P.lamp=false;flashPlace(target.fleet?'Набережная исторического флота':'Вид на остров Канта')
+    }
+    $('torch').textContent=gallery?'Ближе':'Свет'
+    signal=0;target=null;buttonHint.hidden=true
+    return
+   }
+   if(gallery||target?.kind==='gallery'){balcony();return}
+   if(!target){
+    // Give an early press on the last walking stride a short grace period.
+    // Standing inspections don't arm a future door or interrupt a spoken line.
+    if(abs(strideSpeed)>.14)earlyUse=.19
+    else if(lineT<=0)say('Здесь ничего нет.',1.25)
+    return
+   }
+   earlyUse=0
+   const {kind,id}=target
+   if(target.homlin){
+     const {x,z,y,yaw}=target.homlin
+     direct('homlin',x,z,target.line,5.67)
+     take.height=city.grade(x,z)+y;take.yaw=yaw
+     return
+   }
+   if(kind==='inspect'){say(target.line,4.4);sound.fx('paper',.14,.42);return}
+   if(kind==='monitor'){
+     scene='monitor';timer=signal=0;stop();say('');target=null;reaction=null
+     $('hud').hidden=true;$('cinema').hidden=false;buttonHint.hidden=true
+     $('cinema').classList.add('surveillance');stage.classList.add('cctv')
+     sound.fx('click');return
+   }
+   if(kind==='chart'){direct('chart',-2.87,5.83,'План города… Отмечу, где уже был.   [M]');return}
+   if(kind==='lineTest'){listenAtDesk();return}
+   if(kind==='cloak'){
+     if(!memory.resonance){sound.fx('locked');say('За дверцей шуршит бумага.');return}
+     memory.cloakNote=true;write(saveKey,memory);sound.fx('paper')
+     simple('cloakNote','Шкафчик № 13','<p>'+transmission+'</p>'+back);return
+   }
+   if(kind==='piano'){upright();return}
+   if(kind==='score'){
+    stop();memory.score=true;write(saveKey,memory);sound.fx('paper')
+    simple('score','Проба № 13','<p>Для пианино в классе. Брать по две клавиши. После каждой пары слушать телефон.</p><h3>'+scoreMark+'</h3><p>Переписал в блокнот.</p>'+back)
+    return
+   }
+   if(kind==='handset'||kind==='intercom'){
+     if(time-deskTime<1.6)return
+     deskTime=time
+     const call=kind==='intercom',answered=events.has(call?'handset':'intercom')
+     sound.fx('duty',call?.76:-.77)
+     reaction={t:0,side:call?1:-1}
+     say(answered?'Они соединены друг с другом. А кто тогда снял трубку?':
+       call?'Я нажал кнопку… Справа зазвонил телефон.':'В динамике слева слышно моё дыхание.',3.8)
+     events.add(kind)
+     return
+   }
+   if(room==='mall'&&kind==='locked'){
+     if(events.has('lift')){say('Кнопка запала. Лифт остался на минус тринадцатом.');sound.fx('locked');return}
+     scene='lift';timer=signal=0;stop();say('');target=null;reaction=null
+     $('hud').hidden=true;$('cinema').hidden=false;buttonHint.hidden=true
+     sound.fx('lift');return
+   }
+   if(kind==='yard'&&!memory.yards.includes(id)){
+     memory.yards.push(id);write(saveKey,memory)
+   }
+   if(kind==='timetable')say(stopMessage(id),5.2)
+   else if(kind==='jack'){
+    if(memory.gangway||extending)return
+    if(!memory.passages.includes('hospital')){say('Рычаг обесточен. На крышке печать поликлиники.');return}
+    stop();extending=.001;reaction=arrival=null;sound.fx('winch',-.24)
+    target=null;buttonHint.hidden=true
+    say('Выдвигается… Только бы хватило.',2.36)
+   }
+   else if(id==='ridge'&&abs(P.x+300)<23&&memory.passages.includes('hospital')){
+    say(memory.gangway?'Через разлом протянут трап.':P.z< -436?'Жёлтая тумба на краю. Внутри работает мотор.':'Складной трап. Рычаг на той стороне.',4)
+   }
+   else if(kind==='enter'&&id==='church'&&target.x< -60&&memory.passages.includes('cellar')){
+     simple('west','Западный портал','<p>Из-под лестницы тянет речной водой. Дорогу я помню.</p><nav>'+
+       navigation([['cross-west','Пройти по штольне на северный берег'],['visit-west','Войти в собор']])+'</nav>'+back)
+   }
+   else if(kind=='enter')transition(id)
+   else if(kind==='winch'){
+    if(memory.winch||pulling>0)return
+    if(!memory.passages.includes('cellar')){say('Пульт обесточен. Под кнопкой выцарапано «Под рекой звонят колокола».',4);return}
+    stop();pulling=.001;reaction=arrival=null;sound.fx('winch')
+    target=null;buttonHint.hidden=true
+    say('Трос натянулся…',1.8)
+   }
+   else if(kind==='exhibit')inspectPainting(target)
+   else if(kind==='passage')pass(id)
+   else if(kind==='return'){
+    if(memory.passages.includes(id))transition(id,false,'reverse')
+    else say('Засов на той стороне.')
+   }
+   else if(kind=='exit')transition(trail[trail.length-1]?.id||'',true)
+   else if((kind=='down'||kind=='final')&&!memory.slots.includes(room))tryLock(room)
+   else if(kind=='down')transition(room=='church'?'cellar':'lab')
+   else if(kind=='pickup'||kind=='relic'){sound.fx('paper');examine.show(id)}
+   else if(kind=='phone')directory(city.phones.find(p=>p[2]==id))
+   else if(kind=='final')readItem('console','world')
+   else if(kind==='yard'&&id==='Причал № 2'){
+     if(time-bellTime<5)return
+     const repeat=bellTime>=0
+     bellTime=time;sound.fx('ship')
+     if(repeat){
+       direct('catfish',...wharf.at(-13,12.5),memory.found.includes('whiskers')?
+         'На обед приплыл… У меня и кильки-то нет.':'Так вот кто водолазов у Высокого моста пугал…',6.68)
+       return
+     }
+     say(memory.items.includes('key')?'На ключе выбито название этого катера.':'На верёвке вмятина. Здесь что-то висело.',2.5)
+   }
+   else if(kind==='yard'&&id==='Качели'){
+     if(time-scarfAt>12){
+       scarfAt=time;scarfTick=-1;sound.fx('hinge')
+       say('На бирке штамп школы искусств. Эпроновская, 31.',3.1)
+     }else say('На бирке ещё видно «Эпроновская, 31».',3.3)
+   }
+   else if(kind=='yard')say(({'Шкаф на причале':'Мокрая полка. Пахнет речной тиной.','Котельная':'Стрелка зашкалила. А труба холодная.','Проезд без номера':'На бирке номер станции. Почерк мой.'})[id],4)
+   else if(kind==='blocked'&&id==='river'&&target.x<0&&bridgeOpen()){
+     sound.fx('smallstep',cos(P.a)*.73)
+     say('Детские следы между автобусом и перилами. Я пролезу.',3.5)
+   }
+   else if(kind=='locked'||kind=='blocked'){
+     sound.fx('locked');say(kind=='locked'?'Заперто с обратной стороны.':id==='river'&&memory.passages.includes('cellar')&&P.x>0?(P.z< -80.6?'Трос обмотан вокруг оси. А у перил что-то гудит.':'На днище висит жёлтая коробка с проводом.'):id==='river'&&memory.passages.includes('cellar')?(P.z< -80.6?'К острову можно вернуться через штольню. Вход у раскопок замка.':'На другой берег ведёт штольня из склепа собора.'):id==='river'?'Мост завален. На борту нацарапано «Под рекой звонят колокола».':id==='ridge'?(memory.passages.includes('hospital')?(P.z< -436?'К бункеру можно вернуться через санпропускник во дворе поликлиники.':'К площади ведёт коридор через рентген в поликлинике.'):'По ту сторону тоже есть окна поликлиники.'):id==='bus'?'Стёкла целы. Как выбрались пассажиры?':'Край осыпается. Я даже дна не вижу.',4.4)
+   }else readItem(id||room+(kind=='detail'?'+':''),'world')
+ }
+ function command(a){
+  if(page==='piano'&&/^tone-[1-5]$/.test(a)){strike(+a.slice(-1));return}
+  if(pulling>0||extending>0||take||customer>=0&&page==='world')return
+  if(a==='thought'&&page==='book'){
+    leaf=(leaf+1)%threads.length
+    const [source,line]=threads[leaf]
+    $('thought').innerHTML=line+(source?' '+button('read-'+source,'«'+archive[source][0]+'»'):'')
+    panel.querySelector('[data-act=thought]').textContent=leaf===threads.length-1?'К первой мысли ↩':'На полях ↻'
+    sound.fx('paper')
+    return
+  }
+  if(page==='directory'&&(a==='redial'||a.startsWith('ring-'))){
+   const from=city.phones.find(t=>target?.kind==='phone'&&t[2]===target.id)
+   const to=a==='redial'?null:city.phones[Number(a.slice(5))]
+   if(!from||a!=='redial'&&!mayDial(from,to))return
+   resume();call(from,to);return
+  }
+  if(page==='read'&&(a==='recorder'||a==='reverse-paper')){
+    if(document.querySelector('[data-paper="console"]')){
+      sound.playTape()
+      return
+    }
+    const film=panel.querySelector('.recorder video')
+    if(film){
+      if(film.paused)film.play().catch(()=>{})
+      else film.pause()
+      return
+    }
+    const canvas=panel.querySelector('canvas[data-paper="boat"]')
+    if(!canvas)return
+    const reverse=canvas.dataset.back!=='yes'
+    canvas.dataset.back=reverse?'yes':'no'
+    canvas.setAttribute('aria-label',reverse?'План двора дежурного, шкаф № 13 справа от баков, слева от спасательного круга':'Афиша «Ласточка»')
+    paperArt(reverse?'boat-back':'boat',canvas)
+    panel.querySelector('.reversePaper').textContent=reverse?'Лицевая сторона　·　R':'Перевернуть афишу　·　R'
+    if(reverse&&!memory.sawPlan){memory.sawPlan=true;write(saveKey,memory)}
+    if(!matchMedia('(prefers-reduced-motion: reduce)').matches)
+      canvas.animate([{transform:'perspective(680px) rotateY('+(reverse?-84:84)+'deg)'},{transform:'perspective(680px) rotateY(0deg)'}],{duration:270,easing:'ease-out'})
+    sound.fx('paper')
+    return
+  }
+  if(page==='passage'&&a.startsWith('dial-')){turnLock?.(a);return}
+  if(a==='bag'||a==='satchel'){bag();return}
+  if(page==='inspect'&&a==='compare'){examine.compare();return}
+  if(page==='pair'&&a.startsWith('pair-')){examine.pair(a.slice(5));return}
+  if(page==='inspect'&&a==='connect'){examine.connect();return}
+  if(a=='flip'){examine.flip();return}
+  if(a=='zoom'){examine.zoom();return}
+  if(a.startsWith('inspect-')){examine.show(a.slice(8),'bag');return}
+  if(a.startsWith('take-')&&page=='inspect'){
+    const id=a.slice(5)
+    if(instruments[id]){
+      if(!memory.items.includes(id))memory.items.push(id)
+      sound.fx('key');const ok=write(saveKey,memory)
+      resume();say(objectName(id)+(ok?'  ·  В сумке':'  ·  До перезагрузки'))
+    }else{
+      if(!memory.pocket.includes(id))memory.pocket.push(id)
+      write(saveKey,memory);readItem(id,'world')
+    }
+    return
+  }
+  if(a.startsWith('use-')&&page=='fit'){
+    const id=a.slice(4),socket=sockets[room]
+    if(!socket||id!==socket[2]||!remaining().includes(id)){
+      $('rejection').textContent='Не подходит. Здесь другой след.';sound.fx('locked');return
+    }
+    if(!memory.slots.includes(room))memory.slots.push(room)
+    write(saveKey,memory);sound.cue('open',9);sound.fx('key')
+    if(room==='lab')sound.fx('breath')
+    resume();say(socket[3]);return
+  }
+  if(a=='skip'&&scene=='intro')skipIntro()
+  if(a==='skip'&&scene==='monitor'&&timer>.32){endMonitor();return}
+  if(a=='skip'&&scene==='lift'&&timer>.32){finishLift();return}
+  if(a=='sms'&&memory.sms)showSMS(true)
+  if(a.startsWith('slip-')&&memory.episodes?.includes(a.slice(5))){
+    const kind=a.slice(5)
+    if(endingNames[kind])afterword(kind)
+    return
+  }
+  if(a==='close-slip'&&page==='slip'){
+    if(scene==='end')resultMenu(ending.kind)
+    else book()
+    return
+  }
+  if(a.startsWith('read-'))readItem(a.substring(5),'book')
+  if(a=='explore'||a=='rewind'){
+   if(a=='rewind'){memory.pocket=[];delete memory.heardPair;write(saveKey,memory)}
+   scene='play';ending=shot=null;setPose(-136,-135,PI/2);resume();say('Снова 06:13. Я могу пройти другим путём.',3.4)
+  }
+  if(scene!='play'||busy)return
+  if(page==='west'&&(a==='visit-west'||a==='cross-west')&&memory.passages.includes('cellar')){
+    resume()
+    if(a==='visit-west')transition('church')
+    else transition('',true,'shortcut')
+    return
+  }
+  if(a=='map'){
+    if(!memory.chart){if(page==='world')say('У меня нет плана города.');return}
+    sound.fx('paper');stop()
+    if(typeof cityMap=='function')cityMap(city,room?outside:P,room,memory)
+    else loadScript('map').then(()=>cityMap(city,room?outside:P,room,memory)).catch(problem)
+  }
+  if(a=='lamp'&&gallery){gallery.view.toggle();sound.fx('click');return}
+  if(a=='lamp'){P.lamp=!P.lamp;sound.fx('lamp');$('torch').classList.toggle('active',P.lamp)}
+  if(a=='interact')interact()
+ }
+ function nearest(){
+   let near=2.06;target=null;signal=0
+   for(let s of (inside||city).spots){
+    let r=distanceTo(s)
+    if(r<5.3&&inside?.visible&&!inside.visible(P,s))continue
+    if(s.kind==='winch'&&memory.winch)continue
+    if(s.kind==='jack'&&memory.gangway||memory.gangway&&s.id==='ridge'&&abs(s.x+300)<10)continue
+    // Keep the passage beside the logbook clear of the spiral landings.
+    if(s.kind==='gallery'&&(r>1.3||r>.82&&
+       (s.x-P.x)*sin(P.a)-(s.z-P.z)*cos(P.a)<-.12))continue
+    if(s.kind==='blocked'&&s.id==='river'&&s.x>0&&memory.winch)continue
+    if(s.kind==='blocked'&&s.id==='river'&&s.x<0&&bridgeOpen()&&P.x> -195)continue
+    if(s.kind=='pickup'&&memory.items.includes(s.id))continue
+    if(s.kind=='relic'&&(memory.pocket||memory.found).includes(s.id))continue
+    // Both instruments are on the visitor side of the duty desk.
+    if((s.kind==='intercom'||s.kind==='handset')&&(P.z<2.33||r>1.46))continue
+    if(s.kind==='locker'&&(P.z<4.279||r>1.52))continue
+    if(s.kind==='monitor'&&(r>1.81||P.x> -2.29))continue
+    if(r>10||(!inside&&abs((s.y??city.grade(s.x,s.z))-P.y)>2.3))continue
+    let id=s.kind=='final'?'console':s.id||room+(s.kind=='detail'?'+':'')
+    let active=!memory.found.includes(id)
+    if(room==='school'&&abs(P.x)<1.32&&P.z>3.64&&-cos(P.a)>.63){
+      // On the return walk the notice by the cloakroom is behind the
+      // left shoulder. Turning to face it still makes it readable.
+      if(s.kind==='detail'&&!active)continue
+      if(s.kind==='exit'&&r<2.88)r=max(0,r-.87)
+    }
+    if(s.kind==='enter'){
+      active=id==='museum'?['lions','flood'].some(k=>!memory.found.includes(k)):
+       active||!memory.found.includes(id+'+')||
+       id==='church'&&!memory.passages.includes('cellar')||
+       id==='hospital'&&!memory.passages.includes('hospital')||
+       id==='bunker'&&!memory.found.includes('console')
+    }else if(s.kind==='notice'&&flyers.includes(id))active=false
+    else if(s.kind==='yard')active=!memory.yards.includes(id)
+    else if(s.kind==='passage')active=!memory.passages.includes(id)
+    else if(s.kind==='down')active=!memory.slots.includes(room)
+    else if(s.kind==='relic')active=true
+    if(s.kind==='chart'&&memory.chart)continue
+    if(s.kind==='chart'&&r<1.46)r-=.52
+    if(s.kind==='lineTest'&&(P.z>4.49||r>1.65))continue
+    if(s.kind==='cloak')active=memory.resonance&&!memory.cloakNote
+    if(s.kind==='piano')active=!memory.resonance
+    if(s.kind==='score')active=!memory.score&&!memory.resonance
+    if(active&&id!=='car'&&!['inspect','monitor','blocked','locked','exit','phone','return','timetable','handset','intercom'].includes(s.kind))
+     signal=max(signal,clamp(1-r/(room?5.3:s.kind==='notice'?4.2:9.5)))
+    if((s.kind=='exit'||s.kind=='down'||s.kind=='enter')&&r>(s.halfDoor?1.68:1.3)&&
+       (s.x-P.x)*sin(P.a)-(s.z-P.z)*cos(P.a)<-.1)continue
+    let rank=s.kind=='pickup'&&r<1.78?r-.85:r
+    if(s.kind==='locker'&&active&&cos(P.a)>-.33)rank-=1.46
+    if(s.kind==='monitor'&&sin(P.a)<.39)rank-=.88
+    if(rank<near){target=s;near=rank}
+   }
+   if(!target&&!room&&abs(strideSpeed)<2.4)target=viaduct.overlook(P)
+   if(target){
+    if(caption.textContent==='Здесь ничего нет.')say('',0)
+    let label={chart:'Взять план города',lineTest:'Поднять трубку',cloak:memory.resonance?'Прочитать записку':'Открыть шкафчик',piano:'Играть на пианино',score:'Прочитать партию',inspect:'Осмотреть',gallery:'Подняться на смотровую',enter:'Войти · '+names[target.id],phone:'Снять трубку · Сохранить',down:'Спуститься',exit:'Выйти',detail:'Рассмотреть плакат',note:'Прочитать',paper:target.id=='car'?'Открыть бардачок':'Рассмотреть',blocked:'Осмотреть',yard:'Осмотреть',locked:'Открыть дверь',final:'Прослушать запись'}[target.kind]
+    if(target.kind==='winch')label=target.id==='pendant'?'Нажать кнопку пульта':'Потянуть рычаг лебёдки'
+    if(room==='mall'&&target.kind==='locked')label='Вызвать лифт'
+    if(target.kind==='locker')label=memory.found.includes('locker')?'Перечитать талон':'Вынуть талон'
+    if(target.kind==='monitor')label='Проверить монитор'
+    if(target.kind==='handset')label='Послушать трубку'
+    if(target.kind==='jack')label='Потянуть рычаг'
+    if(target.kind==='intercom')label='Вызвать дежурного'
+    if(target.kind==='notice')label=({lostMitten:'Прочесть объявление',flats:'Рассмотреть фотографию',register:'Рассмотреть классный снимок',recital:'Прочесть афишу',hands:'Рассмотреть плакат'})[target.id]||'Изучить расписание'
+    if(target.kind==='timetable')label='Посмотреть схему'
+    if(target.id==='Качели')label='Осмотреть шарф'
+    if(target.kind==='phone'&&((memory.lines.length>1&&memory.lines.includes(target.id))||(target.id!=='Остров Канта'&&memory.found.includes('hall'))))label='Сохранить · Набрать номер'
+    if(target.kind==='exhibit')label='Рассмотреть картину'
+    if(target.kind==='passage')label=memory.passages.includes(target.id)?'Пройти · '+crossings[target.id].place:'Осмотреть замок'
+    if(target.kind==='return')label=crossings[target.id].back
+    if(target.kind==='overlook')label=target.fleet?'Посмотреть на корабли':'Посмотреть на остров'
+    if(target.kind==='notice'&&flyers.includes(target.id))label=target.id==='shaving'?'Посмотреть меню':'Прочесть листок'
+    if(target.id==='Причал № 2')label=bellTime<0?'Ударить в рынду':time-bellTime<5?'Прислушаться…':'Ударить ещё раз'
+    if(target.kind==='detail')label=({bunker:'Открыть папку',cellar:'Снять оттиск',hospital:'Рассмотреть перфокарту'})[room]||label
+    if(target.kind=='relic')label='Открыть тайник'
+    if(target.kind=='pickup')label='Рассмотреть предмет'
+    if((target.kind=='down'||target.kind=='final')&&!memory.slots.includes(room))label='Осмотреть · '+sockets[room][0]
+    if(target.kind=='paper')label=({tram:'Осмотреть кабину',lightbox:'Отклеить афишу',boat:'Снять афишу «Ласточки»',medic:'Проверить дверь',plate:'Сверить номер',letter:'Достать открытку'})[target.id]||label
+    if(buttonHint.dataset.label!=label){buttonHint.dataset.label=label;buttonHint.innerHTML='<kbd>E</kbd>'+label}
+   }
+   buttonHint.hidden=!target
+ }
+ function tuneRadio(){
+   if(!room)signal*=smooth((dist(19,9.42)-6)/3)
+   if(!memory.radioKnown){
+    if(signal>.09&&lineT<=0&&!reaction&&!thought){
+     memory.radioKnown=true;write(saveKey,memory)
+     say('Карманное радио ловит помехи. Источник где-то рядом. Чем ближе, тем громче треск.',6.2)
+    }else signal=0
+   }
+   $('radio').style.opacity=signal>.08?min(1,signal+.29):0
+   if(signal>.08)for(let child of $('radio').children)child.style.height=(3+signal*Math.random()*28)+'px'
+ }
+ function haunt(kind,line,duration){
+  if(take||events.has(kind)||memory.sms)return
+  street.focus(kind,time)
+  events.add(kind);encounter=kind;echoT=duration
+  const focus={bell:[-33,-15],wire:[-167,-386],square:[-480,-744],tram:[37.45,.19],tracks:[11,11],ward:[-2,-4],school:[-4,-10],lab:[0,-6]}[kind]
+  if(focus)direct(kind,...focus,line,duration)
+  else say(line,3.8)
+  sound.fx(kind=='bell'?'bell':'signal')
+ }
+ function humanReaction(id,line,side){
+  if(take||events.has(id)||memory.sms||lineT>.14||reaction)return
+  events.add(id)
+  const focus={exposed:[-334,-698],lion:[-216,73],motor:[-187,-165],retreat:[-301.6,-441],cable:[27,-81],coal:[-269,-447],ambulance:[-197.32,-420.4]}[id]
+  if(focus){
+    direct(id,...focus,line,4.35)
+    if(take)take.side=side
+  }else{reaction={t:0,side};say(line,3.8)}
+ }
+ // One encounter across the perimeter, the two overpasses and the
+ // hospital fault. Only look at a broken edge that is actually in sight.
+ let brink=0
+ function lookOverEdge(deck,dt){
+   let best=9,side=1,cliff=false,fall=null,edge
+   const inspect=(x,z,drop)=>{
+     const u=x-P.x,v=z-P.z,d=hypot(u,v)
+     if(d>=best||u*sin(P.a)-v*cos(P.a)<.39*d)return
+     if(!memory.sawBreak){
+       for(const b of city.nearby(P.x,P.z)){
+         if(b[4]<1.64||!overlap(b,P.y))continue
+         for(let j=1;j<5;j++){
+          const f=j/5
+          if((1-f)*d<1.38)break
+          if(abs(P.x+u*f-b[0])<b[2]*.5&&abs(P.z+v*f-b[1])<b[3]*.5)return
+         }
+       }
+     }
+     if(drop&&!memory.sawBreak&&d>1.3){
+       const X=x+u*6.18/d,Z=z+v*6.18/d
+       fall={x:X,z:Z,a:Math.atan2(u,v),y:city.grade(X,Z)}
+     }
+     best=d;cliff=drop;edge=[x,z];side=u*cos(P.a)+v*sin(P.a)<0?-1:1
+   }
+   for(const p of district.debris){
+    for(let i=2;i<p.length;i+=2){
+     const x=p[i-2],z=p[i-1],u=p[i],v=p[i+1]
+     if(P.x<min(x,u)-best||P.x>max(x,u)+best||P.z<min(z,v)-best||P.z>max(z,v)+best)continue
+     const f=clamp(((P.x-x)*(u-x)+(P.z-z)*(v-z))/((u-x)**2+(v-z)**2||1))
+     inspect(mix(x,u,f),mix(z,v,f),true)
+    }
+   }
+   if((P.x> -447&&P.x< -238||P.x> -210&&P.x< -99)&&abs(P.z+436)>3.4&&(!memory.gangway||abs(P.x+300)>3))
+     inspect(P.x,P.z< -436?-439.41:-432.59,true)
+   if(!memory.sawBreak){
+     if(!memory.winch&&abs(P.x-27)<9)inspect(P.x,-80.6,false)
+     if(deck!==null&&!bridgeOpen()&&abs(P.x+199)<10)inspect(P.x,-115.7,false)
+     for(const s of city.spots)if(s.kind==='blocked'&&s.id==='bus')inspect(s.x,s.z,false)
+     if(best<8.95&&!reaction&&!memory.sms&&lineT<=.1&&!thought){
+       memory.sawBreak=true;write(saveKey,memory)
+       events.add('crash');events.add('fault')
+       direct('break',...edge,'Что за чёрт… Что здесь случилось?',4.73)
+       if(take){take.side=side;take.fall=cliff?fall:null}
+       sound.cue('vault',8);sound.fx(cliff?'scree':'knock',side*.64,.6)
+     }
+   }
+   brink=mix(brink,cliff?smooth((8-best)/6):0,1-Math.exp(-dt*3.1))
+ }
+ // The lab plays back fragments of the morning on long empty stretches.
+ // Count actual travel, so waiting by a door never summons an encounter.
+ function northStreet(dt){
+   const busyStreet=room||memory.sms||lineT>0||reaction||thought||target||signal>.05||vision>.03
+   if(echoStreet){
+     const t=time-echoStreet.at
+     if(room||t>8)echoStreet=null
+     else if(t>2.87&&!echoStreet.spoken){
+       echoStreet.spoken=true
+       if(!busyStreet)say(echoStreet.line,3.8)
+     }
+     return
+   }
+   if(busyStreet||P.z> -340||!memory.found.includes('lab')){quietWalk=0;return}
+   const part=memory.streetEchoes||0
+   if(part>=3)return
+   quietWalk+=abs(strideSpeed)*dt
+   if(quietWalk<[52,96,118][part]||climbing>.02||brink>.01||abs(strideSpeed)<1)return
+   const fx=['flyby','behind','relay13'][part]
+   const line=['Свет фар на снегу. Даже мотор слышно. А машины нет.','Следы появляются один за другим. Кто там идёт?','Один щелчок. Потом три. Опять тринадцать.'][part]
+   const sinA=sin(P.a),cosA=cos(P.a),prints=[]
+   if(part===1){
+    for(let i=0;i<4;i++){
+     const ahead=abs(strideSpeed)*1.95+3.1+(i%2?.09:-.09),side=1.19-.79*i
+     const x=P.x+sinA*ahead+cosA*side,z=P.z-cosA*ahead+sinA*side
+     if(abs(city.grade(x,z)-P.y)>.42||city.nearby(x,z).some(b=>abs(x-b[0])<b[2]*.5+.12&&abs(z-b[1])<b[3]*.5+.12))return
+     prints.push([x,z,city.grade(x,z),[.66,1.21,1.828,2.65][i]])
+    }
+   }
+   echoStreet={part,line,at:time,x:P.x,z:P.z,a:P.a,sinA,cosA,prints}
+   sound.fx(fx,.75)
+   quietWalk=0;memory.streetEchoes=part+1;write(saveKey,memory)
+ }
+ function replayStreet(m,lights){
+   const {part,at,x,z,a,sinA,cosA,prints}=echoStreet,t=time-at
+   if(part===0&&t<3.18){
+    const along=(t-1.57)*12.4+5,k=smooth(t*2)*smooth((3.18-t)*2)
+    for(const lane of [1.32,2.81]){
+     const X=x+along*sinA+lane*cosA,Z=z-along*cosA+lane*sinA
+     lights.unshift([X,city.grade(X,Z)+.76,Z,6.6*k,0xffdb9e])
+    }
+   }
+   if(part===1)for(const [X,Z,h,when] of prints){
+    const fade=smooth((t-when)*14)*smooth((7.9-t)*.58)
+    if(!fade)continue
+    m.at(X,Z,-a+PI/2,h)
+    for(let j=0;j<4;j++)m.shadow(0,.084,.093-j*.068,.195*fade,j===0?.156:.141)
+   }
+   if(part===2){
+    const pulse=max(...[.15,1.33,1.7,2.07].map(d=>smooth(1-abs(t-d)*6)))
+    if(pulse>0)lights.unshift([P.x+sinA*.31,P.y+1.23,P.z-cosA*.31,2.62*pulse,0x68d5e0])
+   }
+ }
+ function hauntings(dt){
+  if(thought){
+   if(allFound||time>thought.until)thought=null
+   else if(lineT<=0&&!reaction){
+    const [text,fx]=thought.line;thought=null
+    say(text,4.35)
+    if(fx)sound.fx(fx,.76)
+   }
+  }
+  if(reaction){reaction.t+=dt/2.5;if(reaction.t>=1)reaction=null}
+  if(!room){
+   const deck=viaduct.height(P.x,P.z,P.y),pier=wharf.level(P.x,P.z)
+   if(!memory.houseSeen&&dist(-51,-221)<49){
+     memory.houseSeen=true;write(saveKey,memory);sound.fx('scree',-.3,.5)
+     direct('house',-51,-221,'Что за чёрт… Дом Советов? Его же снесли!',5.65)
+     return
+   }
+   lookOverEdge(deck,dt)
+   if(take)return
+   if(deck===null&&time-lastDeadEnd>75&&!reaction&&!thought&&!target&&lineT<=0&&signal<.05){
+     const remarks=['Странно. Дорожка упирается в стену. Разве здесь не было двери?','Следы доходят до стены. А назад никто не шёл.','Тут проложили дорожку. Куда же она ведёт?']
+     for(const p of city.clues){
+       const key=p.x+','+p.z
+       if(dist(p.x,p.z)>3.85||sin(P.a)*p.dx-cos(P.a)*p.dz<.42||memory.deadEnds?.includes(key))continue
+       const visited=memory.deadEnds??=[]
+       if(visited.length>=remarks.length)break
+       say(remarks[visited.length],4.15)
+       visited.push(key);write(saveKey,memory);lastDeadEnd=time
+       break
+     }
+   }
+   if(memory.items.includes('key')&&!memory.slots.includes('church')&&!events.has('beacon')&&dist(42,35)<16&&lineT<=0){
+    events.add('beacon');sound.fx('bell',-.78,.84)
+    say('Колокол… С острова. У ключа на бородке такие же башни, как у собора.',4.6)
+    callbackBell=time
+   }
+   if(time-callbackBell>=1.69&&time-callbackBell-dt<1.69)sound.fx('bell',-.56,.6)
+   if(memory.found.includes('hall')&&!memory.sms&&P.z< -400&&lineT<=0&&!reaction&&!thought&&!events.has('islandLine')){
+    for(const [x,z,id] of city.phones)if(dist(x,z)<19){
+      events.add('islandLine')
+      sound.fx('ring',sin(Math.atan2(x-P.x,P.z-z)-P.a)*.94,.76)
+      say('Таксофон. По номеру из письма можно сразу вернуться на остров Канта.',4.3)
+      if(!memory.marks.some(m=>m.kind==='phone'&&m.id===id)){
+       const phoneMark={x,z,id,kind:'phone'}
+       memory.marks.push(phoneMark);charted.add(markID(phoneMark));write(saveKey,memory)
+      }
+      break
+    }
+   }
+   if(memory.sms&&allFound&&deck!==null&&!lastCar&&lineT<=0&&cos(P.a)>.4){
+     const v=viaduct.replayStart(P)
+     if(v!==null){
+       lastCar={at:time,v}
+       sound.fx('railpass',sin(-P.a-.17))
+     }
+   }
+   if(lastCar&&!lastCar.spoken&&time-lastCar.at>3.32){
+     lastCar.spoken=true
+     if(deck!==null&&time-lastCar.at<5&&lineT<=0)say('По снегу прошёл свет из окон. Целый вагон…',3.8)
+   }
+   if(memory.sms&&allFound&&!events.has('receiver')){
+    const r=dist(callX,callZ)
+    if(r<3&&deck===null)events.add('receiver')
+    else if(r<57&&time-lastRing>4.65){
+      lastRing=time
+      const direction=Math.atan2(callX-P.x,P.z-callZ)-Math.atan2(look[0]-cam[0],cam[2]-look[2])
+      sound.fx('ring',sin(direction)*.86,(.25+.75*smooth((57-r)/50))*(deck===null?1:.78))
+    }
+   }
+   weatherZone=pier!==null?'quayside':deck!==null?'exposed':viaduct.ceiling(P.x,P.z)>P.y+1.6&&viaduct.contains(P.x,P.z)?'arch':'street'
+   if(time-bellTime>=2.83&&time-bellTime-dt<2.83)say('Ответили… Из-под моста.',3.1)
+   if(time-scarfAt<14){
+    const n=floor((time-scarfAt-.74)/.276)
+    if(n>=0&&n<schoolSteps.length&&n!==scarfTick){
+      scarfTick=n
+      const [x,z]=schoolSteps[n]
+      const a=Math.atan2(x-P.x,P.z-z)-Math.atan2(look[0]-cam[0],cam[2]-look[2])
+      if(dist(x,z)<13)sound.fx('smallstep',sin(a)*.91,clamp(1-dist(x,z)/14))
+      if(n===10&&lineT<.3)say('А эти следы… Они же идут обратно.',3)
+    }
+   }
+   if(deck!==null&&bridgeOpen()&&!events.has('kerb')&&dist(-199.37,-115.7)<22&&lineT<.1){
+     events.add('kerb');sound.fx('smallstep',cos(P.a)*.81)
+     say('Следы… Они огибают автобус со стороны собора.',4.31)
+   }
+   if(!events.has('camera')&&P.x< -334&&P.z> -701&&dist(-334,-698)<17&&lineT<.1&&!memory.sms){
+     photographed=time;events.add('camera')
+     sound.fx('servo',cos(P.a)*.742)
+   }
+   if(time-photographed>.85&&time-photographed-dt<=.85){
+     humanReaction('exposed',memory.found.includes('police')?'Ещё один кадр. Теперь я знаю, откуда они.':'Она повернулась за мной. А провод оборван.',1)
+   }
+   if(deck===null&&!events.has('starter')&&!memory.sms&&!memory.found.includes('plate')&&
+      dist(-187,-165)<42&&abs(P.z+165)<27&&lineT<.13){
+     ignition=time;events.add('starter')
+     const a=Math.atan2(-187-P.x,P.z+165)-Math.atan2(look[0]-cam[0],cam[2]-look[2])
+     sound.fx('starter',sin(a)*.67)
+   }
+   if(time-ignition>1.3&&time-ignition-dt<=1.3)
+     humanReaction('motor','Под мостом завелась машина. Я знаю этот звук.',1)
+   if(!events.has('glass')&&dist(-89,73)<11&&P.x> -89){
+     events.add('glass');printTime=time
+     sound.fx('glass',-cos(P.a)*.65)
+   }
+   if(time-printTime>=1.26&&time-printTime-dt<1.26&&lineT<.2)
+     say('Стекло запотевает… изнутри.',3.43)
+   if(!memory.sms&&!events.has('knocks')&&dist(-304,-566)<21){
+    events.add('knocks');knocks=time
+    const side=cos(P.a)
+    sound.fx('knock',side*.83)
+   }
+   if(time-knocks>=3.51&&time-knocks-dt<3.51)say('Три удара. И тишина. Опять на той же частоте.',3.4)
+   if(lineT<=0&&dist(-33,-10)<9)haunt('bell','Шесть тринадцать. Так и стоят…',4.5)
+   if(dist(-167,-386)<9)haunt('wire','Провод под снегом дрожит.',4)
+   if(dist(-480,-744)<11)haunt('square','На площади даже эха нет.',4)
+   if(dist(37.45,.19)<10&&!events.has('tram')&&!memory.sms){
+     tramLight=time;haunt('tram','Слышишь? Кто-то пробивает билеты…',4.5);sound.fx('tram')
+   }
+   if(memory.found.length>1&&!events.has('tracks')&&!memory.sms&&abs(P.z-11)<4.4&&(abs(P.x-2)<2||abs(P.x-21)<2)&&sin(P.a)*(11-P.x)>3){
+     fromEast=P.x>11;traces=time;haunt('tracks','Слышно две пары шагов…',5.8)
+   }
+   if(dist(19,9.42)>7&&dist(19,9.42)<17&&time>4)humanReaction('empty','Ни одной машины на ходу. Куда все делись?',-1)
+   if(memory.passages.includes('cellar')&&!memory.winch&&dist(27.12,-80.6)<18)
+    humanReaction('cable',P.z< -81?'Под колёсами трос. Конец тянется к жёлтой лебёдке.':'На днище жёлтый пульт. Откуда взялось питание?',-1)
+
+   if(dist(-216,73)<11&&deck===null)humanReaction('lion','Один из львов мокрый. С него капает вода.',-1)
+   if(memory.passages.includes('hospital')&&!memory.gangway&&P.z< -440&&P.z> -460&&P.x< -289&&P.x> -337&&cos(P.a)<-.4)
+    humanReaction('retreat','На краю мигает огонёк. Там что-то сложено гармошкой.',-1)
+
+   if(dist(-269,-447)<41&&!memory.items.includes('fuse')){
+     if(P.z> -436&&dist(-269,-447)<24){
+       humanReaction('coal','За провалом две трубы. Двор поликлиники должен выходить к ним.',1)
+     }
+     if(time-steam>17.4){
+       steam=time
+       const a=Math.atan2(-269-P.x,P.z+447)-Math.atan2(look[0]-cam[0],cam[2]-look[2])
+       sound.fx('valve',sin(a)*.94,.37+.63*clamp(1-dist(-269,-447)/36))
+     }
+   }
+   // The clinic has two exits. Keep the pager on the ambulance side of the fault.
+   const van=dist(-197.32,-420.4)
+   if(P.z> -436&&van<18&&!memory.found.includes('medic')){
+     const a=Math.atan2(-197.32-P.x,P.z+420.4)-Math.atan2(look[0]-cam[0],cam[2]-look[2])
+     if(time-pager>6.8){
+       pager=time
+       sound.fx('pager',sin(a)*.84,.22+.78*smooth((18-van)/14))
+     }
+     if(van<11.2)humanReaction('ambulance','Пищит… В машине скорой помощи.',sin(a)<0?-1:1)
+   }
+   const i=floor((time-traces)/.34)
+   if(i>=0&&i<17&&footTick!==i){footTick=i;sound.step('wood',false)}
+  }else if(room=='hospital'&&P.z<0)haunt('ward','В палате кто-то снял трубку.',5)
+  else if(room=='school'&&P.z< -5.8&&P.x<2.1&&!thought&&lineT<=0)haunt('school','На доске ещё вчерашняя дата.',4)
+  else if(room=='lab'&&P.z<1)haunt('lab','Вдох в динамике совпадает с моим.',5)
+  echoFrame(dt)
+  tuneRadio()
+  northStreet(dt)
+ }
+ function echoFrame(dt){
+  echoT=max(0,echoT-dt)
+  vision=mix(vision,echoT>1?1:0,1-Math.exp(-dt*3))
+  signal=max(signal,vision*.81)
+ }
+ function overlap(box,h){
+   if(inside)return true
+   if(box.winch&&memory.winch||box.latePass&&bridgeOpen())return false
+   if(box.rescue&&memory.gangway||box.openRail&&!memory.gangway)return false
+   const bottom=box[5]??box.ground??0
+   return bottom<h+1.78&&bottom+box[4]>h+.12
+ }
+ let braking=0,brakeStart=0,brakePhase=0,effort=0,breathWait=0,tired=false
+ function walk(dt,scripted=null){
+  let held=(a,b)=>Number(keys.has(a)||keys.has(b))
+  let forward=clamp(held('KeyW','ArrowUp')-held('KeyS','ArrowDown')+my,-1,1)
+  let rotate=clamp(held('KeyD','ArrowRight')-held('KeyA','ArrowLeft')+(abs(mx)<.13?0:mx),-1,1)
+  let sprint=held('ShiftLeft','ShiftRight'),v=forward*(forward<0?1.38:sprint?(inside?3.48:4.65):1.81)
+  if(scripted!==null){v=scripted;rotate=0}
+  if(v||scripted!==null)braking=0
+  else if(!braking&&speed>2.91&&strideSpeed>2.7){
+   braking=.58;brakeStart=speed;brakePhase=phase
+  }
+  if(reaction?.brink&&forward>0)v*=1-.56*sin(PI*reaction.t)**2
+  turn=mix(turn,rotate,1-Math.exp(-14*dt))
+  P.a+=turn*dt*(abs(speed)>3?1.89:2.26)
+  let power=abs(v)>abs(speed)?8.4:12.5
+  const brakingNow=braking>0
+  if(brakingNow){
+    braking=max(0,braking-dt)
+    const f=braking/.58
+    speed=brakeStart*f*(.36+.64*f)
+  }else speed+=clamp(v-speed,-dt*power,dt*power)
+  let vx=sin(P.a)*speed,vz=-cos(P.a)*speed
+  if(!inside&&abs(P.x-38)<14&&abs(P.z-59)<14){
+   ;[vx,vz]=wharf.guide(P.x,P.z,vx,vz)
+  }
+  // Give a glancing shoulder the same slide as the rounded edge of the
+  // ward door. Only assist while walking through the opening, in either
+  // direction, and still run the normal collision test on every substep.
+  if(room==='hospital'&&abs(vx)>.12&&abs(vz)<abs(vx)*.76){
+   const d=(1.97-P.x)*Math.sign(vx),side=P.z+3.66
+   if(d>-.51&&d<1.46&&abs(side)<1.556&&abs(side)>.84&&side*vz>-.58)
+     vz=-Math.sign(side)*min(abs(vx)*.71,(abs(side)-.832)*8)
+  }
+  if(room==='hall'&&abs(vz)>.12&&abs(vx)<abs(vz)*.76){
+   const d=(-3.91-P.z)*Math.sign(vz),side=P.x
+   if(d>-.69&&d<1.88&&abs(side)<1.49&&abs(side)>.766&&side*vx>-.58)
+     vx=-Math.sign(side)*min(abs(vz)*.714,(abs(side)-.746)*8)
+  }
+  let x=P.x,z=P.z,parts=Math.ceil(abs(speed)*dt/.1)
+  const walls=inside?inside.walls:city.nearby(P.x,P.z)
+  const edges=inside?null:city.facesAt(P.x,P.z)
+  function solve(x0,z0){
+    // Project the whole step onto a contacting edge. Resolving X and Z
+    // separately traps a diagonal step in the corners of the broad phase.
+    // Recheck all constraints after sliding, including the end of the rail.
+    for(let pass=0;pass<3;pass++){
+      let slid=false
+      for(const b of walls){
+       if(!within(b,.32)||!overlap(b,P.y))continue
+       const s=b.segment
+       if(!s)return false
+       const x=P.x-s.x,z=P.z-s.z
+       const d=clamp(x*s.dx+z*s.dz,0,s.length)
+       const u=x-s.dx*d,v=z-s.dz*d,r2=u*u+v*v
+       if(r2>=s.r*s.r-1e-10)continue
+       if(pass===2||r2<.000001)return false
+       const r=Math.sqrt(r2)
+       if(r<s.r-.108){
+        // A legacy save inside a prop can only move away from that prop.
+        if(u*(P.x-x0)+v*(P.z-z0)>0)continue
+        return false
+       }
+       const extra=(s.r-r+.000001)/r
+       P.x+=u*extra;P.z+=v*extra;slid=true
+      }
+      if(edges){
+        const feet=city.surface(P.x,P.z,P.y)+(memory.gangway?rescue.height(P.x,P.z):0)
+        for(const e of edges){
+          if(e.lo>=feet+1.84||e.hi<=feet+.148)continue
+          const a=P.x-e.x,b=P.z-e.z,f=clamp((a*e.dx+b*e.dz)*e.inv)
+          const u=a-f*e.dx,v=b-f*e.dz,r2=u*u+v*v
+          if(r2>=.341*.341)continue
+          // A riser may have been built from ordinary wall primitives. Check
+          // the tread on both sides of the contact, including its nosing.
+          if([1,1.08,.95,1.23].some(t=>(city.stairsAt(P.x-u*t,P.z-v*t)??-Infinity)>=e.hi-.055))continue
+          if(r2<.24*.24){
+            if(u*(P.x-x0)+v*(P.z-z0)>0)continue
+            return false
+          }
+          if(pass===2)return false
+          const k=.341001/Math.sqrt(r2)-1
+          P.x+=u*k;P.z+=v*k;slid=true
+        }
+      }
+      if(!slid)break
+    }
+    if(!inside){
+     const y=city.surface(P.x,P.z,P.y)+(memory.gangway?rescue.height(P.x,P.z):0)
+     if(abs(y-P.y)>.26)return false
+     P.y=y
+    }
+    return true
+  }
+  for(let i=0;i<parts;i++){
+   let x0=P.x,z0=P.z,dx=vx*dt/parts,dz=vz*dt/parts
+   P.x+=dx;P.z+=dz
+   if(!solve(x0,z0)){
+    P.x=x0+dx;P.z=z0
+    if(!solve(x0,z0)){P.x=x0;P.z=z0+dz
+     if(!solve(x0,z0)){P.x=x0;P.z=z0}
+    }
+   }
+  }
+  let moved=dist(x,z),last=phase
+  // Input continues to press into a wall, but the skeleton and camera obey
+  // actual displacement. Settle both feet on the ground over a few frames.
+  const real=dt>0&&moved>dt*.085?Math.sign(speed)*moved/dt:0
+  strideSpeed=mix(strideSpeed,real,1-Math.exp(-dt*(real?19:31)))
+  if(!real&&abs(strideSpeed)<.035)strideSpeed=0
+  let ground=inside?null:city.locate(P.x,P.z,P.y)
+  const upstairs=!inside&&city.stairsAt(P.x,P.z)!==null
+  climbing=mix(climbing,upstairs?1:0,1-Math.exp(-dt*13))
+  if(real>2.7){effort=min(18,effort+dt);if(effort>=18)tired=true}
+  else {effort=max(0,effort-dt*.6);if(effort<=.00001)tired=false}
+  if(tired&&(breathWait-=dt)<=0){sound.fx('pant',0,.19+.81*effort/18);breathWait=1.86-.78*effort/18+.08*sin(time*4)}
+  if(!tired)breathWait=0
+  if(brakingNow){
+    if(real)phase=brakePhase+2*PI*clamp((.58-braking)/.53)
+    else braking=0
+  }else phase+=moved*PI/mix(.72+.644*clamp((abs(strideSpeed)-1.7)/2.9),.337,climbing)
+  if(floor(phase/PI)!=floor(last/PI)){
+   const floorType=inside?inside.tread?.(P.x,P.z)||'stone':
+     ground[1]===1?'asphalt':ground[1]===3?'wood':ground[1]?'stone':'snow'
+   sound.step(floorType,abs(strideSpeed)>2.7,room)
+   if(!inside&&!ground[1]){
+    let s=floor(phase/PI)%2?.117:-.117
+    footprints.push([P.x+cos(P.a)*s,P.z+sin(P.a)*s,-P.a,P.y])
+    if(footprints.length>35)footprints.shift()
+   }
+  }
+  if(!room&&!take){
+   let place=ground[0]
+   if(time>4&&place&&titleT<.3)flashPlace(place)
+  }
+  if(arrival&&(manualT>0||drag))arrival=null
+  if(arrival){
+   const q=arrival
+   q.t+=dt
+   const moving=clamp(dist(q.x,q.z)/3.6+abs(delta(P.a-q.a))*.6)
+   q.walk=max(q.walk,min(moving,q.walk+dt*1.03))
+   const weight=1-smooth(max(q.walk,q.ruts?clamp(q.t/2.9):0))
+   pan=q.side*weight*(q.ruts?.94:mix(2.39,1.43,smooth(q.t/3.6)))
+   pitch=weight*mix(.246,.066,smooth(q.t/3.3))
+   if(weight<.001)arrival=null
+  }else if(viewT>0)viewT-=dt
+  else if(!drag){pan*=Math.exp(-dt*3.9);pitch*=Math.exp(-dt*3.9)}
+  // Let a deliberate shoulder view last through the walk. Switching back
+  // mid-stride in a tight row of seats can reverse the apparent direction.
+  if(inside&&manualT>0&&(drag||abs(strideSpeed)>.16||abs(turn)>.08))manualT=max(.84,manualT-dt)
+  else manualT-=dt
+ }
+ const shots=[[73,89,4.5,73.6,3.2,92.9],[16,166,4.62,13.3,4.17,169.9],[-269,-447,5.2,-267.21,2.38,-443.06],[-453,-609,5.8,-448.1,4.3,-603.98],[-63,-9.6,3.72,-67.61,3.33,-7.41]]
+ // Continuous swept lens against wall segments. Permit the camera to
+ // retract immediately, but restore shoulder distance gradually after a corner.
+ function traceLens(dest,dt){
+   const vx=dest[0]-P.x,vz=dest[2]-P.z,dy=dest[1]-1.56
+   let limit=1,last=null
+   const blockers=inside?inside.walls:city.nearby(P.x,P.z)
+   for(let b of blockers){
+    if(b.winch&&memory.winch||b.latePass&&bridgeOpen()||b.rescue&&memory.gangway||b.openRail&&!memory.gangway)continue
+    const h=b[4]??4
+    if(h<1.17)continue
+    let dx=vx,dz=vz,x=b[0]-P.x,z=b[1]-P.z,w=b[2]*.5+.16,d=b[3]*.5+.16
+    if(abs(x)>abs(vx)+w+1.4||abs(z)>abs(vz)+d+1.4)continue
+    // The boxes only index diagonal walls. At a 45 degree facade some
+    // of their corners already reach the actor's chest. Test the actual
+    // rectangle once in its own axes, or the camera falls into a window.
+    const s=b.segment
+    if(s){
+     if(s===last)continue
+     last=s
+     const X=s.x-P.x,Z=s.z-P.z
+     dx=vx*s.dx+vz*s.dz;dz=vz*s.dx-vx*s.dz
+     x=X*s.dx+Z*s.dz+s.length*.5;z=Z*s.dx-X*s.dz
+     d=s.r-.049;w=s.length*.5+d
+    }
+    // Distance from the swept segment to the rectangle in the max norm.
+    // At a grazing corner ease in before the wall crosses the sightline.
+    // Scale the soft margin down when walking parallel to a nearby facade.
+    const gap=max(0,abs(x-dx*.5)-abs(dx)*.5-w,abs(z-dz*.5)-abs(dz)*.5-d,
+       (abs(x*dz-z*dx)-w*abs(dz)-d*abs(dx))/(abs(dx)+abs(dz)+1e-10))
+    const margin=min(1.4,.85*max(abs(x)-w,abs(z)-d))
+    if(gap>0&&gap>=margin)continue
+    w+=gap+1e-7;d+=gap+1e-7
+    const sx=1/(dx||1e-8),sz=1/(dz||1e-8)
+    let a=(x-w)*sx,c=(x+w)*sx,e=(z-d)*sz,f=(z+d)*sz
+    let lo=max(min(a,c),min(e,f),0),hi=min(max(a,c),max(e,f),limit)
+    const bottom=inside?0:(b[5]??b.ground??0)-P.y
+    if(lo>hi||1.56+min(lo*dy,hi*dy)>bottom+h+.14||1.56+max(lo*dy,hi*dy)<bottom-.14)continue
+    limit=min(limit,gap>0?mix(lo,1,smooth(gap/margin)):lo)
+   }
+   boom=min(limit,mix(boom,limit,1-Math.exp(-dt*5.7)))
+   if(boom>.9999)return
+   const k=max(.016,boom)
+   dest[0]=P.x+k*vx;dest[2]=P.z+k*vz
+   dest[1]=1.56+dy*k+(inside?.51:.78)*(1-smooth(k/.47))
+ }
+ function camera(dt){
+   let dest,focus=[P.x,1.02,P.z],fixed=inside&&manualT<=0
+   if(fixed)dest=inside.camera(P.x,P.z)
+   else{
+    camA+=delta(P.a-camA)*(1-Math.exp(-dt*(abs(strideSpeed)>3?5:7)))
+    const listen=reaction&&manualT<=0?sin(PI*reaction.t)**2:0
+    let a=camA+pan+(reaction?.side||0)*listen*.37,dist=3.76+.18*abs(strideSpeed)-listen*.52
+    let side=.43+.017*sin(phase),vert=max(.45,1.96+pitch*3.65)
+    dest=[P.x-sin(a)*dist+cos(a)*side,vert+.024*sin(phase*2)*min(1,abs(strideSpeed)),P.z+cos(a)*dist+sin(a)*side]
+    focus=[P.x+sin(a)*1.47,1.65-pitch*.83,P.z-cos(a)*1.47]
+    if(!room&&manualT<=0){
+     if(brink>.005){
+       dest[1]+=1.68*brink
+       focus[1]-=1.79*brink
+     }
+     if(angleZone&&hypot(P.x-angleZone[0],P.z-angleZone[1])>angleZone[2]+.66)angleZone=null
+     if(!angleZone)angleZone=shots.find(q=>hypot(P.x-q[0],P.z-q[1])<q[2])
+     if(angleZone){
+      dest=angleZone.slice(3);focus=[P.x,1.1,P.z];fixed=true
+      // The A-frame hides the full silhouette from the courtyard camera.
+      // Track along the overhead cable until the far side is clear.
+      if(angleZone===shots[1]){
+       const k=smooth((167.21-P.z)/2.39)
+       dest=[mix(13.45,P.x-.51,k),mix(4.12,4.93,k),mix(172.86,P.z+1.24,k)]
+       focus[2]-=.64*k
+      }
+     }
+    }
+    if(!fixed){
+     if(!inside){
+      const back=city.surface(dest[0],dest[2],P.y)
+      const dip=back-P.y
+      dest[1]+=clamp(dip,-.46,.65)
+      if(viaduct.contains(P.x,P.z,6)&&P.y>city.grade(P.x,P.z)+.21){
+        const lift=viaduct.height(dest[0],dest[2],P.y+1.97)
+        if(lift!=null)dest[1]=max(dest[1],lift-P.y+1.33)
+      }
+      if(viaduct.lens)viaduct.lens(P,dest,focus)
+     }
+     traceLens(dest,dt)
+    }
+   }
+   if(!room){
+    dest[1]+=P.y;focus[1]+=P.y
+    if(!fixed&&cam&&look&&climbing>.02&&abs(look[1]-focus[1])<.56){
+      const blend=1-Math.exp(-dt*12)
+      focus[1]=mix(look[1],focus[1],blend)
+      if(abs(dest[1]-cam[1])<.49)dest[1]=mix(cam[1],dest[1],blend)
+      // Keep a descending camera out of the steps behind the player.
+      for(let j=1;j<=6;j++){
+       const f=j/6,h=city.stairsAt(mix(P.x,dest[0],f),mix(P.z,dest[2],f))
+       if(h!==null)dest[1]=max(dest[1],focus[1]+(h+.34-focus[1])/f)
+      }
+    }
+    viaduct.boundLens(P,dest)
+   }
+   if(!room&&abs(P.x+167)<1.4&&P.z< -381.97&&P.z> -387.5){
+     dest=[-167.88,1.72+city.grade(-167,-383),-381.04]
+     focus=[P.x,1.087+P.y,P.z-.58]
+   }
+   cam=dest;look=focus
+ }
+ // Four-by-four blocks of terrain cells. The streaming budget should be
+ // spent building the approaching street, independent of total city size.
+ function districts(list,xOf,zOf,size){
+   const grid=new Map()
+   for(const item of list){
+     const key=floor(xOf(item)/size)+256*floor(zOf(item)/size)
+     if(!grid.has(key))grid.set(key,[])
+     grid.get(key).push(item)
+   }
+   return (range,visit)=>{
+    const r=floor((P.x+range)/size),b=floor((P.z+range)/size)
+    for(let i=floor((P.x-range)/size);i<=r;i++){
+     for(let j=floor((P.z-range)/size);j<=b;j++){
+      const local=grid.get(i+j*256)
+      if(local)for(const item of local)visit(item)
+     }
+    }
+   }
+ }
+ const blocksNear=districts(city.chunks,g=>g.x,g=>g.z,88)
+ const bulbsNear=districts(city.lights,g=>g[0],g=>g[2],44)
+ const lightDistance=([x,y,z])=>(x-P.x)**2+(z-P.z)**2+(y-P.y-1.6)**2
+ const active=new Set()
+ let partial=null,streamX=Infinity,streamZ=Infinity,streamRange=0,unfinished=true
+ function stream(immediate=false){
+  const range=fog()
+  if(!immediate&&!unfinished&&abs(P.x-streamX)+abs(P.z-streamZ)<1&&abs(range-streamRange)<1)return
+  streamX=P.x;streamZ=P.z;streamRange=range
+  let queue=[]
+  for(let group of active){
+   const limit=group.detail?67:range+50
+   if((group.x-P.x)**2+(group.z-P.z)**2>limit*limit){
+    active.delete(group);gpu.free(group.gpu);group.gpu=null
+   }
+  }
+  blocksNear(max(range+31,48),group=>{
+   if(group.gpu)return
+   let d=(group.x-P.x)**2+(group.z-P.z)**2,r=group.detail?48:range+31
+   if(d<r*r){group.priority=Math.sqrt(d)+(group.detail?16:0);queue.push(group)}
+  })
+  queue.sort((a,b)=>a.priority-b.priority)
+  let deadline=performance.now()+2.1,left=queue.length
+  if(partial&&!queue.includes(partial.g))partial=null
+  if(partial&&!immediate&&queue[0]!==partial.g){
+    const i=queue.indexOf(partial.g)
+    ;[queue[i],queue[0]]=[queue[0],queue[i]]
+  }
+  for(let g of queue){
+   if(immediate&&g.priority>72)break
+   if(!partial||partial.g!==g)partial={g,m:new Mesh(),index:0}
+   const m=partial.m
+   while(partial.index<g.tasks.length){
+     g.tasks[partial.index++](m)
+     if(!immediate&&performance.now()>deadline){unfinished=true;return}
+   }
+   // Jobs anchored in one cell can span several other cells. Keep the
+   // extent with the job, including overhangs, even after freeing its VBO.
+   if(!g.bounds){
+    let x=Infinity,y=x,z=x,X=-x,Y=X,Z=X
+    const a=m.v
+    for(let i=0;i<a.length;i+=9){
+     x=min(x,a[i]);y=min(y,a[i+1]);z=min(z,a[i+2])
+     X=max(X,a[i]);Y=max(Y,a[i+1]);Z=max(Z,a[i+2])
+    }
+    g.bounds=a.length?[(x+X)/2,(y+Y)/2,(z+Z)/2,(X-x)/2+1,(Y-y)/2+1,(Z-z)/2+1]:[g.x,3,g.z,16,8,16]
+   }
+   g.gpu=gpu.upload(m);active.add(g);left--;partial=null
+    if(!immediate&&performance.now()>deadline)break
+  }
+  unfinished=left>0
+ }
+ function fog(){
+  if(gallery&&!gallery.deck)return pref.quality==="low"?124:178
+  const view=room?0:clamp((P.y-city.grade(P.x,P.z)-1.5)/6)
+  return shot?.fog||((pref.quality=='low'?67+26*view:85+58*view)-(room?0:vision*32))
+ }
+ async function startFinal(){
+  if(staging||busy||scene!='play')return
+  const kind=endingOf(memory.pocket||memory.found)
+  staging=busy=true;stop();say('');$('black').style.opacity=1
+  try{
+   const script=kind=='hell'?loadScript('patols'):kind=='sky'?loadScript('sky'):null
+   await Promise.all([script,new Promise(r=>setTimeout(r,390))])
+   setPose(...rendezvous,0);P.lamp=false;vision=echoT=signal=timer=tutorial=0
+   $('torch').classList.remove('active')
+   ending={kind,t:0};scene='ending'
+   $('hud').hidden=true;$('cinema').hidden=false;$('cinema').classList.add('finale')
+   $('black').style.opacity=0
+  }catch(e){problem(e)}
+  staging=busy=false
+ }
+ function finishFrame(dt){
+  const kind=ending.kind,prev=timer,duration=kind=='sky'?19:kind=='hell'?15.5:16.5
+  timer+=dt;ending.t=timer
+  shot=finaleShot(kind,timer);cam=shot.cam;look=shot.look
+  function line(at,text){if(prev<at&&timer>=at)say(text,2.4)}
+  if(kind=='lost'){line(.4,'Алло?..');line(4.5,'Здесь никого нет.')}
+  if(kind=='sky'){line(.45,'Над проспектом… Такой же круг, как на схеме.');line(13.71,'Трамвай! Слышите?')}
+  if(kind=='hell'){line(.32,'Где ты?..');line(4.05,'Патолс. Я видел его на печати.')}
+  if(timer>=duration-1.6)$('black').style.opacity=smooth((timer-duration+1.6)/1.4)
+  if(timer<duration)return false
+  sound.finale('',0)
+  memory.episodes=[...new Set([...(memory.episodes||[]),kind])];write(saveKey,memory)
+  scene='end';$('cinema').hidden=true;$('cinema').classList.remove('finale')
+  $('black').style.opacity=0
+  resultMenu(kind)
+  return true
+ }
+ function resultMenu(kind){
+  const [title,description]=endingNames[kind]
+  const choices=[['explore','Вернуться до развязки']]
+  if((memory.pocket||memory.found).some(id=>relics.some(q=>q[0]==id)))choices.push(['rewind','Вернуть реликвии в тайники'])
+  choices.push(['slip-'+kind,'Последняя телеграмма'])
+  choices.push(['home','В главное меню'])
+  simple('end',title,'<p>'+description+'</p><p>Записи останутся в блокноте.</p><nav>'+navigation(choices)+'</nav>')
+ }
+ function paint(dt){
+   if(!cam&&scene!=='lift')return
+   let factor=pref.quality=='auto'?quality:pref.quality=='low'?.65:1.49
+   let scale=min(devicePixelRatio,1.5,Math.sqrt(1000000*factor*factor/(innerWidth*innerHeight)))
+   let w=Math.round(innerWidth*scale),h=Math.round(innerHeight*scale)
+   if(stage.width!=w||stage.height!=h){stage.width=w;stage.height=h}
+   let buffers=[],casters=[],m=new Mesh(),lights,horizon
+   function cached(key,build){
+     if(!props.has(key)){
+       const mesh=new Mesh();build(mesh);props.set(key,gpu.upload(mesh))
+     }
+     buffers.push(props.get(key))
+   }
+   if(scene==='monitor'){
+    // A disconnected camera replays the evidence room thirteen years ago.
+    const age=timer-1.08,z=-4.15-age*1.35
+    const lens=[-4.61,3.04,-9.73],centre=[-1.92,1.28,-6.22]
+    m.at(P.x,P.z,-P.a,.026)
+    m.shadow(0,.01,0,1.14,.91)
+    drawActor(m,phase,0,time,0,0,-1,null,null,3)
+    if(age>=0&&age<3.19){
+      m.at(-.34,z,0,.033)
+      m.shadow(0,.01,0,1.11,.86)
+      winterWalker(m,age*2*PI*1.35/1.39,1,0x354052,0x222432,0x22252e,0x141519,.93,2)
+    }
+    const intensity=.46*smooth((timer-4.16)*13)*smooth((4.68-timer)*8)
+    dynamic=gpu.upload(m,dynamic)
+    gpu.draw([roomBuffer,dynamic],lens,centre,P,time,true,inside.lightsAt(P),{fov:1.41,post:true,snow:0,radio:intensity,fog:19})
+    return
+   }
+   if(scene==='lift'){
+    cached('level-13',parkingDeck)
+    const bulbs=[],shot=liftShot(m,timer,bulbs)
+    dynamic=gpu.upload(m,dynamic);buffers.push(dynamic)
+    gpu.draw(buffers,shot.camera,shot.at,{x:0,y:0,z:1,a:0,lamp:false},time,true,bulbs,{fov:shot.fov,post:pref.quality!=='low',snow:0,radio:signal,fog:19})
+    return
+   }
+   if(room){
+    buffers.push(roomBuffer);lights=inside.lightsAt?.(P)||inside.lights
+    if(room==='school'){lights=lights.slice();schoolProps(m,lights)}
+    if(room==='church'&&!memory.chart){
+      m.at(-2.87,5.83,-.102)
+      m.box(0,1.005,0,.67,.031,.425,0xead6a7)
+      for(let j=0;j<7;j++)for(let i=0;i<4;i++){
+       const u=(j-3)*.089,v=(i-1.5)*.09
+       m.flat(u,1.023,v,.069,.061,(i+j*3)%5?0xc1ac8b:0x9cad85)
+      }
+      for(let j=-1;j<2;j++)m.box(j*.198,1.024,0,.009,.006,.42,0x94755a)
+      m.box(0,1.027,0,.58,.007,.044,0x5e9191)
+      m.glow(0,1.16,0,.46+.09*sin(time*3),0xc9a069)
+    }
+    if(customer>=0&&room==='market'){
+      const t=customer,x=(1.34-t)*1.84
+      m.at(x,2.993,PI/2,.031)
+      winterWalker(m,2*PI*t*1.84/1.39,1,0x231e21,0x9c2e20,0x291e1a,0x252631,.61,2)
+      m.at()
+      lights=[[0,2.35,4.51,6.1,0xc0e1e2],...lights]
+    }
+    if(vision>.01)lights=lights.map(([x,y,z,r,c],i)=>[x,y,z,r*(1-.62*vision*(.65+.35*sin(time*4+i))),c])
+   }
+   else{
+    stream();buffers.push(base);casters.push(base)
+    let fx=look[0]-cam[0],fz=look[2]-cam[2],d=hypot(fx,fz)
+    // Let the cathedral emerge above the river mist without drawing the
+    // whole east bank. One extra opaque mesh, cached on the first ascent.
+    if(P.y>5.4&&P.x< -170&&viaduct.height(P.x,P.z,P.y)!==null){
+      const west=fx<-.18*d,key=west?'fleet':'horizon'
+      if(!props.has(key)){
+        const skyline=new Mesh()
+        if(west)historicFleet(skyline)
+        else cathedral(skyline.at(-46,-20.4))
+        props.set(key,gpu.upload(skyline))
+      }
+      const sight=gallery?.deck?(west?314:335):(west?225:278)
+      horizon={mesh:props.get(key),sight:mix(fog(),sight,smooth((P.y-5.4)/2.13))}
+    }
+    const fov=(shot?.fov||(gallery?gallery.view.fov():scene=='call'?1.79:1.81))*min(1,w/h*1.08)
+    const dy=look[1]-cam[1],L=hypot(d,dy)||1
+    const f=[fx/L,dy/L,fz/L],r=[-fz/(d||1),0,fx/(d||1)],up=[-f[1]*r[2],d/L,f[1]*r[0]]
+    const planes=[]
+    for(const sign of [-1,1])for(const axis of [r,up]){
+      const scale=(axis===r?w/h:1)/fov
+      planes.push(f.map((v,i)=>v*scale+axis[i]*sign))
+    }
+    const visible=[],range=fog()+3
+    cells:for(const g of active){
+      const [X,Y,Z,a,b,c]=g.bounds,x=X-cam[0],y=Y-cam[1],z=Z-cam[2]
+      const near=max(0,abs(x)-a)**2+max(0,abs(z)-c)**2
+      if(near<45*45)casters.push(g.gpu)
+      if(near>(g.detail?49*49:range*range))continue
+      for(const [u,v,t] of planes)if(x*u+y*v+z*t+abs(u)*a+abs(v)*b+abs(t)*c<0)continue cells
+      g.near=near;visible.push(g)
+    }
+    visible.sort((a,b)=>a.near-b.near)
+    for(const g of visible)buffers.push(g.gpu)
+    lights=[]
+    bulbsNear(23,bulb=>{if(lightDistance(bulb)<529)lights.push(bulb)})
+    lights.sort((a,b)=>lightDistance(a)-lightDistance(b))
+    if(lights.length>8)lights.length=8
+    if(gallery)gallery.view.lights(m,lights)
+    const ring=time-bellTime
+    if(take?.id==='catfish'&&take.t>=1.13)wharf.catfish(take.t,m,lights)
+    else if(ring>2.42&&ring<6.57&&dist(38,59)<36){
+     const glow=sin(PI*(ring-2.42)/4.15)**2
+     lights.unshift([16,-.4,32,12*glow,0x86dadd])
+     m.at(16,32).glow(0,-1.69,0,7*glow+.2,0x7daacb)
+    }
+    if(vision>.03&&encounter=='light')lights.unshift([24,-.1,29,22*vision,0x68eeff])
+    if(dist(rescue.x,rescue.z)<fog()+8){
+     if(extending)rescue.draw(m,clamp((extending-.25)/2.77))
+     else cached(memory.gangway?'deployed':'folded',mesh=>rescue.draw(mesh,memory.gangway?1:0))
+     const y=city.grade(-301.62,-441.156)+1.622
+     const c=memory.gangway?0x89e698:0xff9f21,v=memory.gangway?.22:.18+.82*max(0,sin(time*4.32))
+     m.at(-301.62,-441.156,0,y).box(0,0,0,.139,.201,.137,c,-1)
+     m.glow(0,.044,0,1.227*v,c)
+     if(dist(-301,-441)<19)lights.unshift([-301.6,y,-441.724,1.8+3.1*v,c])
+    }
+    if(dist(27.12,-80.6)<fog()+10){
+     if(pulling>0)woodenRig(m,smooth((pulling-.32)/2.51))
+     else cached(memory.winch?'rigOpen':'rig',mesh=>woodenRig(mesh,memory.winch?1:0))
+    }
+    if(dist(19,9.42)<fog()){
+     let car=mesh=>{mesh.at(19,9.42,PI/2,.045+city.grade(19,9.42));sedan(mesh,true,door);mesh.shadow(0,.019,0,3.43,6.78)}
+     if(door>0)car(m);else cached('car',car)
+    }
+    for(let [x,z,a,y] of footprints)if(dist(x,z)<25)m.at(x,z,a,y).shadow(0,.008,0,.19,.38)
+    if(!ending){
+     if(dist(-51,-221)<76)
+       houseWindows(m,take?.id==='house'?take.t:time%13)
+     flock(m,P,time)
+     if((scene==='play'||take)&&!gallery&&!extending&&!pulling)
+       street.draw(m,P,cam,look,lights,time,sound.fx)
+     if(reaction?.fall)fallingStone(m,reaction.fall,reaction.t*2.5)
+     if(dist(-334,-698)<43)streetRecorder(m,P,photographed<0?0:time-photographed,lights)
+     if(time-ignition<7)emptySedan(m,time-ignition,lights)
+     if(time-printTime<30&&dist(-89,73)<26)frostWindow(m,time-printTime,lights)
+     if(dist(-199.37,-115.7)<fog()+16){
+       const open=!!bridgeOpen()
+       cached('east-kerb-'+open,mesh=>bridgeShoulder(mesh,open))
+     }
+     if(time-knocks<9)courtyardLights(m,city.courtWindows,time-knocks,lights)
+     drawRelics(m,P,time,memory.pocket||memory.found)
+     if(echoStreet)replayStreet(m,lights)
+     if(lastCar)viaduct.replay(m,lights,lastCar.v,time-lastCar.at)
+     if(time-traces<12)crossingTraces(m,time-traces,fromEast)
+     if(time-scarfAt<38&&dist(18,158)<48)schoolTraces(m,time-scarfAt)
+     if(time-tramLight<5.2)nightService(m,time-tramLight,lights)
+     if(time-steam<8&&dist(-269,-447)<52&&!memory.items.includes('fuse')){
+       m.at(-269,-447,0,city.grade(-269,-447))
+       for(let j=0;j<24;j++){
+         const a=(time-steam-.79-j*.114)/4.21
+         if(a<=0||a>=1)continue
+         const f=sin(PI*a)
+         m.glow(-4.06+a*(5.2+.63*cos(j)),13.95+a*6.4,-5.17+sin(j*3)*a,1.86+6*a,tint(0xd3dae5,.073*f))
+       }
+     }
+     if(time-pager<1.6&&!memory.found.includes('medic')&&dist(-197,-420)<23){
+       const t=time-pager,flash=t<.44?t% .22:t-.44,pulse=Math.exp(-6*flash)
+       const h=city.grade(-194.4,-420.4)+1.55
+       m.at(-197.242,-420.4).box(.001,h,-.248,.026,.057,.168,0xff3d1a,-1)
+       m.glow(-.041,h,-.248,.09+.48*pulse,0xff4324)
+       lights.unshift([-197.53,h,-420.648,1.3+2.3*pulse,0xff412a])
+     }
+    }
+    if(memory.sms&&allFound&&dist(-153,-135)<74&&!(shot?.day>.5)){
+     cached('birds',mesh=>{mesh.v=birds.v})
+     if(time-lastRing<1.38&&scene==='play'){
+      const pulse=smooth((lastRing+1.38-time)*1.6)*(.72+.28*sin((time-lastRing)*38))
+      m.at(callX,callZ).glow(0,2.1,.42,.3+1.91*pulse,0xfc4722)
+      lights.unshift([callX,1.83,callZ+.72,1+6*pulse,0xff4821])
+     }
+    }
+    if(ending?.kind=='sky'){
+     m.offsetX=-92;m.offsetZ=-73;drawSkyFinal(m,timer);m.offsetX=m.offsetZ=0
+     if(timer>1&&timer<6.45)lights.unshift([-131,1.4,-147,8*smooth(timer-1)*smooth((6.45-timer)*2),0x83deff])
+    }
+    if(ending?.kind=='hell'){
+     m.offsetX=-92;m.offsetZ=-73;drawGate(m,timer);m.offsetX=m.offsetZ=0
+     lights.unshift([-131,2,-138,11*shot.fire,0xff4815],[-132,.44,-135,5*shot.fire,0xff6a23])
+    }
+    for(let tel of city.phones){
+     let [x,z,id]=tel
+     if(dist(x,z)<55){
+      if(tel===phone)streetPhone(m.at(x,z,0,city.grade(x,z)),timer)
+      else cached(id+dropped.has(id),mesh=>streetPhone(mesh.at(x,z,0,city.grade(x,z)),dropped.has(id)?4.5:-1))
+     }
+    }
+   }
+   if(!ending)animateThings(m,P,time,room,inside)
+   if(take?.id==='homlin'&&take.t>=1.13){
+     lights.unshift([cam[0],cam[1]+.51,cam[2],2.15,0xf6d8b8])
+   }else if(!gallery){
+   let y=room?.026:scene==="intro"?P.y+.045:max(P.y+.023,city.locate(P.x,P.z,P.y)[2])
+   if(phone)y=mix(city.grade(phone[0],phone[1])+.026,y,smooth((timer-2.55)/1.39))
+   m.at(P.x,P.z,-P.a,y)
+   m.shadow(0,.013,.08,1.21,.97)
+   m.shadow(0,.009,.38,.86,1.98)
+   if(ending?.kind=='hell'&&timer>7.7)m.shadow(0,.017,.94,1.37,2.82)
+   const support=!room&&scene==='play'&&!ending?(x,z)=>{
+     const h=city.stairsAt(P.x+x*m.c+z*m.s,P.z-x*m.s+z*m.c)
+     return h===null?0:clamp(h-P.y,-.072,.207)
+   }:null
+   const listening=take?.id==='wireDesk'?1.76*smooth((take.t-.586)/1.33)*(1-smooth((take.t-3.18)/1.186)):-1
+   drawActor(m,phase,scene==="play"||take?strideSpeed:speed,time,turn,crouch,phone?timer:listening,ending,scene==='play'||take?reaction:null,hypot(cam[0]-P.x,cam[2]-P.z),support,support?climbing:0,sin(PI*braking/.58),listening>=0?deskPose(take.t):undefined)
+   if(!room&&scene=='play')frostBreath(m,P,time)
+   }
+   dynamic=gpu.upload(m,dynamic);buffers.push(dynamic)
+   snowTime+=dt*(encounter=='snow'?1-vision*2.7:1)
+   casters.push(dynamic)
+   gpu.draw(buffers,cam,look,P,time,!!room,lights,{casters,horizon,interiorRange:room==='museum'?51:29,post:pref.quality=="high"||pref.quality=="auto"&&quality>.78,snowTime,snow:Math.round((1-(shot?.day||0))*(pref.quality=='low'?1750:3700)),radio:signal,fov:gallery?gallery.view.fov():scene=='call'?1.79:room?1.58:1.81,fog:fog(),...shot})
+   if(pref.quality=='auto'){
+    samples++;fpsTime+=dt
+    if(fpsTime>2.6){
+     const fps=samples/fpsTime
+     if(fps<49)quality=max(.59,quality-.13)
+     if(fps>58&&quality<1.33)quality=min(1.33,quality+.065)
+     fpsTime=samples=0
+    }
+   }
+ }
+ function frame(dt){
+   time+=dt
+   if((lineT-=dt)<0&&caption.textContent)caption.textContent=''
+   if((titleT-=dt)<0)where.style.opacity=0
+   if(take){directFrame(dt);sound.update(dt,room||weatherZone,0);paint(dt);return}
+   else if(scene=='intro')intro(dt)
+   else if(scene=='call')telephone(dt)
+   else if(scene==='monitor'){
+     const last=timer;timer+=dt
+     for(let t=1.08;t<4.26;t+=.517)if(last<t&&timer>=t)sound.step('stone',false)
+     if(last<4.26&&timer>=4.26)sound.fx('signal',.19,.47)
+     if(timer>=5.45)endMonitor()
+   }
+   else if(scene==='lift'){
+     const last=timer;timer+=dt
+     const cue=t=>last<t&&timer>=t
+     if(cue(1.02))sound.fx('door')
+     if(cue(2.94)){sound.fx('locked');say('Моя машина?..',2.47)}
+     for(let t=4.199;t<6.87;t+=.462)if(cue(t))sound.step('stone',false)
+     if(cue(6.533))sound.fx('door')
+     if(cue(7.344))sound.fx('locked')
+     signal=.071+.702*smooth((timer-4.414)*.46)*(1-smooth((timer-7.22)*2.617))
+     if(timer>=8.19)finishLift()
+   }
+   else if(scene=='ending'&&finishFrame(dt))return
+   if(scene==='play'&&extending>0){
+    extending+=dt
+    const t=smooth(extending/3.37),Y=relief.grade(-300,-436)
+    cam=[-306.43-1.383*t,Y+2.99+1.328*sin(PI*t),-443.02+6.384*t]
+    look=[-300,Y+.32,-440.13+7.78*t]
+    if(extending>=3.37){
+     extending=0;memory.gangway=true;stop();cam=null
+     const jack=city.spots.find(s=>s.kind==='jack')
+     if(!charted.has(markID(jack))){
+       memory.marks.push({...jack});charted.add(markID(jack))
+     }
+     say(write(saveKey,memory)?'Теперь можно пройти в обе стороны.':'Трап открыт до перезагрузки.',3.1)
+     camera(0)
+    }
+   }else if(scene==='play'&&pulling>0){
+    pulling+=dt
+    const t=smooth(pulling/3.3),Y=relief.grade(27,-81)
+    cam=[23.2+6.37*t,3.1+Y+1.23*sin(PI*t),-87.7-1.74*sin(PI*t)]
+    look=[24.74+5.33*t,.92+Y,-81.4]
+    if(pulling>=3.3){
+     pulling=0;memory.winch=true;stop();cam=null
+     const abutment=city.spots.find(s=>s.id==='river'&&s.x>0&&s.z< -81)
+     if(abutment&&!charted.has(markID(abutment))){
+       const {kind,id,x,z}=abutment
+       memory.marks.push({kind,id,x,z});charted.add(markID(abutment))
+     }
+     const ok=write(saveKey,memory)
+     say(ok?'Теперь можно пройти вдоль перил.':'Проход открыт до перезагрузки.',3.1)
+     camera(0)
+    }
+   }else if(scene=='play'&&!busy&&gallery){
+    const held=(a,b)=>Number(keys.has(a)||keys.has(b))
+    const dx=held('KeyD','ArrowRight')-held('KeyA','ArrowLeft')+mx
+    const dy=held('KeyW','ArrowUp')-held('KeyS','ArrowDown')+my
+    const v=gallery.view.update(dt,dx,dy,say)
+    cam=v.pos;look=v.aim
+    if(gallery.watch&&!events.has('beacon')&&gallery.view.fov()>4.5){
+     const phase=time%8
+     if(phase<.33)gallery.armed=true
+     if(gallery.armed&&phase>4.45){
+       sound.fx('ship',-.2);events.add('beacon')
+       say('Одна длинная. Три коротких. И опять сначала.',4.2)
+     }
+    }
+    if(buttonHint.dataset.label!=='descend'){
+     buttonHint.dataset.label='descend';buttonHint.innerHTML='<kbd>E</kbd>'+(gallery.deck?'Отойти от перил':'Спуститься')
+     buttonHint.hidden=false
+     guide.textContent=lastGuide='Потяните за экран или используйте стрелки    ·    F — приблизить'
+     $('radio').style.opacity=0
+    }
+   }else if(scene=='play'&&!busy){
+    // A customer in the next aisle, only on the first reading of the till slip.
+    // Never force a cut when moving. Keep the final phone message in the queue.
+    if(customer>=0){
+      const t=customer
+      if(room!=='market'||t>2.65){customer=-1;stop()}
+      else{
+       stop();customer+=dt;$('hud').classList.add('sequence')
+       if(!t){buttonHint.hidden=true;sound.fx('key',-.26)}
+       for(const beat of [.55,.928,1.306,1.684,2.062])
+        if(t<beat&&customer>=beat)sound.fx('smallstep',.74*(beat-1.3))
+       if(t<2.17&&customer>=2.17&&!allFound)say('Эй! Вы меня слышите?',2.9)
+       cam=[-.06,1.22,-3.46+.47*t];look=[.36-.26*t,1.11,3.04]
+       sound.update(dt,'market',0);paint(dt);return
+      }
+    }
+    walk(dt);camera(dt);nearest()
+    if(room&&target?.kind==='exit'&&wallMemory[room]&&memory.found.includes(room)&&!memory.found.includes(room+'+')&&lineT<.15&&!events.has('leaving-'+room)){
+      events.add('leaving-'+room);say(wallMemory[room],4.3)
+    }
+    if(earlyUse>0){
+      earlyUse=max(0,earlyUse-dt)
+      if(target){
+        earlyUse=0
+        if(!['blocked','locked','yard','overlook'].includes(target.kind)){
+          interact()
+          if(busy||page!=='world'||scene!=='play')return
+        }
+      }
+    }
+    hauntings(dt);tutorial-=dt
+    if(!take&&smsDelay>0&&(smsDelay-=dt)<=0){
+     memory.sms=true;write(saveKey,memory);say('');sound.fx('sms');showSMS(false);return
+    }
+    discover()
+    if(!take&&memory.sms&&allFound&&!room&&dist(...rendezvous)<1.64)startFinal()
+    let help=tutorial>0?(tutorial>7?'W S  —  шаг     ·     A D  —  поворот     ·     Shift  —  бег':'E  —  действие     ·     F  —  свет     ·     J  —  блокнот'):''
+    if(help!=lastGuide)guide.textContent=lastGuide=help
+   }
+   $('hud').classList.toggle('sequence',!!(pulling||extending||customer>=0))
+   if(memory.sms)sound.story(2,dist(callX,callZ),endingOf(memory.pocket||memory.found))
+   else sound.story(memory.passages.length*.5)
+   sound.update(dt,scene=='intro'?'intro':scene=='ending'?'end':gallery?.deck?'exposed':gallery?'gallery':room||weatherZone,scene=='play'?signal:0)
+   if(ending)sound.finale(ending.kind,timer)
+   paint(dt)
+ }
+ return {begin,frame,command,book,stop,key,examine}
+}

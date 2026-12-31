@@ -1,0 +1,10 @@
+Геоданные © участники OpenStreetMap. https://www.openstreetmap.org/copyright
+Производные базы district.js и frontages.js доступны на условиях ODbL 1.0.
+https://opendatacommons.org/licenses/odbl/1-0/
+Координаты перепроецированы в игровую систему, упрощены и масштабированы.
+В frontages.js собраны адреса, назначение зданий и доступные свойства фасадов и кровель.
+События, планировка интерьеров, предметы, ограждения и часть внешней отделки вымышлены.
+
+Сетка elevations.js получена из Mapzen Terrain Tiles, Terrarium 12/2281/1301.
+https://registry.opendata.aws/terrain-tiles/
+https://github.com/tilezen/joerd/blob/master/docs/attribution.md

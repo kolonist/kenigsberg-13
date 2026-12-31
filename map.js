@@ -1,0 +1,1169 @@
+'use strict';
+// The plate is shared between openings. The pencil layer is rebuilt from the
+// current save only. No undiscovered entrances, passages or items are indexed.
+function cityMap(city,player,roomId,memory) {
+  const d=district,pi=Math.PI,TAU=2*pi;
+  const {min,max,sin,cos,hypot}=Math;
+  const clamp=(x,l,h)=>max(l,min(x,h));
+  const graphite='#413a2e',burgundy='#931f1b',blue='#16386e',violet='#50296a',green='#174d42',ivory='#e6dcc0';
+  const worldScale=.51,north=-.106; // survey/build.py, metres before compression
+  const svg=path=>'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+path+'"/></svg>';
+  const ctl=(id,title,path)=>'<button type="button" class="mp-tool" id="mp-'+id+'" aria-label="'+title+'" title="'+title+'">'+svg(path)+'</button>';
+  overlay('map',`<style>
+    #screen:has(#foldmap){padding:0;overflow:hidden;touch-action:none;overscroll-behavior:none;backdrop-filter:none;background:radial-gradient(ellipse at 48% 26%,#24251f,#06090d)}
+    #foldmap{position:relative;width:min(95vw,158vh,1680px);height:min(95vh,1170px);display:flex;flex-direction:column;align-items:stretch;gap:0;isolation:isolate;outline:none}
+    #foldmap .gazette{position:absolute;inset:1.9% 1.4% auto auto;z-index:4;width:min(94%,365px);max-height:82%;background:#e8d9b7;color:#2d281e;box-shadow:0 12px 26px #2015057d,0 1px 5px #1e150893;outline:1px solid #6c5139;outline-offset:-6px;padding:20px;touch-action:pan-y}
+    #foldmap .gazette:not([hidden]){display:flex;flex-direction:column}
+    #foldmap .gazette header{display:flex;align-items:center;justify-content:space-between;font:500 19px Oswald;letter-spacing:.13em;text-transform:uppercase}
+    #foldmap .gazette header button{font:26px Georgia;color:#803322;min-width:36px}
+    #foldmap .gazette input{background:#fffcf044;box-sizing:border-box;width:100%;margin:12px 0 7px;font:18px Georgia;color:#39281c;outline:none;padding:9px 10px;border:0;border-bottom:1px solid #78593c}
+    #foldmap .gazette div{overflow:auto;touch-action:pan-y;overscroll-behavior:contain}
+    #foldmap .gazette div button{color:#362821;letter-spacing:0;text-transform:none;display:block;padding:11px 6px;font:17px Georgia;text-align:left;width:100%;border-bottom:1px dotted #563d2866}
+    #foldmap .gazette div button:is(:hover,:focus-visible){background:#a6895e44;color:#922d21}
+    #foldmap .gazette div small{display:block;color:#714134;padding:10px 0;font:italic 17px/1.35 Georgia,serif;text-transform:none;letter-spacing:normal}
+    #foldmap #mp-index{display:flex;align-items:center;gap:6px;min-width:39px;font-size:16px}
+    @media(max-width:730px){#foldmap #mp-index span{display:none}}
+    #foldmap .mp-sheet{position:relative;min-height:0;flex:1;box-shadow:0 12px 29px #000b,2px 3px 1px #0008;background:#dfd3b6;overflow:hidden;contain:strict}
+    #foldmap canvas{position:absolute;left:0;top:0;width:auto;height:auto;max-height:none;box-shadow:none;pointer-events:none;transform-origin:0 0}
+    #foldmap .mp-sheet .moving{will-change:transform}
+    #foldmap #city-paper{width:100%;height:100%;cursor:grab;pointer-events:auto;touch-action:none;outline:none;overscroll-behavior:none}
+    #foldmap #city-paper:active{cursor:grabbing}
+    #foldmap .mp-foot{display:flex;align-items:center;gap:clamp(16px,3vw,48px);min-height:65px;padding-top:13px;font:400 16px/1.35 Oswald,Arial,sans-serif}
+    #foldmap .back{margin:0;gap:0;min-height:42px}
+    #foldmap .back:before{font:29px/1 Arial;margin-right:10px}
+    #foldmap .mp-read{flex:1;min-width:0;color:#d4d0c5;line-height:1.32;text-wrap:pretty}
+    #foldmap .mp-read strong{letter-spacing:.025em;font:500 19px/1.3 Oswald;color:var(--paper)}
+    #foldmap .mp-read span{margin-left:18px;font:400 16px/1.35 Georgia,serif;color:#b8bcc1}
+    #foldmap .mp-tools{display:flex;gap:6px;align-items:center}
+    #foldmap .mp-tool{display:grid;place-items:center;min-width:44px;min-height:44px;color:#dcddd5}
+    #foldmap .mp-tool:hover{color:#ff7866}
+    #foldmap .mp-tool svg{width:26px;height:26px;stroke-width:1.65}
+    #foldmap #mp-full{margin-right:12px}
+    @media(max-width:780px),(max-height:520px){
+      #foldmap{width:97vw;height:calc(98vh - env(safe-area-inset-bottom));height:calc(98dvh - env(safe-area-inset-bottom))}
+      #foldmap .mp-foot{min-height:50px;padding:4px 5px 0;gap:5px;font:15px/1.15 Oswald,Arial,sans-serif}
+      #foldmap .mp-tools{gap:0}
+      #foldmap .mp-tool{min-width:41px;min-height:42px}
+      #foldmap #mp-full{margin-right:2px}
+      #foldmap .back{font-size:16px}
+      #foldmap .back:before{margin-right:6px}
+      #foldmap .mp-read strong,#foldmap .mp-read span{display:block;margin-left:0;font:15px/1.26 Oswald,sans-serif}
+    }
+    @media(max-width:650px){
+      #foldmap .mp-foot{display:grid;grid-template-columns:1fr max-content;gap:0}
+      #foldmap .mp-read{grid-row:1;grid-column:span 2;text-align:center;height:44px;display:flex;flex-direction:column;justify-content:center}
+      #foldmap .mp-read strong,#foldmap .mp-read span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    }
+    @media(max-height:520px) and (min-width:651px){#foldmap{width:96vw}#foldmap .mp-read{padding-left:12px}}
+  </style>
+  <div id="foldmap" class="map" tabindex="-1">
+    <aside class="gazette" hidden aria-label="Указатель улиц">
+     <header>Указатель улиц<button aria-label="Убрать указатель" type="button">×</button></header>
+     <input type="search" placeholder="Улица, площадь или мост" autocomplete="off" aria-label="Название на карте">
+     <div></div>
+    </aside>
+    <div class="mp-sheet"><canvas id="city-paper" tabindex="0" aria-label="План центра Калининграда. Стрелки сдвигают карту, плюс и минус меняют масштаб. Нажмите на пометку, чтобы прочитать её."></canvas></div>
+    <div class="mp-foot">${back}
+      <output class="mp-read" aria-live="polite"></output>
+      <div class="mp-tools">
+        <button id="mp-index" type="button" class="mp-tool" title="Указатель улиц [F]" aria-label="Указатель улиц" aria-expanded="false">${svg('M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0M15 15l6 6')}<span>Улицы</span></button>
+        ${ctl('self','Где я?','M12 2v4m0 12v4M2 12h4m12 0h4M12 4a8 8 0 1 1 0 16a8 8 0 1 1 0-16M12 9l-2 6 2-1 2 1z')}
+        ${ctl('full','Весь лист','M8 3H3v5m13-5h5v5M3 16v5h5m8 0h5v-5M8 8h8v8H8z')}
+        ${ctl('out','Отдалить','M5 12h14')}
+        ${ctl('in','Приблизить','M5 12h14M12 5v14')}
+      </div>
+    </div>
+  </div>`);
+  const root=document.getElementById('foldmap'),canvas=root.querySelector('canvas'),out=root.querySelector('output');
+  const btn=id=>root.querySelector('#mp-'+id);
+  const sheet=canvas.parentElement;
+  const ink=document.createElement('canvas'),ruler=document.createElement('canvas');
+  const inkPen=ink.getContext('2d'),paperPen=canvas.getContext('2d'),rulerPen=ruler.getContext('2d');
+  let c=paperPen;
+  const found=memory.found||[],bag=memory.pocket||found;
+  const inside=roomId==='cellar'?'church':roomId==='lab'?'bunker':roomId;
+  // Names in a saved mark are data, never markup.
+  function describe(title,body=''){
+    out.replaceChildren();
+    if(!body){out.textContent=title;return}
+    const a=document.createElement('strong'),b=document.createElement('span');
+    a.textContent=title;b.textContent=body;out.append(a,b);
+  }
+  function random(seed){
+    let u=seed||13;
+    return ()=>{u^=u<<13;u^=u>>>17;u^=u<<5;return (u>>>0)/4294967296};
+  }
+  const shortName={museum:'биржа',church:'собор',tower:'маяк',police:'полиция',market:'виктория',school:'школа',mall:'европа',hall:'мэрия',hospital:'поликлиника',bunker:'бункер'};
+  const marks=[];
+  // Older saves have point observations only. Do not join the ends across
+  // an unseen block or across the clinic. Keep the ink readable at low zoom.
+  const breaks=new Set(memory.rift||[]);
+  for(const p of memory.marks||[]){
+    if(!p||!Number.isFinite(p.x)||!Number.isFinite(p.z))continue;
+    let {kind,id}=p,word='',title='',info='',ink=blue,rank=0,done=false;
+    const saved=kind==='phone'&&memory.phone===id;
+    if(kind==='enter'){
+      title=names[id]||id;word=shortName[id]||title;
+      done=id==='museum'?found.includes('lions')&&found.includes('flood'):found.includes(id)&&found.includes(id+'+');rank=5;ink=burgundy;
+      const street=typeof addresses==='undefined'?'':addresses[id];
+      info=[street,done?'Мои записи':found.includes(id)||found.includes(id+'+')?'Есть запись':''].filter(Boolean).join(' · ');
+    }else if(kind==='return'){
+      title=id==='cellar'?'Ход в крипту':'Служебный вход'
+      info=id==='cellar'?'Под Преголей к собору':'Во двор через рентген'
+      word=id==='cellar'?'под рекой':'сквозной';rank=5;ink=green;kind='enter'
+    }else if(kind==='phone'){
+      title=saved?'Последнее сохранение':'Таксофон';word=saved?'здесь звонил':'тел.';info=id;
+      rank=saved?6:3;
+    }else if(kind==='jack'){
+      kind=memory.gangway?'bypass':'yard';ink=memory.gangway?green:burgundy;rank=6;
+      word=memory.gangway?'трап':'рычаг';title='Спасательный трап';
+      info=memory.gangway?'Через разлом на Ленинском, в обе стороны':'Жёлтый пульт у северного края';
+    }else if(kind==='blocked'){
+      if(id==='ridge'&&memory.gangway&&Math.abs(p.x+300)<19)continue
+      if(id==='river'&&(p.x>0?memory.winch:memory.sms&&memory.passages?.includes('cellar'))){
+        kind='bypass';word='проход';title=p.x>0?'Деревянный мост':'Эстакадный мост';info='Между автобусом и восточными перилами';ink=green;rank=5
+        if(marks.some(q=>q.kind===kind&&q.id==='river'&&q.x*p.x>0))continue
+      }else{
+      if(id==='ridge'){
+        breaks.add(Math.round(p.x/5)*5)
+        if(marks.some(q=>q.id==='ridge'&&Math.abs(q.x-p.x)<14))continue
+        if(memory.passages?.includes('hospital'))info='Сквозной ход через поликлинику и санпропускник'
+      }
+      title=id==='ridge'?'Разлом':id==='bus'||id==='river'?'Опрокинутый автобус':'Обвал';word=id==='ridge'?'провал':'тупик';rank=2;ink=burgundy;
+      }
+    }else if(kind==='locked'){
+      title='Дверь заперта';word='закрыто';rank=1;ink='#542e22';
+    }else if(kind==='yard'){
+      title=id||'Двор';word=id==='Причал № 2'?'причал':'двор';rank=1;ink=green;
+    }else if(kind==='paper'||kind==='relic'||kind==='notice'){
+      const notice=kind==='notice'
+      if(notice)kind='paper'
+      const relic=kind==='relic';
+      done=(relic?bag:found).includes(id);
+      // A glint at a distance must not give away the contents of a cache.
+      title=done&&typeof archive!=='undefined'&&archive[id]?archive[id][0]:relic?'Тайник':'Находка';
+      info=done?(relic?'В сумке':'В блокноте'):'Осмотреть';
+      word=id==='car'?'машина':done?'':notice?'ост.':relic?'тайник':'?';rank=notice?1:done?2:4;ink=relic?violet:green;
+      if(notice&&!done&&flyers.includes(id)){
+        title='Листок на столбе';word='листок';info='Прочесть'
+      }else if(notice&&!done){
+        const sign=id==='hands'||id==='recital'
+        title=id==='register'?'Внутренний двор':sign?'Афиша':'Остановка'
+        word=id==='register'?'двор':sign?'?':word;info='За стеклом что-то есть'
+      }
+    }else continue;
+    const seed=1+Math.abs(Math.round(p.x*1713+p.z*91));
+    marks.push({x:p.x,z:p.z,kind,id,word,title,info,ink,rank,saved,done,seed,back:p.kind==='return'});
+  }
+  // Only ink a passage when both doorways have been seen and the bolt has
+  // been moved. The marks, not the complete list of POIs, define its ends.
+  const links=[];
+  for(const end of marks){
+    if(!end.back||!memory.passages?.includes(end.id))continue;
+    const site=end.id==='cellar'?'church':'hospital';
+    const start=marks.find(p=>p.kind==='enter'&&!p.back&&p.id===site);
+    if(start){
+      links.push([start,end]);
+      start.info+=(start.info?' · ':'')+(site==='church'?'Ход к раскопкам':'Второй выход во двор');
+    }
+  }
+  let street=null;
+  function hint(){
+    if(street)describe(street.name,'Убрать выделение — коснитесь пустого места на карте');
+    else if(roomId)describe(names[roomId],typeof addresses!=='undefined'?addresses[inside]:'');
+    else if(matchMedia('(pointer:coarse)').matches)describe('Двигайте карту пальцем. Меняйте масштаб двумя.');
+    else describe('Мышь или стрелки двигают карту. Колесо меняет масштаб. F открывает указатель улиц.');
+  }
+
+  // Prepare paths once. All roads of a given width share the same engraved
+  // stroke, so a detail redraw is independent of the number of source ways.
+  function prepare(){
+    function surveyed(x,z){
+      let inside=false;
+      const e=d.edge;
+      for(let i=0,j=e.length-2;i<e.length;j=i,i+=2){
+        if((e[i+1]>z)!==(e[j+1]>z)&&x<e[i]+(z-e[i+1])*(e[j]-e[i])/(e[j+1]-e[i+1]))inside=!inside;
+      }
+      return inside;
+    }
+    function path(q,p=new Path2D(),close=true){
+      if(!q||q.length<4)return p;
+      p.moveTo(q[0],q[1]);
+      for(let j=2;j<q.length;j+=2)p.lineTo(q[j],q[j+1]);
+      if(close)p.closePath();
+      return p;
+    }
+    const edge=path(d.edge),land=new Path2D(),greenery=new Path2D(),coast=new Path2D(),trees=new Path2D();
+    const bridges=new Path2D(),rail=new Path2D(),spans=new Path2D(),water=new Path2D();
+    const buildings=[new Path2D(),new Path2D(),new Path2D()];
+    const roads=Array.from({length:8},()=>new Map()),words=[];
+    const extent=[Infinity,Infinity,-Infinity,-Infinity];
+    for(let i=0;i<d.edge.length;i+=2){
+      extent[0]=min(extent[0],d.edge[i]);extent[1]=min(extent[1],d.edge[i+1]);
+      extent[2]=max(extent[2],d.edge[i]);extent[3]=max(extent[3],d.edge[i+1]);
+    }
+    for(let i=0;i<d.land.length;i+=6)path(d.land.slice(i,i+6),land);
+    for(const q of d.greens)path(q,greenery);
+    for(const q of d.wet||[])path(q,water);
+    for(const q of d.coast||[])path(q,coast,false);
+    for(const q of d.rail||[])path(q,rail,false);
+    for(const q of d.bridges)path(q,bridges);
+    if(typeof wharf!=='undefined'){path(wharf.edge.flat(),bridges);path(wharf.edge.flat(),spans,false)}
+    for(const q of d.spans||[])path(q,spans,false);
+    for(const [x,z] of city.planted||d.trees||[]){
+      const r=1.1+.77*Math.abs(sin(x*z));
+      trees.moveTo(x+r,z);trees.arc(x,z,r,0,TAU);
+    }
+    path([-66,-233,-36,-233,-36,-209,-66,-209],buildings[2])
+    path([-455,34,-446,31,-404,31,-391,35,-404,39,-446,39],buildings[0])
+    path([-389,32,-378,30,-353,30,-344,32,-353,34,-378,34],buildings[0])
+    for(const [osm,style,floors,q] of d.blocks){
+      if(osm===88528075){
+        // Walkable school court and its covered passage (way 956387363).
+        path([-98.64,147.83,-97.94,159.67,-92.48,159.39,-92.77,154.39,-82.46,153.85,
+        -81.79,167.89,-92.04,168.41,-92.28,163.35,-97.84,163.63,-96.94,181.7,-74.8,180.58,-76.5,146.71],buildings[1])
+      }else path(q,buildings[floors<3?0:floors>5?2:1])
+    }
+    for(const [type,idx,width,q] of d.roads){
+      const size=max(.7,Math.round(width*2)/2);
+      if(!roads[type].has(size))roads[type].set(size,new Path2D());
+      path(q,roads[type].get(size),false);
+      if(!idx||type>5||!d.labels[idx]||d.labels[idx].includes('область'))continue;
+      let name=d.labels[idx].replace('улица','ул.').replace('переулок','пер.').replace('проспект','пр-т').replace('площадь','пл.').replace('набережная','наб.').replace('бульвар','бул.');
+      // Several consecutive short ways often form one straight street. Keep
+      // their individual axes for panning, favour the longest visible ones.
+      for(let i=2;i<q.length;i+=2){
+        const x=q[i-2],z=q[i-1],u=q[i],v=q[i+1],len=hypot(u-x,v-z);
+        if(len<5||!surveyed((x+u)/2,(z+v)/2))continue;
+        let a=Math.atan2(v-z,u-x);
+        if(a>pi/2)a-=pi;if(a< -pi/2)a+=pi;
+        words.push({x:(x+u)/2,z:(z+v)/2,name,a,len,type,idx});
+      }
+    }
+    words.sort((a,b)=>a.type-b.type||b.len-a.len);
+    const rand=random(13451),texture=document.createElement('canvas');
+    texture.width=512;texture.height=512;
+    const ct=texture.getContext('2d'),noise=ct.createImageData(512,512);
+    for(let i=0;i<noise.data.length;i+=4){
+      const k=rand()<.49?28:247;
+      noise.data[i]=k+8;noise.data[i+1]=k;noise.data[i+2]=k-17;
+      noise.data[i+3]=rand()*32+(rand()<.003?68:0);
+    }
+    ct.putImageData(noise,0,0);
+    for(let i=0;i<950;i++){
+      const x=rand()*512,y=rand()*512;
+      ct.strokeStyle=i%2?'#53311425':'#fffee43b';ct.lineWidth=.2+rand();
+      ct.beginPath();ct.moveTo(x,y);ct.lineTo(x+rand()*12-5,y+rand()*6);ct.stroke();
+    }
+    return {edge,land,water,greenery,coast,trees,rail,bridges,spans,buildings,roads,words,extent,texture,data:d};
+  }
+  if(cityMap.plate?.data!==d)cityMap.plate=prepare();
+  const plate=cityMap.plate,[west,top,east,bottom]=plate.extent;
+  const stock=paperPen.createPattern(plate.texture,'repeat');
+  const runs=plate.words;
+  const index=root.querySelector('.gazette'),query=index.querySelector('input'),options=index.querySelector('div')
+  // Only geography printed on the sheet belongs in the directory. Hidden
+  // buildings, notes, locks and the player's memories never feed it.
+  const fold=s=>s.toLocaleLowerCase('ru').replace(/ё/g,'е').trim()
+  // Keep the full street name on paper but file personal names by surname.
+  const alphabet='абвгдежзийклмнопрстуфхцчшщъыьэюя'
+  const letters='a b v g d e zh z i y k l m n o p r s t u f kh ts ch sh shch - y - e yu ya'.split(' ')
+  const roman=s=>s.replace(/[а-я]/g,c=>letters[alphabet.indexOf(c)]).replace(/-/g,'')
+  const keyboard=s=>s.replace(/[a-z]/g,c=>'фисвуапршолдьтщзйкыегмцчня'['abcdefghijklmnopqrstuvwxyz'.indexOf(c)])
+  function streets(){
+    const table=new Map()
+    for(const seg of runs){
+      const name=d.labels[seg.idx]
+      if(!table.has(name))table.set(name,{name,points:[],ways:new Set()})
+      const group=table.get(name);group.ways.add(seg.idx);group.points.push(seg)
+    }
+    for(const [name,x,z,a,len] of places)if(!table.has(name))table.set(name,{name,points:[{x,z,a,len}]})
+    ;['Медовый мост','Деревянный мост','Юбилейный мост','Эстакадный мост'].forEach((name,i)=>{
+      const b=d.bridges[i]
+      if(!b||table.has(name))return
+      const x=(b[0]+b[4])/2,z=(b[1]+b[5])/2
+      const a=Math.atan2(b[3]-b[1],b[2]-b[0]),len=hypot(b[3]-b[1],b[2]-b[0])
+      table.set(name,{name,points:[{x,z,a,len}]})
+    })
+    const aliases={
+      'о. Канта':['остров канта','кнайпхоф','kneiphof'],
+      'о. Октябрьский':['октябрьский остров','остров октябрьский','ломзе','lomse'],
+      'пл. Победы':['площадь победы'],
+      'Нижнее озеро':['нижний пруд','замковый пруд','шлосстайх','schlossteich'],
+      'Эстакадный мост':['эстакада','эстакадка'],
+      'Ленинский проспект':['ленпроспект'],
+      'Московский проспект':['моспроспект']
+    }
+    for(const entry of table.values()){
+      const name=fold(entry.name)
+      entry.sort=name.replace(/^(улица |набережная |ул\. |пл\. |о\. )/,'')
+        .replace(/^(михаила|александра|сергея|виктора|маршала|генерала|генерал-полковника|профессора|подполковника) /,'')
+      entry.find=[name,roman(name),roman(name).replace(/kh/g,'h').replace(/iy/g,'i'),...(aliases[entry.name]||[])]
+    }
+    return [...table.values()].sort((a,b)=>a.sort.localeCompare(b.sort,'ru'))
+  }
+  function toggleIndex(open){
+    index.hidden=!open;btn('index').setAttribute('aria-expanded',String(open))
+    if(!open){canvas.focus({preventScroll:true});return}
+    query.value='';results();query.focus({preventScroll:true})
+  }
+  function focusOn(group){
+    let x0=Infinity,z0=Infinity,x1=-Infinity,z1=-Infinity
+    for(const q of group.points){
+      const w=Math.abs(cos(q.a))*q.len/2,h=Math.abs(sin(q.a))*q.len/2
+      x0=min(x0,q.x-w);z0=min(z0,q.z-h);x1=max(x1,q.x+w);z1=max(z1,q.z+h)
+    }
+    cx=(x0+x1)/2;cz=(z0+z1)/2
+    k=clamp(min((R-L)/(x1-x0+66),(B-T)/(z1-z0+66)),allZoom,3.54)
+    street=group;inkView=tween=null;toggleIndex(false);hint();refresh()
+  }
+  let entries
+  function results(){
+    const needle=fold(query.value).replace(/\s+\d+[а-яa-z]?$/,'')
+    options.replaceChildren()
+    entries??=streets()
+    let matched=entries.filter(item=>item.find.some(v=>v.includes(needle)))
+    if(!matched.length&&/[a-z]/.test(needle))matched=entries.filter(item=>item.find[0].includes(keyboard(needle)))
+    for(const item of matched){
+      const b=document.createElement('button');b.type='button';b.textContent=item.name
+      b.onclick=()=>focusOn(item);options.append(b)
+    }
+    // Keep the matches for Мореходная and Мореходный above the aside.
+    if(!options.childElementCount||needle==='море'){
+      const note=document.createElement('small')
+      note.textContent=needle==='калик'?'Кто-то зачеркнул и сверху написал «Кёниг».':
+        needle==='морюшко'?'Море. У нас оно просто море.':
+        needle==='море'||needle==='зелик'?'С Северного электричкой. Если сейчас выйти, к лету соберёмся.':
+        needle==='янтарная комната'?'Здесь уже искали.':
+        'На этом листе такого названия нет.'
+      options.append(note)
+    }
+    options.scrollTop=0
+  }
+  btn('index').onclick=()=>toggleIndex(index.hidden)
+  index.querySelector('header button').onclick=()=>toggleIndex(false)
+  query.oninput=results
+  index.onkeydown=e=>{
+    e.stopPropagation()
+    if(e.code==='Escape'){e.preventDefault();toggleIndex(false)}
+    if(e.code==='Enter'&&e.target===query){e.preventDefault();options.querySelector('button')?.click()}
+    if(e.code==='ArrowDown'||e.code==='ArrowUp'){
+      const list=[query,...options.querySelectorAll('button')]
+      const n=list.indexOf(e.target)
+      if(n>=0){e.preventDefault();list[clamp(n+(e.code==='ArrowDown'?1:-1),0,list.length-1)].focus()}
+    }
+  }
+  function traceStreet(){
+    if(!street)return
+    c.save();c.lineCap='round';c.lineJoin='round'
+    c.strokeStyle='#8c291fa3';c.lineWidth=clamp(k*2.7,2.4,6.8);c.beginPath()
+    if(street.ways){
+      for(const [,idx,,q] of d.roads)if(street.ways.has(idx)){
+        c.moveTo(X(q[0]),Y(q[1]))
+        for(let i=2;i<q.length;i+=2)c.lineTo(X(q[i]),Y(q[i+1]))
+      }
+    }else{
+      const p=street.points[0]
+      c.ellipse(X(p.x),Y(p.z),p.len*k*.56,18+min(p.len*.109,20)*k,p.a,0,TAU)
+    }
+    c.stroke();c.restore()
+  }
+  let W,H,px,frame,L,T,R,B,midX,midY,k,cx,cz,startZoom,allZoom,travelZoom;
+  const X=x=>midX+(x-cx)*k,Y=z=>midY+(z-cz)*k;
+  const screenToWorld=(x,y)=>[cx+(x-midX)/k,cz+(y-midY)/k];
+
+  // Print the city once. Its origin is fixed in world coordinates, so the
+  // compositor can pan and scale it without rasterising the 1,700 roads again.
+  const margin=122,left=west-margin,above=top-margin;
+  function engrave(){
+    const pad=document.createElement('canvas');
+    const mobile=matchMedia('(pointer:coarse)').matches;
+    const s=mobile?1.95:2.55,k=2;
+    pad.width=Math.ceil((east+margin-left)*s);pad.height=Math.ceil((bottom+margin-above)*s);
+    const g=pad.getContext('2d',{alpha:false});
+    g.setTransform(s,0,0,s,-left*s,-above*s);
+    g.lineJoin='round';g.lineCap='round';
+    const fill=(p,col)=>{g.fillStyle=col;g.fill(p)};
+    const stroke=(p,col,w)=>{g.strokeStyle=col;g.lineWidth=w;g.stroke(p)};
+    const area=[-3000,-3000,6000,6000];
+    const hatch=(color,step,flip=false)=>{
+      const p=new Path2D(),l=left,t=above,w=pad.width/s,h=pad.height/s;
+      if(flip)for(let z=Math.floor(t/step)*step;z<t+h;z+=step){p.moveTo(l,z);p.lineTo(l+w,z)}
+      else for(let x=Math.floor((l+t)/step)*step;x<l+t+w+h;x+=step){p.moveTo(x-t,t);p.lineTo(x-t-h,t+h)}
+      stroke(p,color,max(.25,.55/k));
+    };
+    g.fillStyle='#dfd3b6';g.fillRect(...area);
+    // Keep the uncharted part of the sheet as a very pale ghost print.
+    fill(plate.water,'#819d99');
+    g.save();g.clip(plate.edge);
+    g.fillStyle='#8caaa8';g.fillRect(...area);
+    hatch('#294c584e',max(1.7,3/k),true);
+    fill(plate.land,'#dfd2b2');
+    g.restore();
+    stroke(plate.coast,'#496773',.91);
+    stroke(plate.coast,'#d0e0cb',.26);
+    fill(plate.greenery,'#b3b58a');
+    g.save();g.clip(plate.greenery);hatch('#606c4940',2.93);g.restore();
+    fill(plate.trees,'#717a5544');stroke(plate.trees,'#53624088',.34);
+    const bands=(a,b,color,width)=>{
+      for(let j=b;j>=a;j--)for(const [size,p] of plate.roads[j])stroke(p,color,max(.46,size+width));
+    };
+    bands(5,7,'#f3ead0',.18);
+    bands(4,4,'#c4b38d',.87);bands(4,4,'#eee4c9',-.28);
+    bands(0,3,'#918069',1.22);bands(0,3,'#f5ecd4',.03);
+    bands(0,0,'#e1ba7e',-1.42);
+    // The railway used by the tram remains visible on the bridge.
+    fill(plate.bridges,'#eedbb0');
+    stroke(plate.spans,'#514c40',1.08);stroke(plate.spans,'#d4c098',.29);
+    stroke(plate.rail,'#775f4d94',.77);
+    g.setLineDash([.46,2.65]);stroke(plate.rail,'#59493ca8',1.93);g.setLineDash([]);
+    // Both pairs of staircases are part of the street plan, like the bridges.
+    if(typeof viaduct!=='undefined'&&viaduct.stairs){
+      const paths=new Path2D(),steps=new Path2D();
+      for(const flight of viaduct.stairs){
+        paths.moveTo(...flight[0]);
+        for(let i=1;i<flight.length;i++){
+          const [a,b]=flight[i-1],[x,z]=flight[i],len=hypot(x-a,z-b);
+          paths.lineTo(x,z);
+          const dx=(x-a)/len,dz=(z-b)/len;
+          for(let j=.64;j<len-.3;j+=1.29){
+            const u=a+dx*j,v=b+dz*j;
+            steps.moveTo(u-1.6*dz,v+1.6*dx);steps.lineTo(u+1.6*dz,v-1.6*dx);
+          }
+        }
+      }
+      stroke(paths,'#4e4031',4.52);stroke(paths,'#faedce',3.3);stroke(steps,'#61513f',.49);
+    }
+    for(let i=0;i<plate.buildings.length;i++){
+      const p=plate.buildings[i];
+      g.save();g.translate(.84,1.06);fill(p,'#57453065');g.restore();
+      fill(p,['#a89a80','#928875','#817462'][i]);stroke(p,'#55483b',.62);
+      g.save();g.clip(p);hatch('#f2e7cda0',max(1.62,3/k));g.restore();
+      stroke(p,'#4e4033aa',.37);
+    }
+    g.save();
+    const outside=new Path2D(plate.edge);outside.rect(...area);
+    g.clip(outside,'evenodd');
+    g.fillStyle='#e2d6baa1';g.fillRect(...area);
+    hatch('#785e3f2a',max(4.37,6/k));g.restore();
+    stroke(plate.edge,'#71594399',max(.75,.86/k));
+    const grid=new Path2D();
+    for(let i=-16;i<=9;i++){
+      const v=i*100;
+      grid.moveTo(v,-2200);grid.lineTo(v,1500);grid.moveTo(-2100,v);grid.lineTo(1600,v);
+    }
+    stroke(grid,'#46362237',.79/k);
+    // Fade the ghost print into blank paper instead of exposing a tile seam.
+    for(const [x,y,dx,dy] of [[left,above,margin,0],[east+margin,above,-margin,0],[left,above,0,margin],[left,bottom+margin,0,-margin]]){
+      const wash=g.createLinearGradient(x,y,x+dx,y+dy);
+      wash.addColorStop(0,'#dfd3b6');wash.addColorStop(.09,'#dfd3b6');wash.addColorStop(1,'#dfd3b600');
+      g.fillStyle=wash;g.fillRect(x,y,dx||pad.width/s,dy||pad.height/s);
+    }
+    // Wear belongs to the print. Bake the creases and stains at map scale.
+    g.setTransform(1,0,0,1,0,0);
+    wear(g,pad.width,pad.height);
+    return {pad,s};
+  }
+  const {pad,s:printScale}=plate.base||(plate.base=engrave());
+  pad.className=ink.className='moving';
+  sheet.prepend(pad,ink);sheet.append(ruler);
+  function rect(x,y,w,h,color){c.fillStyle=color;c.fillRect(x,y,w,h)}
+  function box(x,y,w,h,col,l=1){c.strokeStyle=col;c.lineWidth=l;c.strokeRect(x,y,w,h)}
+  function oval(x,y,rx,ry,col,l=0){
+    c.beginPath();c.ellipse(x,y,rx,ry,0,0,TAU);
+    if(l){c.lineWidth=l;c.strokeStyle=col;c.stroke()}else{c.fillStyle=col;c.fill()}
+  }
+  function line(a,b,x,y,col,w=1){
+    c.strokeStyle=col;c.lineWidth=w;c.beginPath();c.moveTo(a,b);c.lineTo(x,y);c.stroke();
+  }
+  function write(txt,x,y,font,color=graphite,maxWidth=9999,halo=''){
+    c.font=font;c.textAlign='center';c.textBaseline='middle';c.fillStyle=color;
+    if(halo){c.lineJoin='round';c.lineWidth=3.35;c.strokeStyle=halo;c.strokeText(txt,x,y,maxWidth)}
+    c.fillText(txt,x,y,maxWidth);
+  }
+
+  // A small single-line Cyrillic alphabet, drawn with the same nib as the
+  // little sketches. Coordinates are in mill square units, baseline at y=9.
+  const pen={
+    'а':'M7 3C4 -1 -1 5 1 9Q4 11 7 3L6 8Q6 10 9 8',
+    'б':'M6 4Q2 2 1 7Q1 12 6 8Q9 4 5 3Q1 3 2 0L8 -3',
+    'в':'M1 8Q2 -3 5 -3Q9 -3 2 5Q8 1 7 6Q5 11 1 9L9 8',
+    'г':'M0 5Q5 0 7 3C9 5 -4 9 4 9L9 7',
+    'д':'M7 3C1 -1 -1 12 4 8L7 3Q8 17 2 13Q0 11 8 8',
+    'е':'M0 6C5 6 9 3 5 2Q0 2 1 7Q2 11 9 7',
+    'ж':'M0 2Q5 5 4 6L0 9M6 2L5 9M11 1Q7 6 5 6L11 9',
+    'з':'M0 4Q4 1 6 3Q8 4 3 6C12 5 2 18 0 13Q-1 11 8 8',
+    'и':'M0 4L2 2Q-1 15 7 2L6 8Q7 10 9 8',
+    'й':'M0 4L2 2Q-1 15 7 2L6 8Q7 10 9 8M3 -2Q4 1 7 -2',
+    'к':'M2 2L1 9M8 1Q7 4 1 6C7 3 4 10 9 8',
+    'л':'M-1 9Q2 9 5 2Q6 12 9 8',
+    'м':'M0 9L3 2L5 9L9 2Q8 11 12 8',
+    'н':'M2 2L1 9M1 6L7 5M8 2L7 8Q7 10 9 8',
+    'о':'M7 3C5 0 0 3 1 7C1 11 8 9 7 4Q6 2 4 3',
+    'п':'M1 2L1 9Q3 2 6 2Q8 2 7 7Q6 10 9 8',
+    'р':'M1 2L0 14M1 6Q5 -1 7 3C9 8 4 11 1 8L9 8',
+    'с':'M7 4C8 -1 -2 4 1 8Q3 11 8 7',
+    'т':'M1 2L1 9Q4 -4 5 9Q10 -4 9 8Q9 10 12 8',
+    'у':'M1 2Q1 15 7 2C8 14 2 17 1 13Q0 11 9 8',
+    'ф':'M5 8C1 11 -2 3 5 2C11 1 12 9 5 8M6 -3L5 14',
+    'х':'M0 2Q3 1 4 6Q5 10 9 8M8 2L0 10',
+    'ц':'M1 2Q-1 16 7 2L6 8L9 8L8 13',
+    'ч':'M1 2Q0 9 7 5M8 2L7 9',
+    'ш':'M1 2Q0 16 6 2Q3 16 11 2L10 8L12 8',
+    'щ':'M1 2Q0 16 6 2Q3 16 11 2L10 8L12 8L12 13',
+    'ы':'M2 2L1 9Q6 10 6 7Q6 4 1 6M10 2L9 8L12 8',
+    'ь':'M2 2L1 9Q8 10 7 6Q6 4 1 6',
+    'э':'M1 3Q9 -2 7 6Q5 11 0 8M3 6L7 6',
+    'ю':'M1 2L1 9M1 5L5 5C7 -2 13 3 10 7C8 11 4 10 5 5',
+    'я':'M7 9L7 2C0 1 -1 8 7 6Q4 6 0 10',
+    '?':'M1 1Q2 -4 7 -2Q11 1 6 3Q3 4 4 6M4 9L4 10',
+    '.':'M2 8L2 9'
+  };
+  const lettering=new Map(Object.entries(pen).map(([key,p])=>[key,new Path2D(p)]));
+  const advance=ch=>ch===' '?5:ch==='.'?4:'юмжтшщыф'.includes(ch)?11.2:8.45;
+  function hand(word,x,y,unit,angle,color,seed){
+    const rand=random(seed);
+    c.save();c.translate(x,y);c.rotate(angle);
+    c.transform(unit,0,-.214*unit,unit,0,-5*unit);
+    c.strokeStyle=color;
+    for(const ch of word){
+      c.save();c.translate(0,rand()*.91-.47);c.rotate(rand()*.09-.05);
+      c.lineWidth=1.1+rand()*.32;
+      const glyph=lettering.get(ch);if(glyph)c.stroke(glyph);
+      c.restore();c.translate(advance(ch),0);
+    }
+    c.restore();
+  }
+  function nib(path,color,w=1.75,fill){
+    const p=new Path2D(path);
+    if(fill){c.fillStyle=fill;c.fill(p)}
+    c.strokeStyle=color;c.lineWidth=w;c.stroke(p);
+  }
+  function circle(x,y,rx,ry,col,seed,strength=1.6){
+    const rand=random(seed),start=rand()*6.2;
+    c.save();c.translate(x,y);c.rotate(-.16+rand()*.18);
+    c.beginPath();
+    for(let i=0;i<60;i++){
+      const a=i*.131+start;
+      const u=(rx+1.23*sin(a*2.7)+rand()*.67)*cos(a);
+      const v=(ry+1.07*cos(a*3.35)+rand()*.55)*sin(a);
+      if(!i)c.moveTo(u,v);else c.lineTo(u,v);
+    }
+    c.strokeStyle=col;c.lineWidth=strength;c.stroke();
+    c.restore();
+  }
+  function doodle(pt){
+    const {x,y,s,kind,id,ink,saved,done,seed}=pt;
+    const stroke=(path,w=1.82,fill)=>nib(path,ink,w,fill);
+    c.save();c.translate(x,y);c.rotate(-.21+.32*(seed%101)/101);c.scale(s,s);
+    if(saved)circle(0,0,20,19,blue,seed,2.1);
+    if(pt.dot){
+      oval(0,0,6,6,'#efe3c6b8');
+      stroke('M-3 -3L3 3M-4 4L4 -4',2.2);
+      c.restore();return;
+    }
+    oval(0,0,14.58,13.2,'#efe3c6ec');
+    if(kind==='phone'){
+      stroke('M-8 -8Q-12 1 6 10L10 6L5 1L2 4Q-4 0 -3 -3L0 -5L-5 -11Z',2);
+      stroke('M-9 -6L-7 -4M3 6L5 8M-5 -9L-3 -6M7 4L8 6',1.45);
+      if(saved)stroke('M4 -7Q7 -7 7 -4M4 -11Q11 -10 11 -4');
+    }else if(kind==='bypass'){
+      stroke('M-8 -10L-7 11M8 -11L9 10M-1 -9L1 10M-5 -5L-1 -10L3 -5M-3 6L1 10L5 5',1.81)
+    }else if(kind==='blocked'){
+      stroke('M-12 9L13 -10M-11 -9L12 10M-10 -9L7 9',2.45);
+      stroke('M-8 8L9 -10M-9 12L9 -2',1.17);
+    }else if(kind==='locked'){
+      stroke('M-7 0L8 -2L8 9L-7 10ZM-5 -1Q-6 -11 0 -11Q6 -12 6 -1M0 3L0 6');
+      stroke('M-11 0L-8 -4M9 10L12 6',1.12);
+    }else if(kind==='relic'){
+      stroke('M0 -12L12 6L-11 8L1 -11M-7 3Q0 -4 7 3Q0 9 -7 3M0 2L0 4');
+      stroke('M10 0L13 -3M-8 -2L-11 -5M-4 10L-5 12',1.22);
+    }else if(kind==='yard'){
+      stroke('M-5 9L-11 9L-11 -8L10 -9L9 9L3 9M-2 2L1 -2L4 1M1 -1L0 11');
+    }else if(kind==='paper'&&id==='car'){
+      stroke('M-12 6L-12 -1L-9 -3L-6 -9L7 -9L10 -3L12 -2L12 6ZM-9 -3L10 -3M-10 7L-10 9L-6 9L-6 7M7 6L7 9L10 9L10 6',1.56);
+      stroke('M-10 1L-6 1M-3 3L4 3M7 0L10 2M0 -9L3 -6L1 -3M-2 -5L3 -6',1.51);
+    }else if(kind==='paper'){
+      stroke('M-7 -8L3 -10L8 -6L7 9L-8 10ZM3 -9L2 -5L8 -6M-4 -1L5 -2M-5 2L3 2M-5 6L0 5',1.55);
+    }else{
+      circle(0,0,15,14,ink,seed);
+      if(id==='church'){
+        stroke('M-11 7L-10 -4L-7 -12L-4 -4L-4 7M-10 -4L-4 -4M-4 -2L6 -3L11 2L10 7L-12 8M-1 1L-1 5M3 1L3 4M7 1L7 4',1.53);
+      }else if(id==='tower'){
+        stroke('M-6 10L-4 -2L4 -2L7 10ZM-6 -3L-6 -6L-1 -11L5 -6L5 -3ZM-4 6L5 0M-2 -6L1 -6M8 -5L13 -8M-8 -5L-12 -7',1.54);
+      }else if(id==='hall'){
+        stroke('M-12 -4L0 -10L12 -4L-11 -3M-9 -1L-9 5M-4 -2L-4 6M2 -1L2 6M8 -2L7 6M-12 7L10 7M-11 10L13 9',1.71);
+      }else if(id==='bunker'){
+        stroke('M-12 6L-9 -2Q-1 -12 9 -3L12 5L-12 6M-3 5L-3 0L3 -1L4 5M-12 9L12 8M-8 1L-6 0M6 1L8 1',1.82);
+      }else if(id==='hospital'){
+        stroke('M-3 -9L3 -10L3 -3L10 -4L10 3L3 3L3 10L-3 10L-3 3L-9 3L-9 -2L-3 -2ZM-1 -7L0 7M-6 1L9 0',1.74);
+      }else{
+        stroke('M-9 8L-9 -2L0 -10L10 -2L9 8ZM-12 -1L-1 -10L12 -2M-3 8L-2 1L3 0L4 8M6 -5L7 -9L8 -7',1.72);
+      }
+    }
+    if(done){
+      nib('M5 9L11 13L20 1',ivory,5.25);
+      nib('M4 9L11 13L21 0M10 13L16 4',green,2.29);
+    }
+    c.restore();
+  }
+  const civic=[['Дом Советов',-51,-221],['Музей Мирового океана',-376,10]]
+  const facilities={
+    48003301:'ТРЦ Эпицентр',58649308:'ТЦ Акрополь',58651399:'Кловер Сити-центр',77806551:'ТЦ Маяк',
+    138936592:'ТРЦ Калининград Плаза',101820195:'ТЦ Европа',208678341:'ТЦ Гермес',155144051:'ТЦ Мода Центр',146462879:'ТД Европа',
+    54989255:'Военкомат',101820203:'ГИБДД',105730105:'Администрация',107141168:'УМВД',152625435:'Арбитражный суд',
+    101820211:'Мэрия',89634950:'Школа искусств',91249574:'Школа № 41',442081057:'Гимназия № 22',
+    95935537:'Поликлиника ГБ № 3',96057156:'Диспансер',266073062:'Поликлиника № 2',307449229:'Лаборатория',
+    88216459:'КГТУ',88382625:'ГУАП'
+  }
+  for(const [osm,kind,,q] of d.blocks){
+    const type=typeof facadesOSM==='undefined'?'':facadesOSM[osm]?.[2]
+    const group={school:'Школа',hospital:'Больница',police:'УМВД',hall:'Мэрия',university:'Университет',mall:'ТЦ'}
+    const title=facilities[osm]||group[kind]||group[type]
+    if(!title)continue
+    const xx=q.filter((_,i)=>!(i%2)),zz=q.filter((_,i)=>i%2)
+    civic.push([title,(min(...xx)+max(...xx))/2,(min(...zz)+max(...zz))/2])
+  }
+  const places=[
+    ['Новая Преголя',-69,-69,.152,155,1],
+    ['Старая Преголя',-119,51,.058,166,1],
+    ['о. Канта',-134,-10,.095,91,0],
+    ['Рыбная деревня',61,54,1.017,110,0],
+    ['пл. Победы',-466,-760,-.408,109,0],
+    ['о. Октябрьский',139,3,-.148,127,0],
+    ['Нижнее озеро',-23,-364,-1.23,109,1],
+    ['Ленинградский район',-232,-561,-.274,206,0],
+    ['Московский район',-143,180,.117,174,0],
+  ];
+  const taken=[];
+  function reserve(x,y,w,h,a=0,force=false){
+    const co=cos(a),si=sin(a),rx=.5*(Math.abs(w*co)+Math.abs(h*si)),ry=.5*(Math.abs(w*si)+Math.abs(h*co));
+    const b={x,y,rx,ry,co,si,w:w*.5,h:h*.5};
+    if(!force){
+      if(x-rx<L+2||y-ry<T+2||x+rx>R-2||y+ry>B-2)return false;
+      for(const q of taken){
+        const u=x-q.x,v=y-q.y;
+        if(Math.abs(u)>q.rx+rx||Math.abs(v)>q.ry+ry)continue;
+        const da=Math.abs(co*q.co+si*q.si),db=Math.abs(si*q.co-co*q.si);
+        if(Math.abs(u*co+v*si)<b.w+q.w*da+q.h*db&&Math.abs(v*co-u*si)<b.h+q.h*da+q.w*db&&
+           Math.abs(u*q.co+v*q.si)<q.w+b.w*da+b.h*db&&Math.abs(v*q.co-u*q.si)<q.h+b.h*da+b.w*db)return false;
+      }
+    }
+    taken.push(b);return true;
+  }
+  function labels(){
+    const mobile=W<675||H<485;
+    if(k>.66)for(const [txt,x,z] of civic){
+      const size=clamp(10.3+k*.87,11,mobile?14:16),font='bold '+size+'px Arial, sans-serif'
+      c.font=font
+      const w=c.measureText(txt).width,U=X(x),V=Y(z)
+      for(const dy of [0,-17,17,-32,32]){
+        if(!reserve(U,V+dy,w+8,size+4))continue
+        write(txt,U,V+dy,font,'#552f28',w+1,'#eee0c8')
+        break
+      }
+    }
+    for(const [txt,x,z,a,span,water] of places){
+      const U=X(x),V=Y(z),size=clamp(span*k*.126,mobile?13:15,mobile?17:21);
+      const font='italic '+size+'px Georgia, serif';
+      c.font=font;
+      const w=min(c.measureText(txt).width,k*span*.97);
+      if(w<size*txt.length*.325||!reserve(U,V,w+12,size+8,a))continue;
+      c.save();c.translate(U,V);c.rotate(a);
+      write(txt,0,0,font,water?'#1f4653':'#4c4935',w,water?'#aabdb2c9':'#e7dabecc');
+      c.restore();
+    }
+    const shown=[];
+    for(const p of runs){
+      const x=X(p.x),y=Y(p.z);
+      if(x<L||y<T||x>R||y>B)continue;
+      const {type,name,idx,a}=p,main=type<2;
+      if(type>1&&k<.8||type>2&&k<1.17||type>3&&k<1.6)continue;
+      if(shown.some(r=>r.idx===idx&&hypot(r.x-x,r.y-y)<max(238,min(511,k*215))))continue;
+      const size=clamp(k*5.7+(main?4:2),mobile?11:12,main?17:14.5);
+      const font=(main?'500 ':'400 ')+size+'px Oswald, Arial, sans-serif';
+      const txt=main?name.toUpperCase():name;
+      c.font=font;
+      const w=c.measureText(txt).width;
+      if(p.len*k<(main?.174:.255)*w||!reserve(x,y,w+15,size+6,a))continue;
+      shown.push({idx,x,y});c.save();c.translate(x,y);c.rotate(a);
+      write(txt,0,0,font,main?'#372b24':'#4b4135',w+2,main?'#eee0bae8':'#eae0cae0');c.restore();
+    }
+  }
+  const visible=[],byRank=marks.slice().sort((a,b)=>b.rank-a.rank);
+  const crowded=marks.filter(p=>p.kind==='locked').length>24;
+  function prepareInk(){
+    visible.length=0;taken.length=0;
+    const px=X(player.x),py=Y(player.z);
+    reserve(px,py,42,42,0,true);
+    const size=clamp(.65+.19*k,.68,1.19);
+    for(const p of byRank){
+      const u=X(p.x),v=Y(p.z);
+      p.u=u;p.v=v;
+      if(u<L||u>R||v<T||v>B)continue;
+      const detail=k>2.32||k>.9&&hypot(px-u,py-v)<95;
+      if(k<.83&&(p.rank<3||p.kind==='paper')){
+        if(p.kind==='blocked'&&p.id!=='ridge'&&visible.every(q=>hypot(q.x-u,q.y-v)>19))
+          visible.push({...p,x:u,y:v,s:.49,word:'',source:p})
+        continue
+      }
+      if(p.kind==='blocked'&&visible.some(q=>q.kind===p.kind&&hypot(q.u-u,q.v-v)<25))continue;
+      if(!detail&&crowded&&p.kind==='locked'){
+        if(visible.every(q=>hypot(q.x-u,q.y-v)>(q.dot?29:22)))visible.push({...p,x:u,y:v,s:1,dot:true,source:p});
+        continue;
+      }
+      const s=size*(p.kind==='locked'||p.kind==='yard'||p.kind==='blocked'?.79:1),r=16*s;
+      const fromPlayer=hypot(u-px,v-py);
+      let best=null,score=Infinity;
+      for(let j=0;j<19;j++){
+        const a=fromPlayer<40?Math.atan2(v-py,u-px)+(j-1)*pi*.81:p.seed+j*pi*.81;
+        const rad=j===0?0:j<9?27*s:44*s;
+        const x=clamp(u+rad*cos(a),L+r,R-r),y=clamp(v+rad*sin(a),T+r,B-r);
+        let penalty=x>R-76&&y<T+95?32:0;
+        // A displaced clue should still be on the correct side of the player.
+        if(fromPlayer>.15&&fromPlayer<40){
+          const dot=((x-px)*(u-px)+(y-py)*(v-py))/(fromPlayer*max(.01,hypot(x-px,y-py)));
+          penalty+=4.5*(1-dot);
+        }
+        for(const q of visible)penalty+=max(0,15*(q.s+s)-hypot(q.x-x,q.y-y));
+        penalty+=1.46*max(0,21+r-hypot(px-x,py-y));
+        const val=penalty+.079*hypot(x-u,y-v);
+        if(val<score){score=val;best={x,y,s,source:p}}
+        if(!penalty)break;
+      }
+      visible.push({...p,...best});
+      reserve(best.x,best.y,32*s,32*s,0,true);
+    }
+    reserve(W-frame-40,(H<425?35:W<570?46:58)+47,87,104,0,true);
+    const labelled=[];
+    for(const p of visible){
+      if(!p.word||p.dot)continue;
+      {
+        if(k<.83||k<1.18&&p.rank<3)continue;
+        if(labelled.some(q=>q.word===p.word&&hypot(q.x-p.x,q.y-p.y)<(p.kind==='locked'?680:318)))continue;
+      }
+      const unit=clamp(1.11+.18*k,1.21,1.78),w=[...p.word].reduce((a,ch)=>a+advance(ch),0)*unit;
+      const a=-.21+.309*(p.seed%41)/41,v=23*p.s+w/2+8,h=18*p.s+23;
+      const opts=[[v,0],[-v,1],[9,-h],[-5,h]];
+      if(p.rank>3)opts.push([v,h*.82],[-v,-h*.79],[v,-h*.79],[-v,h*.82]);
+      if(p.seed%2)opts.splice(0,2,opts[1],opts[0]);
+      for(const [u,z] of opts){
+        const x=p.x+u,y=p.y+z;
+        if(!reserve(x,y,w+9,unit*18,a))continue;
+        labelled.push(p);
+        p.wordPos=[x-w/2*cos(a),y-w/2*sin(a),unit,a,w];break;
+      }
+    }
+  }
+  function inkLayer(){
+    if(breaks.size){
+      const y=Y(-436),amp=clamp(k*.74,1.33,4.7)
+      c.save();c.strokeStyle=burgundy;c.lineWidth=1.94;c.beginPath()
+      for(const x of breaks){
+        if(memory.gangway&&Math.abs(x+300)<4)continue
+        const u=X(x),w=2.57*k,r=random(104923+x*15481)
+        c.moveTo(u-w,y);c.lineTo(u-w*.44,y-amp*(.58+r()))
+        c.lineTo(u+w*.29,y+amp*(.74+r()));c.lineTo(u+w,y)
+        if(k>1.82||x%10===0){
+          c.moveTo(u-amp*1.14,y+amp*2.52);c.lineTo(u+amp*.93,y-amp*2.4)
+        }
+      }
+      c.stroke();c.restore()
+    }
+    for(const [a,b] of links){
+      const x=X(a.x),y=Y(a.z),dx=X(b.x)-x,dy=Y(b.z)-y,len=hypot(dx,dy);
+      if(len<32)continue;
+      c.save();c.translate(x,y);c.rotate(Math.atan2(dy,dx));
+      const bend=min(53,len*.178)*(a.id==='church'?-1:1);
+      c.beginPath();c.moveTo(0,0);
+      c.bezierCurveTo(len*.28,bend*.72,len*.52,bend*1.35,len,0);
+      c.setLineDash([6,4,3.8,5,7,3]);c.strokeStyle=green;c.lineWidth=1.86;c.stroke();
+      c.setLineDash([]);
+      for(const s of [-1,1]){
+        c.save();if(s>0)c.translate(len,0);
+        c.rotate(s<0?Math.atan2(.72*bend,len*.28):Math.atan2(1.35*bend,-len*.48));
+        nib('M25 -4L17 0L26 4.5',green,1.52);c.restore();
+      }
+      c.restore();
+    }
+    for(const p of visible)if(hypot(p.u-p.x,p.v-p.y)>7){
+      const r=random(p.seed),vx=p.x-p.u,vy=p.y-p.v;
+      c.strokeStyle=p.ink;c.lineWidth=1.34;
+      c.beginPath();c.moveTo(p.u,p.v);c.quadraticCurveTo(p.u+vx*.5+(r()-.5)*8,p.v+vy*.6+3,p.x,p.y);c.stroke();
+      oval(p.u,p.v,2.4,2.3,p.ink);
+    }
+    for(const p of visible)if(p.dot)doodle(p);
+    for(const p of visible){
+      if(p.wordPos){
+        const [x,y,unit,a,w]=p.wordPos;
+        if(p.kind==='enter'||p.saved){
+          c.save();c.translate(x,y);c.rotate(a);
+          const right=p.x>x;
+          nib('M'+(right?-3:w+3)+' 10Q'+(w*.46)+' 7 '+(right?w+2:-2)+' 10',p.ink,1.22);
+          if(p.saved)nib('M0 13Q'+(w*.4)+' 10 '+(w*.91)+' 12',p.ink,.95);
+          c.restore();
+        }
+        hand(p.word,x,y,unit,a,p.ink,p.seed);
+      }
+    }
+    for(let i=visible.length-1;i>=0;i--)if(!visible[i].dot)doodle(visible[i]);
+    c.save();c.translate(X(player.x),Y(player.z));
+    circle(0,0,18,17,'#9b251deb',4,1.75);
+    c.rotate(player.a||0);
+    nib('M0 -21L-10 13L0 8L10 13Z','#f2e7cb',5.7);
+    nib('M0 -21L-10 13L0 8L10 13Z','#591610',1.8,'#b82217');
+    nib('M0 -13L-1 6L-7 9Z','#da3e29',1,'#da3e29');
+    c.restore();
+  }
+  // The wide, folded-out sheet has blank side margins. A sketch is added
+  // there only after the player has seen the corresponding entrance.
+  function marginalia(){
+    if(k>allZoom*1.22)return;
+    for(const cathedral of [true,false]){
+      const id=cathedral?'church':'tower';
+      if(!marks.some(p=>p.kind==='enter'&&p.id===id))continue;
+      const space=cathedral?X(west)-L:R-X(east);
+      if(space<167)continue;
+      const u=cathedral?L+space*.53:R-space*.53,v=T+(B-T)*(cathedral?.61:.43);
+      const s=min(1.38,space/281,(B-T)/323),rand=random(cathedral?8713:4418);
+      const ink=cathedral?'#57392f':'#293e56';
+      c.save();c.translate(u,v);c.rotate(cathedral?-.095:.065);c.scale(s,s);c.translate(-111,-91);
+      function sketch(p,t=1.28){
+        nib(p,ink,t);
+        c.save();c.translate(rand()*2.2-1.1,rand()*2.4-1.2);nib(p,ink+'85',t*.61);c.restore();
+      }
+      function hatch(x,y,a,b,w=.69){line(x+rand(),y+rand(),a+rand(),b+rand(),ink+'bb',w)}
+      if(cathedral){
+        // West front, clock spire, ridge turret and the south aisle.
+        sketch('M18 146L16 94L27 68L38 94L39 149M14 95L38 94M32 79L48 61L62 80L64 144M35 95L58 98');
+        sketch('M55 154L56 61L81 62L82 155L17 146M56 59L62 48L69 11L77 50L83 63L96 59L94 152L81 155');
+        sketch('M70 10L63 55L56 61L81 62L70 10L90 54L95 59M64 6L74 7M69 0L69 15M55 86L80 88L94 84M54 90L82 92L93 88');
+        oval(68,74,8,9,ink,1.3);oval(68,74,6,6,ink,.61);sketch('M65 70L69 74L72 72',1.25);
+        sketch('M94 150L196 137L195 103L204 103L176 70L93 59M96 98L197 103L95 102M174 70L188 101L190 136');
+        sketch('M127 76L128 58L131 48L133 58L134 75M126 59L135 59M126 64L136 64M129 47L130 40M126 43L133 43');
+        for(let i=0;i<33;i++)hatch(95+i*2.39,62+i*.32,100+i*2.58,97+i*.13,.68);
+        for(let i=0;i<8;i++){hatch(81,66+i*10,93,61+i*10);hatch(68+i*.3,18+i*4.4,79+i*1.53,54)}
+        for(let j=0;j<7;j++){
+          c.save();c.translate(98+j*13,103+j*.78);c.scale(1-j*.018,1-j*.053);
+          sketch('M1 43L2 16L7 6L11 16L11 42L1 43M4 39L4 18L7 9L8 16L8 40M7 8L7 42M0 28L12 28',.76);c.restore();
+        }
+        for(const x of [19,26,32,59,66,73]){
+          c.save();c.translate(x,98);
+          sketch('M0 11L1 3L3 0L4 11ZM0 42L1 19L3 16L4 43ZM2 0L2 10M2 19L2 40',.94);c.restore();
+        }
+        sketch('M40 143L41 124L47 113L53 125L53 149M42 146L44 127L48 119L50 128L51 149M47 119L47 146');
+        for(let i=0;i<23;i++)hatch(8+i*7,147+sin(i*.18)*5,32+i*7,151+sin(i*.19)*6);
+      }else{
+        // Tapered drum, iron gallery, glazed lantern and flag over the river.
+        sketch('M80 143L86 62M140 144L133 60M79 142Q100 154 141 144L141 150Q100 160 79 149Z');
+        sketch('M83 112Q108 120 138 113M83 109Q111 114 137 110M84 89Q106 95 136 89M84 85Q109 92 135 86');
+        sketch('M78 52Q108 43 142 52L141 59Q107 68 78 59ZM75 47Q111 55 145 47M77 58L77 46M143 47L143 57');
+        for(let j=0;j<14;j++){const x=78+j*4.99;hatch(x,46+4*sin(j*.237),x+.43,57+6*sin(j*.237),.89)}
+        sketch('M89 47L90 31Q110 36 129 31L130 48M85 31Q109 0 135 31ZM89 27L131 27M110 19L110 0M101 6L122 6L118 3L119 9L121 6');
+        for(let j=0;j<8;j++)hatch(91+j*5.2,32,92+j*5.2,49,.97);
+        for(let j=0;j<13;j++)hatch(110,16,87+j*3.59,29,.91);
+        for(const x of [91,107,124])for(let j=0;j<2;j++){
+          const y=76+22*j+.014*(110-x)**2;
+          c.save();c.translate(x,y);
+          sketch('M-3 -7Q0 -11 4 -7L4 4L-3 4ZM0 -8L0 4M-4 -3L4 -3',.93);c.restore();
+        }
+        sketch('M98 150L99 117L118 117L118 152M102 151L103 131Q110 118 115 131L115 151M110 127L110 153');
+        for(let j=0;j<19;j++)hatch(86-j*.29,60+4.4*j,98-j*.21,63+4.4*j);
+        sketch('M15 145Q66 140 80 144M132 145L202 139M25 149L8 151M56 151L35 155M132 157L198 148M154 157L213 152M124 38L189 22M124 42L210 49',.74);
+        for(let j=0;j<12;j++){const x=27+rand()*138;hatch(x,151+rand()*7,x+23,151+rand()*7)}
+      }
+      hand(shortName[id],78,177,1.75,-.09,ink,365);
+      sketch('M71 189Q100 182 158 183M98 186L139 188',.89);
+      c.restore();
+    }
+  }
+  function compass(x,y,size){
+    c.save();c.translate(x,y);c.scale(size,size);c.rotate(north);
+    oval(0,0,21,21,graphite,.75);oval(0,0,18,18,graphite,1);
+    for(let i=0;i<8;i++){
+      c.save();c.rotate(i*pi/4);
+      if(i%2)c.scale(.61,.61);
+      nib('M0 -28L-4 0L0 2Z',graphite,.86,graphite);
+      nib('M0 -28L4 0L0 2Z',graphite,.86,'#e7dbb9');c.restore();
+    }
+    oval(0,0,2.5,2.5,ivory);
+    write('С',0,-37,'bold 14px Georgia');
+    c.restore();
+  }
+  function border(){
+    rect(0,0,W,T,ivory);rect(0,B,W,H-B,ivory);
+    rect(0,T,L,B-T,ivory);rect(R,T,W-R,B-T,ivory);
+    const small=H<425,narrow=W<570,title=small?20:narrow?22:30;
+    box(L,T,R-L,B-T,graphite,1.48);box(L-3,T-3,R-L+6,B-T+6,graphite,.74);
+    const x=(L+R)/2;
+    const label='К А Л И Н И Н Г Р А Д';
+    c.font='600 '+title+'px Oswald';
+    const mw=min(c.measureText(label).width+2,W*.67);
+    write(label,x,T*.48,'600 '+title+'px Oswald',graphite,mw);
+    if(!narrow){
+      const gy=T/2,w=(R-L-mw)/2;
+      line(L,gy,x-mw/2-20,gy,graphite,.85);line(x+mw/2+20,gy,R,gy,graphite,.85);
+      for(const p of [x-mw/2-24,x+mw/2+24])oval(p,gy,2.55,2.55,graphite);
+      if(w>219){
+        const size=small?12:14;
+        rect(L,T*.24,143,T*.56,ivory);rect(R-147,T*.24,147,T*.56,ivory);
+        write('П Л А Н   Ц Е Н Т Р А',L+63,gy,size+'px Georgia',graphite,126);
+        write('Л И С Т    0 1',R-53,gy,size+'px Georgia',graphite,102);
+      }
+    }
+    if(!narrow&&!small){
+      for(let i=0;i<6;i++)for(const r of [L*.44,R+(W-R)*.56])write('АБВГДЕ'[i],r,T+(B-T)*(i+.5)/6,'12px Georgia');
+    }
+    const cy=B+(H-B)*.53,font=small?'11px Arial':narrow?'11.5px Arial':'13px Arial';
+    const credits='© участники OpenStreetMap · ODbL';
+    c.font=font;const width=min(c.measureText(credits).width+1,W-2*L-(narrow?75:165));
+    write(credits,L+width/2,cy,font,graphite,width);
+    const scale=small||narrow?.79:.98,u=R-43*scale,v=T+53*scale;
+    oval(u,v-4*scale,35*scale,43*scale,'#ebe1c7d7');compass(u,v,scale);
+    // Keep scale updates to a tiny transparent strip below the sheet.
+    const len=max(35,min(R-L-width-21,narrow?86:151));
+    ruler.width=Math.ceil((len+6)*px);ruler.height=Math.ceil((H-B)*px);
+    Object.assign(ruler.style,{left:(R-len-3)+'px',top:B+'px',width:(len+6)+'px',height:(H-B)+'px'});
+    rulerPen.setTransform(px,0,0,px,px*(len+3-R),-B*px);
+    return {len,sy:cy+(small?2:3)};
+  }
+  function legend(){
+    const {len,sy}=scaleBar;
+    c=rulerPen;c.clearRect(R-len-4,B,len+8,H-B+1);
+    const metres=[1,2,5,10,20,25,50,100,200,250,500,1000,2000].filter(n=>n*k*worldScale<len-12).pop()||1;
+    const span=metres*k*worldScale,sx=R-span-8;
+    box(sx,sy,span,4,graphite,.9);
+    for(let i=0;i<4;i+=2)rect(sx+span*i/4,sy,span/4,4,graphite);
+    write(metres+' м',sx+span*.5,sy-7,'11px Georgia');
+    c=paperPen;
+  }
+  function wear(c,W,H){
+    const rect=(x,y,w,h,color)=>{c.fillStyle=color;c.fillRect(x,y,w,h)};
+    const rand=random(618);
+    const step=clamp(W*.29,212,530),vx=step*.61,vy=step*.89;
+    const crease=(pos,tall)=>{
+      c.save();if(!tall)c.transform(0,1,1,0,0,0);
+      const len=tall?H:W;
+      const shade=c.createLinearGradient(pos-34,0,pos+36,0);
+      for(const [f,col] of [[0,'#2b1d0f00'],[.435,'#4e311223'],[.476,'#603e2350'],[.497,'#fff5d5b9'],[.523,'#fff5d55e'],[1,'#ffffe600']])shade.addColorStop(f,col);
+      rect(pos-34,0,70,len,shade);
+      for(let i=0;i<88;i++)rect(pos+rand()*3-1.6,len*rand(),.32+rand()*.91,rand()*13,'#fffce24d');
+      c.restore();
+    };
+    for(let n=vx;n<W;n+=step)crease(n,true);
+    for(let n=vy;n<H;n+=step)crease(n,false);
+    for(const [x,y,r] of [[.913*W,.13*H,62],[.16*W,.97*H,87],[.037*W,.33*H,54]]){
+      const wash=c.createRadialGradient(x,y,0,x,y,r);
+      for(const [f,col] of [[0,'#91491905'],[.82,'#a4672f16'],[.86,'#93562028'],[.94,'#79441d0c'],[1,'#ac792000']])wash.addColorStop(f,col);
+      rect(x-r,y-r,r*2,r*2,wash);
+    }
+    const edge=(x,y,w,h,dx,dy)=>{
+      const shade=c.createLinearGradient(x,y,x+dx,y+dy);
+      shade.addColorStop(0,'#542c126d');shade.addColorStop(.21,'#70441633');shade.addColorStop(1,'#70441600');
+      rect(x,y,w,h,shade);
+    };
+    edge(0,0,39,H,39,0);edge(W,0,-39,H,-39,0);edge(0,0,W,29,0,29);edge(0,H,W,-34,0,-34);
+    c.save();c.translate(vx,vy);rect(-vx,-vy,W,H,stock);c.restore();
+  }
+  // The pencilled notes have their own overscan. While dragging, both layers
+  // move by exactly the same world delta. No layout reads, text measurement,
+  // hatch clipping or paper effects in the regular animation frame.
+  let inkView,scaleBar,scaleShown,scheduled=0,idle=0,tween=null;
+  let padX,padY,density,boxRect;
+  const place=(layer,x,y,ratio)=>{layer.style.transform='translate3d('+x+'px,'+y+'px,0) scale('+ratio+')'};
+  function annotate(){
+    c=inkPen;
+    c.setTransform(1,0,0,1,0,0);
+    c.clearRect(0,0,ink.width,ink.height);
+    c.setTransform(density,0,0,density,padX*density,padY*density);
+    c.lineJoin='round';c.lineCap='round';
+    const bounds=[L,T,R,B];
+    L=-padX;T=-padY;R=W+padX;B=H+padY;
+    traceStreet();prepareInk();labels();
+    [L,T,R,B]=bounds;
+    marginalia();inkLayer();
+    inkView={cx,cz,k};c=paperPen;
+  }
+  function paint(ms){
+    scheduled=0;
+    if(!canvas.isConnected||panel.hidden||!W||!H)return;
+    if(tween){
+      const {scale,x,y,last}=tween;
+      // Smooth a notched wheel only. Direct manipulation is always 1:1.
+      const f=1-Math.exp(-clamp(ms-last,8,50)/35);
+      const next=k+(scale-k)*f;
+      if(Math.abs(next/scale-1)<.0008){tween=null;scaleAt(scale,x,y)}
+      else{tween.last=ms;scaleAt(next,x,y);refresh()}
+    }
+    const ratio=inkView?k/inkView.k:0;
+    const dx=inkView?X(inkView.cx)-(midX+padX)*ratio:0;
+    const dy=inkView?Y(inkView.cz)-(midY+padY)*ratio:0;
+    if(!inkView||ratio<.73||ratio>1.47||dx>L-12||dy>T-12||
+       dx+(W+2*padX)*ratio<R+12||dy+(H+2*padY)*ratio<B+12){
+      annotate();place(ink,-padX,-padY,1);
+    }else place(ink,dx,dy,ratio);
+    place(pad,X(left),Y(above),k/printScale);
+    if(k!==scaleShown){
+      scaleShown=k;legend();
+      btn('in').disabled=k>=8;btn('out').disabled=k<=allZoom;
+      clearTimeout(idle);
+      if(!tween&&k!==inkView.k)idle=setTimeout(()=>{
+        // Sharpen the pencil strokes at rest without ever moving the view.
+        if(inkView&&inkView.k!==k){inkView=null;refresh()}
+      },130);
+    }
+  }
+  function refresh(){
+    // Restrict only the centre, never the entire viewport. The old viewport
+    // clamp recentered a wide screen on every event at low magnification.
+    const extra=min(W,H)*.18/k;
+    cx=clamp(cx,west-extra,east+extra);
+    cz=clamp(cz,top-extra,bottom+extra);
+    if(!scheduled)scheduled=requestAnimationFrame(paint);
+  }
+  function resize(){
+    if(!sheet.clientWidth||!sheet.clientHeight)return;
+    W=sheet.clientWidth;H=sheet.clientHeight;
+    px=min(devicePixelRatio||1,2.25,Math.sqrt(3.35e6/(W*H)));
+    canvas.width=Math.ceil(px*W);canvas.height=Math.ceil(px*H);
+    frame=W<570||H<425?10:24;
+    L=frame;T=H<425?35:W<570?46:58;R=W-frame;B=H-(H<425?29:36);
+    midX=(L+R)/2;midY=(T+B)/2;
+    allZoom=max(.08,min((R-L-46)/(east-west),(B-T-46)/(bottom-top)));
+    startZoom=max(1.11,min((R-L)/388,(B-T)/363,2.64));
+    if(!k){
+      const last=cityMap.last;
+      if(last?.save===memory)travelZoom=last.travelZoom;
+      if(last?.save===memory&&hypot(player.x-last.x,player.z-last.z)<4){
+        k=last.k;cx=last.cx;cz=last.cz;
+      }else{k=travelZoom||startZoom;cx=player.x;cz=player.z}
+    }
+    k=clamp(k,allZoom,8);
+    padX=clamp(Math.round(.22*W),104,242);padY=clamp(Math.round(.25*H),105,198);
+    const w=W+padX*2,h=H+padY*2;
+    density=min(px,2,Math.sqrt(4.3e6/(w*h)));
+    ink.width=Math.ceil(w*density);ink.height=Math.ceil(h*density);
+    ink.style.width=ink.width/density+'px';ink.style.height=ink.height/density+'px';
+    c=paperPen;c.setTransform(px,0,0,px,0,0);
+    scaleBar=border();
+    boxRect=canvas.getBoundingClientRect();
+    tween=inkView=scaleShown=null;refresh();
+  }
+  function scaleAt(scale,x,y){
+    const shift=1/k-1/scale;
+    cx+=(x-midX)*shift;cz+=(y-midY)*shift;k=scale;
+  }
+  function zoom(factor,x=midX,y=midY,direct=false){
+    const scale=clamp((direct?k:(tween?.scale||k))*factor,allZoom,8);
+    travelZoom=scale;
+    if(direct){tween=null;scaleAt(scale,x,y)}
+    else tween={scale,x,y,last:tween?.last??(performance.now()-16)};
+    refresh();
+  }
+  function center(){
+    tween=inkView=null;travelZoom=null;k=startZoom;cx=player.x;cz=player.z;street=null;hint();refresh();
+  }
+  function full(){
+    tween=null;k=allZoom;cx=(west+east)/2;cz=(top+bottom)/2;refresh();
+  }
+  function pointer(e){
+    return {x:(e.clientX-boxRect.left)*W/boxRect.width,y:(e.clientY-boxRect.top)*H/boxRect.height};
+  }
+  const contacts=new Map();
+  let grab=null,dragged=false;
+  function snapshot(){
+    const [a,b]=contacts.values();
+    return !a?null:b?{x:(a.x+b.x)/2,y:(a.y+b.y)/2,len:max(5,hypot(a.x-b.x,a.y-b.y))}:a;
+  }
+  function anchor(){
+    const p=snapshot();if(!p){grab=null;return}
+    const [u,v]=screenToWorld(p.x,p.y);
+    grab={...p,u,v,k};
+  }
+  canvas.addEventListener('pointerdown',e=>{
+    if(e.button!==0)return;
+    tween=null;boxRect=canvas.getBoundingClientRect();
+    contacts.set(e.pointerId,pointer(e));canvas.setPointerCapture(e.pointerId);
+    anchor();dragged=contacts.size>1;
+  });
+  function move(e){
+    if(!contacts.has(e.pointerId))return;
+    contacts.set(e.pointerId,pointer(e));
+    const next=snapshot();
+    if(!dragged&&hypot(next.x-grab.x,next.y-grab.y)<3)return;
+    dragged=true;
+    if(grab.len&&next.len)travelZoom=k=clamp(grab.k*next.len/grab.len,allZoom,8);
+    cx=grab.u-(next.x-midX)/k;cz=grab.v-(next.y-midY)/k;
+    refresh();
+  }
+  function drop(e){
+    if(!contacts.has(e.pointerId))return;
+    if(e.type==='pointerup'){
+      move(e);
+      if(!dragged&&!index.hidden)toggleIndex(false);
+      else if(!dragged&&street){street=inkView=null;hint();refresh()}
+    }
+    contacts.delete(e.pointerId);anchor();dragged=true;
+  }
+  canvas.addEventListener('pointermove',move);
+  for(const name of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(name,drop);
+  let lastWheel=-Infinity,panning=false;
+  canvas.addEventListener('wheel',e=>{
+    e.preventDefault();
+    if(contacts.size)return;
+    const p=pointer(e),now=performance.now(),lines=e.deltaMode!==0;
+    // macOS trackpads emit two-axis pixel deltas and Ctrl+wheel for pinch.
+    // Keep a burst in its original mode through small inertial tail events.
+    if(now-lastWheel>150)panning=!lines&&Math.abs(e.deltaY)<16;
+    if(e.deltaX||e.shiftKey)panning=true;
+    lastWheel=now;
+    if(panning&&!e.ctrlKey){
+      tween=null;
+      const scale=(lines?18:1)/k;
+      cx+=(e.deltaX||(e.shiftKey?e.deltaY:0))*scale;
+      cz+=(e.shiftKey?0:e.deltaY)*scale;
+      refresh();
+    }else zoom(Math.exp(clamp(-e.deltaY*(lines?.044:e.ctrlKey?.009:.00185),-.68,.68)),p.x,p.y,e.ctrlKey);
+  },{passive:false});
+  // Safari sends GestureEvents instead of Ctrl+wheel for trackpad pinch.
+  let nativeScale=1;
+  canvas.addEventListener('gesturestart',e=>{e.preventDefault();nativeScale=e.scale||1});
+  canvas.addEventListener('gesturechange',e=>{
+    e.preventDefault();
+    if(contacts.size||!(e.scale>0))return;
+    const p=pointer(e);zoom(e.scale/nativeScale,p.x,p.y,true);nativeScale=e.scale;
+  });
+  canvas.addEventListener('dblclick',e=>{const p=pointer(e);zoom(1.78,p.x,p.y)});
+  btn('in').onclick=()=>zoom(1.47);btn('out').onclick=()=>zoom(1/1.47);
+  btn('self').onclick=center;btn('full').onclick=full;
+  root.addEventListener('keydown',e=>{
+    if(e.altKey||e.ctrlKey||e.metaKey)return;
+    const key=e.code;
+    if(key==='KeyF'||key==='Slash'){e.preventDefault();e.stopPropagation();toggleIndex(index.hidden);return}
+    const arrows={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowDown:[0,1],ArrowUp:[0,-1]};
+    if(arrows[key]){
+      const [x,y]=arrows[key];tween=null;cx+=x*48/k;cz+=y*48/k;refresh();
+    }else if(key==='Equal'||key==='NumpadAdd')zoom(1.3);
+    else if(key==='Minus'||key==='NumpadSubtract')zoom(1/1.3);
+    else if(key==='Home')center();
+    else if(key==='Digit0')full();
+    else return;
+    e.preventDefault();e.stopPropagation();
+  });
+  const panel=root.parentElement;
+  const observer=new ResizeObserver(()=>{if(W!==sheet.clientWidth||H!==sheet.clientHeight)resize()});
+  const stop=new MutationObserver(()=>{
+    if(root.isConnected&&!panel.hidden)return;
+    observer.disconnect();stop.disconnect();
+    // Keep an inspected area when flipping between the notebook and map.
+    // Follow the player after walking. Full-sheet and street searches are
+    // temporary views and must not overwrite a hand-picked reading scale.
+    if(k)cityMap.last={save:memory,x:player.x,z:player.z,k,cx,cz,travelZoom};
+    clearTimeout(idle);cancelAnimationFrame(scheduled);
+    if(pad.parentElement===sheet)pad.remove();
+    ink.width=ink.height=canvas.width=canvas.height=ruler.width=ruler.height=1;
+  });
+  observer.observe(sheet);
+  stop.observe(panel,{attributes:true,attributeFilter:['hidden'],childList:true});
+  hint();resize();root.focus({preventScroll:true});
+}

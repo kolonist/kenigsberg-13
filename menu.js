@@ -1,0 +1,253 @@
+"use strict";
+const $=s=>document.getElementById(s),home=$('home'),panel=$('screen'),stage=$('world'),splash=$('splash')
+const saveKey='kenigsberg-13.v1'
+function read(key,fallback){try{return JSON.parse(localStorage.getItem(key))||fallback}catch{return fallback}}
+function write(key,value){try{localStorage.setItem(key,JSON.stringify(value));return true}catch{return false}}
+let pref={volume:.85,music:.78,muted:false,quality:'auto',...read(saveKey+'.sound',{})}
+let memory=read(saveKey,{found:[],phone:null}),game=null,page='home',returnPage='home',busy=false,activeIndex=0,scene='menu',lastTime=0
+function updateVolumeButton(){
+ const button=$('volume'),enabled=sound.enabled()
+ button.classList.toggle('muted',!enabled)
+ button.title=enabled?'Выключить звук':'Включить звук'
+ button.setAttribute('aria-label',button.title)
+}
+sound.onstatechange=updateVolumeButton
+function applySound(){
+ sound.settings(+pref.volume,+pref.music,pref.muted)
+ updateVolumeButton()
+ write(saveKey+'.sound',pref)
+}
+function button(act,text){return '<button data-act="'+act+'">'+text+'</button>'}
+function navigation(items){return items.map(it=>button(...it)).join('')}
+function wordmark(){
+ let canvas=$('wordmark'),c=canvas.getContext('2d',{willReadFrequently:true})
+ canvas.width=1960;canvas.height=344
+ c.font='600 360px Oswald, Impact, sans-serif';c.textBaseline='alphabetic'
+ let str='KENIGSBERG-13',met=c.measureText(str)
+ let height=met.actualBoundingBoxAscent+met.actualBoundingBoxDescent
+ c.setTransform(1928/met.width,0,0,306/height,13,323-met.actualBoundingBoxDescent*306/height)
+ c.fillStyle='#e7e5dd';c.fillText('KENIGSBERG',0,0)
+ c.fillStyle='#cb4e40';c.fillText('-13',c.measureText('KENIGSBERG').width,0)
+ c.resetTransform()
+ let image=c.getImageData(0,0,1960,344),p=image.data
+ for(let i=3;i<p.length;i+=4)if(p[i])p[i]*=Math.random()<.028?.1:.77+.23*Math.random()
+ c.putImageData(image,0,0);c.globalCompositeOperation='destination-out'
+ for(let i=0;i<13500;i++){
+  c.fillStyle='rgba(0,0,0,'+Math.random()+')'
+  c.fillRect(Math.random()*1960,Math.random()*344,Math.random()**4*9+1,Math.random()**4*5+1)
+ }
+}
+wordmark()
+let particles=Array.from({length:190},()=>[Math.random(),Math.random(),.15+Math.random()**3,Math.random()*10])
+function weather(t,dt){
+ let w=$('weather'),c=w.getContext('2d'),W=innerWidth,H=innerHeight
+ if(w.width!=W||w.height!=H){w.width=W;w.height=H}
+ c.clearRect(0,0,W,H)
+ for(let p of particles){
+  p[0]=(p[0]+dt*(.011+.018*Math.sin(p[3]+t*.8))*p[2]+1)%1;p[1]=(p[1]+dt*.052*p[2])%1
+  c.fillStyle='rgba(222,232,245,'+(.34*p[2])+')';c.beginPath();c.ellipse(p[0]*W,p[1]*H,p[2]*1.7,p[2]*2.4,-.54,0,6.284);c.fill()
+ }
+}
+function selectIndex(i){
+ let list=Array.from((panel.hidden?home:panel).querySelectorAll('nav button, .foot button,.booklist button'))
+ activeIndex=(i+list.length)%list.length||0
+ list.forEach((b,j)=>b.classList.toggle('chosen',j==activeIndex))
+ if(page=='book'||page==='directory'||page==='bag')list[activeIndex]?.scrollIntoView({block:'nearest'})
+ return list[activeIndex]
+}
+function overlay(id,html){
+ page=id;panel.innerHTML=html;panel.hidden=false;panel.scrollTop=0;$('hud').hidden=true
+ game?.stop();selectIndex(0)
+}
+function simple(id,title,content){overlay(id,'<div class="panel"><h2>'+title+'</h2>'+content+'</div>')}
+const back='<button class="back" data-act="back">Назад</button>'
+function hasProgress(){return memory.phone||memory.chart||memory.wireFound||memory.score||memory.houseSeen||memory.found.length||memory.items?.length||memory.marks?.length}
+function mainMenu(){
+ scene='menu';page='home';panel.hidden=true;home.innerHTML=navigation([
+ ...(memory.phone?[['continue','Продолжить']]:hasProgress()?[['continue','Вернуться к машине']]:[]),
+ ['new','Новая игра'],...(memory.found.length?[['book','Блокнот']]:[]),['controls','Управление'],['settings','Настройки']
+ ]);splash.hidden=$('utils').hidden=false;$('cinema').hidden=$('hud').hidden=true;$('captions').textContent=''
+ selectIndex(0)
+}
+function pause(){
+ if(scene!=='play')return
+ simple('pause','Пауза','<nav>'+navigation([['resume','Вернуться'],...(memory.chart?[['map','Карта']]:[]),['book','Блокнот'],['bag','Сумка'],['controls','Управление'],['settings','Настройки'],['new','Начать заново'],['quit','В главное меню']])+'</nav>')
+}
+function resume(){
+ if(page==='read')panel.innerHTML=''
+ page='world';panel.hidden=true;$('hud').hidden=scene!=='play';splash.hidden=$('utils').hidden=true
+ game?.stop()
+}
+function goBack(){
+ if(page==='read')sound.eject()
+ if(page=='home')return
+ if(page==='slip'){game.command('close-slip');return}
+ if(page=='inspect')game.examine.back()
+ else if(page==='pair')game.command('bag')
+ else if(['cloakNote','piano','score','fit','bag','passage','exhibit','directory','west'].includes(page))resume()
+ else if(page=='error')mainMenu()
+ else if(page=='pause')resume()
+ else if((page=='read'||page=='sms')&&returnPage=='book')game.book()
+ else if(['book','map','read','sms'].includes(page)&&scene=='play')resume()
+ else if(scene=='menu')mainMenu()
+ else pause()
+}
+function row(k,v){return '<div class="row"><span>'+k+'</span><span>'+v+'</span></div>'}
+function controls(){
+ simple('controls','Управление',row('Шаг · назад','W / S  или  ↑ / ↓')+row('Поворот','A / D  или  ← / →')+row('Бег · разворот','Shift  /  X')+
+ row('Действие · фонарь','E  /  F')+row('Карта · блокнот','M  /  J')+row('Сумка','I')+row('Камера за спину','C')+row('Пауза · назад','Esc')+
+ '<p>Зажмите кнопку мыши или проведите по экрану, чтобы осмотреться. На телефоне двигайтесь левым стиком. Помехи укажут на входы и улики. Снимите трубку таксофона, чтобы сохранить позицию.</p>'+back)
+}
+function settings(){
+ function range(k,title){return '<label class="row">'+title+'<input type="range" min="0" max="1" step=".01" data-set="'+k+'" value="'+pref[k]+'"></label>'}
+ simple('settings','Настройки',range('volume','Общий звук')+
+ range('music','Музыка')+'<label class="row">Графика<select data-set="quality">'+[['auto','Автоматически'],['high','Высокая'],['low','Экономная']].map(([k,v])=>'<option value="'+k+'" '+(pref.quality==k?'selected':'')+'>'+v+'</option>').join('')+'</select></label>'+
+ '<p>В блокнот автоматически попадают все найденные материалы. Сохранения хранятся в этом браузере.</p>'+back)
+}
+const scripts=new Map()
+function loadScript(name){
+ if(!scripts.has(name))scripts.set(name,new Promise((ok,fail)=>{
+   const s=document.createElement('script');s.src=name+'.js';s.async=false;s.onload=ok;s.onerror=()=>{scripts.delete(name);fail(Error('Не удалось загрузить '+name+'.js'))};document.head.appendChild(s)
+ }))
+ return scripts.get(name)
+}
+const assets=['render','actor','car','phone','landmarks','district','elevations','terrain','viaduct','gallery','wharf','pregolya','entrances','university','market','office','frontages','facades','exchange','leninsky','october','north','fish','port','centre','pond','south','uptown','island','east','square','westend','lowbank','midway','yards','streets','sidewalks','frost','gardens','wreck','routes','city','case','streetlife','props','inventory','papers','last','map','game']
+// file:// can block web fonts and taint the shared WebGL texture canvas.
+// If the optional bundle is missing, keep the system font and generated tiles.
+const graphics=location.protocol==='file:'
+ ?loadScript('local-assets').then(()=>localAssets).catch(e=>{console.warn(e);return {}})
+ :Promise.resolve({font:'oswald.ttf',masonry:'masonry.webp',tabby:'tabby.webp'})
+graphics.then(({font:src})=>{
+ if(!src)return
+ const font=new FontFace('Oswald','url('+src+')',{weight:'200 700',display:'swap'})
+ document.fonts.add(font)
+ return font.load().then(wordmark)
+}).catch(e=>console.warn(e))
+function preheat(){return Promise.all(assets.map(loadScript))}
+function problem(e){
+ console.error(e);busy=false;$('black').style.opacity=0
+ simple('error','Ошибка','<p id="issue"></p>'+button('home','В главное меню'));$('issue').textContent=e.message
+}
+async function start(fresh){
+ if(busy)return
+ busy=true;$('black').style.opacity=1
+ try{
+  await Promise.all([preheat(),new Promise(r=>setTimeout(r,370))])
+  if(!game)game=createGame()
+  if(fresh){memory={found:[],phone:null};write(saveKey,memory)}
+  game.begin(fresh);resume();$('black').style.opacity=0;busy=false
+ }catch(e){problem(e)}
+}
+function action(act){
+ if(busy)return
+ // Decide before unlock() can turn a silent first click into a mute.
+ if(act==='mute'){
+  pref.muted=sound.enabled()
+  if(!pref.muted&&+pref.volume===0){
+   pref.volume=pref.lastVolume||.85
+   const slider=panel.querySelector('[data-set="volume"]')
+   if(slider)slider.value=pref.volume
+  }
+  applySound()
+  if(!pref.muted)sound.unlock()
+  updateVolumeButton()
+  return
+ }
+ sound.unlock()
+ updateVolumeButton()
+ if(!['interact','read'].includes(act))sound.fx('click')
+ switch(act){
+ case 'new':
+  if(hasProgress()||scene=='play')simple('reset','Новая игра','<p>Позиция у таксофона и все записи в блокноте будут удалены. Начать с первой сцены?</p><nav>'+navigation([['back','Отмена'],['fresh','Начать заново']])+'</nav>')
+  else start(true)
+  break
+ case 'fresh':start(true);break
+ case 'continue':start(false);break
+ case 'controls':controls();break
+ case 'settings':settings();break
+ case 'pause':pause();break
+ case 'resume':resume();break
+ case 'back':goBack();break
+ case 'home':mainMenu();break
+ case 'quit':simple('quit','Выйти в меню?','<p>Записи останутся в блокноте. Продолжить можно будет только с последнего звонка из таксофона.</p><nav>'+navigation([['resume','Остаться'],['home','Выйти в меню']])+'</nav>');break
+ case 'full':
+  if(document.fullscreenElement)document.exitFullscreen()
+  else if(document.documentElement.requestFullscreen)document.documentElement.requestFullscreen().catch(()=>{})
+  break
+ case 'book':if(!game){preheat().then(()=>{game=createGame();game.book()}).catch(problem)}else game.book();break
+ default:game?.command(act)
+ }
+}
+document.addEventListener('pointermove',e=>{
+ if(e.pointerType==='touch'||e.buttons)return
+ const item=e.target.closest('nav button')
+ if(item&&!item.classList.contains('chosen')){selectIndex([...item.parentNode.children].indexOf(item));sound.fx('select')}
+})
+document.addEventListener('click',e=>{let b=e.target.closest('[data-act]');if(b)action(b.dataset.act)})
+document.addEventListener('input',e=>{
+ const k=e.target.dataset.set
+ if(!k)return
+ pref[k]=e.target.value
+ if(k==='volume'&&+pref.volume>0)pref.lastVolume=+pref.volume
+ if(k!=='quality')pref.muted=false
+ applySound()
+})
+document.addEventListener('keydown',e=>{
+ if(e.ctrlKey||e.metaKey||e.altKey||busy)return
+ const k=e.code
+ if(e.repeat||e.target.matches('select,input')&&k!='Escape')return
+ if(k=='Tab')return
+ if(page!='world'&&e.target.offsetWidth&&(k=='Enter'||k=='Space')&&e.target.matches('button:focus-visible'))return
+ if(k=='Escape'||k=='KeyM'&&page=='map'||k=='KeyJ'&&page=='book'||k=='KeyI'&&page=='bag'){
+  e.preventDefault();if(page!='world')goBack();else if(scene=='play')pause();else game?.command('skip');return
+ }
+ if(page!='world'){
+  if(page==='piano'&&/^(Digit|Numpad)[1-5]$/.test(k)){
+   e.preventDefault();game.command('tone-'+k.slice(-1));return
+  }
+  if(k==='KeyR'&&page==='read'){game?.command('reverse-paper');return}
+  if(scene==='play'&&(page==='book'&&k==='KeyM'||page==='map'&&k==='KeyJ')){
+    e.preventDefault();if(k==='KeyJ')game.book();else game.command('map')
+    return
+  }
+  let d=['ArrowDown','KeyS'].includes(k)?1:['ArrowUp','KeyW'].includes(k)?-1:0
+  if(page==='bag'){
+    const items=[...panel.querySelectorAll('nav button')]
+    if(d&&items.length){
+      const cols=items.filter(el=>el.offsetTop===items[0].offsetTop).length
+      d=d<0?(activeIndex===items.length?-1:activeIndex<cols?-activeIndex-1:-cols):
+        activeIndex===items.length?1:min(cols,items.length-activeIndex)
+    }
+    if(['ArrowRight','KeyD'].includes(k))d=1
+    if(['ArrowLeft','KeyA'].includes(k))d=-1
+  }
+  if(d){selectIndex(activeIndex+d);sound.fx('select');e.preventDefault()}
+  if(['Space','Enter','KeyE'].includes(k)){
+   e.preventDefault()
+   let b=selectIndex(activeIndex)||panel.querySelector('button')
+   if(b)b.click()
+  }
+  return
+ }
+ game.key(k,true);if(k.startsWith('Arrow')||k=='Space')e.preventDefault()
+})
+document.addEventListener('keyup',e=>game?.key(e.code,false))
+document.addEventListener('visibilitychange',()=>{sound.muteForTab(document.hidden);if(document.hidden&&scene=='play'&&page=='world')pause()})
+window.addEventListener('blur',()=>game?.stop())
+function loop(ms){
+ let dt=Math.min(.06,(ms-lastTime)*.001);lastTime=ms
+ try{
+ if(scene=='menu'){
+  if(panel.hidden)weather(ms/1000,dt)
+  sound.update(dt,'menu',0)
+ }else if(page=='world')game.frame(dt)
+ else if(page=='inspect'){game.examine.draw(dt);sound.update(dt,'study',0)}
+ else sound.update(dt,page==='end'?'end':['passage','fit','pair'].includes(page)?'lock':['read','book','exhibit','sms','bag'].includes(page)?'study':'pause',0)
+ }catch(e){problem(e)}
+ document.body.classList.toggle('filming',page==='world'&&(scene!=='play'||$('hud').classList.contains('sequence')))
+ requestAnimationFrame(loop)
+}
+applySound();mainMenu();requestAnimationFrame(loop)
+if(!document.documentElement.requestFullscreen)$('utils').lastElementChild.hidden=true
+setTimeout(()=>preheat().catch(()=>{}),950)
+

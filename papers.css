@@ -1,0 +1,64 @@
+#screen:has(.paperArt){background:radial-gradient(ellipse at 30% 42%,#1d252bc9,#05080bf0 85%);backdrop-filter:blur(11px)}
+.paperArt{width:min(87vw,1230px);display:grid;grid-template-columns:40% minmax(0,1fr);column-gap:clamp(34px,6.1vw,105px);align-items:center;margin:auto;color:#e0e0df;touch-action:pan-y;padding-block:20px;position:relative}
+.paperImage{justify-self:end;width:min(100%,48vh);aspect-ratio:2/3;transform:rotate(-2.2deg);isolation:isolate}
+.paperImage canvas{display:block;width:100%;height:auto;box-shadow:0 2px 3px #010102cb,2px 14px 36px #000b}
+.paperArt:not(.relic) canvas{clip-path:polygon(.3% 0,17% .22%,18% .53%,26% .2%,60% .17%,80% .3%,100% 0,99.4% 19%,100% 42%,99.7% 42.8%,100% 51%,99.6% 88%,100% 99.1%,88% 100%,74% 99.8%,44% 100%,34% 99.53%,27% 100%,0 99.8%,.18% 72%,.9% 71.4%,.21% 70%,0 47%,.26% 25%)}
+.paperArt:not(.relic) .paperImage{filter:drop-shadow(5px 13px 15px #0009)}
+.paperArt.relic .paperImage{transform:rotate(1.45deg)}
+.paperArt.type .paperImage{transform:rotate(1.25deg)}
+.paperWords{max-width:620px;min-width:0;align-self:center}
+.paperMeta{font:normal clamp(13px,1.14vw,17px)/1.4 var(--mono);letter-spacing:.08em;text-transform:uppercase;display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;color:#b1b8bb}
+.paperMeta strong{color:#e2826e;letter-spacing:.13em}
+.paperMeta span:before{content:'/';margin-right:14px;color:#777e83}
+.paperArt h3{margin:clamp(12px,1.9vh,23px) 0 clamp(20px,3.8vh,40px);font:500 clamp(31px,3.6vw,57px)/1.12 Oswald,Arial,sans-serif;letter-spacing:.012em;color:#f1ece2;text-wrap:balance;overflow-wrap:anywhere}
+.paperArt p{margin:0 0 .94em;font:clamp(19px,1.68vw,27px)/1.44 Georgia,"Times New Roman",serif;white-space:pre-wrap;overflow-wrap:break-word}
+.paperArt.type p{font:clamp(16px,1.43vw,22px)/1.52 var(--mono)}
+.paperArt .foot{border-top:1px solid #d5dad73b;margin-top:clamp(19px,4vh,46px);padding-top:14px;gap:22px;flex-wrap:wrap}
+.paperArt .foot button{color:#f3e7d8;line-height:2.2}
+.paperArt .foot button:before{content:'×';margin-right:10px;font:24px/1 Arial;color:#e4826c;vertical-align:-1px}
+.paperArt .foot button:hover{color:#ef8c79}
+.paperArt .foot small{font-size:13px;color:#a6aeb2;line-height:1.46;letter-spacing:.07em}
+@media(min-width:1500px){.paperArt{width:min(83vw,1520px)}.paperWords{max-width:760px}}
+@media(max-aspect-ratio:1/1),(max-width:650px){
+ .paperArt{display:flex;flex-direction:column;align-items:center;width:100%;padding-block:10px 60px;gap:36px}
+ .paperImage{width:min(56vw,34vh,300px)}
+ .paperWords{width:100%;max-width:570px}
+ .paperArt .foot{gap:7px 17px}
+ .paperArt p{font-size:19px}
+ .paperArt.type p{font-size:clamp(15px,4.2vw,18px)}
+ .paperArt .foot small{font-size:12px}
+}
+@media(min-width:651px) and (max-height:590px) and (orientation:landscape){
+ .paperArt{grid-template-columns:30% minmax(0,1fr);width:min(92vw,1050px);column-gap:5%;padding-block:17px}
+ .paperImage{align-self:start;position:sticky;top:24px}
+ .paperArt p{font-size:17px}
+ .paperArt.type p{font-size:16px}
+ .paperArt h3{font-size:30px}
+ .paperArt .foot{margin-right:84px}
+}
+.paperArt .reversePaper{color:#e4c69d;font:17px Oswald,sans-serif;letter-spacing:.04em;border-bottom:1px dashed #be986c90;min-height:44px;padding:3px 1px}
+.paperArt .reversePaper:before{content:'↶';margin-right:10px;font:22px Georgia}
+.paperArt .reversePaper:hover,.paperArt .reversePaper:focus-visible{color:#fff3dd}
+.paperImage .recorder{position:absolute;left:4%;top:24.6%;width:92%;aspect-ratio:1.415;background:#171e1d;color:#ced6cf;border:1px solid #474840;padding:1.9% 1.9% 6%;border-radius:1%;box-shadow:1px 5px 9px #0f1215ad;display:block;cursor:pointer;line-height:1;transform:rotate(.8deg)}
+.paperImage .recorder video{display:block;width:100%;height:auto;border-radius:4%;background:#151919}
+.paperImage .recorder span{position:absolute;right:5%;bottom:2.6%;font:11px/1 var(--mono);letter-spacing:.09em}
+.paperImage .recorder:has(video:paused) span{font-size:0}
+.paperImage .recorder:has(video:paused) span:after{content:"▶　·　R";font:11px/1 var(--mono)}
+.paperImage .recorder:before{content:"ВМ  013   •   ВОСПР.";position:absolute;left:5%;bottom:2.6%;font:10px/1 var(--mono);color:#909998}
+.paperImage .recorder:focus-visible{outline:2px solid #d4b28e}
+.paperImage .tapeReplay{position:absolute;left:10%;bottom:23.1%;width:80%;background:#151919;color:#e5c282;padding:.24em;font:clamp(12px,1.58vh,18px)/1.22 var(--mono);letter-spacing:.04em;border:1px solid #545958;box-shadow:0 2px 6px #000b;white-space:pre;cursor:pointer}
+.paperImage .tapeReplay:is(:hover,:focus-visible){color:#fff3dd;outline:1px solid #d4b28e}
+
+/* Surviving strip of the duty operator's telegram pad. */
+.postscript{margin:auto;max-width:620px;width:100%}
+.postscript .blank{position:relative;overflow:hidden;padding:clamp(23px,6vw,57px) clamp(24px,6vw,58px) 84px;color:#43392c;font:clamp(15px,2.4vh,20px)/1.62 var(--mono);background:linear-gradient(97deg,#39271233,transparent 11%,transparent 93%,#3e2e1329),linear-gradient(177deg,#c8b692,#ded4b6 49%,#b5a786 50%,#e0d6b7 51%,#c7b795),#d2c19e;box-shadow:0 12px 58px #000b;transform:rotate(-1deg)}
+.postscript .blank:before,.postscript .blank:after{content:'';position:absolute;inset:0 auto 0 0;width:17px;background:radial-gradient(circle,#1e1b18 3px,transparent 4px) center top / 18px 20px}
+.postscript .blank:after{left:auto;right:0}
+.postscript header{display:flex;flex-wrap:wrap;justify-content:space-between;font-size:.81em;border-bottom:1px solid #6d5941;margin:0 0 18px;color:#514839}
+.postscript h2{font:700 1.65em/1.26 var(--mono);letter-spacing:.14em;margin:0 0 7px}
+.postscript strong{font:italic 1.05em Georgia,serif;color:#443831}
+.postscript p{margin:21px 0 0;background:repeating-linear-gradient(#eee5cb99 0 1.5em,transparent 1.5em 1.62em);color:#322e23;word-spacing:.13em}
+.postscript i{position:absolute;right:9%;bottom:21px;font:bold 1.03em var(--mono);letter-spacing:.08em;text-transform:uppercase;transform:rotate(-8deg);border:3px double;padding:4px 11px;color:#873921cf;mix-blend-mode:multiply}
+.postscript .foot{justify-content:center}
+.postscript .back{margin-top:0}
+@media(prefers-reduced-motion:no-preference){.postscript .blank{animation:deliver .47s ease-out both}@keyframes deliver{from{transform:translateY(-28px) rotate(3deg);opacity:0}}}
