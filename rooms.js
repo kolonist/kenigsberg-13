@@ -194,16 +194,19 @@ function makeRoom(m,id,items={},saved={}){
     lights.push([x,y+base,z,r,c]);
     if(size)m.glow(x,y,z,size,c);
   }
-  const finish={church:'gothic',cellar:'stone',tower:'wood',bunker:'enamel',lab:'metal',school:'enamel',hall:'wood',market:'shop',mall:'shop',hospital:'office',police:'enamel'};
+  const finish={church:'gothic',cellar:'stone',tower:'wood',bunker:'enamel',lab:'metal',school:'academic',hall:'wood',market:'shop',mall:'glass',hospital:'clinic',police:'office',
+    etude:'academic',stacks:'academic',lecture:'academic',bureau:'office',seam:'boutique',service:'metal',pantry:'red',sweet:'boutique',
+    gilding:'gothic',beacon:'wood',keysdesk:'wood',skipper:'wood',berth:'metal',trains:'metal'};
   function sign(x,y,z,w,h,text,fg='#ece5d1',bg='#3c484c',yaw=0,style){
-    style=style||(/^[\d\s:.A-]+$/.test(text)&&text.length>2?'glass':
+    style=style||(/^КВ\. /.test(text)?'flat':/^[\d\s:.A-]+$/.test(text)&&text.length>2?'glass':
       text==='ВЫХОД'?'way':/^(ПРОХОД ЗАКРЫТ|1 1 2|ШЛЮЗ)/.test(text)?'red':
       text.length===1?'enamel':finish[id]);
     // A physical rear plate keeps type on a single side of a hanging sign.
     const side=Math.abs(sin(yaw))>.5;
-    const mat={wood:0x492c1b,gothic:0x987042,stone:0x413b32,shop:0x483e35,office:0x8e9995,glass:0x252326,way:0x35534d,enamel:0x2c3638,red:0x4f322d,metal:iron}[style];
-    if(style!=='paper'){
-      const rim=Math.min(.042,h*.076);
+    const mat={wood:0x492c1b,gothic:0x987042,stone:0x413b32,shop:0x483e35,office:0x8e9995,glass:0x252326,way:0x35534d,enamel:0x2c3638,red:0x4f322d,
+      metal:iron,electric:iron,landing:iron,flat:brass,flap:black,clinic:0xd9dcd0,academic:0x684730,boutique:brass}[style]??iron;
+    if(style!=='paper'&&style!=='directions'){
+      const rim=style==='flap'?0:style==='flat'?.006:Math.min(.042,h*.076);
       b(x-.026*sin(yaw),y,z-.026*cos(yaw),side?.043:w+rim,h+rim,side?w+rim:.043,mat,style==='wood'?8:10);
     }
     m.label(x,y,z,w,h,text,fg,bg,yaw,style);
@@ -1398,7 +1401,7 @@ function makeRoom(m,id,items={},saved={}){
         span(l,u-w*.5);l=u+w*.5;
         const x=vertical?axis:u,z=vertical?u:axis;
         opening(x,z,w,2.4,vertical,old?brass:walnut,8);
-        if(name)sign(x,2.72,z+.147,Math.min(w+.08,Math.max(.4,name.length*.15)),.24,name,'#ffe7c0','#3d5152',0,'enamel');
+        if(name)sign(x,2.72,z+.147,Math.min(w+.08,Math.max(.4,name.length*.15)),.24,name,'#ffe7c0','#3d5152');
         if(home&&w<2){
           const number=name?Number(name.slice(4)):0;
           const key=number&&Object.keys(apartmentKeys).find(k=>apartmentKeys[k].home===id&&apartmentKeys[k].number===number);
@@ -1734,6 +1737,49 @@ function makeRoom(m,id,items={},saved={}){
       else if(kind==='garden'||kind==='files'||kind==='waiting'||kind==='lab')tube(x,mid,true,Math.min(H-.19,3.16));
       else lamp(x,mid,kind==='radio'?blue:soft);
     }
+    // Letters brushed straight onto the south wall. Coordinates are in a
+    // 10 × 16 uppercase grid, left to right as seen from the landing.
+    function wallPaint(x,y,text,height,ink,brush=false){
+      const strokes={
+        '1':[[1,4,6,0,6,16],[1,16,10,16]],
+        '2':[[0,3,2,0,8,0,10,3,10,6,0,16,10,16]],
+        '3':[[0,2,2,0,8,0,10,2,10,6,8,8,4,8],[8,8,10,10,10,14,8,16,2,16,0,14]],
+        П:[[0,16,0,0,10,0,10,16]],
+        О:[[3,0,1,1,0,3,0,13,2,16,3,16],[7,0,9,1,10,3,10,13,8,16,7,16]],
+        Д:[[0,19,0,16,11,16,11,19],[1,16,3,12,4,0,9,0,9,12]],
+        В:[[0,0,0,16],[3,0,8,0,10,2,10,6,8,8,3,8],[8,8,10,10,10,14,8,16,3,16]],
+        А:[[0,16,4,0,6,0,10,16],[2,11,5,11]],
+        Л:[[0,16,2,14,4,0,10,0,10,16]],
+        К:[[0,0,0,16],[10,0,1,8,10,16]],
+        Е:[[10,0,0,0,0,16,10,16],[0,8,7,8]],
+        С:[[10,2,7,0,2,1,0,5,0,13,2,16,8,16,10,14]],
+        Т:[[-1,0,11,0],[5,0,5,16]],
+        Н:[[0,0,0,16],[10,0,10,16],[0,8,10,8]],
+        И:[[0,0,0,16,10,0,10,16]],
+        Ц:[[0,0,0,16,11,16,11,20],[9,0,9,16]],
+        '←':[[19,8,-9,9],[-1,1,-10,9,0,15]]
+      };
+      const scale=height/16,random=rng(413),pitch=brush?14:15;
+      let pen=-(text.length-1)*pitch/2-5;
+      for(const ch of text){
+        const lift=brush?random()*2-1:0;
+        for(const path of strokes[ch]||[]){
+          for(let i=2;i<path.length;i+=2){
+            const u=path[i-2],v=path[i-1],du=path[i]-u,dv=path[i+1]-v,len=hypot(du,dv);
+            const width=brush?1.14+random()*.48:1.55;
+            const pt=(end,side)=>{
+              const along=(end?len+.68:-.68)/len;
+              const across=side*width*(brush?.66+random()*.55:1)/len;
+              const Y=v+dv*along+du*across;
+              const X=pen+u+du*along-dv*across+(brush?(8-Y)*.16:0);
+              return [x-X*scale,y+(8-Y+lift+(brush?X*.026:0))*scale,S-.006];
+            };
+            q(pt(0,-1),pt(1,-1),pt(1,1),pt(0,1),tint(ink,.9+random()*.1),6);
+          }
+        }
+        pen+=pitch;
+      }
+    }
     function stairwell(f){
       const width=stairEast-W,half=width/2;
       // The landing slab stops at the first nosing. No invisible floor
@@ -1755,7 +1801,7 @@ function makeRoom(m,id,items={},saved={}){
             b(X,1.28,start-.09,half,2.56,.18,0x6a5246,8);
             wall(X,start-.09,half,.18,2.56);
             if(id==='postbox'){
-              sign(X,1.77,start+.043,1.17,.29,'ЧЕРДАК','#fae6c6','#374745',0,'enamel');
+              sign(X,1.77,start+.043,1.06,.245,'ЧЕРДАК','#50372b','#f2d494',0,'paper');
               Object.assign(spot('enter',X,start+.28),{id:'loft',label:'Подняться на чердак'});
               for(const a of [-1,1])b(X+a*.78,1.24,start+.03,.115,2.49,.117,walnut,8);
               b(X,2.48,start+.03,1.64,.121,.11,walnut,8);
@@ -1793,16 +1839,16 @@ function makeRoom(m,id,items={},saved={}){
         light(spine,3.79,-.56,5.6,blue,0);
       }
       for(const a of [0,.16])b(stairEast-.21-a,1.75,-.74,.083,3.5,.083,iron,10);
-      sign(spine,1.84,S-.134,f<0?1.47:.52,f<0?.35:.56,f<0?'ПОДВАЛ':String(f+1),'#ffedcd','#384b50',pi,'enamel');
+      wallPaint(spine,f<0?2.36:1.91,f<0?'ПОДВАЛ':String(f+1),f<0?.298:.54,0x382a23);
       if(f>=0)lamp(spine,6.42,f===1?blue:soft);
       if(f===0&&lowest<0){
-        sign(spine+half/2,2.473,start+.077,1.48,.29,'ПОДВАЛ  ↓','#f7debd','#3a4b4c',0,'enamel');
+        sign(spine+half/2,2.473,start+.077,1.48,.29,'ПОДВАЛ  ↓','#f7debd','#3a4b4c',0,'landing');
         for(const a of [-1,1])b(spine+half/2+a*.52,2.963,start+.051,.027,.793,.032,iron);
       }
       if(f===lowest){
         block(spine+half/2,4.84,half,2.17,.31,0x495654);
         for(let j=0;j<8;j++)b(spine+.19+j*.271,1.42,5.006,.17,.031,.023,black);
-        sign(spine+half/2,1.76,5.069,1.39,.22,'ЭЛЕКТРОЩИТОВАЯ','#fbe3c1','#773829',0,'enamel');
+        sign(spine+half/2,1.76,5.069,1.36,.265,'ЭЛЕКТРОЩИТОВАЯ','#231d16','#eee2be',0,'electric');
         inspect(spine+half/2,5.12,'Диск счётчика ползёт назад. К шести утра дом вернёт городу всю электроэнергию.','duty','Посмотреть на счётчик');
       }
     }
@@ -2037,7 +2083,7 @@ function makeRoom(m,id,items={},saved={}){
           line([a*1.61,2.74,z],[a*1.06,3.24,z],.13,oak,8);
         }
       }
-      sign(3.55,1.86,-1.981,1.88,.251,'НЕ ЗАГРОМОЖДАТЬ','#eee4c6','#772e24',0,'enamel');
+      sign(3.55,1.86,-1.981,1.58,.327,'НЕ ЗАГРОМОЖДАТЬ','#eee4c6','#772e24',0,'red');
       bookcase(-4.22,n+.43,3.87,'pantry');
       inspect(-4.21,n+1.12,'Ряды закаток. На каждой крышке гвоздём нацарапана одна и та же дата. Завтрашняя.','knock','Проверить крышки');
       bookcase(4.21,-1.71,3.88,'bags');
@@ -2065,9 +2111,9 @@ function makeRoom(m,id,items={},saved={}){
         if(i!==1||j!==5)wiring([[x-.09,y,n+.403],[x-.17,y-.103,n+.49],[x-.23,.9,n+.41]],.014,j%2?rust:green);
       }
       wiring([[0,1.14,n+.409],[.071,.89,n+.62],[.74,1.31,n+.54],[.74,H,n+.24]],.021,red);
-      sign(0,2.42,n+.117,1.28,.27,'ЭПРОНОВСКАЯ  33','#d9d4bc','#293e46',0,'enamel');
+      sign(0,2.42,n+.117,1.28,.27,'ЭПРОНОВСКАЯ  33','#d9d4bc','#293e46',0,'metal');
       inspect(0,n+.72,'От тринадцатой пары идёт свежий провод. Вверх, мимо всех квартир, до самого чердака.','duty','Проследить провод');
-      sign(4.13,1.73,S-.126,1.81,.32,'←  К ЛЕСТНИЦЕ','#d3ded2','#32544b',pi,'enamel');
+      wallPaint(4.13,1.88,'←  К ЛЕСТНИЦЕ',.229,0xffedc3,true);
       for(let z of [5.66,1.63,-3.04,-6.33])tube(0,z,false,H-.26);
     }
     // Signed plan numbers choose a side passage, short vestibule, suite
@@ -2192,7 +2238,7 @@ function makeRoom(m,id,items={},saved={}){
         lamp(-3.56,4.13);tube(3.66,4.21);
         bench(-4.83,6.99,2.41,oak,-1);
         for(let j=0;j<3;j++)b(-W+.23+j*.127,1.63,3.65,.076,3.26,.092,j?iron:rust,10);
-        sign(.24,1.93,S-.119,1.56,.32,'ЛЕСТНИЦА  ←','#ffe9c9','#364943',pi,'enamel');
+        sign(.24,1.93,S-.119,1.56,.32,'ЛЕСТНИЦА  ←','#ffe9c9','#364943',pi,'landing');
       }
       m.at();base=0;
     }
@@ -2287,8 +2333,8 @@ function makeRoom(m,id,items={},saved={}){
       const back=-8.28;
       divide(2,-W,W,[[0,1.78,'КВ. '+home[0],-1]]);
       letterRack(-2.51,2.394);
-      sign(3.76,1.91,2.185,2.21,.36,'ЭТАЖИ  2–3  →','#fff1d2','#384b50',0,'enamel');
-      if(id==='postbox')sign(3.76,1.46,2.185,2.39,.273,'ПОДВАЛ ↓   ЧЕРДАК ↑','#eedab0','#39494a',0,'enamel');
+      sign(3.76,1.91,2.185,2.21,.36,'ЭТАЖИ  2–3  →','#fff1d2','#384b50',0,'landing');
+      if(id==='postbox')sign(3.76,1.46,2.185,2.05,.306,'ПОДВАЛ ↓   ЧЕРДАК ↑','#321f19','#e6c997',0,'directions');
       door(-5.11,'inspect','КВ. '+(home[0]+1),false,2,1.21);
       Object.assign(spots.at(-1),{line:'За дверью звякнуло. В глазке погас свет.',effect:'knock',label:'Постучать'});
       for(let i=0;i<3;i++)b(-W+.23+i*.127,1.63,3.65,.076,3.26,.092,i?iron:rust,10);
@@ -2399,7 +2445,7 @@ function makeRoom(m,id,items={},saved={}){
           disc(X,1.796-j*.04,z-.11,.023,rust);
           b(X,1.339,z-.089,.029,.073,.125,brass);
         }
-        sign(x,2.213,z-.097,1.644,.257,'СТОЛ НАХОДОК','#fbebcd','#384e52',0,'enamel');
+        sign(x,2.213,z-.097,1.644,.257,'СТОЛ НАХОДОК','#fbebcd','#384e52',0,'academic');
         flat(x-.249,1.086,z+.088,.427,.246,cream,14,1,1,.131);
         const item=spot('pickup',x+.114,z+.134,[x+.114,1.093,z+.093]);
         Object.assign(item,{id:key,label:'Рассмотреть ключ'});
@@ -2427,8 +2473,8 @@ function makeRoom(m,id,items={},saved={}){
             const Y=3.128-j*.472;
             if(rail||a>0){
               const stations=rail?['СВЕТЛОГОРСК','ЗЕЛЕНОГРАДСК','ПИОНЕРСКИЙ','КАЛИНИНГРАД']:['ПРЕГОЛЯ','РЫБНАЯ ДЕРЕВНЯ','ОСТРОВ КАНТА','ПОРТ'];
-              sign(x-.73,Y,spine+.365,3.69,.374,stations[j],'#ffda88','#1c2528',0,'enamel');
-              sign(x+1.93,Y,spine+.365,1.24,.374,['06 13','06 39','07 13','— — —'][j],'#ffda88','#1c2528',0,'enamel');
+              sign(x-.73,Y,spine+.365,3.69,.374,stations[j],'#ffda88','#101213',0,'flap');
+              sign(x+1.93,Y,spine+.365,1.24,.374,['06 13','06 39','07 13','— — —'][j],'#ffda88','#101213',0,'flap');
             }else face(x,2.39,spine+.331,5.54,1.99,0xffffff,print(1));
           }
           counterLight(x,spine+.43,3.53);
@@ -2459,7 +2505,7 @@ function makeRoom(m,id,items={},saved={}){
           face(x+.115,2.16,spine+1.52,.23,.21,k,5);
           disc(x+.115,2.06,spine+1.52,.115,k);
         }
-        sign(-5.41,1.77,spine+.27,3.16,.411,'МАРЦИПАН','#fcd58d','#712f23',0,'wood');
+        sign(-5.41,1.77,spine+.27,3.16,.411,'МАРЦИПАН','#fcd58d','#712f23',0,'boutique');
         counterLight(-5.38,spine+1.43,2.26);
         light(-5.52,1.59,spine+1.94,4.1,0xffbd6f,.214);
         frame(5.43,1.97,spine+.18,1);
@@ -2499,7 +2545,7 @@ function makeRoom(m,id,items={},saved={}){
         }
       }else{
         const captions={etude:'ШКОЛА ИСКУССТВ',pantry:'ХЛЕБНЫЙ ЦЕХ',bureau:'ПРИЁМ ГРАЖДАН',lecture:'КАФЕДРА',stacks:'АБОНЕМЕНТ',seam:'АТЕЛЬЕ',service:'РЕМОНТ РАДИО'};
-        sign(5.51,2.731,spine+.22,3.15,.42,captions[id],'#ffe8b7','#2d4643',0,'enamel');
+        sign(5.51,2.731,spine+.22,3.15,.42,captions[id],'#ffe8b7','#2d4643');
         if(id==='seam'){
           for(let j=0;j<19;j++){
             const x=3.68+.203*j;
@@ -2882,7 +2928,7 @@ function makeRoom(m,id,items={},saved={}){
     opening(.46,-1.95,3.63,2.75,false,0x665144,8);
     foldingDoors(.46,-1.95,3.63,2.67,2,0x825c40);
     sign(.46,3.22,-1.733,2.62,.39,'КЛАСС ФОРТЕПИАНО','#e5d9bb','#283e42');
-    sign(.46,3.662,-1.724,2.327,.323,'АКТОВЫЙ ЗАЛ →','#f6e5c7','#334f3c',0,'way');
+    sign(.46,3.662,-1.724,2.327,.323,'АКТОВЫЙ ЗАЛ →','#f6e5c7','#334f3c',0,'landing');
     // Numbered hooks in the school corridor.
     b(-1.445,1.579,.611,.119,.226,3.231,0x754b36,8);
     for(let j=0;j<11;j++){
@@ -3006,7 +3052,7 @@ function makeRoom(m,id,items={},saved={}){
     partition(1.97,-1.145,.24,2.218,0xb5c3b4,0x6da299,20);
     partition(1.97,-8.353,.24,6.544,0xb5c3b4,0x6da299,20);
     opening(1.97,-3.66,2.812,2.56,true,0xb7d2ca);
-    sign(1.734,2.87,-3.66,1.617,.34,'ПАЛАТА 13','#e0e9dd','#366b61',-pi*.5,'way');
+    sign(1.734,2.87,-3.66,1.617,.34,'ПАЛАТА 13','#e0e9dd','#366b61',-pi*.5,'clinic');
     sign(-1.78,2.17,2.097,.61,.41,'13','#dbe7db','#366659',pi*.5,'enamel');
     // Retracted glazed sliding doors and a brushed steel push rail.
     for(const a of [-1,1]){
@@ -3442,7 +3488,7 @@ function makeRoom(m,id,items={},saved={}){
         }
         b(x,3.61,z,.62,.75,5.13,j?0x3c3530:0x523c35);
         const shop=s<0?['КОФЕ','ПАРФЮМЕРИЯ','АТЕЛЬЕ']:['ОПТИКА','КНИГИ','ОБУВЬ'];
-        sign(x-.32*s,3.61,z,3.72,.59,shop[j],'#d4c3a0','#35353c',-s*pi/2);
+        sign(x-.32*s,3.61,z,3.72,.59,shop[j],'#f0d4ae','#35353c',-s*pi/2,(s<0?['wood','boutique','boutique']:['glass','shop','metal'])[j]);
       }
       b(x-.61*s,4.534,-2.71,2.1,.67,20.53,pale);
       for(let j=0;j<4;j++){
@@ -3483,7 +3529,7 @@ function makeRoom(m,id,items={},saved={}){
     b(0,6.09,N+.19,13.95,1.53,.33,black,10);
     sign(0,6.09,N+.37,8.61,.96,'Е В Р О П А','#ddd8ca','#23232b');
     for(let s of [-1,1]){
-      sign(s*4.65,7.36,N+.24,4.11,.616,s<0?'GELATERIA':'PIZZERIA','#f8debf','#544037');
+      sign(s*4.65,7.36,N+.24,4.11,.616,s<0?'GELATERIA':'PIZZERIA','#f8debf','#544037',0,'boutique');
       for(let i=0;i<6;i++)b(s*(.55+i*1.12),6.951,N+.91,.067,.132,.064,0xffdc99,-1);
     }
     for(let x of [-2.57,.14]){
@@ -3902,7 +3948,7 @@ function makeRoom(m,id,items={},saved={}){
     // Brass-painted wayfinding and a rescue buoy at the staircase landing.
     for(const s of [-1,1])line([X+s*.742,2.684,Z+1.487],[X+s*.742,4.67,Z+1.487],.024,iron,10);
     b(X,2.487,Z+1.484,2.072,.434,.088,0x4c3a2a,8);
-    sign(X,2.487,Z+1.547,1.978,.354,'СМОТРОВАЯ   ↑','#e9d8b7','#244a50',0,'enamel');
+    sign(X,2.487,Z+1.547,1.978,.354,'СМОТРОВАЯ   ↑','#e9d8b7','#244a50',0,'landing');
     hoop(2.02,1.068,Z+1.548,.401,0xcd4822,.14,18);
     for(let i=0;i<4;i++){
       const a=i*pi*.5;
@@ -3960,7 +4006,7 @@ function makeRoom(m,id,items={},saved={}){
       opening(x,z,w,h,vertical,wood?0x624732:iron,wood?8:10);
       if(name)sign(x+(vertical?.165*s:0),h+.294,z+(vertical?0:.165*s),
         Math.min(w+.24,name.length*.175+.38),.309,name,'#f3e5c9',wood?'#583c31':'#2f504e',
-        vertical?s*pi/2:s<0?pi:0,wood?'wood':'enamel');
+        vertical?s*pi/2:s<0?pi:0,finish[id]);
       lo=u+w*.5;
     }
     span(lo,hi);
@@ -4406,7 +4452,7 @@ function makeRoom(m,id,items={},saved={}){
       b(X,1.858,z+.141,.35,.013,.067,0xffdda1,-1);
       light(X,2.735,z+.564,4.913,0xffca88,0);
       spot('score',X,z+.356,[X,1.39,z+.04]);
-      sign(8.97,2.93,3.86,2.799,.345,'КЛАСС ФОРТЕПИАНО  →','#eee2b8','#3d5745',pi,'way');
+      sign(8.97,2.93,3.86,2.799,.345,'КЛАСС ФОРТЕПИАНО  →','#eee2b8','#3d5745',pi,'landing');
     }
     if(id==='market'){
       // Under the green lamps of the deli the aisle splits. One end leads

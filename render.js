@@ -328,8 +328,120 @@ function textures(gl){
    const studs=(color)=>{for(const x of [6,250])for(const y of [8,76]){
      rect('#0c0c0b9e',x-1.6,y-1.1,3.3,4);rect(color,x-1,y-1,2.1,2.2)
    }}
+   // Fit the ink, including ascenders, to the usable part of each plate.
+   // Narrow strips share the same 256 × 84 work surface as square numbers.
+   const print=(s,x,y,W,H,font,ink=fg)=>{
+     ct.save()
+     ct.font=font;ct.textAlign='left';ct.textBaseline='alphabetic'
+     const t=ct.measureText(s),a=t.actualBoundingBoxAscent,d=t.actualBoundingBoxDescent
+     const sy=H/(a+d),sx=min(W/t.width,sy*3.05/(aspect||3.05))
+     ct.translate(x,y);ct.scale(sx,sy);ct.fillStyle=ink
+     ct.fillText(s,-t.width/2,(a-d)/2);ct.restore()
+   }
+   const narrow='600 64px Oswald, Arial, sans-serif',serif='bold 64px Georgia, serif'
+   const firstCap=s=>s[0]+s.slice(1).toLowerCase()
+   const polygon=(color,...points)=>{
+     ct.fillStyle=color;ct.beginPath()
+     for(let i=0;i<points.length;i+=2)ct.lineTo(points[i],points[i+1])
+     ct.fill()
+   }
+   const screws=()=>{
+     for(const x of [9,247]){
+       rect('#160e0a99',x-3,38,6,12);rect('#c9b998',x-2,37,4,10)
+       line('#49382b',1.8,x-2,44,x+2,40)
+     }
+   }
    rect(bg)
-   if(type==='rupp'){
+   if(type==='electric'){
+     rect('#eab72b',0,0,50,84)
+     polygon('#201e19',25,5,47,75,3,75)
+     polygon('#f6cb45',25,14,43,70,7,70)
+     polygon('#171511',25,23,19,49,26,46,24,66,33,38,25,42,30,23)
+     rect('#282520',50,0,3,84)
+     print(text,153,42,187,45,narrow)
+     for(let i=0;i<90;i++)rect('#7c422855',r()*256,r()<.5?r()*6:78+r()*6,1+r()*4,3)
+   }else if(type==='landing'){
+     const arrow=text.match(/[←→↓↑]/)[0],left=arrow==='←'
+     const X=left?25:231
+     rect(fg,X-25,0,50,84)
+     ct.save();ct.translate(X,42);ct.scale(3.05/aspect,1)
+     ct.rotate(arrow==='↓'?PI/2:arrow==='↑'?-PI/2:left?PI:0)
+     line(bg,10,-29,0,26,0);line(bg,10,3,-23,27,0,3,23);ct.restore()
+     print(text.replace(arrow,'').trim(),left?153:103,42,181,48,narrow)
+   }else if(type==='directions'){
+     const [down,up]=text.split(/↓|↑/)
+     for(const [label,x,dir] of [[down,5,1],[up,132,-1]]){
+       print(label.trim(),x+47,42,90,42,'bold 64px Courier New, monospace')
+       const X=x+105
+       line('#812319',5,X,42-25*dir,X,42+21*dir)
+       line('#812319',5,X-9,42+3*dir,X,42+24*dir,X+9,42+3*dir)
+     }
+   }else if(type==='flat'){
+     const g=ct.createLinearGradient(0,0,20,84)
+     g.addColorStop(0,'#705638');g.addColorStop(.24,'#f3d996');g.addColorStop(.79,'#c89d60');g.addColorStop(1,'#816344')
+     rect(g);screws()
+     print('кв.',61,50,68,24,'bold italic 64px Georgia, serif','#372821')
+     print(text.slice(4),159,42,124,58,serif,'#281e16')
+   }else if(type==='flap'){
+     const time=/^[\d —]+$/.test(text),n=max(text.length,time?5:14),step=252/n
+     for(let i=0;i<n;i++){
+       const x=2+i*step
+       rect('#313636',x,3,step-1,39);rect('#242929',x,42,step-1,38)
+       const ch=text[i]
+       if(ch==='—')rect(fg,x+step*.15,38,step*.7,8)
+       else if(ch&&ch!==' ')print(ch,x+step/2,42,step*.86,51,narrow)
+     }
+     rect('#070e11b0',0,41,256,2)
+   }else if(type==='clinic'){
+     rect('#e4e6d9');rect('#28675f',0,69,256,15)
+     // The suspended reception sign already has a separate raised cross.
+     const raised=text==='РЕГИСТРАТУРА'
+     if(!raised){rect('#a6342b',19,14,9,42);rect('#a6342b',10,28,27,14)}
+     print(firstCap(text),raised?128:145,35,raised?232:196,45,'bold 64px Arial, sans-serif','#1d4845')
+   }else if(type==='academic'){
+     rect('#f0dcb4')
+     for(const y of [5,77])line('#674835',2,5,y,251,y)
+     print(firstCap(text),128,41,222,46,'bold 64px Georgia, serif','#442e25')
+     screws()
+   }else if(type==='park'||type==='island'){
+     // Bronze fingerposts use little reliefs. The blue island panel
+     // carries the asymmetric cathedral silhouette by the river.
+     const island=type==='island'
+     if(island){
+       polygon(fg,7,58,7,35,12,35,15,7,19,35,23,35,23,26,26,17,29,26,29,36,39,36,46,45,46,58)
+       rect(bg,14,42,3,16);rect(bg,26,44,2,14)
+       for(let j=0;j<2;j++)line(fg,2,5,64+j*6,20,62+j*6,33,65+j*6,47,63+j*6)
+       print('Остров Канта',150,42,194,50,'500 64px Oswald, Arial, sans-serif')
+     }else{
+       const tomb=text.startsWith('МОГИЛА')
+       if(tomb){
+         rect(fg,6,21,34,6);rect(fg,9,29,28,4)
+         for(const x of [10,21,32])rect(fg,x,33,3,25)
+       }else{
+         polygon(fg,13,51,14,38,22,32,19,24,21,14,28,12,31,21,28,29,28,34,35,47,32,52)
+         rect(fg,17,54,14,5)
+       }
+       rect(fg,7,60,32,5);rect('#c19b67',46,15,1,54)
+       print(tomb?'Могила Канта':firstCap(text),149,41,194,42,serif)
+     }
+   }else if(['glass','shop','office'].includes(type)&&/^(ОПТИКА|АПТЕКА|БЮДЖЕТНАЯ АПТЕКА)$/.test(text)){
+     if(text==='ОПТИКА'){
+       ct.strokeStyle=fg;ct.lineWidth=3
+       for(const x of [18,43]){
+         ct.beginPath();ct.ellipse(x,44,11,19,0,0,2*PI);ct.stroke()
+       }
+       line(fg,4,27,37,30,34,35,37)
+       print('Оптика',152,42,187,52,'64px Georgia, serif')
+     }else{
+       rect(fg,19,12,12,60);rect(fg,7,32,36,20)
+       print(text,149,42,193,45,narrow)
+     }
+   }else if(type==='boutique'||['glass','shop','office'].includes(type)&&/^(ЦВЕТЫ|ЦВЕТОЧНАЯ ЛАВКА|БУЛОЧНАЯ|ПЕКАРНЯ|КРУАССАН|САЛОН|МОДА|КАФЕ|КОФЕ)$/.test(text)){
+     const title=firstCap(text)
+     print(title,129,45,231,54,'bold italic 64px Georgia, serif','#130e10')
+     print(title,128,42,231,54,'bold italic 64px Georgia, serif')
+     line(fg,1,44,74,134,72,213,74)
+   }else if(type==='rupp'){
      word(text,128,26,38,235,fg,'bold','Georgia')
      word('1809 – 1884',128,64,26,178,fg,'normal','Georgia')
    }else if(type==='plate'){
@@ -347,6 +459,9 @@ function textures(gl){
      if(small)word(small,128,20,20,165,fg,'500')
      word(t,128,small?51:44,small?42:47,226,fg,'600')
      studs('#d8e1de')
+   }else if(type==='enamel'&&/^(LÜFTUNG|FERNSPRECHER)$/.test(text)){
+     print(text,128,42,222,48,narrow)
+     screws()
    }else if(type==='plateNo'||type==='enamel'){
      box(5,5,246,74,fg,2)
      word(text,128,46,64,204,fg,'bold','Arial')
@@ -371,7 +486,11 @@ function textures(gl){
      word(text,128,43,40,227,fg,'bold','Courier New')
    }else if(type==='red'){
      rect('#732622',5,4,246,76)
-     word(text,128,44,51,223,'#f2e7d4','bold','Oswald, Arial')
+     for(let i=0;i<5;i++)for(const x of [6,236])polygon('#ecd3a9',x,5+i*15,x+14,12+i*15,x+14,19+i*15,x,12+i*15)
+     print(text,128,42,204,49,narrow,'#f2e7d4')
+   }else if(type==='glass'&&/^[A0-9., :−-]+$/.test(text)){
+     print(text,128,42,235,58,'bold 64px Courier New, monospace')
+     for(let j=2;j<84;j+=4)rect('#0003',0,j,256,1)
    }else if(type==='glass'){
      word(text,128,45,59,241)
    }else{
@@ -420,12 +539,15 @@ function textures(gl){
  },label:sign}
 }
 function signCapacity(text,type){
-   if(type==='enamel'||text.length<4||type==='plate'&&!text.includes('013'))return 8
+   // Two short names fit side by side. Keep the larger slots for codes.
+   if(text.length<=5&&!/\d/.test(text)&&['office','metal','shop','glass','academic'].includes(type))return 8
+   if(type==='enamel'||type==='flat'||text.length<4||type==='plate'&&!text.includes('013'))return 8
    return type!=='plate'&&text.length>=6?(type==='way'?4:5):3
 }
 function signStyle(text){
    return /^[А-Я]\s*\d{3}\s*[А-Я]{2}\s*\d{2,3}$/.test(text)?'plate':
-    /^(УЛ\.|ПЛ\.)|ПР-Т|УЛ\.|БУЛЬВАР|МОСТ$|ОСТРОВ КАНТА|ДЕРЕВНЯ$/.test(text)?'way':
+    text==='ОСТРОВ КАНТА'?'island':
+    /^(УЛ\.|ПЛ\.)|ПР-Т|УЛ\.|БУЛЬВАР|МОСТ$|ДЕРЕВНЯ$/.test(text)?'way':
     /СОБОР|KANT|ALBRECHT|КРИПТА|1724/.test(text)?'gothic':
     /^(ВИКТОРИЯ|ЯНТАРЬ|ЕВРОПА|ПРЕССА|С НОВЫМ)/.test(text)?'shop':
     /ПОЛИЦИЯ|СКОРАЯ|ДПС/.test(text)?'glass':/^[0-9]+[А-Я]?$/.test(text)?'enamel':'office'

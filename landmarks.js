@@ -349,7 +349,7 @@ var { cathedral, lighthouse, savior, kantIsland } = (() => {
       for(const [x,y,w,text] of [[.756,2.953,2.384,'МОГИЛА КАНТА'],[-.649,2.429,2.921,'ПАРК СКУЛЬПТУР']]){
         const s=Math.sign(x),u=x+s*w*.5;
         m.box(x,y,.069,w,.406,.099,0x383730,10);
-        m.label(x,y,.122,w-.074,.374,text,'#dfd0aa','#332d29');
+        m.label(x,y,.122,w-.074,.374,text,'#f0d6a1','#332d29',0,'park');
         m.tri([u,y+.201,.099],[u+.266*s,y,.099],[u,y-.201,.099],0x383730);
         m.tri([u,y+.117,.106],[u+.171*s,y,.106],[u,y-.117,.106],bronze);
       }
