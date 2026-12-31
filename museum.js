@@ -555,5 +555,6 @@ function museumHall(m){
  const distance=(a,p)=>((p.x-a[0])**2+(p.z-a[2])**2+1)/(a[3]*a[3])
  const occluders=walls.filter(b=>b[4]>1.08).map(([x,z,w,d,h])=>[x-w/2,x+w/2,z-d/2,z+d/2,h])
  const space={occluders,overhead:[]}
- return {walls,spots,sources:lights,lights:lightsAt({x:0,z:5}),lightsAt,camera,lensSpace:()=>space}
+ const frames=[[-W,-A],[-A,A],[A,W]].map(([l,r])=>({l,r,n:N,s:S}))
+ return {walls,spots,frames,sources:lights,lights:lightsAt({x:0,z:5}),lightsAt,camera,lensSpace:()=>space}
 }

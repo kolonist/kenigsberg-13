@@ -33,6 +33,92 @@ function adaptiveQuality(){
  return {reset,sample,get step(){return level+1}}
 }
 
+// Fixed plans share the room builder's partitions and floor heights. Split
+// long aisles into overlapping views. All coordinates here are floor-local.
+function roomFrames(room){
+ const frames=[]
+ for(const {l,r,n,s,views=[],y=0} of room.frames){
+   const nx=Math.ceil((r-l)/7.6),nz=Math.ceil((s-n)/7.6)
+   for(let i=0;i<nx;i++)for(let j=0;j<nz;j++){
+     const w=min(7.6,r-l),d=min(7.6,s-n)
+     const x=l+w/2+(r-l-w)*i/max(1,nx-1),z=n+d/2+(s-n-d)*j/max(1,nz-1)
+     const zone={x,z,w:w/2,d:d/2,y,angles:[]}
+     frames.push(zone)
+     function offer(X,h,Z){
+       const length=hypot(X-x,Z-z)
+       if(length<1.38||length>8)return
+       const eye=[X,h,Z]
+       eye.zone=zone;eye.tripod=true;eye.frame=[x,1.04,z]
+       zone.angles.push(eye)
+     }
+     for(const v of views)offer(...v)
+     for(const a of [-1,1])for(const b of [1,-1]){
+       offer(x+a*(w/2-.48),2.58,z+b*(d/2-.48))
+     }
+     if(d>4)for(const b of [1,-1])offer(x,2.38,z+b*(d/2-.4))
+     if(w>4)for(const a of [-1,1])offer(x+a*(w/2-.4),2.38,z)
+   }
+ }
+ return frames
+}
+function fixedView(room,{x,y,z},aspect,previous,interest){
+ const {occluders,overhead}=room.lensSpace(y)
+ const zoom=1.43*min(1,aspect*1.08)
+ const prop=interest?.pos&&abs((interest.y||0)-y)<.2&&hypot(interest.x-x,interest.z-z)<2.2?interest.pos:null
+ let best=null,score=Infinity
+ function consider(c,hold){
+   const [X,h,Z]=c,dx=X-x,dz=Z-z,d=hypot(dx,dz)
+   if(d<(hold?2.24:2.52)||d>(hold?7.34:6.62))return false
+   const ax=c.frame[0]-X,az=c.frame[2]-Z,ay=c.frame[1]-h
+   const r=hypot(ax,az),len=hypot(r,ay)
+   // Use the renderer's perspective including its portrait FOV correction.
+   function fits(u,v,w,width,pad){
+     const along=(u*ax+w*az)/r,depth=(along*r+v*ay)/len
+     return (abs(w*ax-u*az)/r+width)*zoom<depth*aspect*pad&&
+       abs(v*r-along*ay)*zoom<depth*len*pad
+   }
+   const margin=hold?.92:.81
+   if(!fits(-dx,.02-h,-dz,.29,margin)||!fits(-dx,1.94-h,-dz,.35,margin))return false
+   if(prop&&!fits(prop[0]-X,prop[1]-h,prop[2]-Z,.12,.95))return false
+   // Prefer a small change of bearing, then a centred, medium-wide shot.
+   const turn=previous?(dx*(previous[0]-x)+dz*(previous[2]-z))/
+     (d*max(.1,hypot(previous[0]-x,previous[2]-z))):dz/d
+   const cost=abs(d-4.45)*.34+abs(dx*az-dz*ax)/(r*d)+(previous?1.6:.55)*(1-turn)
+   if(cost>=score)return false
+   const k=hold?.155:.24,ix=1/(dx||1e-8),iz=1/(dz||1e-8)
+   for(const [l,r,n,s,top] of occluders){
+     if(top<1.17)continue
+     const a=(l-k-x)*ix,b=(r+k-x)*ix,u=(n-k-z)*iz,v=(s+k-z)*iz
+     if(max(min(a,b),min(u,v),0)<=min(max(a,b),max(u,v),1))return false
+   }
+   for(const [l,r,n,s,top] of overhead){
+     const a=(l-k-x)*ix,b=(r+k-x)*ix,u=(n-k-z)*iz,v=(s+k-z)*iz
+     const end=min(max(a,b),max(u,v),1)
+     if(end>=max(min(a,b),min(u,v),0)&&mix(1.86,h,end)>top-.15)return false
+   }
+   if(room.doors?.blocked(x,z,y,dx,dz)||room.stairView&&!room.stairView(x,z,y,c))return false
+   // Stop just short of the mounting surface of a note or door handle.
+   if(prop){
+     const u=prop[0]-X,v=prop[2]-Z,end=1-.33/max(.33,hypot(u,v))
+     if(room.doors?.blocked(X,Z,y,u*end,v*end,interest))return false
+     for(const [l,r,n,s,top] of occluders){
+       if(top<1.53)continue
+       const a=(l-X)/(u||1e-8),b=(r-X)/(u||1e-8),f=(n-Z)/(v||1e-8),g=(s-Z)/(v||1e-8)
+       if(max(min(a,b),min(f,g),0)<min(max(a,b),max(f,g),end))return false
+     }
+   }
+   score=cost;best=c
+   return true
+ }
+ // Wider exit margins prevent switching back and forth at the edge.
+ if(previous?.zone.y===y&&consider(previous,true))return previous
+ for(const zone of room.plans??=roomFrames(room)){
+   if(zone.y!==y||abs(zone.x-x)>zone.w+.24||abs(zone.z-z)>zone.d+.24)continue
+   for(const c of zone.angles)consider(c,false)
+ }
+ return best
+}
+
 function createGame(){
  const gpu=renderer(stage),city=buildCity(),base=gpu.upload(city.base),P={x:19,z:11.05,y:0,a:-PI/2,lamp:false}
  city.base=null;gpu.bake?.(city)
@@ -1962,13 +2048,22 @@ function createGame(){
    const bearing=Math.atan2(x-dest[0],dest[2]-z),reach=dist(dest[0],dest[2])
    const fov=dest.aim?1.27:1.43
    const fresh=!cam||!orbit||orbit.room!==inside
+   // The projection, moving doors and sightline were just checked. Keep
+   // the exact image and only update the origin of the next transition.
+   if(!fresh&&cam.backdrop&&dest===orbit.view){
+     orbit.x=x;orbit.z=z;orbit.a=bearing;orbit.d=reach
+     orbit.lead=focus[0]-x;orbit.ahead=focus[2]-z
+     return
+   }
    if(fresh)orbit={room:inside,x,z,a:bearing,d:reach,h:dest[1],floor:y,rate:0,fov,
      lead:focus[0]-x,lift:focus[1],ahead:focus[2]-z}
    const o=orbit,k=1-Math.exp(-dt*8),vx=dt?(x-o.x)/dt:0,vz=dt?(z-o.z)/dt:0
    // Keep a settled tripod in world space even as the actor walks across
    // the frame. Only the aim follows him. A drag can always take over.
    const locked=dest.tripod&&o.locked&&hypot(cam[0]-dest[0],cam[2]-dest[2])<.36
-   if(locked){
+   o.view=dest.zone?dest:null
+   const anchor=dest.frame&&!fresh
+   if(locked||anchor){
      o.a=Math.atan2(x-cam[0],cam[2]-z)
      o.d=dist(cam[0],cam[2])
    }
@@ -1981,7 +2076,7 @@ function createGame(){
    o.a+=locked?error*k:o.rate*dt
    o.x=x;o.z=z
    o.floor=mix(o.floor,y,1-Math.exp(-dt*12))
-   if(locked&&dest.frame){o.lead-=vx*dt;o.ahead-=vz*dt}
+   if(anchor){o.lead-=vx*dt;o.ahead-=vz*dt}
    o.lead=mix(o.lead,focus[0]-x,k);o.ahead=mix(o.ahead,focus[2]-z,k)
    o.lift=mix(o.lift,focus[1],k);o.fov=mix(o.fov,fov,k)
    let dx=-sin(o.a),dz=cos(o.a)
@@ -2056,7 +2151,7 @@ function createGame(){
    for(const [l,r,n,s,h] of space.overhead){
      const u=x+dx*d,v=z+dz*d
      const gap=max(l-u,u-r,n-v,v-s,0)
-     height=min(height,h-.16+max(0,gap-.62)*.39)
+     if(!dest.zone||!o.locked)height=min(height,h-.16+max(0,gap-.62)*.39)
      const a=(l-.12-x)/(dx||1e-8),b=(r+.12-x)/(dx||1e-8)
      const c=(n-.12-z)/(dz||1e-8),e=(s+.12-z)/(dz||1e-8)
      const end=min(d,max(a,b),max(c,e))
@@ -2071,17 +2166,25 @@ function createGame(){
    const previous=cam,aim=look
    cam=[x+dx*d,o.floor+o.h,z+dz*d]
    cam.fov=o.fov
-   look=[x+mix(o.lead,-dx*.72,close),o.floor+mix(o.lift,1.31,close),z+mix(o.ahead,-dz*.72,close)]
+   // Frame the actor first during a change of angle. Aiming straight at
+   // the next room centre can point backwards halfway through an orbit.
+   const centring=dest.frame?smooth(1-hypot(cam[0]-dest[0],cam[2]-dest[2])/2.8):
+     1-smooth((hypot(o.lead,o.ahead)/d-.43)/.48)
+   look=[x+mix(o.lead*centring,-dx*.72,close),o.floor+mix(o.lift,1.31,close),z+mix(o.ahead*centring,-dz*.72,close)]
    // Filter the viewing direction as well as the lens. Close to a wall,
    // a few centimetres of movement would otherwise cause a sharp tilt.
    if(!fresh){
-     const u=1-Math.exp(-dt*20)
-     const length=hypot(...look.map((v,i)=>v-cam[i]))/max(.001,hypot(...aim.map((v,i)=>v-previous[i])))
-     look=look.map((v,i)=>mix(cam[i]+(aim[i]-previous[i])*length,v,u))
+     const a=aim.map((v,i)=>v-previous[i]),b=look.map((v,i)=>v-cam[i])
+     const length=hypot(...b),scale=length/max(.001,hypot(...a))
+     const angle=Math.acos(clamp(a.reduce((sum,v,i)=>sum+v*b[i],0)*scale/max(.001,length*length),-1,1))
+     const u=min(1-Math.exp(-dt*20),dt*4.25/max(angle,.001))
+     look=look.map((v,i)=>mix(cam[i]+a[i]*scale,v,u))
    }
-   if(dest.frame&&o.locked&&cam.every((v,i)=>abs(v-dest[i])<.003)&&look.every((v,i)=>abs(v-focus[i])<.003)){
-     cam=dest.slice();cam.fov=fov;cam.backdrop=true
-     look=focus
+   if(dest.frame&&o.locked&&cam.every((v,i)=>abs(v-dest[i]-(i===1?y:0))<.003)&&look.every((v,i)=>abs(v-focus[i]-(i===1?y:0))<.003)){
+     cam=[dest[0],y+dest[1],dest[2]];cam.fov=fov;cam.backdrop=true
+     look=[focus[0],y+focus[1],focus[2]]
+     cam.lightOrigin={x:look[0],y,z:look[2]}
+     o.h=dest[1];o.floor=y;o.fov=fov;o.rate=0
    }
  }
  function camera(dt){
@@ -2089,6 +2192,10 @@ function createGame(){
    if(fixed){
     camA=P.a
     dest=inside.camera(P.x,P.z,P.a,dt,P.y)
+    if(!dest.frame){
+      const previous=cam&&orbit?.room===inside?orbit.view:null
+      dest=fixedView(inside,P,innerWidth/innerHeight,previous,target)||dest
+    }
     if(dest.frame)focus=dest.frame
     else if(dest.aim)focus=dest.aim
    }
@@ -2418,7 +2525,9 @@ function createGame(){
       }else leafSet.update(gpu,leafBuffer)
       buffers.push(leafBuffer)
     }
-    lights=inside.lightsAt?.(P)||inside.lights
+    // Hold the lamp selection across the shot so walking past a bulb
+    // doesn't reshuffle all eight lights and invalidate the background.
+    lights=inside.lightsAt?.(cam?.lightOrigin||P)||inside.lights
     if(room==='bunker'){
       const powered=memory.slots.includes('bunker'),colour=powered?0x5bdd8b:0xff3718
       const [x,y,z]=inside.spots.find(s=>s.kind==='down').pos

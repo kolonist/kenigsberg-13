@@ -138,6 +138,8 @@ function makeRoom(m,id,items={},saved={}){
   const storey=3.5,levels=[],residential=roomsWithFlats.has(id);
   const doors=residential?apartmentDoors():null,lostKeys=[];
   let base=0,occluders=[],overhead=[];
+  const frames=[];
+  const cameraZone=(l,r,n,s,...views)=>frames.push({l,r,n,s,y:base,views});
   function level(i){
     base=i*storey;
     m.at(0,0,0,base);
@@ -1984,6 +1986,12 @@ function makeRoom(m,id,items={},saved={}){
       }
     }
     function stairwell(f){
+      // Look across the landing and along the row of bells. Leave both
+      // flights and the half landing to the moving camera.
+      cameraZone(-2.8,2.8,2,S,[-1.88,2.74,7.23],[2.12,2.74,7.23]);
+      cameraZone(-W,-2.8,2,S,[-.34,2.58,7.19]);
+      cameraZone(2.8,W,2,S,[.54,2.58,7.19]);
+      cameraZone(W,stairEast,start,S,[5.26,2.54,7.22],[10.92,2.55,7.22]);
       const width=stairEast-W,half=width/2;
       // The landing slab stops at the first nosing. No invisible floor
       // or ceiling across the well, including on the middle storey.
@@ -2059,6 +2067,10 @@ function makeRoom(m,id,items={},saved={}){
       const Y=.854;
       inspect(x,z+.55,text,fx,label);
       spots.at(-1).souvenir=kind;
+      // The supporting tables are low, but the loom, film, hive and
+      // puppet theatre can completely mask the actor from the window.
+      if(['lace','weave','paint','film','hive','stage','fish'].includes(kind))
+        occluders.push([x-1.09,x+1.09,z-.39,z+.39,2.52]);
       if(kind==='cases'){
         wall(x,z,1.67,.88,1.23);
         for(let i=0;i<3;i++){
@@ -2260,6 +2272,9 @@ function makeRoom(m,id,items={},saved={}){
       level(-1);
       const n=-8.17,d=S-n,middle=(n+S)/2;
       stairwell(-1);
+      cameraZone(-1.54,1.54,n,2);
+      cameraZone(1.54,W,n,2);
+      cameraZone(-W,-1.54,n,2);
       flat(0,0,middle,W*2,d,0x92877a,21,5,6);
       flat(0,H,middle,W*2,d,0x6d6961,6,6,7);
       for(const z of [n-.1,S+.1])partition(0,z,W*2,.2,0x988679,0,7);
@@ -2478,6 +2493,10 @@ function makeRoom(m,id,items={},saved={}){
           const w=r-l,shape=abs(plan),edge=entry-side*1.04;
           const left=side>0?l:edge,right=side>0?edge:r,u=(left+right)/2;
           const split=-2.83-.27*((first+i)%4),end=-8.46+.33*((first+shape)%3);
+          cameraZone(left,right,split,2);
+          cameraZone(left,right,end,split);
+          cameraZone(entry-1,entry+1,end,2,[entry,2.16,1.63],[entry,2.16,end+.38]);
+          cameraZone(l,r,N,end,[(l+r)/2+side*2.18,2.62,end-.47]);
           tone=colour;
           flat((l+r)/2,.009,(N+2)/2,w,2-N,shape%2?0xfff0da:0xbd956d,shape%2?261:8,w/2.42,5.9);
           // The hall can end at the first arch, run to the window room,
@@ -2557,6 +2576,8 @@ function makeRoom(m,id,items={},saved={}){
       find(x,z+.39,false,'Заглянуть в почтовые ящики');
     }
     if(id==='loft'){
+      cameraZone(-W,W,-4.64,S);
+      cameraZone(-W,W,N,-4.64);
       // The rafters stop short of the centre catwalk. Total truss clearance
       // is shared with the camera, so a beam cannot cover a close-up.
       for(let j=0;j<6;j++){
@@ -2744,6 +2765,8 @@ function makeRoom(m,id,items={},saved={}){
     if(home){
       const hall=1.56,split=id==='plants'?-3.58:id==='flatsea'?-3.11:-3.24;
       const back=-8.28;
+      cameraZone(-hall,hall,back,2,[.57,2.23,1.58],[-.57,2.23,back+.42]);
+      cameraZone(-W,W,N,back,[1.98,2.63,back-.45],[-1.98,2.63,back-.45]);
       divide(2,-W,W,[[0,1.78,'КВ. '+home[0],-1]]);
       letterRack(-2.51,2.394);
       sign(3.76,1.91,2.185,2.21,.36,'ЭТАЖИ  2–3  →','#fff1d2','#384b50',0,'landing');
@@ -2756,6 +2779,8 @@ function makeRoom(m,id,items={},saved={}){
       lamp(-1.6,4.11);tube(2.93,4.81);
       for(const a of [-1,1]){
         const u=(W+hall)*.5*a,w=W-hall;
+        cameraZone(u-w/2,u+w/2,split,2);
+        cameraZone(u-w/2,u+w/2,back,split);
         const joined=id==='flatsea'&&a<0||id==='plants'&&a>0;
         divide(a*hall,back,2,[[split-2.27,1.67,'',1],[-.19,1.68,'',1]],true);
         divide(split,u-w/2,u+w/2,joined?[[u,2.26]]:[]);
@@ -2809,6 +2834,7 @@ function makeRoom(m,id,items={},saved={}){
       neighbours();
     }else{
       const spine=station?-.06:1.04,back=spine-(station?3.48:2.86);
+      cameraZone(-W,W,back,spine);
       const width=2*W/3;
       const titles={bags:'БАГАЖ',radio:'СВЯЗЬ',study:'ЧИТАЛЬНЯ',clock:'ДЕЖУРНЫЙ',cook:'КУХНЯ',books:'ФОНД',office:'КАБИНЕТ',sleep:'НОМЕР 13',pantry:'СКЛАД',lab:'ПРИБОРЫ',lens:'ОПТИКА',files:'АРХИВ',sew:'РАСКРОЙ',photo:'ФОТО',art:'МАСТЕРСКАЯ',wings:'КОСТЮМЕРНАЯ',cakes:'ЦЕХ',nautical:'ВАХТА',living:'САЛОН',music:'КЛАСС',cloth:'ТКАНИ'};
       const portal=station||old?3.21:2.28;
@@ -2833,6 +2859,8 @@ function makeRoom(m,id,items={},saved={}){
       }
       for(let a=-1;a<=1;a++){
         const u=a*width;
+        cameraZone(u-width/2,u+width/2,spine,S);
+        cameraZone(u-width/2,u+width/2,N,back);
         furnish(plan[4+a],u,N+(long&&a?2.23:0),back,width,!a,long&&a?windowCenter(a):undefined);
         if(a&&long)lamp(u,N+1.2);
         if(a){
@@ -5258,6 +5286,12 @@ function makeRoom(m,id,items={},saved={}){
   // and handles clearance for the entire transition, including manual pans.
   const ceiling=Math.min(id==='lab'?3.19:id==='hall'?3.5:id==='mall'?3.74:3.58,H-.72);
   // The keyway, fuse holder and empty spindle each get an over-shoulder cut.
+  if(id==='church'){
+    for(const a of [-1,0,1])cameraZone(a*4.44-2.22,a*4.44+2.22,N,S);
+  }
+  if(id==='cellar')cameraZone(-1.08,1.08,-7.44,S,[0,2.1,7.21],[0,2.1,3.45],[0,2.1,-.66]);
+  // The door-end view keeps the route into the building ahead of Ilya.
+  if(!residential)cameraZone(-1.6,1.6,1.1,S,[-1.16,2.36,7.36],[1.16,2.36,7.36]);
   const closeups=({
     school:{piano:[[-3.56,1.94,-7.84],[-5.48,2.12,-7.81]],score:[[13.84,1.88,-7.04],[16.77,2.02,-7.38]]},
     church:{down:[[6.12,1.68,-9.59],[3.82,1.77,-9.77]],note:[[-.06,2.08,-5.22]]},
@@ -5402,7 +5436,7 @@ function makeRoom(m,id,items={},saved={}){
     return latest=lights.slice().sort((a,b)=>dist(a)-dist(b)).slice(0,8);
   }
   const acoustics=visits[id]?(roomsWithFlats.has(id)?'study':id==='berth'||id==='trains'?'hall':id==='beacon'?'tower':id==='gilding'?'cellar':'school'):id;
-  return {walls,mirrors,acoustics,doors,lostKeys,...(residential?{surface,onStairs,stairView,storey,lowest}:{}),sources:lights,lights:lightsAt({x:0,z:5}),lightsAt,spots,camera,lensSpace,tread,visible};
+  return {walls,mirrors,frames:frames.concat(featured,shots),acoustics,doors,lostKeys,...(residential?{surface,onStairs,stairView,storey,lowest}:{}),sources:lights,lights:lightsAt({x:0,z:5}),lightsAt,spots,camera,lensSpace,tread,visible};
 }
 
 

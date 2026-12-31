@@ -2355,6 +2355,7 @@ function renderer(canvas){
  const grade=program(`void main(){
    gl_Position=vec4((gl_VertexID==1?3.:-1.),(gl_VertexID==2?3.:-1.),0.,1.);
  }`,`uniform highp sampler2D colourMap,depthMap;
+ uniform bool simple;
  out vec4 result;
  float zAt(vec2 uv){return .07/(1.000175-texture(depthMap,uv).r);}
  float horizon(float dz,float r){
@@ -2366,6 +2367,11 @@ function renderer(canvas){
  }
  void main(){
    vec2 uv=gl_FragCoord.xy/size;
+   float grain=(hash(gl_FragCoord.xy+floor(t*24.)*15.)-.5)*grainStrength;
+   if(simple){
+     result=vec4(texelFetch(colourMap,ivec2(gl_FragCoord.xy),0).rgb+grain,1.);
+     return;
+   }
    vec2 fringe=uv-.5;
    vec4 raw=textureLod(colourMap,uv,0.);vec3 ink=raw.rgb;
    // Directional subpixel resolve, confined to high contrast edges.
@@ -2462,7 +2468,6 @@ function renderer(canvas){
    // Soft toe for the blue hour, with amber highlights on tungsten lights.
    vec3 graded=ink*(.9+.23*smoothstep(.03,.64,ink)) + vec3(.005,.015,.021);
    graded+=vec3(.066,.018,-.025)*smoothstep(.41,.89,ink.r);
-   float grain=(hash(gl_FragCoord.xy+floor(t*24.)*15.)-.5)*grainStrength;
    result=vec4(mix(ink,graded,(1.-indoors)*(1.-day))+grain,1.);
  }`)
  // A single channel holds the strip of failed ground. Build from the true
@@ -2633,6 +2638,7 @@ function renderer(canvas){
  const colour=gl.createTexture(),depth=gl.createTexture()
  let frameW=0,frameH=0,complete=false
  gl.useProgram(grade.p)
+ const simple=gl.getUniformLocation(grade.p,'simple')
  gl.uniform1i(gl.getUniformLocation(grade.p,'colourMap'),1)
  gl.uniform1i(gl.getUniformLocation(grade.p,'depthMap'),2)
  function attach(W,H){
@@ -2673,6 +2679,18 @@ function renderer(canvas){
    gl.bindVertexArray(buff.vao)
    for(let i=0;i<3;i++){gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,3,gl.FLOAT,false,36,i*12)}
    if(m.interior){
+     // Repaint snow behind the glass and blinking signals against the
+     // saved depth. Keep the static room VBO and its lightmap UVs intact.
+     const live=[]
+     for(let j=0;j<buff.n;j+=3){
+       const material=Math.round(data[j*9+8])
+       if(material===260||material===-5)live.push(j,j+1,j+2)
+     }
+     if(live.length){
+       buff.live=gl.createBuffer();buff.indices=live.length
+       gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,buff.live)
+       gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint32Array(live),gl.STATIC_DRAW)
+     }
      buff.plates=prepareRoom(m.interior)
      const {charts,width,height}=roomCharts(data,buff.n),uv=new Uint16Array(size/9*2)
      for(const {j,x,y,w,h} of charts){
@@ -2766,7 +2784,7 @@ function renderer(canvas){
  // One reusable colour + depth plate, allocated only for settled fixed
  // views. Match the postprocessing target so a blit preserves depth exactly.
  let backdrop=null
- function drawBackdrop(W,H,room,cam,look,lights,lidAngle){
+ function drawBackdrop(W,H,room,cam,look,lights,opts){
    if(!backdrop)backdrop={fbo:gl.createFramebuffer(),color:gl.createRenderbuffer(),depth:gl.createRenderbuffer()}
    const b=backdrop
    if(W!==b.w||H!==b.h){
@@ -2782,7 +2800,7 @@ function renderer(canvas){
      gl.bindFramebuffer(gl.FRAMEBUFFER,target)
    }
    if(!b.ready)return false
-   const key=[...cam,...look,cam.fov,lidAngle,...lights.slice(0,8).flat()].join()
+   const key=[...cam,...look,cam.fov,opts.blackout,opts.lid?.[2],opts.valves,...lights.slice(0,8).flat()].join()
    if(b.room!==room||b.key!==key){
      b.room=room;b.key=key
      gl.bindFramebuffer(gl.FRAMEBUFFER,b.fbo)
@@ -2799,11 +2817,14 @@ function renderer(canvas){
   if(opts.room)mapRoom(buffers[0])
   if(opts.room&&baked!==opts.room)bakeRoom(opts.room)
   if(!inside&&opts.post&&opts.casters)reflectCars(opts.casters,buffers,player)
-  let W=canvas.width,H=canvas.height,post=opts.post&&attach(W,H);gl.viewport(0,0,W,H)
+  const W=canvas.width,H=canvas.height
+  const fixed=inside&&cam.backdrop&&!player.lamp&&!opts.vision&&buffers[0].mapped
+  const offscreen=(opts.post||fixed)&&attach(W,H),post=opts.post&&offscreen
+  gl.viewport(0,0,W,H)
   let d=look.map((k,i)=>k-cam[i]),dist=hypot(...d),len=hypot(d[0],d[2])||.001
   let f=d.map(k=>k/dist),r=[-d[2]/len,0,d[0]/len],u=[-f[1]*r[2],len/dist,f[1]*r[0]]
   if(lastGlass||opts.room?.mirrors?.length){
-    reflectRoom(opts.room,cam,f,r,u,opts.fov*min(1,W/H*1.08),W/H,post,buffers)
+    reflectRoom(opts.room,cam,f,r,u,opts.fov*min(1,W/H*1.08),W/H,offscreen,buffers)
     gl.viewport(0,0,W,H)
   }
   let lamps=new Float32Array(32),hues=new Float32Array(24)
@@ -2823,7 +2844,7 @@ function renderer(canvas){
     if(opts.lid&&a.lid)gl.uniform3fv(a.lid,opts.lid)
     gl.uniform3fv(a.eye,cam);gl.uniform3fv(a.front,f);gl.uniform3fv(a.rightV,r);gl.uniform3fv(a.upV,u)
     gl.uniform2f(a.size,W,H);gl.uniform1f(a.t,shader===flakes?opts.snowTime:time);gl.uniform1f(a.indoors,+inside);// Apply indoor grain once, after compositing the live and cached layers.
-    const grainPass=inside&&post?shader===grade:shader!==grade
+    const grainPass=inside&&offscreen?shader===grade:shader!==grade
     gl.uniform1f(a.grainStrength,grainPass?.013+opts.radio*.048:0)
     gl.uniform1f(a.fov,opts.fov*min(1,W/H*1.08));gl.uniform1f(a.visibility,inside?(opts.interiorRange||29):opts.fog)
     gl.uniform3f(a.man,player.x,1.32+(player.y||0),player.z);gl.uniform3f(a.aim,sin(player.a)*lampScale,opts.room?slope*lampScale:-.18,-cos(player.a)*lampScale)
@@ -2866,8 +2887,12 @@ function renderer(canvas){
   else gl.uniform4f(cubePos,0,0,0,0)
   // Only opaque, static geometry is reusable. Draw Ilya, his shadow,
   // props, glows and film grain live. A flashlight needs the full scene.
-  const reuse=post&&cam.backdrop&&!player.lamp&&!opts.vision&&!lastGlass&&buffers[0].mapped&&
-    drawBackdrop(W,H,buffers[0],cam,look,lights,opts.lid?.[2])
+  const room=buffers[0]
+  const reuse=fixed&&offscreen&&!lastGlass&&drawBackdrop(W,H,room,cam,look,lights,opts)
+  if(reuse&&room.live){
+    gl.bindVertexArray(room.vao)
+    gl.drawElements(gl.TRIANGLES,room.indices,gl.UNSIGNED_INT,0)
+  }
   for(let i=reuse?1:0;i<buffers.length;i++)batch(buffers[i],buffers[i].n,0)
   if(opts.horizon){
    const {mesh,sight}=opts.horizon
@@ -2885,14 +2910,16 @@ function renderer(canvas){
   for(let b of buffers)batch(b,b.ng,b.n+b.ns)
   gl.bindVertexArray(null)
   gl.depthMask(true)
-  if(post){
+  if(offscreen){
    gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.disable(gl.DEPTH_TEST);gl.disable(gl.BLEND)
-   gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,colour);gl.generateMipmap(gl.TEXTURE_2D)
+   gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,colour)
+   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,post?gl.LINEAR_MIPMAP_LINEAR:gl.NEAREST)
+   if(post)gl.generateMipmap(gl.TEXTURE_2D)
    gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,depth)
-   use(grade)
+   use(grade);gl.uniform1i(simple,+!post)
    gl.drawArrays(gl.TRIANGLES,0,3)
    gl.activeTexture(gl.TEXTURE0)
   }
  }
- return {upload,updateParts,draw,bake,prepareRoom,mapRoom,free(b){if(backdrop?.room===b)backdrop.room=null;if(b.uv)gl.deleteBuffer(b.uv);gl.deleteVertexArray(b.vao);gl.deleteBuffer(b.buf)}}
+ return {upload,updateParts,draw,bake,prepareRoom,mapRoom,free(b){if(backdrop?.room===b)backdrop.room=null;if(b.live)gl.deleteBuffer(b.live);if(b.uv)gl.deleteBuffer(b.uv);gl.deleteVertexArray(b.vao);gl.deleteBuffer(b.buf)}}
 }
