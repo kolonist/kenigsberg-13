@@ -75,7 +75,7 @@ function hasProgress(){return memory.phone||memory.chart||memory.wireFound||memo
 function mainMenu(){
  scene='menu';page='home';panel.hidden=true;home.innerHTML=navigation([
  ...(memory.phone?[['continue','Продолжить']]:hasProgress()?[['continue','Вернуться к машине']]:[]),
- ['new','Новая игра'],...(memory.found.length?[['book','Блокнот']]:[]),['controls','Управление'],['settings','Настройки']
+ ['new','Новая игра'],...(memory.found.length||memory.score?[['book','Блокнот']]:[]),['controls','Управление'],['settings','Настройки']
  ]);splash.hidden=$('utils').hidden=false;$('cinema').hidden=$('hud').hidden=true;$('captions').textContent=''
  selectIndex(0)
 }
@@ -96,6 +96,7 @@ function goBack(){
  if(page==='slip'){game.command('close-slip');return}
  if(page=='inspect')game.examine.back()
  else if(page==='pair')game.command('bag')
+ else if(page==='score'&&returnPage==='book')game.book()
  else if(['errand','cloakNote','piano','score','fit','bag','passage','exhibit','directory','west','supper'].includes(page))resume()
  else if(page=='error')mainMenu()
  else if(page=='pause')resume()

@@ -376,8 +376,9 @@ function createGame(){
  }
  function book(){
   sound.fx('paper')
-  const residents=nightShift.entries()
-  let list=memory.found.filter(id=>archive[id]),count=list.length+residents.length
+  const entries=nightShift.entries()
+  if(memory.score)entries.unshift(button('score','<span>Проба № 13</span><small>Партия для пианино · Школа искусств</small>'))
+  let list=memory.found.filter(id=>archive[id]),count=list.length+entries.length
   let sms=memory.sms?'<button class="smslink" data-act="sms">АТС-13  ·  СМС  ·  06:13</button>':''
   threads=[[null,leads(room?outside:P,room,pinAddress)],...keyThreads(),...margins()]
   if(memory.score)threads.splice(1,0,[null,'Проба № 13. Пианино в классе. '+scoreMark])
@@ -388,7 +389,7 @@ function createGame(){
   const rotate=threads.length>1?button('thought','На полях ↻'):''
   const slips=(memory.episodes||[]).filter(k=>endingNames[k]).map(k=>
     button('slip-'+k,'<span>'+endingNames[k][0]+'</span><small>После развязки · АТС</small>')).join('')
-  overlay('book','<article class="book"><header><h2>Блокнот</h2>'+rotate+'</header><p id="thought" aria-live="polite">'+threads[0][1]+'</p>'+sms+(scene=='play'?'<div class="bookTools">'+button('bag','Сумка · '+remaining().length)+ (memory.chart?button('map','Карта'):'')+'</div>':'')+'<div class="count">Записей в блокноте · '+count+'</div><div class="booklist">'+residents.join('')+list.reverse().map(id=>{
+  overlay('book','<article class="book"><header><h2>Блокнот</h2>'+rotate+'</header><p id="thought" aria-live="polite">'+threads[0][1]+'</p>'+sms+(scene=='play'?'<div class="bookTools">'+button('bag','Сумка · '+remaining().length)+ (memory.chart?button('map','Карта'):'')+'</div>':'')+'<div class="count">Записей в блокноте · '+count+'</div><div class="booklist">'+entries.join('')+list.reverse().map(id=>{
     let [title,place,type]=archive[id]
     return button('read-'+id,'<span>'+title+'</span><small>'+type+' · '+place+'</small>')
    }).join('')+slips+(count?'':'<p>Пока здесь пусто. Осмотрю машину.</p>')+'</div>'+back+'</article>')
@@ -522,7 +523,15 @@ function createGame(){
    say('А я ведь даже не вошёл в кабину.',3.1)
    camera(.016);nearest()
  }
- const scoreMark='① + ③　 ② + ⑤　 ① + ③'
+ const scorePairs=['① + ③','② + ⑤','① + ③']
+ const scoreMark=scorePairs.join('　 ')
+ function showScore(from){
+   returnPage=from
+   sound.fx('paper')
+   const pairs=scorePairs.map(pair=>'<span>'+pair+'</span>').join('')
+   simple('score','Проба № 13','<p>Для пианино в классе. Брать по две клавиши. После каждой пары слушать телефон.</p>'+
+     '<h3 class="scorePairs">'+pairs+'</h3>'+(from==='book'?'<div class="foot">'+button('back','В блокнот')+'</div>':'<p>Переписал в блокнот.</p>'+back))
+ }
  const transmission='Листок из гардероба. «Пост № 13, приём. Вход в аппаратную под бункером на Университетской, 2А. На маяке остался журнал частот».'
  let heldNote=0
  function upright(){
@@ -905,8 +914,8 @@ function createGame(){
    }
    if(kind==='piano'){upright();return}
    if(kind==='score'){
-    stop();memory.score=true;write(saveKey,memory);sound.fx('paper')
-    simple('score','Проба № 13','<p>Для пианино в классе. Брать по две клавиши. После каждой пары слушать телефон.</p><h3>'+scoreMark+'</h3><p>Переписал в блокнот.</p>'+back)
+    stop();memory.score=true;write(saveKey,memory)
+    showScore('world')
     return
    }
    if(kind==='handset'||kind==='intercom'){
@@ -1003,6 +1012,7 @@ function createGame(){
   }
   if(page==='piano'&&/^tone-[1-5]$/.test(a)){strike(+a.slice(-1));return}
   if(pulling>0||extending>0||take||customer>=0&&page==='world')return
+  if(a==='score'&&page==='book'&&memory.score){showScore('book');return}
   if(a==='thought'&&page==='book'){
     leaf=(leaf+1)%threads.length
     const [source,line]=threads[leaf]

@@ -39,6 +39,8 @@ const keepsakes={
 }
 for(const [id,k] of Object.entries(keepsakes))instruments[id]=[k.title,k.note]
 const bagPrints=['key','reel','fuse','lens','orbit','veil','bone','sprat','watch',...Object.keys(apartmentKeys),...Object.keys(keepsakes)]
+// Shared with tests/satchel.cjs. Keep the print sheet compact on high-DPI screens.
+const bagColumns=5,bagRows=Math.ceil(bagPrints.length/bagColumns)
 function keyThreads(){
  const notes=[]
  for(const [id,k] of Object.entries(apartmentKeys)){
@@ -245,12 +247,14 @@ function bag(){
   hell:'От узла и печати слышны шаги. Линия отвечает на последнюю пару.',
   sky:'Сквозь линзу и диск слышна улица. Линия отвечает на последнюю пару.'
  })[memory.heardPair===kind?kind:'lost']:''
- const prints=bagPrints
- const things=list.map(id=>'<button data-act="inspect-'+id+'"><i aria-hidden="true" style="--at:'+prints.indexOf(id)/(prints.length-1)*100+'%"></i><span>'+objectName(id)+'</span></button>').join('')
+ const things=list.map(id=>{
+   const n=bagPrints.indexOf(id),x=n%bagColumns,y=Math.floor(n/bagColumns)
+   return button('inspect-'+id,'<i aria-hidden="true" style="--x:'+(-100*x)+'%;--y:'+(-100*y)+'%"></i><span>'+objectName(id)+'</span>')
+ }).join('')
  if(page!=='inspect'&&page!=='pair')sound.fx('satchel')
  overlay('bag','<article class="satchel"><h2>Сумка</h2><div class="leather"><div class="strap" aria-hidden="true"></div>'+
    '<div class="flap" aria-hidden="true"><i></i><b>СВЯЗЬ</b><i></i></div>'+
-   '<nav aria-label="Содержимое сумки">'+(things||'<p>Пусто. Дома я оставил даже часы.</p>')+'</nav>'+
+   '<nav aria-label="Содержимое сумки" style="--sheet-width:'+bagColumns*100+'%;--sheet-height:'+bagRows*100+'%">'+(things||'<p>Пусто. Дома я оставил даже часы.</p>')+'</nav>'+
    '<div class="welt" aria-hidden="true"><i></i><i></i></div></div>'+
    (signal?'<p>'+signal+'</p>':'')+'<div class="foot">'+back+'</div></article>')
 }
