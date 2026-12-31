@@ -75,6 +75,7 @@ function createGame(){
  let bellTime=-100,weatherZone='street',snowTime=0,echoT=0,vision=0,encounter='',traces=-100,footTick=-1,fromEast=false,tramLight=-100,pager=-100
  let steam=-100
  const bootPlants=[]
+ let pivotPose=null
  let strideSpeed=0,climbing=0,boom=1,angleZone=null
  let signalTime=0,time=0,timer=0,phase=0,speed=0,turn=0,crouch=0,door=0,camA=0,pan=0,pitch=0,viewT=0,manualT=0,cam=null,look=null
  let titleT=0,lineT=0,tutorial=0,lastPlace='',stick=null,drag=null,mx=0,my=0,phone=null,dropped=new Set(),phoneOK=false,quality=1,samples=0,fpsTime=0
@@ -83,6 +84,7 @@ function createGame(){
  function resetStick(){mx=my=0;stick=null;touch.firstElementChild.style.transform=''}
  function stop(){
   bootPlants.length=0
+  pivotPose=null
   braking=0;earlyUse=0;keys.clear();resetStick();drag=null;strideSpeed=speed=turn=0;run.classList.remove('active')
  }
  touch.onpointerdown=e=>{const b=touch.getBoundingClientRect();touch.setPointerCapture(e.pointerId);stick={x:b.x+b.width/2,y:b.y+b.height/2};touch.onpointermove(e)}
@@ -1396,6 +1398,7 @@ function createGame(){
   }
   if(reaction?.brink&&forward>0)v*=1-.56*sin(PI*reaction.t)**2
   turn=mix(turn,rotate,1-Math.exp(-14*dt))
+  const previousHeading=P.a
   P.a+=turn*dt*(abs(speed)>3?1.89:2.26)
   let power=abs(v)>abs(speed)?8.4:12.5
   const brakingNow=braking>0
@@ -1493,7 +1496,10 @@ function createGame(){
   if(real&&!strideSpeed){
     // Start from a passing pose with one foot beneath the pelvis.
     // Alternate the leading leg according to the last completed step.
-    phase=last=PI*(floor(phase/PI)+.46)
+    let beat=floor(phase/PI)
+    // Keep the loaded leg down when a turn flows into a stride.
+    if(pivotPose?.step&&beat%2!==Number(pivotPose.step.f.side>0))beat++
+    phase=last=PI*(beat+.46)
   }
   strideSpeed=mix(strideSpeed,real,1-Math.exp(-dt*(real?19:31)))
   if(!real&&abs(strideSpeed)<.035)strideSpeed=0
@@ -1510,13 +1516,28 @@ function createGame(){
   }else phase+=moved*PI/stepLength(strideSpeed,climbing)
   if(strideSpeed)plantBoots(bootPlants,P,phase,strideSpeed,climbing,sin(PI*braking/.58))
   else bootPlants.length=0
-  if(floor(phase/PI)!=floor(last/PI)){
+  if(scripted!==null||abs(strideSpeed)>=1.29)pivotPose=null
+  else if(!pivotPose&&!real&&abs(turn)>.02){
+    const feet=[-1,1].map(side=>({side,a:previousHeading,lift:0,pitch:0}))
+    pivotPose={feet,shift:0,bend:0,lead:0,step:null,blend:1}
+  }
+  if(pivotPose&&real){
+    pivotPose.blend=max(0,pivotPose.blend-dt*6)
+    if(!pivotPose.blend)pivotPose=null
+  }
+  if(pivotPose&&!real)pivotPose.blend=min(1,pivotPose.blend+dt*6)
+  const landing=pivotPose&&turnInPlace(pivotPose,P.a,turn,dt)
+  const walkingStep=floor(phase/PI)!=floor(last/PI)
+  if(walkingStep||landing&&!real){
    const floorType=inside?inside.tread?.(P.x,P.z)||'stone':
      ground[1]===1?'asphalt':ground[1]===3?'wood':ground[1]?'stone':'snow'
-   sound.step(floorType,abs(strideSpeed)>2.7,room)
+   sound.step(floorType,abs(strideSpeed)>2.7,room,walkingStep?1:.53)
    if(!inside&&!ground[1]){
     const boot=bootPlants[1-floor(phase/PI)%2]
-    if(boot?.down)footprints.push([boot.x,boot.z,-P.a,P.y])
+    if(!walkingStep){
+      const {x,z,a}=landing,c=cos(P.a),s=sin(P.a)
+      footprints.push([P.x+c*x-s*z,P.z+s*x+c*z,-a,P.y])
+    }else if(boot?.down)footprints.push([boot.x,boot.z,-P.a,P.y])
     if(footprints.length>35)footprints.shift()
    }
   }
@@ -1983,7 +2004,7 @@ function createGame(){
      return h===null?0:clamp(h-P.y,-.072,.207)
    }:null
    const listening=take?.id==='wireDesk'?1.76*smooth((take.t-.586)/1.33)*(1-smooth((take.t-3.18)/1.186)):-1
-   drawActor(m,phase,scene==="play"||take?strideSpeed:speed,time,turn,crouch,phone?timer:listening,ending,scene==='play'||take?reaction:null,hypot(cam[0]-P.x,cam[2]-P.z),support,support?climbing:0,sin(PI*braking/.58),listening>=0?deskPose(take.t):undefined,scene==="play"||take?bootPlants:null)
+   drawActor(m,phase,scene==="play"||take?strideSpeed:speed,time,turn,crouch,phone?timer:listening,ending,scene==='play'||take?reaction:null,hypot(cam[0]-P.x,cam[2]-P.z),support,support?climbing:0,sin(PI*braking/.58),listening>=0?deskPose(take.t):undefined,scene==="play"||take?bootPlants:null,scene==="play"&&!take?pivotPose:null)
    if(!room&&scene=='play')frostBreath(m,P,time)
    }
    dynamic=gpu.upload(m,dynamic);buffers.push(dynamic)

@@ -439,12 +439,12 @@ const sound = (() => {
     linoleum:[107,  701, 1720, .15, .16],
     steel:   [131, 1472, 2340, .28, .27]
   };
-  function step(surface, run, room) {
+  function step(surface, run, room, weight=1) {
     if (!ac || hidden || muted) return;
     foot *= -1;
     const side = .13 * foot, k = rnd(.9, 1.1) + foot * .035;
     const [thud, heel, grit, drag, level] = soles[surface] || soles.asphalt;
-    const force = (ac.currentTime<punchUntil?.28:1)*(run ? 1.19 : .9) * rnd(.88, 1.06)*(surface==='rug'?.54:surface==='mat'?.73:1);
+    const force = weight*(ac.currentTime<punchUntil?.28:1)*(run ? 1.19 : .9) * rnd(.88, 1.06)*(surface==='rug'?.54:surface==='mat'?.73:1);
     const toe = run ? .045 : rnd(.068, .089);
     hit(thud * k, 49, .19, .092 * force, side, .007);
     hit(heel * k, 361, .115, level * force, side, .005, 0, .81);

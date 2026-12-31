@@ -54,8 +54,66 @@ function plantBoots(feet,position,phase,speed,stairs,brake){
   }
 }
 
+// A stationary boot keeps its own world heading. Its ankle orbits the
+// standing centre only during a step. The controller can turn immediately.
+function turnInPlace(pose,heading,turn,dt){
+  const {abs,cos,sin,PI,min,max,exp}=Math;
+  const ease=t=>t*t*(3-2*t);
+  const feet=pose.feet;
+  let landed=null;
+  if(!pose.step){
+    const gap=feet.map(f=>heading-f.a);
+    // Open with the inside foot. Once the stance is split, bring the
+    // trailing foot round, even if the player has released the key.
+    const parallel=abs(gap[0]-gap[1])<.09;
+    const right=parallel?gap[0]+gap[1]>0:abs(gap[0])<abs(gap[1]);
+    const f=feet[Number(right)];
+    // Let a slow stick deflection accumulate before opening a new step.
+    const threshold=.18+.16*min(1,abs(turn)*5)*(1-abs(turn));
+    if(abs(heading-f.a)>threshold){
+      pose.step={f,start:f.a,t:0,duration:.342-.052*abs(turn),
+        target:heading+.67*turn,size:min(1,abs(heading-f.a)+.55*abs(turn))};
+    }
+  }
+  const step=pose.step;
+  let load=0,flex=0;
+  if(step){
+    const {f,start,duration,size}=step;
+    step.t+=dt;
+    // Transfer weight before toe-off. Steer the landing early, then
+    // commit to it so a reversal cannot whip the airborne foot around.
+    const u=min(1,max(0,(step.t-.06)/(duration-.06)));
+    const arc=sin(PI*u)**2;
+    const aim=heading+turn*(.13+2.26*max(0,duration-step.t));
+    step.target+=(aim-step.target)*(1-exp(-dt*20*(1-u*u)));
+    // Stop the closing boot short of an inward twist across the other toe.
+    const other=feet[f.side>0?0:1];
+    const target=other.a+f.side*max(-.59,(step.target-other.a)*f.side);
+    f.a=start+(target-start)*ease(u);
+    f.lift=arc*(.029+.054*size);
+    f.pitch=arc*(.35*u-.27);
+    load=-f.side*(.54+.46*size)*sin(PI*(.09+.91*min(1,step.t/duration)));
+    flex=(.5+.5*size)*(1-.55*arc);
+    if(u===1){
+      f.lift=f.pitch=0;
+      pose.step=null;
+      landed=f;
+    }
+  }
+  pose.shift+=(load-pose.shift)*(1-exp(-dt*25));
+  pose.bend+=(flex-pose.bend)*(1-exp(-dt*17));
+  pose.lead+=(turn-pose.lead)*(1-exp(-dt*12));
+  for(const f of feet){
+    const a=heading-f.a,x=f.side*(.106+.32*f.lift),z=.044*f.side;
+    f.x=x*cos(a)+z*sin(a);
+    f.z=z*cos(a)-x*sin(a);
+    f.yaw=a;
+  }
+  return landed;
+}
+
 // The rig faces -Z. Distances are in metres, phase zero is the right heel strike.
-function drawActor(m, phase, speed, time, turn=0, crouch=0, phoneTime=-1, ending=null, reaction=null, distance=0, floorAt=null, stairs=0, brake=0, held, feet) {
+function drawActor(m, phase, speed, time, turn=0, crouch=0, phoneTime=-1, ending=null, reaction=null, distance=0, floorAt=null, stairs=0, brake=0, held, feet, pivotPose) {
   const far=distance>2.65;
   const {sin, cos, abs, max, min, sqrt, PI} = Math, tau = PI * 2;
   const sat = x => max(0, min(1, x)), ease = x => sat(x) ** 2 * (3 - 2*sat(x));
@@ -228,20 +286,24 @@ function drawActor(m, phase, speed, time, turn=0, crouch=0, phoneTime=-1, ending
   const twist=turn*stand, breath=sin(time*2.35+.3*sin(time*.8))*still, look=sin(time*1.1)*cos(.41*time)*still;
   // The pelvis travels over the supporting boot. The free hip drops as
   // that knee passes, then comes forward ahead of the next heel strike.
-  const side=(.039-.016*run)*weight*walk+.006*look+.013*twist-.027*wary*sideLook;
+  const turning=pivotPose?stand*(1-walk)*pivotPose.blend:0;
+  const shift=turning*(pivotPose?.shift||0),bendTurn=turning*(pivotPose?.bend||0);
+  const lead=turning*(pivotPose?.lead||0);
+  const lagYaw=turning?(pivotPose.feet[0].yaw+pivotPose.feet[1].yaw)*.5*turning:0;
+  const side=(.039-.016*run)*weight*walk+.006*look+.013*twist-.027*wary*sideLook+.055*shift;
   const hipY=driver?driver.y:mix(.48,.937-walk*(.032+.012*run+(.021+.019*run)*bob),stand)
-    -.468*kneel-.098*slump-.045*fear-.067*shock-.024*rest-.018*startle-.033*brake;
+    -.468*kneel-.098*slump-.045*fear-.067*shock-.024*rest-.018*startle-.033*brake-.034*bendTurn;
   const hipZ=-.057*kneel+.106*slump+.083*fear+.069*shock;
-  const hipYaw=walk*(.132-.041*run)*cos(p+.24+.28*run)-.095*twist;
-  const hips=frame([side,hipY,hipZ],hipYaw,0,walk*(.046-.018*run)*sin(p-.54));
+  const hipYaw=walk*(.132-.041*run)*cos(p+.24+.28*run)-.095*twist*(1-turning)+.76*lagYaw;
+  const hips=frame([side,hipY,hipZ],hipYaw,0,walk*(.046-.018*run)*sin(p-.54)+.055*shift);
   // Counter-rotation reaches the shoulder girdle after the hips. The
   // right arm has less freedom on the side of the satchel.
   const chest=walk*((.096+.079*run)*cos(p-.12+.27*run)+.013*sin(2*p-.3));
-  const torsoYaw=(driver?.shoulders||0)-chest-.18*twist+.028*look-.16*grip*(1-listen)+.12*recoil
+  const torsoYaw=(driver?.shoulders||0)-chest-.18*twist*(1-turning)-.19*lead+.16*lagYaw+.028*look-.16*grip*(1-listen)+.12*recoil
     +scan*.32+.121*fear-.172*shock-(reaction?.alarm?.105:.32)*wary*sideLook;
   const lean=driver?driver.lean+.009*breath:-.038-.052*walk-.143*run-walk*(.014+.014*run)*sin(impact-.52)+.012*breath-.14*crouch-.117*grip*(1-listen)+.142*recoil
     -.311*kneel-.467*slump+.157*upward+.188*fear+.233*shock+.067*rest+.073*startle-.061*wary+.165*brake;
-  const tilt=(driver?.roll||0)+walk*(.024*sin(p-.87)-.011-.013*run*cos(p))-(.09+.085*run)*twist-.01*look+.043*grip-.127*recoil+.083*fear-.16*shock+.043*sideLook*wary;
+  const tilt=(driver?.roll||0)+walk*(.024*sin(p-.87)-.011-.013*run*cos(p))-(.09+.085*run-.075*turning)*twist-.035*shift-.01*look+.043*grip-.127*recoil+.083*fear-.16*shock+.043*sideLook*wary;
   const body=frame([side,hipY+.004*breath,hipZ],torsoYaw,lean,tilt);
 
   // Leather upper, welt, stacked heel and a worn tread. The sections are
@@ -335,13 +397,13 @@ function drawActor(m, phase, speed, time, turn=0, crouch=0, phoneTime=-1, ending
     const reach=2*stance*stride,travel=2*(1-stance)*stride;
     const arc=sin(PI*swing),lift=arc*arc;
     const toeRoll=ease((off-.64+.13*run)/(.36+.13*run))*(1-ease((swing-.08)/.61));
-    const plant=sin(time*9.4+s*PI/2)*twist*(1-walk);
+    const planted=pivotPose?.feet[(s+1)/2];
     const sole=(.238-.148*run)*(1-ease(off/.238)+ease((swing-.54)/.31))
       -(.72+.34*run)*toeRoll-.213*run*lift*(1-ease((swing-.32)/.4));
     const sink=lost?cue(2.27+s*.098,3.76):0;
     const stepBack=hell?cue(s>0?4.22:5.86,s>0?4.87:6.62):0;
     const foot=driver?.foot[(s+1)/2];
-    const footPitch=foot?foot.pitch||0:walk*sole-.17*crouch-1.024*sink+.12*rest;
+    const footPitch=foot?foot.pitch||0:walk*sole-.17*crouch-1.024*sink+.12*rest+turning*(planted?.pitch||0);
     const heel=max(.084*sin(footPitch),-.188*sin(footPitch))-.102*(1-cos(footPitch));
     const pivot=(footPitch<0?-.188:.084)*(1-cos(footPitch))+.102*sin(footPitch);
     const advance=reach*(off-.414+.064*run-ease(swing))
@@ -352,10 +414,15 @@ function drawActor(m, phase, speed, time, turn=0, crouch=0, phoneTime=-1, ending
     const clearance=lift*(.051+.245*run)*(1.57-1.54*swing)
       +arc*(.012+run*(.07+.104*ease((swing-.55)/.34)));
     const ankle=[s*(.106-.035*walk-.016*run+.018*lift*walk+.052*stepBack+.048*rest)+side*.13*(1-walk),
-      .104+heel+walk*clearance+.032*max(0,plant)+.216*crouch
+      .104+heel+walk*clearance+.216*crouch
          +.079*sin(stepBack*PI)+.086*shock*(s>0?1:.21),
-      mix(mix((advance+pivot)*walk+.044*s*(1-walk)+.06*plant,-.58,crouch)
+      mix(mix((advance+pivot)*walk+.044*s*(1-walk),-.58,crouch)
         +stepBack*(s>0 ? .179:.053),.139,sink)];
+    if(planted){
+      ankle[0]+=(planted.x-s*.106-side*.13)*turning;
+      ankle[1]+=planted.lift*turning;
+      ankle[2]+=(planted.z-s*.044)*turning;
+    }
     const pin=feet?.[(s+1)/2];
     if(pin){
       ankle[0]+=pin.dx*pin.release*walk;
@@ -368,12 +435,12 @@ function drawActor(m, phase, speed, time, turn=0, crouch=0, phoneTime=-1, ending
     const support=floorAt?floorAt(ankle[0],ankle[2]):0;
     ankle[1]+=support+.102*stairs*lift*walk;
     const hip=hips(s*.093,0,0);
-    const yaw=foot?mix(-s*.105,foot.yaw,driver.active):-s*(.105-.041*walk)-.22*plant-.454*s*rest;
+    const yaw=foot?mix(-s*.105,foot.yaw,driver.active):-s*(.105-.041*walk)+turning*(planted?.yaw||0)-.454*s*rest;
     const boot=frame(ankle,yaw,footPitch);
     // The pole follows each knee through the doorway. Keeping both hinge
     // axes in the same bend plane prevents the side seams twisting around.
     const along=axis(ankle,hip),ray=hip.map((x,i)=>x-ankle[i]);
-    const pole=foot?(foot.pole||[.123*s-.38*sin(yaw),.88,-1]):[.143*s-.12*s*run,.17,-1];
+    const pole=foot?(foot.pole||[.123*s-.38*sin(yaw),.88,-1]):[.143*s-.12*s*run-.65*turning*sin(yaw),.17,-1];
     const hinge=normal(...cross(pole,along)),forward=cross(along,hinge);
     // Round off the extension limit so the knee never snaps straight
     // as the pelvis rises past the planted foot.
@@ -619,7 +686,7 @@ function drawActor(m, phase, speed, time, turn=0, crouch=0, phoneTime=-1, ending
   const nod=driver?driver.nod+.025*breath:-.069+.025*breath-.24*crouch-walk*(.013+.011*run)*cos(impact-.75)+.176*recoil
     -(lost?.26+.451*kneel+.513*slump:0)+1.046*upward+.336*fear+.342*shock+.255*rest
     +.14*startle+(.083+(reaction?.focus||0))*wary;
-  const headYaw=torsoYaw+.84*chest+.021*walk*sin(p-.54)-.49*twist-.113*look-.226*recoil+.68*scan+(driver?.glance||0)-glance;
+  const headYaw=torsoYaw+.84*chest+.021*walk*sin(p-.54)-(.49-.14*turning)*twist-.113*look-.226*recoil+.68*scan+(driver?.glance||0)-glance;
   const headRoll=tilt*.3+.012*look+.138*grip*listen+.476*rest-.048*sideLook*wary;
   const head=frame(body(.009*walk*sin(p-.84),.693-.011*crouch+(.006+.006*run)*walk*bob,-.043-.011*walk),headYaw,nod,headRoll);
   function faceMesh(){
@@ -859,7 +926,7 @@ function drawActor(m, phase, speed, time, turn=0, crouch=0, phoneTime=-1, ending
   }
 
   // Rounded gussets and a turned top flap on the old leather field bag.
-  const swingBag=walk*(.66+.6*run)*sin(impact-.84);
+  const swingBag=walk*(.66+.6*run)*sin(impact-.84)+.52*lead-.27*shift;
   const bag=frame(body(.132+.033*stand+.019*walk*sin(p-.96),-.028+.046*crouch+.016*swingBag,.162+.015*walk*sin(impact-.54)+.012*run-.072*crouch),
     torsoYaw+.67-.16*crouch+.089*walk*cos(p-.63),lean-.119-.117*swingBag,tilt-.086-.106*walk*sin(p-.27));
   const gusset=[[0,.05],[.068,.049],[.104,.044],[.115,.035],[.118,.019],[.119,-.018],
@@ -944,11 +1011,11 @@ function drawActor(m, phase, speed, time, turn=0, crouch=0, phoneTime=-1, ending
     const beat=p+(s>0?0:PI)+.37*run;
     const wave=cos(beat-.11),lag=sin(beat-.19);
     const swingArm=(.246+.34*run)*(s>0?.94:1.04);
-    const drive=walk*(-swingArm*wave+.046*sin(2*beat-.24)-.041*s+.034*twist*s);
+    const drive=walk*(-swingArm*wave+.046*sin(2*beat-.24)-.041*s+.034*twist*s)+s*(.108*lead-.066*shift);
     let upper=mix(-.158-.108*run+drive,driver ? .24 : .55,crouch)+.3*recoil
       +fear*(.64+.16*s)-.635*shock+.051*rest+.029*look+.046*startle+.037*wary;
     if(driver && s===1)upper-=.094*driver.balance;
-    const fold=walk*(.023+1.178*run-(.113+.036*run)*wave-(.129+.044*run)*lag+.037*s);
+    const fold=walk*(.023+1.178*run-(.113+.036*run)*wave-(.129+.044*run)*lag+.037*s)+.105*bendTurn;
     let fore=mix(upper+.416+fold,driver?1.27:1.99,crouch)+.71*recoil
       +fear*(1.691+.312*s)-.774*shock-.323*rest;
     const shoulder=body(.204*s,.456+.006*breath+.012*startle+walk*(.009*wave-.006*lag),-.005+.012*walk*wave);
