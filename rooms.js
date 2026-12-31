@@ -1764,7 +1764,7 @@ function makeRoom(m,id,items={},saved={}){
       }
       Object.assign(spot('inspect',X,Z+.34,[X,1.1,Z]),{id:'basin',label:'Открыть кран'});
     }
-    function furnish(kind,x,n,s,width,primary=false){
+    function furnish(kind,x,n,s,width,primary=false,windowX){
       const z=n+.72,mid=(n+s)/2,d=s-n,w=Math.min(width-1.11,3.06);
       if(kind==='sleep'){
         const shift=home&&!base&&x>0?.94:0,X=x-.62+shift;
@@ -1806,14 +1806,32 @@ function makeRoom(m,id,items={},saved={}){
         if(!base)inspect(x,z+.56,'Земля в горшках тёплая. На стекле с внутренней стороны иней.','splash');
       }else if(kind==='cook'){
         wall(x,z,w,.82,.96);
+        b(x,.048,z,w-.114,.096,.68,tint(tone,.58),8);
         for(let j=-2;j<=2;j++){
           const X=x+j*w/5;
           b(X,.468,z,w/5-.012,.89,.79,j===1?bone:tone,8);
           b(X,.47,z+.399,w/5-.068,.731,.024,j===1?black:tint(tone,1.21),10);
           b(X,.763,z+.444,.199,.027,.06,brass);
-          pad(X,2.161,z-.15,w/5-.012,.812,.433,cream,.019);
-          b(X,1.866,z+.08,.11,.026,.043,brass);
         }
+        // The worktop can stand in an archway or in front of a window.
+        // Hang a run only on a full-height wall on this floor.
+        function cabinets(cx,count,back){
+          const unit=w/5,span=count*unit;
+          const support=walls.find(([u,v,W,D,h,f=0])=>f===base&&h>2.57&&
+            Math.abs(v+D/2-back)<.01&&Math.abs(cx-u)+span/2<=W/2);
+          if(!support)return;
+          b(cx,2.161,back+.185,span-.012,.812,.38,cream,8);
+          for(let j=0;j<count;j++){
+            const X=cx+(j-(count-1)/2)*unit;
+            pad(X,2.161,back+.391,unit-.012,.806,.042,cream,.012);
+            b(X,1.866,back+.428,.11,.026,.043,brass);
+          }
+          b(cx,1.743,back+.304,span*.62,.026,.067,bone);
+          light(cx,1.69,back+.304,2.68,0xffde9d,0);
+        }
+        if(windowX!==undefined){
+          for(const side of [-1,1])cabinets(windowX+side*2.39,2,N);
+        }else cabinets(x,5,n===N?N:n+wallHalf);
         pad(x,.93,z,w+.055,.072,.862,bone,.027);
         for(let j=0;j<4;j++)m.cone(x+w/5+(j%2-.5)*.251,.97,z+(Math.floor(j/2)-.5)*.303,.115,.115,.024,iron);
         if(id==='postbox'&&!base)kitchenSink(x-.54,z+.044);
@@ -1825,7 +1843,6 @@ function makeRoom(m,id,items={},saved={}){
         tea(x,.861,mid+.68);
         chair(x-.64,mid+1.44);chair(x+.61,mid+1.44);
         if(id==='postbox'&&!base)light(x,1.69,z+.19,1.64,0xa18b69,0);
-        else light(x,1.68,z+.34,2.68,0xffde9d,.11);
         if(!base)inspect(x,mid+.92,'Чай ещё обжигает. В обеих чашках по три куска сахара.','knock','Потрогать чашку');
       }else if(['books','pantry','bags','files','cloth'].includes(kind)){
         bookcase(x,n+.44,w,kind);
@@ -2686,11 +2703,12 @@ function makeRoom(m,id,items={},saved={}){
       const twin=hotel||id==='service'||id==='seam';
       divide(spine,-W,W,twin?[[-2.19,1.87],[2.19,1.87]]:[[0,portal]]);
       divide(back,-W,W,[-1,0,1].map(a=>[a*width,station?2.45:1.82,titles[plan[a+4]],a<0?-1:1]));
+      const windowCenter=a=>a*W*.669;
       for(let a of [-1,1]){
         const X=a*width;
         divide(X*.5,N,back,(a<0?hotel||old||id==='stacks':station||id==='sweet'||id==='lecture')?[[(N+back)*.5,2.13]]:[],true);
         furnish(plan[a<0?1:2],a*W*.636,spine,S,W*.624);
-        if(long)radiatorWindow(a*W*.669,N);
+        if(long)radiatorWindow(windowCenter(a),N);
         tube(a*W*.67,(spine+back)/2,true,Math.min(3.38,H-.24));
         ivy(a*(W-.67),0,spine-.78,1.28);
         if(station||old){
@@ -2703,7 +2721,7 @@ function makeRoom(m,id,items={},saved={}){
       }
       for(let a=-1;a<=1;a++){
         const u=a*width;
-        furnish(plan[4+a],u,N+(long&&a?2.23:0),back,width,!a);
+        furnish(plan[4+a],u,N+(long&&a?2.23:0),back,width,!a,long&&a?windowCenter(a):undefined);
         if(a&&long)lamp(u,N+1.2);
         if(a){
           const X=u+a*(width/2-.671),Z=back-1.05;
