@@ -112,7 +112,7 @@ const wallMemory={
  hall:'В холле мэрии три маленькие короны на бумаге. Кто поставил там печать старой ложи?',
  lab:'У двери лаборатории висит схема. Рукавом я зацепил оборванный провод.'
 }
-function leads(here,room=""){
+function leads(here,room="",pin=()=>{}){
  if(memory.sms)return 'Узел там, где на снегу сходятся ласточки. Последняя пара предметов меняет сигнал на выходе.'
  const seen=memory.found
  if(!seen.length)return 'Плач доносился с заднего сиденья. Я точно ехал один.'
@@ -197,11 +197,15 @@ function leads(here,room=""){
    const score=gap+abs(zone-place)*1800-(id===room?1200:0)-(has(id)?18:0)-(witness?85:0)
      +(id==='lab'&&!has('bunker')?120:0)+(id==='console'&&!has('lab')?160:0)
    const text=has(id)?wallMemory[id]:line
-   focus.push({score,text,place})
+   focus.push({score,text,place,id})
  }
  focus.sort((a,b)=>a.score-b.score)
  if(focus.length){
-   const {place,text}=focus[0]
+   const {place,text,id}=focus[0]
+   // These lines actually give a location outdoors. A return instruction
+   // inside a building must not reveal the next unseen destination.
+   if(!has(id)&&!['lab','console','cellar'].includes(id)&&
+      (zone!==1||place!==2||memory.gangway))pin(id)
    if(place===zone){
      if(!room&&has('tower')&&!(memory.pocket||seen).includes('lens')&&hypot(X-44.65,Z-41.4)<16)
        return 'Смотритель спрятал линзу за маяком, со стороны моста. '+text
@@ -239,4 +243,30 @@ function margins(){
  follow('hall+',seen('star'),'На сложенном письме отпечаталась колонна. С площади она видна под тем же углом.')
  follow('lab',seen('console'),'Запись надо пустить в обратную сторону. У пульта осталась пустая ось магнитофона.')
  return notes.sort((a,b)=>memory.found.indexOf(b[0])-memory.found.indexOf(a[0]))
+}
+
+// Resolve only destinations named in acquired clues. These are directions,
+// not visits: discovering an entrance and opening a shortcut remain separate.
+function mapDestinations(city,save){
+ const seen=new Set(save.found||[]),targets=new Set(save.directions||[])
+ const routes={
+   car:['church'],cellar:['tower','bunker'],firstRoute:['hospital'],lastRoute:['school'],flood:['church'],church:['boat'],letter:['plate'],plate:['hospital'],
+   market:['school'],recital:['school'],register:['school'],lostMitten:['school'],
+   'school+':['tower'],tower:['bunker'],hospital:['police'],police:['mall'],
+   'mall+':['hall'],'hall+':['star'],bunker:['hospital','Котельная']
+ }
+ for(const source of seen)for(const id of routes[source]||[])targets.add(id)
+ if(save.cloakNote){targets.add('bunker');targets.add('tower')}
+ if(save.sms)targets.add('Эстакадный мост')
+ const captions={boat:'ласточка',plate:'авто',star:'колонна','Котельная':'котельная','Эстакадный мост':'звонок',
+   tram:'трамвай',lightbox:'афиши',kant:'мосты',letter:'автобус',castle:'раскопки',medic:'скорая',car:'машина'}
+ const list=[]
+ for(const id of targets){
+   const spot=city.spots?.find(s=>s.id===id&&['enter','paper','yard','phone'].includes(s.kind))
+   if(!spot||(!captions[id]&&!addresses[id]))continue
+   const done=seen.has(id)||id==='Котельная'&&save.items?.includes('fuse')
+   list.push({x:spot.x,z:spot.z,id,word:captions[id],title:names[id]||archive[id]?.[1]||id,
+     info:addresses[id]||captions[id],done})
+ }
+ return list
 }

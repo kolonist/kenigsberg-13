@@ -139,7 +139,7 @@ async function cityMap(city,player,roomId,memory) {
   const shortName={museum:'биржа',church:'собор',tower:'маяк',police:'полиция',market:'виктория',school:'школа',mall:'европа',hall:'мэрия',hospital:'поликлиника',bunker:'бункер'};
   const marks=[];
   // Older saves have point observations only. Do not join the ends across
-  // an unseen block or across the clinic. Keep the ink readable at low zoom.
+  // an unseen block or across the clinic.
   const breaks=new Set(memory.rift||[]);
   for(const p of memory.marks||[]){
     if(!p||!Number.isFinite(p.x)||!Number.isFinite(p.z))continue;
@@ -607,11 +607,6 @@ async function cityMap(city,player,roomId,memory) {
     const stroke=(path,w=1.82,fill)=>nib(path,ink,w,fill);
     c.save();c.translate(x,y);c.rotate(-.21+.32*(seed%101)/101);c.scale(s,s);
     if(saved)circle(0,0,20,19,blue,seed,2.1);
-    if(pt.dot){
-      oval(0,0,6,6,'#efe3c6b8');
-      stroke('M-3 -3L3 3M-4 4L4 -4',2.2);
-      c.restore();return;
-    }
     oval(0,0,14.58,13.2,'#efe3c6ec');
     if(kind==='phone'){
       stroke('M-8 -8Q-12 1 6 10L10 6L5 1L2 4Q-4 0 -3 -3L0 -5L-5 -11Z',2);
@@ -685,12 +680,15 @@ async function cityMap(city,player,roomId,memory) {
     ['Ленинградский район',-232,-561,-.274,206,0],
     ['Московский район',-143,180,.117,174,0],
   ];
+  // Coordinates on the unfolded sheet, independent of the screen and camera.
+  const units=2.48,pxOnPaper=x=>(x-left)*units,pyOnPaper=z=>(z-above)*units;
+  const width=pxOnPaper(east+margin),height=pyOnPaper(bottom+margin);
   const taken=[];
   function reserve(x,y,w,h,a=0,force=false){
     const co=cos(a),si=sin(a),rx=.5*(Math.abs(w*co)+Math.abs(h*si)),ry=.5*(Math.abs(w*si)+Math.abs(h*co));
     const b={x,y,rx,ry,co,si,w:w*.5,h:h*.5};
     if(!force){
-      if(x-rx<L+2||y-ry<T+2||x+rx>R-2||y+ry>B-2)return false;
+      if(x-rx<2||y-ry<2||x+rx>width-2||y+ry>height-2)return false;
       for(const q of taken){
         const u=x-q.x,v=y-q.y;
         if(Math.abs(u)>q.rx+rx||Math.abs(v)>q.ry+ry)continue;
@@ -701,10 +699,9 @@ async function cityMap(city,player,roomId,memory) {
     }
     taken.push(b);return true;
   }
-  function labels(){
-    const mobile=W<675||H<485;
-    if(k>.66)for(const [txt,x,z] of civic){
-      const size=clamp(10.3+k*.87,11,mobile?14:16),font='bold '+size+'px Arial, sans-serif'
+  function labels(X,Y,k){
+    for(const [txt,x,z] of civic){
+      const size=clamp(10.3+k*.87,11,16),font='bold '+size+'px Arial, sans-serif'
       c.font=font
       const w=c.measureText(txt).width,U=X(x),V=Y(z)
       for(const dy of [0,-17,17,-32,32]){
@@ -714,7 +711,7 @@ async function cityMap(city,player,roomId,memory) {
       }
     }
     for(const [txt,x,z,a,span,water] of places){
-      const U=X(x),V=Y(z),size=clamp(span*k*.126,mobile?13:15,mobile?17:21);
+      const U=X(x),V=Y(z),size=clamp(span*k*.126,15,21);
       const font='italic '+size+'px Georgia, serif';
       c.font=font;
       const w=min(c.measureText(txt).width,k*span*.97);
@@ -726,11 +723,9 @@ async function cityMap(city,player,roomId,memory) {
     const shown=[];
     for(const p of runs){
       const x=X(p.x),y=Y(p.z);
-      if(x<L||y<T||x>R||y>B)continue;
       const {type,name,idx,a}=p,main=type<2;
-      if(type>1&&k<.8||type>2&&k<1.17||type>3&&k<1.6)continue;
       if(shown.some(r=>r.idx===idx&&hypot(r.x-x,r.y-y)<max(238,min(511,k*215))))continue;
-      const size=clamp(k*5.7+(main?4:2),mobile?11:12,main?17:14.5);
+      const size=clamp(k*5.7+(main?4:2),12,main?17:14.5);
       const font=(main?'500 ':'400 ')+size+'px Oswald, Arial, sans-serif';
       const txt=main?name.toUpperCase():name;
       c.font=font;
@@ -740,59 +735,51 @@ async function cityMap(city,player,roomId,memory) {
       write(txt,0,0,font,main?'#372b24':'#4b4135',w+2,main?'#eee0bae8':'#eae0cae0');c.restore();
     }
   }
-  const visible=[],byRank=marks.slice().sort((a,b)=>b.rank-a.rank);
-  const crowded=marks.filter(p=>p.kind==='locked').length>24;
+  // Street names belong to the print. Draw them once on the same stock,
+  // before laying transparent ink over them, even on a narrow phone.
+  if(!plate.base.lettered){
+    c=pad.getContext('2d');c.save();c.setTransform(printScale/units,0,0,printScale/units,0,0)
+    labels(pxOnPaper,pyOnPaper,units)
+    c.restore();c=paperPen;plate.base.lettered=true
+  }
+  const visible=[],arrows=[];
   function prepareInk(){
-    visible.length=0;taken.length=0;
-    const px=X(player.x),py=Y(player.z);
-    reserve(px,py,42,42,0,true);
-    const size=clamp(.65+.19*k,.68,1.19);
-    for(const p of byRank){
-      const u=X(p.x),v=Y(p.z);
-      p.u=u;p.v=v;
-      if(u<L||u>R||v<T||v>B)continue;
-      const detail=k>2.32||k>.9&&hypot(px-u,py-v)<95;
-      if(k<.83&&(p.rank<3||p.kind==='paper')){
-        if(p.kind==='blocked'&&p.id!=='ridge'&&visible.every(q=>hypot(q.x-u,q.y-v)>19))
-          visible.push({...p,x:u,y:v,s:.49,word:'',source:p})
-        continue
+    taken.length=0;
+    for(const p of marks){
+      const u=pxOnPaper(p.x),v=pyOnPaper(p.z)
+      const s=p.kind==='locked'||p.kind==='yard'||p.kind==='blocked'?.84:1.13
+      // Only coincident marks need a leader. Never displace an old mark
+      // to avoid the moving player, compass or edge of the current view.
+      let x=u,y=v
+      for(let j=0;j<32&&visible.some(q=>hypot(q.x-x,q.y-y)<14*(q.s+s));j++){
+        const a=p.seed+j*pi*.81,r=32+15*Math.floor(j/9)
+        x=u+r*cos(a);y=v+r*sin(a)
       }
-      if(p.kind==='blocked'&&visible.some(q=>q.kind===p.kind&&hypot(q.u-u,q.v-v)<25))continue;
-      if(!detail&&crowded&&p.kind==='locked'){
-        if(visible.every(q=>hypot(q.x-u,q.y-v)>(q.dot?29:22)))visible.push({...p,x:u,y:v,s:1,dot:true,source:p});
-        continue;
-      }
-      const s=size*(p.kind==='locked'||p.kind==='yard'||p.kind==='blocked'?.79:1),r=16*s;
-      const fromPlayer=hypot(u-px,v-py);
-      let best=null,score=Infinity;
-      for(let j=0;j<19;j++){
-        const a=fromPlayer<40?Math.atan2(v-py,u-px)+(j-1)*pi*.81:p.seed+j*pi*.81;
-        const rad=j===0?0:j<9?27*s:44*s;
-        const x=clamp(u+rad*cos(a),L+r,R-r),y=clamp(v+rad*sin(a),T+r,B-r);
-        let penalty=x>R-76&&y<T+95?32:0;
-        // A displaced clue should still be on the correct side of the player.
-        if(fromPlayer>.15&&fromPlayer<40){
-          const dot=((x-px)*(u-px)+(y-py)*(v-py))/(fromPlayer*max(.01,hypot(x-px,y-py)));
-          penalty+=4.5*(1-dot);
-        }
-        for(const q of visible)penalty+=max(0,15*(q.s+s)-hypot(q.x-x,q.y-y));
-        penalty+=1.46*max(0,21+r-hypot(px-x,py-y));
-        const val=penalty+.079*hypot(x-u,y-v);
-        if(val<score){score=val;best={x,y,s,source:p}}
-        if(!penalty)break;
-      }
-      visible.push({...p,...best});
-      reserve(best.x,best.y,32*s,32*s,0,true);
+      visible.push({...p,u,v,x,y,s})
+      reserve(x,y,32*s,32*s,0,true)
     }
-    reserve(W-frame-40,(H<425?35:W<570?46:58)+47,87,104,0,true);
+    for(const p of mapDestinations(city,memory)){
+      const x=pxOnPaper(p.x),y=pyOnPaper(p.z)
+      const marked=visible.some(q=>hypot(q.x-x,q.y-y)<16)
+      const word=shortName[p.id]||p.word,span=[...word].reduce((n,ch)=>n+advance(ch),0)*1.53
+      let best
+      for(const a of [-.35,2.88,.41,3.54,-1.03,1.98,-2.16,1.18]){
+        const dx=cos(a),dy=sin(a),len=marked?85:71
+        const tx=x+len*dx+Math.sign(dx)*(span*.5+7),ty=y+len*dy
+        best={...p,x,y,tx,ty,word,span,a,len,marked}
+        if(reserve(tx,ty,span+13,32,-.1))break
+      }
+      arrows.push(best)
+      reserve((best.tx+x)/2,(best.ty+y)/2,best.len,18,best.a,true)
+    }
+    visible.sort((a,b)=>b.rank-a.rank)
     const labelled=[];
     for(const p of visible){
-      if(!p.word||p.dot)continue;
+      if(!p.word||arrows.some(q=>q.id===p.id&&hypot(q.x-p.u,q.y-p.v)<12))continue;
       {
-        if(k<.83||k<1.18&&p.rank<3)continue;
         if(labelled.some(q=>q.word===p.word&&hypot(q.x-p.x,q.y-p.y)<(p.kind==='locked'?680:318)))continue;
       }
-      const unit=clamp(1.11+.18*k,1.21,1.78),w=[...p.word].reduce((a,ch)=>a+advance(ch),0)*unit;
+      const unit=1.55,w=[...p.word].reduce((a,ch)=>a+advance(ch),0)*unit;
       const a=-.21+.309*(p.seed%41)/41,v=23*p.s+w/2+8,h=18*p.s+23;
       const opts=[[v,0],[-v,1],[9,-h],[-5,h]];
       if(p.rank>3)opts.push([v,h*.82],[-v,-h*.79],[v,-h*.79],[-v,h*.82]);
@@ -805,7 +792,7 @@ async function cityMap(city,player,roomId,memory) {
       }
     }
   }
-  function inkLayer(){
+  function inkLayer(X,Y,k){
     if(breaks.size){
       const y=Y(-436),amp=clamp(k*.74,1.33,4.7)
       c.save();c.strokeStyle=burgundy;c.lineWidth=1.94;c.beginPath()
@@ -842,7 +829,6 @@ async function cityMap(city,player,roomId,memory) {
       c.beginPath();c.moveTo(p.u,p.v);c.quadraticCurveTo(p.u+vx*.5+(r()-.5)*8,p.v+vy*.6+3,p.x,p.y);c.stroke();
       oval(p.u,p.v,2.4,2.3,p.ink);
     }
-    for(const p of visible)if(p.dot)doodle(p);
     for(const p of visible){
       if(p.wordPos){
         const [x,y,unit,a,w]=p.wordPos;
@@ -856,7 +842,21 @@ async function cityMap(city,player,roomId,memory) {
         hand(p.word,x,y,unit,a,p.ink,p.seed);
       }
     }
-    for(let i=visible.length-1;i>=0;i--)if(!visible[i].dot)doodle(visible[i]);
+    for(let i=visible.length-1;i>=0;i--)doodle(visible[i]);
+    for(const {x,y,tx,ty,a,len,word,span,marked,done} of arrows){
+      const red=done?'#863124b5':'#b51d14'
+      c.save();c.translate(x,y);c.rotate(a)
+      const t=marked?19:6
+      c.translate(t,0)
+      for(const [color,w] of [['#f0d7aeaa',6.3],[red,3.3]]){
+        nib('M'+(len-t)+' 0Q35 -4 1 0M15 -9L0 0L16 8',color,w)
+      }
+      nib('M17 -7L2 1L11 5M3 1Q22 -1 44 0',red,1.46)
+      c.restore()
+      if(!marked){c.save();c.translate(x,y);nib('M-6 -5L6 7M-5 7L7 -7',red,2.8);c.restore()}
+      hand(word,tx-span/2,ty+.05*span,1.53,-.1,red,718)
+      if(done)line(tx-span/2-4,ty+7,tx+span/2+5,ty-6,red,1.95)
+    }
     c.save();c.translate(X(player.x),Y(player.z));
     circle(0,0,18,17,'#9b251deb',4,1.75);
     c.rotate(player.a||0);
@@ -868,14 +868,12 @@ async function cityMap(city,player,roomId,memory) {
   // The wide, folded-out sheet has blank side margins. A sketch is added
   // there only after the player has seen the corresponding entrance.
   function marginalia(){
-    if(k>allZoom*1.22)return;
     for(const cathedral of [true,false]){
       const id=cathedral?'church':'tower';
       if(!marks.some(p=>p.kind==='enter'&&p.id===id))continue;
-      const space=cathedral?X(west)-L:R-X(east);
-      if(space<167)continue;
-      const u=cathedral?L+space*.53:R-space*.53,v=T+(B-T)*(cathedral?.61:.43);
-      const s=min(1.38,space/281,(B-T)/323),rand=random(cathedral?8713:4418);
+      const u=pxOnPaper(cathedral?west-margin*.53:east+margin*.53)
+      const v=pyOnPaper(top+(bottom-top)*(cathedral?.61:.43))
+      const s=units*.474,rand=random(cathedral?8713:4418)
       const ink=cathedral?'#57392f':'#293e56';
       c.save();c.translate(u,v);c.rotate(cathedral?-.095:.065);c.scale(s,s);c.translate(-111,-91);
       function sketch(p,t=1.28){
@@ -1027,11 +1025,10 @@ async function cityMap(city,player,roomId,memory) {
     c.clearRect(0,0,ink.width,ink.height);
     c.setTransform(density,0,0,density,padX*density,padY*density);
     c.lineJoin='round';c.lineCap='round';
-    const bounds=[L,T,R,B];
-    L=-padX;T=-padY;R=W+padX;B=H+padY;
-    traceStreet();prepareInk();labels();
-    [L,T,R,B]=bounds;
-    marginalia();inkLayer();
+    traceStreet()
+    c.save();c.translate(X(left),Y(above));c.scale(k/units,k/units)
+    marginalia();inkLayer(pxOnPaper,pyOnPaper,units)
+    c.restore()
     inkView={cx,cz,k};c=paperPen;
   }
   function paint(ms){
@@ -1083,7 +1080,7 @@ async function cityMap(city,player,roomId,memory) {
     frame=W<570||H<425?10:24;
     L=frame;T=H<425?35:W<570?46:58;R=W-frame;B=H-(H<425?29:36);
     midX=(L+R)/2;midY=(T+B)/2;
-    allZoom=max(.08,min((R-L-46)/(east-west),(B-T-46)/(bottom-top)));
+    allZoom=max(.08,min((R-L-16)/(east-west+2*margin),(B-T-16)/(bottom-top+2*margin)));
     startZoom=max(1.11,min((R-L)/388,(B-T)/363,2.64));
     if(!k){
       const last=cityMap.last;
@@ -1155,7 +1152,13 @@ async function cityMap(city,player,roomId,memory) {
     if(e.type==='pointerup'){
       move(e);
       if(!dragged&&!index.hidden)toggleIndex(false);
-      else if(!dragged&&street){street=inkView=null;hint();refresh()}
+      else if(!dragged){
+        const q=pointer(e),[u,v]=screenToWorld(q.x,q.y),x=pxOnPaper(u),y=pyOnPaper(v)
+        const hit=[...arrows,...visible].find(p=>hypot(x-p.x,y-p.y)<20||
+          p.tx&&Math.abs(x-p.tx)<p.span/2+4&&Math.abs(y-p.ty)<16)
+        if(hit)describe(hit.title,hit.info)
+        else{if(street){street=inkView=null;refresh()}hint()}
+      }
     }
     contacts.delete(e.pointerId);anchor();dragged=true;
   }
@@ -1219,5 +1222,5 @@ async function cityMap(city,player,roomId,memory) {
   });
   observer.observe(sheet);
   stop.observe(panel,{attributes:true,attributeFilter:['hidden'],childList:true});
-  hint();resize();root.focus({preventScroll:true});
+  prepareInk();hint();resize();root.focus({preventScroll:true});
 }

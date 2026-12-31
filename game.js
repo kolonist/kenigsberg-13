@@ -311,11 +311,15 @@ function createGame(){
   overlay('read',paperView(id,'<div class="foot">'+button('back',from=='book'?'В блокнот':'Закрыть')+(fresh?'<small>'+(saved?'Записано в блокнот':'Только до перезагрузки')+'</small>':'')+'</div>'))
  }
  let leaf=0,threads=[]
+ function pinAddress(id){
+   const directions=memory.directions??=[]
+   if(!directions.includes(id)){directions.push(id);write(saveKey,memory)}
+ }
  function book(){
   sound.fx('paper')
   let list=memory.found.filter(id=>archive[id]),count=list.length
   let sms=memory.sms?'<button class="smslink" data-act="sms">АТС-13  ·  СМС  ·  06:13</button>':''
-  threads=[[null,leads(room?outside:P,room)],...margins()]
+  threads=[[null,leads(room?outside:P,room,pinAddress)],...margins()]
   if(memory.score)threads.splice(1,0,[null,'Проба № 13. Пианино в классе. '+scoreMark])
   if(memory.cloakNote)threads.splice(1,0,[null,transmission])
   else if(memory.resonance)threads.splice(1,0,[null,'На вахте я услышал, как в гардеробе лязгнул замок.'])
@@ -757,6 +761,7 @@ function createGame(){
      say(memory.items.includes('key')?'На ключе выбито название этого катера.':'На верёвке вмятина. Здесь что-то висело.',2.5)
    }
    else if(kind==='yard'&&id==='Качели'){
+     pinAddress('school')
      if(time-scarfAt>12){
        scarfAt=time;scarfTick=-1;sound.fx('hinge')
        say('На бирке штамп школы искусств. Эпроновская, 31.',3.1)
