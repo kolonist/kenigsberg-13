@@ -90,8 +90,8 @@ const relief=(()=>{
   function emit(p){for(let j=2;j<p.length;j++){vertex(p[0]);vertex(p[j-1]);vertex(p[j])}}
   for(let i=0;i<source.length;i+=27)tile([source.slice(i,i+9),source.slice(i+9,i+18),source.slice(i+18,i+27)],0,emit)
  }
- function landscape(job){
-  const cells=new Map(),land=district.land
+ function surface(job,land,paving){
+  const cells=new Map()
   function emit(poly){
    const x=(poly[0][0]+poly[1][0]+poly[2][0])/3,z=(poly[0][2]+poly[1][2]+poly[2][2])/3
    const i=floor(x/22),j=floor(z/22),id=i+256*j
@@ -106,10 +106,17 @@ const relief=(()=>{
     // and draped street meshes may be cut. Buildings, the actor and props
     // share the shader and must always retain their complete silhouettes.
     for(let i=0;i<v.length;i+=3){
-      m.point([v[i],v[i+1],v[i+2]],0xd5d4ce,3,v[i]/3.8,v[i+2]/3.8)
+      const x=v[i],y=v[i+1],z=v[i+2]
+      // One grid of slabs aligned with the long quay, continuous across cells.
+      if(paving)m.point([x,y+.018,z],0xdfd5c9,291,(x+.065*z)/1.12,(z-.065*x)/1.12)
+      else m.point([x,y,z],0xd5d4ce,3,x/3.8,z/3.8)
       m.v[m.v.length-6]+=2
     }
   })
+ }
+ function landscape(job){
+  surface(job,district.land,false)
+  surface(job,district.quayPaving,true)
  }
  return {grade,landscape,drape}
 })()

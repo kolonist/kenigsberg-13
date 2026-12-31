@@ -269,10 +269,11 @@ function buildCity(){
    strip(x,z,u,v,(m,L)=>m.box(0,-.43,0,L+.03,.9,.16,0x4e5153,23))
   },true)
  })
- for(let [t,id,w,p] of district.roads)corners(p,(x,z,u,v,l,a)=>{
+ for(let [t,id,w,p,quay] of district.roads)corners(p,(x,z,u,v,l,a)=>{
    const name=district.labels[id],side=t>4
    if(viaduct.road(x,z,u,v))return
    roads.push([x,z,u,v,name,t,w])
+   if(quay)return // Clipped and tiled with the terrain, including the bridge approach.
    strip(x,z,u,v,(m,L,i)=>{
      let y=.014+(7-t)*.002
      if(!side&&t<4){
