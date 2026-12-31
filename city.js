@@ -375,18 +375,36 @@ function buildCity(){
    wall(x,z,.21,.21,h)
    light(x+dx*cos(a),h-.37,z-dx*sin(a),modern?10:8,modern?0xf9ddbd:gold)
    job(x,z,m=>{
-    m.cone(0,0,0,.205,.135,.63,iron,7);m.cone(0,.61,0,.094,.057,h-.28,iron,7)
-    m.box(dx*.5,h+.13,0,dx+.13,.066,.08,iron);m.box(dx,h,0,.43,.12,.38,iron)
-    m.box(dx,h-.19,0,.246,.28,.23,0xffe6bc,-1);m.glow(dx,h-.19,0,1.65,0xffcb84)
-    m.box(dx,h-.37,0,.3,.065,.3,iron)
+    const zinc=modern?0x767c7c:iron,bronze=0x8e704b
+    m.cone(0,0,0,.19,.143,.57,iron,8)
+    m.cone(0,.57,0,.146,.094,.16,zinc,8)
+    m.cone(0,.724,0,.092,.049,h-.62,zinc,8)
     if(modern){
-     m.box(dx,h+.08,0,.112,.14,.121,iron)
-     m.box(dx,h-.334,0,.164,.065,.158,iron)
+     // Bent galvanized outreach and a shallow sodium bowl.
+     m.beam([0,h-.68,0],[.44,h-.099,0],.084,zinc)
+     m.beam([.44,h-.099,0],[dx,h+.018,0],.083,zinc)
+     m.box(0,.407,.152,.145,.284,.031,0x434847,10)
+     for(const y of [.76,.913])m.cone(0,y,0,.098,.097,.063,0xd4cbb2,6)
+     m.box(dx,h-.043,0,.687,.112,.306,0x485256,10)
+     m.flat(dx,h+.016,0,.631,.275,ice,3)
+     m.box(dx,h-.108,0,.531,.04,.259,0xffedcd,-1)
+     m.glow(dx,h-.163,0,1.22,0xffdfaa)
     }else{
-     m.cone(dx,h+.045,0,.32,.06,.24,iron,8)
-     m.beam([0,h-.6,0],[dx*.7,h+.13,0],.045,iron)
-     for(let y of [.6,.74,2.69,h+.26])m.cone(0,y,0,.142,.12,.09,iron,7)
-     for(let s of [-1,1])m.beam([dx+.13*s,h-.35,.12],[dx+.13*s,h,.12],.028,iron)
+     // Cast foot, swan neck and a suspended six-sided lantern.
+     for(const y of [.079,.57,h-.59,h+.086])m.cone(0,y,0,y<.5?.203:.15,.114,.072,iron,6)
+     m.cone(0,h+.155,0,.103,0,.219,bronze,6)
+     const arc=[[0,-.52],[.081,-.196],[.27,.048],[.519,.157],[dx,.137],[dx,.019]]
+     for(let i=1;i<arc.length;i++)m.beam([arc[i-1][0],h+arc[i-1][1],0],[arc[i][0],h+arc[i][1],0],.059,iron)
+     m.beam([0,h-.078,0],[.521,h+.132,0],.033,iron)
+     m.cone(dx,h-.43,0,.135,.211,.356,0xffe6bc,6,-1)
+     m.cone(dx,h-.473,0,.127,.164,.058,iron,6)
+     m.cone(dx,h-.092,0,.268,.067,.175,iron,6)
+     m.cone(dx,h-.048,0,.227,.066,.135,ice,6,3)
+     for(let i=0;i<6;i++){
+      const u=cos(i*PI/3),v=sin(i*PI/3)
+      m.beam([dx+.136*u,h-.421,.136*v],[dx+.217*u,h-.077,.217*v],.021,iron)
+     }
+     m.glow(dx,h-.235,0,1.35,0xffc681)
     }
    },false,a)
  }
@@ -509,14 +527,44 @@ function buildCity(){
  function bench(x,z,a=0){
    wall(x,z,abs(cos(a))*1.45+.49,abs(sin(a))*1.45+.49,.77)
    job(x,z,m=>{
+    const patina=0x344047,seed=abs(floor(x*131+z*79)),oak=seed%2?0x855539:0x684139
     for(const s of [-.8,.8]){
      const foot=v=>grade(x+s*cos(a)+v*sin(a),z-s*sin(a)+v*cos(a))
      const low=min(foot(-.27),foot(.27),grade(x,z))-grade(x,z)-.024
-     m.box(s,(low+.45)/2,0,.095,.45-low,.54,iron)
-     m.box(s,.66,-.25,.069,.6,.072,iron)
+     const rail=(u,v,w)=>m.beam([s,...u],[s,...v],w,patina)
+     for(let side of [-1,1]){
+      rail([low,.228*side],[.439,.131*side],.074)
+      m.box(s,low+.049,.228*side,.125,.09-low*.2,.136,iron)
+     }
+     rail([.419,.242],[.419,-.274],.066)
+     rail([.39,-.254],[.963,-.374],.055)
+     rail([.44,.197],[.655,.227],.044)
+     rail([.655,.227],[.722,.145],.046)
+     rail([.722,.145],[.73,-.325],.05)
     }
-    for(let i=0;i<4;i++){m.box(0,.469,.204-i*.137,2.14,.075,.123,0x77523e,8);m.box(0,.515,.204-i*.137,2.12,.024,.12,ice,3)}
-    for(let i=0;i<3;i++)m.box(0,.657+i*.126,-.239,2.14,.119,.078,0x705543,8)
+    for(let i=0;i<4;i++){
+     const v=.204-i*.137
+     m.box(0,.469,v,2.14,.075,.123,tint(oak,1-i*.038),8)
+     // Brushed-off seat, with melting snow still caught at the ends.
+     for(let side of [-1,1]){
+       let u=side*1.065,t=side*(.29+.14*cos(i+seed))
+       m.quad([u,.518,v-.061],[u,.518,v+.059],[t,.509,v+.053],[t+side*.139,.51,v-.041],ice,3)
+     }
+    }
+    for(let i=0;i<3;i++){
+     const h=.653+i*.133,v=-.26-i*.029
+     m.box(0,h,v,2.14,.117,.072,tint(oak,1.12-.086*i),8)
+     for(const u of [-.8,.8])m.quad([u-.016,h-.016,v+.037],[u+.016,h-.016,v+.037],[u+.016,h+.016,v+.037],[u-.016,h+.016,v+.037],0xb3a38b)
+    }
+    m.box(0,.987,-.318,2.131,.021,.075,ice,3)
+    if(seed%5===1){
+     const u=.49
+     m.cone(u,.512,.093,.039,.056,.133,0xae4631,9)
+     m.cone(u,.639,.093,.058,.053,.022,0xd5cdb6,9)
+     m.flat(-.189,.514,.009,.359,.366,0xd8ceaf)
+     m.flat(-.26,.515,-.092,.153,.104,0x585453)
+     for(let i=0;i<8;i++)m.flat(-.096,.516,-.101+.03*i,.107,.008,0x56514a)
+    }
     m.shadow(0,.04,0,3,1.5)
    },true,a)
  }

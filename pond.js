@@ -69,16 +69,17 @@ function pond(ctx,osm,k,n,p,t){
      panel(m,x,y-.045,z+.134,w+.125,.063,snow)
    }
  }
- function strip(m,x,y,z,w,h,c,bars=4){
+ function strip(m,x,y,z,w,h,c,bars=4,glass=17){
    panel(m,x,y-.081,z-.016,w+.169,h+.146,iron)
-   panel(m,x,y,z,w,h,0xc0c6c8,17,Math.max(1,Math.floor(w/2.5)),1)
+   panel(m,x,y,z,w,h,0xc0c6c8,glass,diner&&x>0?-1:Math.max(1,Math.floor(w/2.5)),1)
    for(let j=0;j<=bars;j++)panel(m,x+w*(j/bars-.5),y,z+.024,.049,h,c)
    for(let h1 of [0,h*.754,h-.056])panel(m,x,y+h1,z+.031,w,.064,c)
  }
  function entry(m,x,z,c,cap=true){
    trim(m,x,.052,z-.064,1.729,2.246,.145,c)
+   panel(m,x,.168,z+.109,1.51,1.966,0xb6b8c2,diner?17.17:17.19)
+   panel(m,x,.168,z+.12,.105,1.966,c)
    for(let s of [-1,1]){
-     panel(m,x+s*.407,.168,z+.109,.689,1.966,0xb6b8c2,17)
      for(let y of [.569,1.765])panel(m,x+s*.407,y,z+.136,.741,.064,c)
      m.box(x+s*.128,1.102,z+.203,.037,.459,.067,bronze)
    }
@@ -440,7 +441,7 @@ function pond(ctx,osm,k,n,p,t){
            entry(m,x,.097,steel,false)
            trim(m,x,h-.189,.031,2.031,.235-h,.343,ash,21)
          }
-       }else strip(m,x,h+.224,.077,d-.331,2.357-h,steel)
+       }else strip(m,x,h+.224,.077,d-.331,2.357-h,steel,4,17.17)
        trim(m,x-d*.472,.013,.043,.341,3.66,.214,0x35404a)
        trim(m,x-d*.472,3.374,.125,.18,.47,.369,iron)
      }

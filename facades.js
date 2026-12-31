@@ -267,6 +267,12 @@ function urbanBlock(context,osm,style,n,p,top,door){
       for(let j=0;j<n;j++){
        if(!j&&(abs(b-doorX)<(style==='hospital'?4.21:2.06)||number&&b>doorX&&b-doorX<3.58))continue
        const y=j*hgt+(j===0?.63:.54),windowH=j===0&&display?1.856:hgt*.536
+       // Gradient under the stone drip moulding. Its top follows
+       // the sill and its feet fade into the plaster in the alpha pass.
+       if(j<5&&!half){
+         const span=min(w*.49,1.22),bottom=y-(j?.55:.39)
+         m.quad([b-span,bottom,.009],[b+span,bottom,.009],[b+span,y-.065,.009],[b-span,y-.065,.009],0x13181e,-3,-1,1)
+       }
        let warm=random()<.034,bw=min(w*.79,(j===0&&display)||modern?2.37:1.55)
        if(!j&&style=='cafe')bw=w*.91
        const pane=warm?12:j===0&&display?17:random()<.34?16:29+floor(random()*4)
@@ -304,8 +310,25 @@ function urbanBlock(context,osm,style,n,p,top,door){
      let end=-X+.17
      if(abs(end-doorX)>2.79){
        const base=relief.grade(cx+end*dx,cz+end*dz)-hf+.18
-       m.box(end,(h+base)/2,.098,.113,h-base,.148,0x686865,23)
-       m.beam([end,base+.04,.12],[end,base-.077,.34],.13,0x656462)
+       // Galvanised downspout with sockets and a bent discharge shoe.
+       m.cone(end,base,.134,.069,.069,h-base,0x808781,8)
+       for(let y=base+.221;y<h;y+=2.83){
+         m.cone(end,y,.134,.087,.085,.065,0x584b42,6)
+         m.flat(end,y+.066,.101,.079,.226,0x57534f)
+       }
+       m.beam([end,base+.043,.134],[end,base-.055,.262],.126,0x7b756c)
+       m.beam([end,base-.055,.232],[end,base-.092,.369],.128,0x68645e)
+       m.quad([end-.055,base-.149,.37],[end+.055,base-.149,.37],[end+.055,base-.043,.394],[end-.055,base-.043,.394],0x222326)
+     }
+     // Recesses already have stone returns on the base mesh. Only draw
+     // the visible lips and sash faces in the near-detail pass.
+     const face=(x,y,z,w,h,c,t=0)=>m.quad([x-w/2,y,z],[x+w/2,y,z],[x+w/2,y+h,z],[x-w/2,y+h,z],c,t)
+     if(!modern&&!hanse&&w>2.5&&last-first>=3){
+       const span=(last-first)*w
+       const cable=f=>[-X+span*f,3.126+.46*(2*f-1)**2,.206]
+       for(let k=0;k<6;k++)m.beam(cable(k/6),cable((k+1)/6),.022,0x302d28)
+       m.box(-X+.302,3.56,.145,.263,.293,.154,0x605e55,10)
+       face(-X+.302,3.552,.224,.153,.045,0xd7c18b)
      }
      for(let i=first;i<last;i++){
       const b=-X+(i-first+.5)*w
@@ -336,22 +359,46 @@ function urbanBlock(context,osm,style,n,p,top,door){
          }
          if(hanse)for(let f=-6;f<=6;f++)m.box(b+f*w*.066,y-.061,.857,.029,.76,.045,iron)
          m.box(b,y+.33,.79,w*.879,.056,.06,iron)
+         m.flat(b,y+.36,.79,w*.871,.059,0xd3dadb,3)
+         if((osm+i+3*j)%5===0){
+           const u=b-w*.179
+           m.box(u,y+.119,.89,.683,.188,.207,0x965945,8)
+           m.flat(u,y+.217,.89,.664,.191,0xd6d9d4,3)
+           for(let k=0;k<7;k++){
+             let p=u+.078*(k-3)
+             m.tri([p-.013,y+.219,.884],[p+.013,y+.219,.884],[p+.119*sin(k*2),y+.391+.087*cos(k),.92],0x775434)
+           }
+         }
         }
        }else{
         let ww=min(w*.79,(!j&&display)||modern?2.37:1.55)
         const wh=!j&&display?1.856:hgt*.536
-        for(let s of [-1,1])m.box(b+s*ww*.5,y+wh*.5,.08,.066,wh+.02,.131,trim,6)
-        m.box(b,y+wh+.026,.092,ww+.12,.072,.149,trim)
+        for(let s of [-1,1]){
+          const u=b+s*ww*.5
+          face(u,y-.01,.146,.066,wh+.02,trim,6)
+          if(modern||!j||w-ww<=.41){
+            for(let edge of [u-.033,u+.033])m.quad([edge,y,.019],[edge,y,.146],[edge,y+wh,.146],[edge,y+wh,.019],tint(trim,.72))
+          }
+        }
+        face(b,y+wh-.01,.167,ww+.12,.072,trim)
+        m.flat(b,y+wh-.01,.092,ww+.12,.149,tint(trim,.67))
         if(!modern&&(!display||j>0)&&j<3){
          // The small opening sash is shorter than the full casement.
-         m.box(b-.104*ww,y+.5*wh,.062,.047,wh,.054,0xddd9cb)
-         m.box(b-.308*ww,y+.683*wh,.063,.389*ww,.048,.045,0xd0cec5)
+         face(b-.104*ww,y,.089,.047,wh,0xddd9cb)
+         face(b-.308*ww,y+.683*wh-.024,.086,.389*ww,.048,0xd0cec5)
         }
         if(hanse&&j)m.box(b,y+1.583,.099,ww+.38,.128,.21,trim)
        }
        if((!style||brick)&&random()<.075&&j>0&&abs(b-doorX)>2.9){
         m.box(b+.53,y-.15,.27,.712,.4,.43,0xc7c5b7,10)
-        for(let f=0;f<4;f++)m.box(b+.53,y-.27+f*.08,.5,.5,.027,.02,0x292a2b)
+        const vent=(i,r,z)=>[b+.423+r*cos(i*PI/6),y-.147+r*sin(i*PI/6),z]
+        for(let k=0;k<12;k++){
+          m.tri(vent(0,0,.49),vent(k,.166,.49),vent(k+1,.166,.49),0x212729)
+          if(k%2)m.tri(vent(k,.023,.494),vent(k,.148,.494),vent(k+.92,.128,.494),0x5d6668)
+        }
+        for(let k=-3;k<=3;k++)face(b+.423,y-.153+k*.041,.499,.32-.014*k*k,.012,0xa5aaa0)
+        face(b+.76,y-.069,.492,.151,.049,0x5b7584)
+        m.flat(b+.53,y+.055,.27,.711,.428,0xd3d9db,3)
        }
       }
      }
@@ -450,7 +497,9 @@ function shopDisplay(m,x,y,z,w,h,kind,seed){
  const wood=books?0x85352c:food?0x245349:watch?0x68442d:0x455665,brass=0xc8995e
  const B=(u,H,v,...args)=>m.box(x+u,y+H,z+v,...args)
  const F=(u,H,v,W,D,c,t=0)=>m.quad([x+u-W/2,y+H,z+v],[x+u+W/2,y+H,z+v],[x+u+W/2,y+H+D,z+v],[x+u-W/2,y+H+D,z+v],c,t)
- F(0,0,.004,w,h,0xf6daba,books?284:kind==='bakery'?292:food?285:17)
+ // Last row of casements, then the four larger shop interiors.
+ const room={bakery:13,flowers:14,books:15,pharmacy:16,food:17,coffee:18,watch:20,amber:20}[kind]||19
+ F(0,0,.004,w,h,0xf6daba,17+room*.01)
  // Glazed projecting case with display surface, spandrel panels and transom.
  B(0,.134,.159,w,.268,.335,wood,8)
  B(0,.273,.18,w+.052,.055,.419,brass)

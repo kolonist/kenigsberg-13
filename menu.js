@@ -164,7 +164,9 @@ const assets=['render','actor','car','phone','landmarks','district','elevations'
 // If the optional bundle is missing, keep the system font and generated tiles.
 const graphics=location.protocol==='file:'
  ?loadScript('local-assets').then(()=>localAssets).catch(e=>{console.warn(e);return {}})
- :Promise.resolve({font:'oswald.ttf'+assetQuery,masonry:'masonry.webp'+assetQuery,tabby:'tabby.webp'+assetQuery,finishes:'finishes.webp'+assetQuery,pantry:'pantry.webp'+assetQuery})
+ :Promise.resolve({font:'oswald.ttf'+assetQuery,masonry:'masonry.webp'+assetQuery,tabby:'tabby.webp'+assetQuery,finishes:'finishes.webp'+assetQuery,pantry:'pantry.webp'+assetQuery,
+    weathering:'weathering.webp'+assetQuery,casements:'casements.webp'+assetQuery,shops:'shops.webp'+assetQuery,
+    dusk:Array.from({length:48},(_,i)=>'dusk-'+i+'.webp'+assetQuery)})
 graphics.then(({font:src})=>{
  if(!src)return
  const font=new FontFace('Oswald','url('+src+')',{weight:'200 700',display:'swap'})

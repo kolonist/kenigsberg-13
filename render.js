@@ -581,7 +581,17 @@ class Mesh{
      for(let a=0;a<3;a++)vertex(0,s,i,j,a)
  }
  tri(a,b,c,k,t=0){this.point(a,k,t,0,1);this.point(b,k,t,1,1);this.point(c,k,t,.5,0)}
- quad(a,b,c,d,k,t=0,u=1,v=1){this.point(a,k,t,0,v);this.point(b,k,t,u,v);this.point(c,k,t,u,0);this.point(a,k,t,0,v);this.point(c,k,t,u,0);this.point(d,k,t,0,0)}
+ quad(a,b,c,d,k,t=0,u=1,v=1){
+   if(this.streetLevel!=null&&(t===12||t===16||t===17||t>=29&&t<=32)&&
+      abs(c[1]-a[1])>.72&&abs(b[0]-a[0])+abs(b[2]-a[2])>.44){
+     const key=Math.imul(floor(19*(this.x+a[0])+37*(this.z+a[2])+91*a[1]),2654435761)>>>0
+     // Hundredths store 1-based room IDs. Offices get cool glass,
+     // while named shops supply their specific display in the mesh.
+     const lobby=t===17&&a[1]<.5&&c[1]<2.6&&u===1&&abs(b[0]-a[0])<1.1
+     const row=t===17?2:t===12||key%9===1?0:key%3===0?1:2
+     t+=(lobby?19:1+row*4+(key>>>11)%4)*.01
+   }
+   this.point(a,k,t,0,v);this.point(b,k,t,u,v);this.point(c,k,t,u,0);this.point(a,k,t,0,v);this.point(c,k,t,u,0);this.point(d,k,t,0,0)}
  // Register in the same frame and yaw as the rendered step. Streaming a
  // chunk twice must not add another copy to the physics index.
  tread(x,y,z,w,h,d,...paint){
@@ -1022,6 +1032,76 @@ function preparePlate(id){
    if(url)image.src=url
  })
 }
+// Fixed 3x3 cache, with a one-texel border around each 192x176 metre
+// section. A delayed decode can never overwrite a reassigned slot.
+function streetCache(gl,program){
+ const target=gl.TEXTURE_2D_ARRAY,slots=Array(9),index=new Float32Array(9).fill(-1)
+ function array(name,unit,w,h,n,levels=1){
+   gl.activeTexture(gl.TEXTURE0+unit)
+   gl.bindTexture(target,gl.createTexture())
+   gl.texStorage3D(target,levels,gl.RGBA8,w,h,n)
+   gl.texParameteri(target,gl.TEXTURE_MIN_FILTER,levels===1?gl.LINEAR:gl.LINEAR_MIPMAP_LINEAR)
+   gl.texParameteri(target,gl.TEXTURE_MAG_FILTER,gl.LINEAR)
+   gl.uniform1i(gl.getUniformLocation(program,name),unit)
+   gl.activeTexture(gl.TEXTURE0)
+ }
+ gl.useProgram(program)
+ array('duskMap',14,770,706,9)
+ array('elevations',15,1024,1024,3,11)
+ const pages=gl.getUniformLocation(program,'pages[0]'),scans=gl.getUniformLocation(program,'scans')
+ let ready=false,changed=true,lastX,lastZ
+ graphics.then(async files=>{
+   const images=await Promise.all(['weathering','casements','shops'].map(async name=>{
+     const image=new Image()
+     image.src=files[name];await image.decode()
+     return image
+   }))
+   if(images.some(i=>i.width!==1024||i.height!==1024))return
+   gl.activeTexture(gl.TEXTURE15)
+   images.forEach((image,i)=>{
+     gl.texSubImage3D(target,0,0,0,i,1024,1024,1,gl.RGBA,gl.UNSIGNED_BYTE,image)
+   })
+   gl.generateMipmap(target);gl.activeTexture(gl.TEXTURE0)
+   ready=changed=true
+ }).catch(()=>{}) // Original procedural materials remain usable offline.
+ function request(col,row){
+   if(col<0||row<0||col>=6||row>=8)return
+   const id=col+row*6,slot=col%3+(row%3)*3
+   if(slots[slot]?.id===id)return
+   const ticket=slots[slot]={id}
+   graphics.then(files=>{
+     if(slots[slot]!==ticket)return
+     const image=new Image()
+     image.onload=()=>{
+       if(slots[slot]===ticket&&image.width===770&&image.height===706)ticket.image=image
+     }
+     if(files.dusk?.[id])image.src=files.dusk[id]
+   })
+ }
+ return (x,z)=>{
+   const u=floor((x+800)/192),v=floor((z+1024)/176)
+   if(u!==lastX||v!==lastZ){
+     lastX=u;lastZ=v
+     request(u,v)
+     for(let j=v-1;j<=v+1;j++)for(let i=u-1;i<=u+1;i++)request(i,j)
+   }
+   // One upload at most in any frame. The old metre grid covers misses.
+   for(let i=0;i<9;i++){
+     const slot=slots[i]
+     if(!slot?.image)continue
+     gl.activeTexture(gl.TEXTURE14)
+     gl.texSubImage3D(target,0,0,0,i,770,706,1,gl.RGBA,gl.UNSIGNED_BYTE,slot.image)
+     gl.activeTexture(gl.TEXTURE0)
+     slot.image=null;index[i]=slot.id;changed=true
+     break
+   }
+   if(changed){
+     gl.uniform1fv(pages,index);gl.uniform1i(scans,+ready)
+     changed=false
+   }
+ }
+}
+
 function renderer(canvas){
  const gl=canvas.getContext('webgl2',{alpha:false,antialias:false,preserveDrawingBuffer:false})
  if(!gl)throw Error('Для игры нужен WebGL 2. Включите аппаратное ускорение в браузере.')
@@ -1181,6 +1261,9 @@ function renderer(canvas){
  uniform float roomDim;
  in vec3 v,c,tex;flat in int groundLayer;
  uniform highp sampler2DArray tiles;
+ uniform highp sampler2DArray duskMap,elevations;
+ uniform float pages[9],fixedBulb[8];
+ uniform bool scans;
  uniform highp sampler2D faultMap,streetMap,tabby,roomField,finishes,pantry,silver;
  uniform vec4 silverRect;
  uniform float silverZ;
@@ -1366,6 +1449,10 @@ function renderer(canvas){
     vec3 refl=town(r,v,.41)*.84+vec3(.04,.081,.109)+rim*.23+drop*.27+filmGrain*.052;
     outColor=vec4(film(mix(refl,sky(dir),fog)),min(.95,alpha+.71*fog));return;
   }
+  if(m== -3.&&tex.x<0.){
+    float side=smoothstep(.0,.14,min(-tex.x,tex.x+1.));
+    outColor=vec4(c,.62*(1.-tex.y)*(1.-tex.y)*side*(1.-fog));return;
+  }
   if(m== -3.&&tex.x>1.5){
     float h=tex.y;
     float width=.116+.089*smoothstep(.15,.43,h)-.091*smoothstep(.67,.84,h);
@@ -1512,10 +1599,25 @@ function renderer(canvas){
     }
   }
   vec3 pools=vec3(0.);
+  float localMap=0.;
+  float streetAO=1.;
   if(groundLayer==1 && m>=1. && m<=3.){
-    vec4 baked=textureLod(streetMap,(v.xz+vec2(800.,1024.))/vec2(1152.,1408.),0.);
-    pools=baked.rgb*(1.-day);
-    albedo*=1.-.49*baked.a;
+    vec2 grid=(v.xz+vec2(800.,1024.))/vec2(192.,176.);
+    vec2 cell=floor(grid);
+    int slot=int(dot(mod(cell,3.),vec2(1.,3.)));
+    if(all(greaterThanEqual(cell,vec2(0.)))&&all(lessThan(cell,vec2(6.,8.)))&&
+       pages[slot]==cell.x+6.*cell.y){
+      vec2 uv=(fract(grid)*vec2(768.,704.)+1.)/vec2(770.,706.);
+      vec4 field=textureLod(duskMap,vec3(uv,float(slot)),0.);
+      streetAO=.19+.81*field.a;
+      pools=field.rgb*(1.-day)*(1.79-.55*smoothstep(.35,.91,field.r));
+      localMap=1.;
+    }else{
+      vec4 baked=textureLod(streetMap,grid/vec2(6.,8.),0.);
+      pools=baked.rgb*(1.-day);
+      streetAO=1.-.49*baked.a;
+    }
+    albedo*=streetAO;
   }
   if(indoors==0. && m==3. && groundY<.16){
    vec3 drift=texture(tiles,vec3(v.zx*.057,3.)).rgb;
@@ -1566,6 +1668,20 @@ function renderer(canvas){
   if(m>=0.){
    vec3 norm=normalize(cross(dFdx(v),dFdy(v)));
    if(smoothPart)norm=normalize(vec3(tex.xy,(tex.z-m)*2.5));
+   if(scans&&indoors==0.&&abs(norm.y)<.2&&(m==6.||m==7.||m==21.)){
+     // Project in metres along the wall. Mirror the edges of each swatch.
+     vec2 wall=vec2(dot(v.xz,vec2(norm.z,-norm.x)),-v.y);
+     bool brick=m==7.;
+     float worn=step(.49,c.r-c.b+.4);
+     vec2 cell=brick?vec2(1.,0.):m==21.?vec2(0.,1.):vec2(worn);
+     vec2 grain=wall/(brick?vec2(3.21,2.25):vec2(3.34,3.83));
+     vec2 uv=1.-abs(mod(grain,2.)-1.);
+     vec3 scan=texture(elevations,vec3((cell+.012+.976*uv)*.5,0.),-.36).rgb;
+     float rain=texture(tiles,vec3(wall*vec2(.21,.036),1.)).g;
+     vec3 base=brick?scan*mix(c,vec3(1.),.66)*1.28:scan*c*1.12;
+     albedo=mix(base,albedo,brick?.13:.21)*(.76+.46*rain);
+     surface=scan;
+   }
    if((m>=261.&&m<=269.)||m==7.||m==2.||m==6.||m==8.||m==21.||m==23.||m==25.){
     float bump=dot(surface,vec3(.23,.48,.29));vec3 du=dFdx(v),dv=dFdy(v);
     vec3 n=normalize(norm-(normalize(du)*dFdx(bump)+normalize(dv)*dFdy(bump))*.77);
@@ -1818,7 +1934,7 @@ function renderer(canvas){
    if(directWeight>0.||varnish>0.)for(int i=0;i<8;i++){
     vec3 d=lamps[i].xyz-v;
     float q=length(d);float f=clamp(1.-q/max(.1,lamps[i].w),0.,1.);
-    lit+=hues[i]*f*f*directWeight*(.65+max(0.,dot(norm,d/max(q,.01))));
+    lit+=hues[i]*f*f*directWeight*(1.-localMap*fixedBulb[i])*(.65+max(0.,dot(norm,d/max(q,.01))));
     if(varnish>0.&&f>0.&&!dark){
       float reflection=max(0.,dot(reflect(dir,norm),d/max(q,.01)));
       shine+=varnish*(directWeight==0.?min(.78,lit.g):1.)*hues[i]*f*(.37*pow(reflection,13.)+1.27*pow(reflection,72.));
@@ -1827,16 +1943,19 @@ function renderer(canvas){
       // A short illuminated volume around the bulb, truncated at the nearest wall.
       vec3 source=lamps[i].xyz-eye;
       vec3 sep=source-dir*clamp(dot(dir,source),0.,dist);
-      float volume=.082/(.76+dot(sep,sep)*2.1);
+      // Soft skirt below each shade in the freezing mist.
+      sep.y*=sep.y>0.?.63:1.;
+      float volume=.073/(.74+dot(sep,sep)*2.3);
       shine+=volume*hues[i]*(1.-day);
     }
     if(refl>0.&&f>0.){
      float align=clamp(dot(normalize(dir.xz),normalize(d.xz+.0001)),0.,1.);
-     shine+=hues[i]*refl*pow(align,105.)*f*2.6;
+     vec3 specLight=hues[i]*mix(1.,streetAO*(.33+.67*smoothstep(.01,.38,pools.r+pools.b)),localMap*fixedBulb[i]);
+     shine+=specLight*refl*pow(align,105.)*f*2.21;
      if(puddle>.02){
        float scatter=pow(align,47.+100.*puddle);
        float spec=pow(max(0.,dot(reflect(dir,vec3(0.,1.,0.)),d/q)),17.);
-       shine+=hues[i]*puddle*(.51*scatter+2.35*spec)*sqrt(f);
+       shine+=specLight*puddle*(.51*scatter+2.35*spec)*sqrt(f);
      }
     }
    }
@@ -1860,7 +1979,7 @@ function renderer(canvas){
    }else lit+=lamp*vec3(1.,.945,.84)*cone*pow(clamp(1.-len/17.,0.,1.),1.8)*(.48+.6*max(0.,dot(norm,-normalize(beam))));
    if(groundLayer==1 && m>=1. && m<=3.){
     // Lamp halos beyond the eight live lights, broken up by snow and thaw.
-    lit+=pools*(.57+.66*smoothstep(8.,22.,dist));
+    lit+=pools*mix(.57+.66*smoothstep(8.,22.,dist),1.,localMap);
     shine+=pools*refl*.47;
    }
    if(m==300.){
@@ -1906,7 +2025,25 @@ function renderer(canvas){
        float edge=pow(1.-clamp(abs(dot(dir,norm)),0.,1.),3.);
        vec3 reflection=town(reflect(dir,norm),vec3(v.x,groundY,v.z),.88+.04*dist);
        float fade=1.-smoothstep(20.,51.,dist);
-       if(m==17.||m==284.||m==285.||m==292.){
+       float pane=round((tex.z-m)*100.)-1.;
+       if(scans&&pane>=0.&&pane<20.&&m!=27.&&dist<66.){
+         // Recessed rooms. The sill stays still while the room moves behind it.
+         vec2 uv=fract(tex.xy),edgeUV=min(uv,1.-uv);
+         vec2 tangent=vec2(dot(dir.xz,vec2(norm.z,-norm.x)),-dir.y);
+         vec2 inset=clamp(uv*.74+.13+tangent*.184,.012,.988);
+         vec2 address=vec2(mod(pane,4.),floor(pane*.25));
+         vec3 sampleAt=vec3((address+inset)*.25,1.);
+         if(pane>=16.)sampleAt=vec3((vec2(mod(pane,2.),floor((pane-16.)*.5))+inset)*.5,2.);
+         vec3 room=texture(elevations,sampleAt,-.24).rgb;
+         float rim=smoothstep(.008,.113,min(edgeUV.x,edgeUV.y));
+         bool warm=pane<4.||pane>=12.;
+         float level=pane>=16.?(pane==18.?.88:1.38):warm?(pane<4.?1.41:1.04):.73;
+         vec3 through=room*level*(.65+.35*rim);
+         through+=vec3(.018,.031,.047)*(1.-rim);
+         float fresnel=(warm?.114:.27)+.48*edge;
+         vec3 glass=mix(through+shine*.31,reflection,fresnel);
+         col=mix(col,glass,(1.-smoothstep(41.,66.,dist))*(.94-.39*day));
+       }else if(m==17.||m==284.||m==285.||m==292.){
          // Recover size and axes from the UV basis even on a sloping street.
          vec2 ux=dFdx(tex.xy),uy=dFdy(tex.xy);
          float det=ux.x*uy.y-ux.y*uy.x;
@@ -1959,6 +2096,8 @@ function renderer(canvas){
   outColor=vec4(film(mix(col,dark?vec3(.063,.079,.102):sky(dir),fog)),1.-.46*puddle);
  }`)
  streetMaterials(gl,city.p)
+ const streamLight=streetCache(gl,city.p),permanent=new WeakSet(),fixedMask=new Float32Array(8)
+ const fixedBulb=gl.getUniformLocation(city.p,'fixedBulb[0]')
  // Bake a light field once on entry. Sweep rays to wall corners, clipping each
  // lamp to its own visibility polygon. The alpha channel stores contact shade.
  gl.uniform1i(gl.getUniformLocation(city.p,'roomField'),9)
@@ -2112,7 +2251,7 @@ function renderer(canvas){
  const shadowsReady=gl.checkFramebufferStatus(gl.FRAMEBUFFER)===gl.FRAMEBUFFER_COMPLETE
  gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.activeTexture(gl.TEXTURE0)
  const flakes=program(project+viaduct.canopy+`
- out float alpha;
+ out float alpha;out vec3 crystal;
  void main(){
   float i=float(gl_VertexID);float seed=hash(vec2(i*.62,i));float speed=.67+seed;
   vec3 v=vec3(hash(vec2(i,1.)),hash(vec2(i,18.)),hash(vec2(1.,i)))*vec3(25.,14.,25.);
@@ -2121,8 +2260,16 @@ function renderer(canvas){
   v=mod(v-eye+span*.5,span)-span*.5+eye;
   gl_Position=project(v);float z=length(v-eye);
   alpha=(.34+seed*.56)*smoothstep(.25,1.1,z)*(1.-smoothstep(8.,12.5,z))*smoothstep(-1.88,-1.69,v.y)*(1.-shelter(v,.14));
+  // Light falling snow per point, using the same shortlist as the road.
+  vec3 light=vec3(0.);
+  for(int j=0;j<8;j++){
+    float q=max(0.,1.-length(v-lamps[j].xyz)/max(.01,lamps[j].w*.89));
+    light+=hues[j]*q*q;
+  }
+  crystal=min(vec3(1.),vec3(.69,.78,.9)+light*vec3(.87,.41,.13));
+  alpha*=min(1.38,.84+light.r);
   gl_PointSize=clamp((.012+.027*seed)*size.y/max(1.,z),1.4,11.);
- }`,`in float alpha;out vec4 outColor;void main(){outColor=vec4(.9,.93,1.,alpha*(1.-smoothstep(.15,.55,length(gl_PointCoord-.5))));}`)
+ }`,`in float alpha;in vec3 crystal;out vec4 outColor;void main(){outColor=vec4(crystal,alpha*(1.-smoothstep(.15,.55,length(gl_PointCoord-.5))));}`)
  // A depth-aware contact pass. Opposing samples cancel the slope of unbroken walls.
  const grade=program(`void main(){
    gl_Position=vec4((gl_VertexID==1?3.:-1.),(gl_VertexID==2?3.:-1.),0.,1.);
@@ -2301,6 +2448,7 @@ function renderer(canvas){
  // Static, low-frequency street lighting is sampled only on draped surfaces.
  // Keep it independent of the camera so distant pools never pop on and off.
  function bake(world){
+  for(const light of world.lights)if(light[1]-world.grade(light[0],light[2])>.28&&light[3]>2)permanent.add(light)
   const W=1152,H=1408,data=new Uint8Array(W*H*4)
   function pool(x,z,r,gain){
     for(let j=max(0,floor(z+1024-r));j<=min(H-1,z+1024+r);j++){
@@ -2583,6 +2731,7 @@ function renderer(canvas){
   }
   let lamps=new Float32Array(32),hues=new Float32Array(24)
   for(let i=0;i<min(8,lights.length);i++){
+    fixedMask[i]=permanent.has(lights[i])?1:0
     let [x,y,z,rad,k]=lights[i];lamps.set([x,y,z,rad],i*4);hues.set([(k>>16&255)/193,(k>>8&255)/193,(k&255)/193],i*3)
   }
   let slope=opts.lampSlope??-.18
@@ -2619,6 +2768,8 @@ function renderer(canvas){
   }
   gl.clear(gl.DEPTH_BUFFER_BIT);gl.disable(gl.BLEND)
   gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);use(city);gl.uniform1i(sunOn,+cast);gl.uniform1i(hasField,opts.room?1:0);gl.uniform1f(storeyLocation,opts.room?.storey||0)
+  if(!inside)streamLight(cam[0],cam[2])
+  gl.uniform1fv(fixedBulb,fixedMask)
   gl.uniform1f(roomDim,1-(opts.vision||0)*(.46+.17*sin(time*4)))
   gl.uniform1i(mapped,opts.room&&buffers[0].mapped?1:0)
   gl.uniform1f(blackoutLocation,opts.blackout??-100)

@@ -114,8 +114,14 @@ function gardens(ctx,nearby,safe){
        const foot=min(0,relief.grade(...at(1.5,0))-relief.grade(x,z))-.04
        m.cone(1.5,foot,0,.195,.162,.13-foot,iron,10)
        m.cone(1.5,.075,0,.176,.218,.574,0x384343,9,10)
-       m.cone(1.5,.65,0,.22,.21,.03,iron)
-       m.flat(1.5,.684,0,.25,.14,0xbfb59e)
+       for(let i=0;i<12;i++){
+         const rim=(a,h,r)=>[1.5+r*cos(a*PI/6),h,r*sin(a*PI/6)]
+         m.quad(rim(i,.135,.189),rim(i+.71,.135,.189),rim(i+.71,.621,.225),rim(i,.621,.225),i%2?0x967054:0x855939,8)
+       }
+       m.cone(1.5,.617,0,.231,.227,.057,iron)
+       m.cone(1.5,.674,0,.191,.19,.005,0x16181a,10)
+       m.tri([1.37,.68,.054],[1.45,.68,-.125],[1.473,.729,.102],0xbfb59e)
+       m.tri([1.45,.68,-.125],[1.473,.729,.102],[1.55,.68,-.03],0xefe9d4)
        m.shadow(1.5,.045,0,1.24,1)
      })
    }else if(type==='bins'){
@@ -443,7 +449,15 @@ function streetKit(m,type,x,y,z,seed=0){
      box(X,Y+h/2,0,w,h,d,j===1?0xae783f:0xc09261,6)
      box(X,Y+h/2,0,.093,h+.005,d+.01,0x916b47)
      box(X-.118,Y+.16,d/2+.009,.135,.089,.009,0xe4ddca)
-     for(let i=0;i<7;i++)box(X-.163+i*.014,Y+.166,d/2+.015,.006,.056,.003,iron)
+     const face=(u,v,W,H,c)=>m.quad(...[[u,v],[u+W,v],[u+W,v+H],[u,v+H]].map(([a,b])=>[x+X+a,y+Y+b,z+d/2+.015]),c)
+     for(let i=0;i<7;i++)face(-.163+i*.014,.138,i%3?.006:.011,.051,iron)
+     face(-.007,.03,.008,h-.03,0x704830)
+     for(let u of [.119,.174]){
+       face(u,.104,.013,.081,0x70311e)
+       face(u-.013,.173,.039,.012,0x70311e)
+     }
+     m.flat(x+X,y+Y+h+.004,z,.006,d,0x725031)
+     m.flat(x+X,y+Y+h+.005,z-.124,w,.049,0xb28b59)
    }
    sack(-.89,.072,.51)
  }else if(type==='refuse'){

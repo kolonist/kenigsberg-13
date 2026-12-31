@@ -700,7 +700,7 @@ function fish(ctx,osm,k,n,p,t){
      // Shallow winter terrace, kept inside the collision tolerance.
      raised(m,0,.017,.024,L-.173,2.684,.181,0x535953,10)
      for(let i=-2;i<=2;i++){
-       panel(m,i*1.235,.16,.223,1.204,2.389,0xc0ad91,i===-1?12:17)
+       panel(m,i*1.235,.16,.223,1.204,2.389,0xc0ad91,17.18,i%2?-1:1)
        m.box(i*1.235-.607,1.44,.221,.044,2.51,.056,teak)
      }
      m.box(0,2.728,.158,L,.116,.652,iron)
@@ -757,7 +757,7 @@ function fish(ctx,osm,k,n,p,t){
        if(front){
          for(let i=-3;i<=3;i++){
            if(i===0){doorSet(m,0,.044,1.424,2.327);continue}
-           panel(m,i*1.619,.158,.062,1.588,2.262,i===1?0xc0a067:0xc9ac8c,i===1?12:17)
+           panel(m,i*1.619,.158,.062,1.588,2.262,i===1?0xc0a067:0xc9ac8c,17.18,i%2?-1:1)
            for(let s of [-1,1])panel(m,i*1.619+s*.652,.171,.09,.257,2.24,0xab8559,5)
          }
          const w=L/2+.022

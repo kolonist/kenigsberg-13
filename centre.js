@@ -167,7 +167,7 @@ const centre=(()=>{
    const x=s*w*.234
    B(s*(w/2-.34),(3+delta)*.5,.143,.076,3.04-delta,.11,coal)
    if(s*doorX>0)continue
-   const kind=/КНИГИ|ПЕЧАТЬ/.test(label)?'books':label==='КОФЕ'?'coffee':/ПЕКАРНЯ|БУЛОЧНАЯ/.test(label)?'bakery':/ЦВЕТ/.test(label)?'flowers':label==='ЧАСЫ'?'watch':'amber'
+   const kind=/КНИГИ|ПЕЧАТЬ/.test(label)?'books':label==='КОФЕ'?'coffee':/ПЕКАРНЯ|БУЛОЧНАЯ/.test(label)?'bakery':/ЦВЕТ/.test(label)?'flowers':label==='ЧАСЫ'?'watch':/АПТЕК/.test(label)?'pharmacy':'amber'
    const span=w*.414
    shopDisplay(m,x,shopBase+.193,.079,span,lintel-shopBase-.279,kind,osm+i)
    B(x,shopBase+.116,.209,span+.11,.214,.456,coal,21)
