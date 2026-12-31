@@ -398,7 +398,7 @@ function createGame(){
  function inspectPainting({id,pos:[x,y,z]}){
   const [title,,,body]=archive[id],fresh=!memory.found.includes(id)
   const saved=record(id)
-  sound.fx(id==='flood'?'ship':'knock',-.62)
+  sound.fx(id==='flood'?'ship':'paper',-.62)
   overlay('exhibit','<article class="painting"><small>Биржа　/　Холст, масло</small><h3>'+title+'</h3><p>'+body.split('\n\n')[0]+'</p><div class="foot">'+button('back','Отойти')+(fresh&&saved?'<small>В блокноте</small>':'')+'</div></article>')
   const ratio=stage.width/stage.height,D=max(2.84,3.64*min(1.08,1/ratio)),Y=y-D*.213
   // Reuse the artwork in the room VBO. Aim the camera so the caption sits
@@ -704,7 +704,7 @@ function createGame(){
      if(t>=q.duration){
        memory.water.open=true;write(saveKey,memory)
        shot=take=null;scene='play';stop();cam=null;camera(0);nearest()
-       sound.fx('knock',-.24,.52);waterworks.read(false)
+       sound.fx('paper');waterworks.read(false)
      }
      return
    }
@@ -1407,7 +1407,7 @@ function createGame(){
        events.add('crash');events.add('fault')
        direct('break',...edge,'Что за чёрт… Что здесь случилось?',4.73)
        if(take){take.side=side;take.fall=cliff?fall:null}
-       sound.cue('vault',8);sound.fx(cliff?'scree':'knock',side*.64,.6)
+       sound.cue('vault',8);sound.fx(cliff?'scree':'snapRib',side*.64,.6)
      }
    }
    brink=mix(brink,cliff?smooth((8-best)/6):0,1-Math.exp(-dt*3.1))
@@ -1603,7 +1603,7 @@ function createGame(){
      if(time-steam>17.4){
        steam=time
        const a=Math.atan2(-269-P.x,P.z+447)-Math.atan2(look[0]-cam[0],cam[2]-look[2])
-       sound.fx('valve',sin(a)*.94,.37+.63*clamp(1-dist(-269,-447)/36))
+       sound.fx('steam',sin(a)*.94,.37+.63*clamp(1-dist(-269,-447)/36))
      }
    }
    // The clinic has two exits. Keep the pager on the ambulance side of the fault.
@@ -2432,9 +2432,12 @@ function createGame(){
     }
     if(customer>=0&&room==='market'){
       const t=customer,x=(1.34-t)*1.84
-      m.at(x,2.993,PI/2,.031)
-      winterWalker(m,2*PI*t*1.84/1.39,1,0x231e21,0x9c2e20,0x291e1a,0x252631,.61,2)
-      m.at()
+      // The image drops out with the second burst, in the open aisle.
+      if(t>=.55&&t<1.72){
+        m.at(x,2.993,PI/2,.031)
+        winterWalker(m,2*PI*t*1.84/1.39,1,0x231e21,0x9c2e20,0x291e1a,0x252631,.61,2)
+        m.at()
+      }
       lights=[[0,2.35,4.51,6.1,0xc0e1e2],...lights]
     }
     if(vision>.01)lights=lights.map(([x,y,z,r,c],i)=>[x,y,z,r*(1-.62*vision*(.65+.35*sin(time*4+i))),c])
@@ -2691,17 +2694,17 @@ function createGame(){
      $('radio').style.opacity=0
     }
    }else if(scene=='play'&&!busy){
-    // A customer in the next aisle, only on the first reading of the till slip.
+    // A silent apparition on the first reading of the till slip.
     // Never force a cut when moving. Keep the final phone message in the queue.
     if(customer>=0){
       const t=customer
       if(room!=='market'||t>2.65){customer=-1;stop()}
       else{
        stop();customer+=dt;$('hud').classList.add('sequence')
-       if(!t){buttonHint.hidden=true;sound.fx('key',-.26)}
-       for(const beat of [.55,.928,1.306,1.684,2.062])
-        if(t<beat&&customer>=beat)sound.fx('smallstep',.74*(beat-1.3))
-       if(t<2.17&&customer>=2.17&&!allFound)say('Эй! Вы меня слышите?',2.9)
+       if(!t)buttonHint.hidden=true
+       for(const beat of [.55,1.72])
+        if(t<beat&&customer>=beat)sound.fx('interference',beat<1?.39:-.39,.71)
+       if(t<2.17&&customer>=2.17&&!allFound)say('Шагов не слышно. И вдруг исчез…',2.9)
        cam=[-.06,1.22,-3.46+.47*t];look=[.36-.26*t,1.11,3.04]
        sound.update(dt,'market',0);paint(dt);return
       }

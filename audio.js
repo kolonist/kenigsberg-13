@@ -73,36 +73,15 @@ const sound = (() => {
     buffer.start(0, Math.random() * noise.duration);
     return { level: level.gain, freq: band.frequency };
   }
-  // A near-field pocket radio. The mono bed is a grain montage of local
-  // MegaSonics Static Attack + Blast C/D with AM flutter and contact faults.
-  // Its squelch opens in fits at the fringe, and holds open near a source.
+  // The proximity cue must be speech-free, even right on top of a clue.
+  // Both file and HTTP playback use the same filtered noise and contact faults.
   function makeRadio() {
     const speaker = gain(pan(field,.14));
     const body = filter('lowpass',2100,.8);
-    const dry = gain(body), backup = gain(body), source = noiseSource();
-    const band = filter('bandpass',1170,.88);
-    body.connect(speaker);
-    source.connect(band); band.connect(backup);
+    const source = noiseSource(), band = filter('bandpass',1170,.88);
+    source.connect(band); band.connect(body); body.connect(speaker);
     source.start(0,3.54);
-    let active=false, carrier=null, dropout=0, next=0, drift=0, level=0, still=0, loaded=false;
-    async function tune() {
-      if (url.protocol==='file:') return;
-      const response=await fetch(recording('receiver.mp3'));
-      if (!response.ok) return;
-      const buffer=await ac.decodeAudioData(await response.arrayBuffer());
-      const samples=buffer.getChannelData(0), n=Math.floor(buffer.sampleRate*.16);
-      for (let i=0;i<n;i++) {
-        const k=samples.length-n+i, a=i*Math.PI/(2*n);
-        samples[k]=samples[k]*Math.cos(a)+samples[i]*Math.sin(a);
-      }
-      carrier=ac.createBufferSource();
-      carrier.buffer=buffer; carrier.loop=true;
-      carrier.loopStart=n/buffer.sampleRate; carrier.loopEnd=buffer.duration;
-      carrier.connect(dry); carrier.start(0,rnd(.2,buffer.duration-.22));
-      target(dry.gain,1,.12);
-      loaded=true;
-    }
-    tune().catch(()=>{}); // The band-limited receiver works while offline as well.
+    let active=false, dropout=0, next=0, drift=0, level=0, still=0;
     return function radio(signal, focus) {
       const now=ac.currentTime;
       if (signal < (active ? .034 : .077)) {
@@ -123,7 +102,6 @@ const sound = (() => {
       const rest=1-.81*sat((now-still-1.05)/2.3);
       if (now>=drift) {
         drift=now+rnd(.22,1.36);
-        if(carrier) target(carrier.playbackRate,rnd(.78,1.05)+.087*signal,.075);
         target(band.frequency,rnd(658,1520),.052);
         target(body.frequency,1650+signal*2350+rnd(-315,394),.09);
       }
@@ -136,8 +114,7 @@ const sound = (() => {
         }
       }
       const gate=now<dropout ? .09+.43*signal : rnd(.79,1.16);
-      target(speaker.gain,(.044+.19*signal**.84)*rest*gate*focus,.046);
-      target(backup.gain,loaded ? .05 : rnd(.76,1.14),.089);
+      target(speaker.gain,(.049+.316*signal**.84)*rest*gate*focus,.046);
     };
   }
   // One short stereo impulse, with a pre-delay and scattered early reflections.
@@ -650,6 +627,27 @@ const sound = (() => {
           hit(1285,630,.19,.14,side,.006,d,.97)
         }
         break;
+      case 'doorTap':
+        // Only the player's hand and a loose fitting on this side of the door.
+        for(const d of [0,.24]){
+          hit(154,116,.36,.19*strength,side,.003,d)
+          hit(921,242,.128,.26*strength,side,.002,d,1.3)
+        }
+        hit(1938,1872,.43,.037*strength,side,.003,.29)
+        break;
+      case 'ceramic':
+        hit(3240,3190,.41,.031*strength,side,.002)
+        hit(1830,1810,.56,.056*strength,side,.002)
+        hit(3890,980,.073,.13*strength,side,.002,0,2.8)
+        break;
+      case 'hum':
+        hit(104,98,1.84,.041*strength,side,.23)
+        hit(219,192,1.98,.17*strength,side,.32,0,6)
+        break;
+      case 'interference':
+        hit(1480,610,.97,.33*strength,side,.064,0,.81)
+        hit(3210,1630,.48,.22*strength,side,.11,.029,1.21)
+        break;
       case 'winder':
         hit(2370,871,.058,.15*strength,side,.001,0,2.1)
         hit(682,638,.059,.026*strength,side,.001,.023)
@@ -772,7 +770,7 @@ const sound = (() => {
           for(let j=0;j<10;j++)hit(792,228,.06,.062,-.21,.002,.21+j*.238,1.23);
           hit(1192,141,.13,.23,-.27,.002,2.52,1.34);
         }
-        if(!recording){if(!spool)fx('ship',side);break}
+        if(!recording){if(!spool)fx('riverFoam',side,.47*strength);break}
         const source=ac.createBufferSource(), tone=filter(spool?'bandpass':'lowpass',spool?1450:3490,spool?.72:.48);
         source.buffer=recording;
         source.playbackRate.value=spool?.888:.87;
@@ -788,13 +786,10 @@ const sound = (() => {
         hit(2677,2672,.489,.021,-.08,.007,.42);
         hit(229,78,.516,.117,.18,.069,.894,2.1);
         break;
-      case 'valve':
-        for(const t of [0,.67]){
-          hit(208,79,.39,.19*strength,side,.007,t,1.1);
-          hit(433,417,.58,.033*strength,side,.005,t+.013);
-        }
+      case 'steam':
+        // Escaping steam above the boiler house, not a hand turning a valve.
         hit(2850,419,3.8,.113*strength,side,.34,.8,1.4);
-        hit(1210,371,3.1,.133*strength,side,.095,.85,1.1);
+        hit(1210,371,3.1,.133*strength,side,.19,.85,1.1);
         break;
       case 'pager':
         for(const t of [0,.22,.44]){
@@ -1330,23 +1325,17 @@ const sound = (() => {
     }
     film.last=t;
   }
+  // Only wind swells in the unattended mix. Bells, knocks and footsteps
+  // have to originate in a scene, never on a background timer.
   function distant() {
     const side = (Math.random() < .5 ? -1 : 1) * rnd(.54, .93);
-    if (scene === 'street' || scene === 'tower') {
-      if (Math.random() < .24) return bell(.29, side);
-      // Straining metal in the distance.
-      hit(365, 117, 5.4, .17, side, .83, 0, 7);
-      hit(83, 51, 4, .028, side, .61, .22);
-      hit(552, 274, 4.7, .071, side, 1.25, .09, 12);
-    } else if (['lab', 'cellar', 'bunker', 'hospital'].includes(scene)) {
-      for (const delay of [0, rnd(.36, 1.08)]) {
-        hit(628, 1590, .133, .013, side, .007, delay);
-        hit(1590, 832, .29, .085, side, .011, delay, 3.3);
-      }
+    const outdoor = ['street','quayside','exposed','gallery','tower','arch'].includes(scene);
+    const pitch = rnd(.85,1.12);
+    if (outdoor) {
+      hit(365*pitch,117*pitch,5.4,.15,side,1.12,0,5,field);
+      hit(552*pitch,274*pitch,4.7,.065,side,1.39,.09,9,field);
     } else {
-      hit(168, 63, .93, .042, side, .011);
-      hit(410, 113, 1.6, .26, side, .012, 0, 1.7);
-      hit(723, 324, 1.3, .12, side, .13, .23, 3.5);
+      hit(258*pitch,131*pitch,3.9,.104,side,.95,0,2.1,field);
     }
   }
   function update(dt, next, radio) {
