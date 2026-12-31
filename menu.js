@@ -3,7 +3,7 @@ const $=s=>document.getElementById(s),home=$('home'),panel=$('screen'),stage=$('
 const saveKey='kenigsberg-13.v1'
 function read(key,fallback){try{return JSON.parse(localStorage.getItem(key))||fallback}catch{return fallback}}
 function write(key,value){try{localStorage.setItem(key,JSON.stringify(value));return true}catch{return false}}
-let pref={volume:.85,music:.78,muted:false,quality:'auto',...read(saveKey+'.sound',{})}
+let pref={volume:.85,music:.78,muted:false,quality:'auto',fps:false,...read(saveKey+'.sound',{})}
 let memory=read(saveKey,{found:[],phone:null}),game=null,page='home',returnPage='home',busy=false,activeIndex=0,scene='menu',lastTime=0
 function updateVolumeButton(){
  const button=$('volume'),enabled=sound.enabled()
@@ -75,6 +75,7 @@ function pause(){
 }
 function resume(){
  if(page==='read')panel.innerHTML=''
+ fpsMeter.reset()
  page='world';panel.hidden=true;$('hud').hidden=scene!=='play';splash.hidden=$('utils').hidden=true
  game?.stop()
 }
@@ -102,8 +103,38 @@ function settings(){
  function range(k,title){return '<label class="row">'+title+'<input type="range" min="0" max="1" step=".01" data-set="'+k+'" value="'+pref[k]+'"></label>'}
  simple('settings','Настройки',range('volume','Общий звук')+
  range('music','Музыка')+'<label class="row">Графика<select data-set="quality">'+[['auto','Автоматически'],['high','Высокая'],['low','Экономная']].map(([k,v])=>'<option value="'+k+'" '+(pref.quality==k?'selected':'')+'>'+v+'</option>').join('')+'</select></label>'+
+ '<label class="row fps-switch">Счётчик FPS<input type="checkbox" role="switch" data-set="fps" '+(pref.fps?'checked':'')+'></label>'+
  '<p>В блокнот автоматически попадают все найденные материалы. Сохранения хранятся в этом браузере.</p>'+back)
 }
+// Count full frame intervals, including stalls. Start a fresh window after
+// menus and hidden tabs. Only touch the DOM twice a second or on a mode change.
+const fpsMeter=(()=>{
+ const box=$('fps'),[rate,mode,detail]=box.children
+ let start=0,frames=0,previous=0,width=0,height=0
+ function reset(){
+   if(!box.hidden)box.hidden=true
+ }
+ function update(adaptive,factor){
+   if(box.hidden){
+     start=lastTime;frames=previous=0
+     box.hidden=false
+     rate.textContent='— FPS'
+   }else{
+     frames++
+     if(lastTime-start>=500){
+       const value=Math.round(1000*frames/(lastTime-start))+' FPS'
+       if(rate.textContent!==value)rate.textContent=value
+       start=lastTime;frames=0
+     }
+   }
+   if(previous===factor&&width===stage.width&&height===stage.height)return
+   previous=factor;width=stage.width;height=stage.height
+   mode.textContent=pref.quality==='auto'?'Авто '+adaptive.step:'Вручную'
+   const label=factor>=1?'Высокая':factor>.78?'Средняя':factor>=.6?'Экономная':'Минимум'
+   detail.textContent=label+' · '+width+'×'+height
+ }
+ return {reset,update}
+})()
 // Keep deferred loads (rooms, endings, maps) on this page's release.
 const assetQuery=new URL(document.currentScript.src).search
 const scripts=new Map()
@@ -189,6 +220,12 @@ document.addEventListener('click',e=>{let b=e.target.closest('[data-act]');if(b)
 document.addEventListener('input',e=>{
  const k=e.target.dataset.set
  if(!k)return
+ if(k==='fps'){
+   pref.fps=e.target.checked
+   write(saveKey+'.sound',pref)
+   fpsMeter.reset()
+   return
+ }
  pref[k]=e.target.value
  if(k==='volume'&&+pref.volume>0)pref.lastVolume=+pref.volume
  if(k!=='quality')pref.muted=false

@@ -29,7 +29,7 @@ function adaptiveQuality(){
    }
    return scale[level]
  }
- return {reset,sample}
+ return {reset,sample,get step(){return (level+1)+'/'+scale.length}}
 }
 
 function createGame(){
@@ -2072,6 +2072,10 @@ function createGame(){
    let scale=min(devicePixelRatio,1.5,Math.sqrt(1000000*factor*factor/(innerWidth*innerHeight)))
    let w=Math.round(innerWidth*scale),h=Math.round(innerHeight*scale)
    if(stage.width!=w||stage.height!=h){stage.width=w;stage.height=h}
+   if(pref.fps){
+     if(scene==='play'&&!busy&&!document.hidden)fpsMeter.update(adaptive,factor)
+     else fpsMeter.reset()
+   }
    let buffers=[],casters=[],m=frameMesh.reset(),lights,horizon
    function cached(key,build){
      if(!props.has(key)){
