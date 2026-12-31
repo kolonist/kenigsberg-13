@@ -1,9 +1,10 @@
 "use strict";
+const qualityScale=[.46,.58,.72,.84,1,1.15,1.33]
 // Use real display intervals before the simulation clamps its time step.
 // Discard isolated stalls. Demand several clean windows before raising
 // the workload, and back off longer after an unsuccessful promotion.
 function adaptiveQuality(){
- const scale=[.46,.58,.72,.84,1,1.15,1.33]
+ const scale=qualityScale
  let level=4,elapsed=0,count=0,late=0,clean=0,cooldown=0,promoted=0
  function reset(){elapsed=count=late=clean=0}
  function sample(dt){
@@ -29,7 +30,7 @@ function adaptiveQuality(){
    }
    return scale[level]
  }
- return {reset,sample,get step(){return (level+1)+'/'+scale.length}}
+ return {reset,sample,get step(){return level+1}}
 }
 
 function createGame(){
@@ -120,7 +121,7 @@ function createGame(){
  let signalTime=0,time=0,timer=0,phase=0,speed=0,turn=0,crouch=0,door=0,camA=0,pan=0,pitch=0,viewT=0,manualT=0,cam=null,look=null
  let titleT=0,lineT=0,tutorial=0,lastPlace='',stick=null,drag=null,mx=0,my=0,phone=null,dropped=new Set(),phoneOK=false,quality=1
  const adaptive=adaptiveQuality()
- const resolution=()=>pref.quality==='auto'?quality:pref.quality==='low'?.65:1.49
+ const resolution=()=>pref.quality==='auto'?quality:qualityScale[manualStep(pref.quality)-1]
  let lastGuide='',earlyUse=0
  const touch=$('stick'),run=$('sprint')
  function resetStick(){mx=my=0;stick=null;touch.firstElementChild.style.transform=''}
@@ -2075,7 +2076,9 @@ function createGame(){
  function paint(dt){
    if(!cam&&scene!=='lift')return
    const factor=resolution(),post=factor>.78
-   let scale=min(devicePixelRatio,1.5,Math.sqrt(1000000*factor*factor/(innerWidth*innerHeight)))
+   // Scale the pixel-density ceiling too. A fixed 1.5x made several steps
+   // identical on phones. Never exceed native density or the step's pixel budget.
+   const scale=min(devicePixelRatio,factor*min(1.5,1000/Math.sqrt(innerWidth*innerHeight)))
    let w=Math.round(innerWidth*scale),h=Math.round(innerHeight*scale)
    if(stage.width!=w||stage.height!=h){stage.width=w;stage.height=h}
    if(pref.fps){

@@ -4,6 +4,16 @@ const saveKey='kenigsberg-13.v1'
 function read(key,fallback){try{return JSON.parse(localStorage.getItem(key))||fallback}catch{return fallback}}
 function write(key,value){try{localStorage.setItem(key,JSON.stringify(value));return true}catch{return false}}
 let pref={volume:.85,music:.78,muted:false,quality:'auto',fps:false,...read(saveKey+'.sound',{})}
+const qualityNames=['Минимум','Низкая','Экономная','Средняя','Высокая','Улучшенная','Максимум']
+// Older browsers may still have the original two manual presets saved.
+function manualStep(mode){
+ if(mode==='low')return 3
+ if(mode==='high')return qualityNames.length
+ const n=Number(mode)
+ return Number.isInteger(n)&&n>=1&&n<=qualityNames.length?n:0
+}
+pref.quality=String(manualStep(pref.quality)||'auto')
+const stepLabel=n=>n+'/'+qualityNames.length
 let memory=read(saveKey,{found:[],phone:null}),game=null,page='home',returnPage='home',busy=false,activeIndex=0,scene='menu',lastTime=0
 function updateVolumeButton(){
  const button=$('volume'),enabled=sound.enabled()
@@ -102,8 +112,9 @@ function controls(){
 }
 function settings(){
  function range(k,title){return '<label class="row">'+title+'<input type="range" min="0" max="1" step=".01" data-set="'+k+'" value="'+pref[k]+'"></label>'}
+ const levels=[['auto','Автоматически'],...qualityNames.map((name,i)=>[String(i+1),stepLabel(i+1)+' · '+name])]
  simple('settings','Настройки',range('volume','Общий звук')+
- range('music','Музыка')+'<label class="row">Графика<select data-set="quality">'+[['auto','Автоматически'],['high','Высокая'],['low','Экономная']].map(([k,v])=>'<option value="'+k+'" '+(pref.quality==k?'selected':'')+'>'+v+'</option>').join('')+'</select></label>'+
+ range('music','Музыка')+'<label class="row">Графика<select data-set="quality">'+levels.map(([k,v])=>'<option value="'+k+'" '+(pref.quality===k?'selected':'')+'>'+v+'</option>').join('')+'</select></label>'+
  '<label class="row fps-switch">Счётчик FPS<input type="checkbox" role="switch" data-set="fps" '+(pref.fps?'checked':'')+'></label>'+
  '<p>В блокнот автоматически попадают все найденные материалы. Сохранения хранятся в этом браузере.</p>'+back)
 }
@@ -111,7 +122,7 @@ function settings(){
 // menus and hidden tabs. Only touch the DOM twice a second or on a mode change.
 const fpsMeter=(()=>{
  const box=$('fps'),[rate,mode,detail]=box.children
- let start=0,frames=0,previous=0,width=0,height=0
+ let start=0,frames=0,previous=0,width=0,height=0,selection
  function reset(){
    if(!box.hidden)box.hidden=true
  }
@@ -128,11 +139,11 @@ const fpsMeter=(()=>{
        start=lastTime;frames=0
      }
    }
-   if(previous===factor&&width===stage.width&&height===stage.height)return
-   previous=factor;width=stage.width;height=stage.height
-   mode.textContent=pref.quality==='auto'?'Авто '+adaptive.step:'Вручную'
-   const label=factor>=1?'Высокая':factor>.78?'Средняя':factor>=.6?'Экономная':'Минимум'
-   detail.textContent=label+' · '+width+'×'+height
+   if(previous===factor&&selection===pref.quality&&width===stage.width&&height===stage.height)return
+   previous=factor;selection=pref.quality;width=stage.width;height=stage.height
+   const manual=manualStep(selection),step=manual||adaptive.step
+   mode.textContent=(manual?'Вручную ':'Авто ')+stepLabel(step)
+   detail.textContent=qualityNames[step-1]+' · '+width+'×'+height
  }
  return {reset,update}
 })()
