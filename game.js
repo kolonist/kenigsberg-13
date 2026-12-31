@@ -422,6 +422,7 @@ function createGame(){
   const portal=target?.portal
   busy=true;reaction=null;stop();$('black').style.opacity=1;sound.fx('door');say('')
   try{
+   preparePlate(id)
    await Promise.all([loadScript(id==='museum'?'museum':'rooms'),new Promise(r=>setTimeout(r,405))])
    // A through building returns to the chosen threshold, even from the crypt.
    if(exit&&portal&&room){
@@ -2093,6 +2094,39 @@ function createGame(){
    if(room==='bunker'&&!memory.slots.includes('bunker'))return 100
    return inside?.lowest<0?-.12:-100
  }
+ // One soft silhouette in the existing transparent batch. Blend the
+ // direction of nearby sources instead of snapping at lamp boundaries.
+ function castFootprint(m,y,lights){
+   if(P.y<blackoutHeight()||inside.onStairs?.(P.x,P.z))return
+   let dx=0,dz=0,sum=0
+   for(const [x,h,z,r] of lights){
+     const u=P.x-x,v=P.z-z,height=h-P.y
+     if(height<1.17||inside.storey&&height>inside.storey)continue
+     const f=1-hypot(u,v,height-1)/r
+     if(f<=0)continue
+     const w=f*f*f/(height-.8)
+     dx+=u*w;dz+=v*w;sum+=w
+   }
+   const d=hypot(dx,dz),reach=min(2.28,1.27*d/(sum+.03))
+   if(reach<.1)return
+   const spread=.49+.124*reach
+   // Clip the far end at nearby partitions and furniture.
+   let extent=reach+.31
+   dx/=d;dz/=d
+   for(const [x,z,w,b,h,base=0] of inside.walls){
+     if(base>P.y+.12||base+h<P.y+.3)continue
+     const u=(x-P.x)/(dx||1e-6),v=(z-P.z)/(dz||1e-6)
+     const a=w*.5/abs(dx||1e-6),c=b*.5/abs(dz||1e-6)
+     const hit=max(u-a,v-c)
+     if(hit>0&&hit<min(extent,u+a,v+c))extent=hit
+   }
+   m.at(P.x,P.z,Math.atan2(dx,dz),y+.008)
+   const ink=Math.round(255*min(.52,d*1.41))
+   for(const k of [0,1,2,0,2,3]){
+     const z=k>1?extent:-.21
+     m.point([k===0||k===3?-spread:spread,0,z],ink<<16,-3,k===0||k===3?2:3,(z+.21)/(reach+.52))
+   }
+ }
  function paint(dt){
    if(!cam&&scene!=='lift')return
    const factor=resolution(),post=factor>.78
@@ -2359,9 +2393,10 @@ function createGame(){
    }else if(!gallery){
    let y=room?P.y+.026:scene==="intro"?P.y+.045:max(P.y+.023,city.locate(P.x,P.z,P.y)[2])
    if(phone)y=mix(city.grade(phone[0],phone[1])+.026,y,smooth((timer-2.55)/1.39))
+   if(room)castFootprint(m,y,lights)
    m.at(P.x,P.z,-P.a,y)
    m.shadow(0,.013,.08,1.21,.97)
-   m.shadow(0,.009,.38,.86,1.98)
+   if(!room)m.shadow(0,.009,.38,.86,1.98)
    if(ending?.kind=='hell'&&timer>7.7)m.shadow(0,.017,.94,1.37,2.82)
    // The collision point stays on its usual surface. Move the visual
    // root through the weight transfer instead of snapping at each riser.
@@ -2378,7 +2413,7 @@ function createGame(){
    dynamic=gpu.upload(m,dynamic);buffers.push(dynamic)
    snowTime+=dt*(encounter=='snow'?1-vision*2.7:1)
    if(post)casters.push(dynamic)
-   gpu.draw(buffers,cam,look,P,time,!!room,lights,{casters,horizon,room:inside,blackout:blackoutHeight(),interiorRange:room==='museum'?51:29,post,snowTime,snow:Math.round((1-(shot?.day||0))*(factor<.6?1050:post?3700:1750)),radio:signal,fov:gallery?gallery.view.fov():scene=='call'?1.79:room?(cam.aim?1.27:1.43):1.81,fog:fog(),...shot})
+   gpu.draw(buffers,cam,look,P,time,!!room,lights,{casters,horizon,room:inside,vision,blackout:blackoutHeight(),interiorRange:room==='museum'?51:29,post,snowTime,snow:Math.round((1-(shot?.day||0))*(factor<.6?1050:post?3700:1750)),radio:signal,fov:gallery?gallery.view.fov():scene=='call'?1.79:room?(cam.aim?1.27:1.43):1.81,fog:fog(),...shot})
  }
  function frame(dt){
    if(pref.quality==='auto'&&!document.hidden&&!busy&&(scene==='play'||scene==='intro'))

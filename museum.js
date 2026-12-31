@@ -2,6 +2,7 @@
 // Exhibition on the river side of the Exchange. Each bay is a groin
 // vault, with two ribs running from the capitals to the central boss.
 function museumHall(m){
+ m.interior='museum'
  const W=8.24,A=4.16,S=7.65,N=-20.035,L=S-N,D=L/7,cz=(N+S)/2,pi=Math.PI
  const wall=(...b)=>walls.push(b),walls=[],lights=[],spots=[]
  const ink=0x202126,coal=0x12171d,gilt=0xc39858,bronze=0x725335,ivory=0xeee7d6,
@@ -155,6 +156,20 @@ function museumHall(m){
   for(let i=-1;i<=1;i++)line([x-.386,1.212,z+.924],[x-.383,1.513+i*.023,z+.924+i*.074],.014,i?gilt:wine)
   b(x-.218,1.03,z-.847,.203,.053,.507,coal)
   for(let j=0;j<6;j++)m.flat(x-.169,1.013+j*.002,z+1.261+j*.081,.439,.271,ivory,14,.418)
+  // Brass service bell, plunger and a fan of punched admission slips.
+  const X=x-.514,Z=z-.198
+  m.shadow(X,1.012,Z,.384,.392)
+  const rings=[[1.009,.122,coal],[1.032,.121,ink],[1.049,.101,gilt],[1.057,.089,coal],
+    [1.062,.105,bronze],[1.082,.102,gilt],[1.127,.084,gilt],[1.151,.053,gilt],[1.16,.019,bronze],
+    [1.189,.012,ink],[1.192,.031,gilt],[1.205,.029,gilt],[1.207,0,gilt]]
+  for(let i=1;i<rings.length;i++)m.cone(X,rings[i-1][0],Z,rings[i-1][1],rings[i][1],rings[i][0]-rings[i-1][0],rings[i][2],20)
+  for(let i=0;i<5;i++){
+   const Y=1.013+i*.003,u=X+.037*i
+   m.flat(u,Y,z+.294,.196,.109,i%2?0xb7bdac:ivory)
+   m.flat(u-.071,Y+.001,z+.294,.012,.107,wine)
+   m.cone(u-.086,Y+.001,z+.31,.006,.006,.001,ink,7)
+  }
+  bulb(X+.09,2.426,z+.06,2.91,0xffcf85)
   m.label(x-.786,.524,z,1.021,.239,'КАССА','#e2c99e','#3c3830',-pi/2,'wood')
  }
  // Paint in a 320 by 180 local plane. Layers are separated by a fraction
@@ -519,5 +534,8 @@ function museumHall(m){
   active=null
   return [x*.912,2.04,z*.88]
  }
- return {walls,spots,lights,camera}
+ // The counter and dedicated exhibit lights also contribute to the bake.
+ const lightsAt=p=>lights.slice().sort((a,b)=>distance(a,p)-distance(b,p)).slice(0,8)
+ const distance=(a,p)=>((p.x-a[0])**2+(p.z-a[2])**2+1)/(a[3]*a[3])
+ return {walls,spots,sources:lights,lights:lightsAt({x:0,z:5}),lightsAt,camera}
 }

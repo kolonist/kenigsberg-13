@@ -107,6 +107,7 @@ function apartmentDoors(){
 
 // Each interior lives in its own local space. The exit and spawn face one another.
 function makeRoom(m,id,items={},saved={}){
+  m.interior=id;
   const roomsWithFlats=new Set(['postbox','redroom','shiphome','flatsea','plants']);
   const media={note:14,detail:13,...items};
   const {sin,cos,hypot}=Math;
@@ -184,11 +185,24 @@ function makeRoom(m,id,items={},saved={}){
   function wall(x,z,w,d,h=4){
     walls.push(residential?[x,z,w,d,h,base]:[x,z,w,d,h]);
     if(h>1.08) occluders.push([x-w*.5,x+w*.5,z-d*.5,z+d*.5,h]);
-    if(x> -W&&x<(wing?.[0]||W) && z>N && z<S) m.shadow?.(x,.011,z,w*1.35+.48,d*1.35+.46);
   }
   function block(x,z,w,h,d,c,t=10,s=2){b(x,h*.5,z,w,h,d,c,t,s);wall(x,z,w,d,h)}
   function spot(kind,x,z,pos=[x,1.1,z],yaw=0){
     const s={x,z,kind,pos,yaw};if(residential)s.y=base;spots.push(s);return s;
+  }
+  function fleck(x,y,z,r,c,t){
+    for(const [u,v] of [[-1,-1],[1,-1],[1,1],[-1,-1],[1,1],[-1,1]])m.point([x,y,z],c,t,u*r,v*r);
+  }
+  // Cold sky through the actual window opening, projected by the baker.
+  // Axis is the inward X direction, or zero for a window facing +Z.
+  function windowLight(x,y,z,w,h,axis){
+    (m.windows??=[]).push([x,y+base,z,w,h,axis]);
+    const random=rng(5213+x*171+z*131);
+    for(let i=0;i<17;i++){
+      const d=.38+random()*2.46,u=w*(random()-.5)+.27*d;
+      const Y=y+h*(random()-.5)-.52*d;
+      if(Y>.32)fleck(x+(axis?d*axis:u),Y,z+(axis?u:d),.008,0x89969f,-1.8);
+    }
   }
   function light(x,y,z,r,c,size=.45){
     lights.push([x,y+base,z,r,c]);
@@ -631,10 +645,12 @@ function makeRoom(m,id,items={},saved={}){
     }
   }
   function bulb(x,z,y,c,r){
-    line([x,H,z],[x,y+.16,z],.024,iron);
-    round(x,y+.094,z,.244,.079,.153,0x47443c);
-    b(x,y,z,.139,.174,.139,c,-1);
-    light(x,y-.08,z,r,c,.52);
+    line([x,H,z],[x,y+.16,z],.013,black);
+    m.cone(x,H-.085,z,.045,.089,.085,iron);
+    turned(x,z,[[y+.053,.26],[y+.068,.264],[y+.079,.249],[y+.169,.115],[y+.209,.089],[y+.21,.043],[y+.267,.041]],green,16,306);
+    m.cone(x,y+.045,z,.254,.251,.008,0xe7d2ab,16);
+    turned(x,z,[[y-.083,.005],[y-.073,.036],[y-.048,.061],[y+.008,.064],[y+.054,.035]],c,12,-1);
+    light(x,y-.067,z,r,c,.39);
   }
   function disc(x,y,z,r,c,t=0,n=16){
     for(let i=0;i<n;++i){
@@ -651,17 +667,64 @@ function makeRoom(m,id,items={},saved={}){
     }
   }
   function telephone(x,y,z,c=black,answered=false){
-    b(x,y+.066,z,.31,.123,.22,c,10);
-    if(answered){
-      for(const a of [-1,1])b(x-.012,y-.472+a*.123,z+.41,.119,.081,.074,c,10);
-      b(x-.012,y-.472,z+.382,.064,.33,.054,c,10);
-      wiring([[x-.153,y+.103,z],[x-.234,y+.024,z+.09],[x-.176,y+.028,z+.372],[x-.02,y-.353,z+.382]],.014);
-    }else{
-      for(const a of [-1,1])b(x+a*.123,y+.155,z-.04,.081,.075,.119,c,10);
-      b(x,y+.185,z-.041,.333,.053,.064,c,10);
+    // Bakelite case, brass finger stop and ten punched holes.
+    m.shadow(x,y+.005,z,.534,.417);
+    pad(x,y+.027,z,.336,.049,.263,black,.023,306);
+    pad(x,y+.074,z,.325,.098,.25,c,.043,320);
+    pad(x,y+.113,z-.066,.278,.094,.116,c,.042,320);
+    const Z=z+.047;
+    m.cone(x,y+.123,Z,.078,.073,.009,brass,24);
+    m.cone(x,y+.132,Z,.07,.07,.006,0x35312d,24);
+    m.cone(x,y+.138,Z,.027,.027,.003,bone,16);
+    for(let i=0;i<10;i++){
+      const a=i*.557+.42;
+      const u=x+.051*cos(a),v=Z+.051*sin(a);
+      for(let j=0;j<8;j++){
+        const p=k=>[u+.011*cos(k*pi/4),y+.139,v+.011*sin(k*pi/4)];
+        m.tri([u,y+.139,v],p(j),p(j+1),0xe6d7b3);
+      }
     }
-    for(let i=0;i<4;i++)b(x-.076+.052*i,y+.134,z+.061,.024,.016,.029,bone);
-    wiring([[x-.16,y+.14,z],[x-.2,y+.015,z],[x-.29,y+.019,z-.092],[x-.39,y+.019,z+.022]],.013,black);
+    line([x+.068,y+.144,Z+.047],[x+.045,y+.144,Z+.029],.009,brass);
+    for(let a of [-1,1])pad(x+a*.072,y+.156,z-.068,.025,.054,.084,c,.011,306);
+    // Rotate the very same receiver off its cradle for unanswered calls.
+    const point=(u,v,w)=>answered?[x-.012+w,y-.45+u,z+.55-v]:[x+u,y+.169+v,z-.065+w];
+    loft([[-.177,.011,.009],[-.168,.049,.008],[-.135,.056,.017],[-.104,.045,.024],[-.081,.029,.045],[0,.028,.052],[.081,.029,.045],[.104,.045,.024],[.135,.056,.017],[.168,.049,.008],[.177,.011,.009]],10,
+      ([u,r,h],a)=>point(u,h+r*.68*cos(a),r*sin(a)),()=>c,320);
+    for(const a of [-1,1]){
+      loft([[-.046,.003],[-.044,.048],[-.035,.056],[-.014,.055],[.018,.041]],12,
+        ([v,r],t)=>point(.13*a+r*cos(t),v,r*sin(t)),([v])=>v<-.04?black:c,320);
+    }
+    const start=[x-.162,y+.077,z-.06],coil=[];
+    for(let j=0;j<=42;j++){
+      const t=j/42,a=14*pi*t;
+      coil.push([x-.231-.069*sin(pi*t)+.014*cos(a),y+.023+.014*sin(a),z-.091+.273*t]);
+    }
+    const end=answered?[[x-.17,y+.028,z+.39],[x-.077,y-.09,z+.51],point(.16,0,0)]:[point(-.164,.007,.021)];
+    wiring([start,...coil,...end],.009,black);
+  }
+  function stationery(x,y,z,c=green){
+    m.shadow(x,y+.004,z,.211,.195);
+    turned(x,z,[[y,.051],[y+.014,.054],[y+.123,.058],[y+.132,.06],[y+.135,.052],[y+.06,.047,.047,.4]],c,12,306);
+    for(let j=0;j<6;j++){
+      const u=sin(j*2.4),v=cos(j*2.4),h=y+.194+.052*sin(4*j)**2;
+      line([x+.016*u,y+.041,z+.016*v],[x+.074*u,h,z+.074*v],.012,[brass,rust,iron,0xd78f32][j%4]);
+      line([x+.074*u,h,z+.074*v],[x+.078*u,h+.015,z+.078*v],.008,bone);
+    }
+  }
+  function spectacles(x,y,z){
+    for(const a of [-1,1]){
+      const u=x+a*.044;
+      const p=t=>[u+.039*cos(t),y+.013+.008*sin(t),z+.029*sin(t)];
+      for(let j=0;j<14;j++)line(p(j*pi/7),p((j+1)*pi/7),.004,brass);
+      wiring([[u+.04*a,y+.013,z],[x-.034*a,y+.008,z-.028],[x-.05*a,y+.005,z-.018]],.005,black);
+    }
+    line([x-.009,y+.014,z],[x+.009,y+.014,z],.005,brass);
+  }
+  function vial(x,y,z,c,cap=bone){
+    turned(x,z,[[y,.037],[y+.008,.044],[y+.108,.044],[y+.124,.038],[y+.132,.023],[y+.148,.022]],c,12);
+    m.cone(x,y+.147,z,.029,.029,.033,cap,12);
+    m.cone(x,y+.029,z,.045,.045,.065,0xe8dbc4,12);
+    m.cone(x,y+.077,z,.046,.046,.009,cap===bone?rust:green,12);
   }
   function shell(width,north,h,floor,ft,top,lower,wt,skirt=8,scale=3){
     W=width; N=north; H=h;
@@ -759,12 +822,7 @@ function makeRoom(m,id,items={},saved={}){
     b(x-.08*s,y-h/2-.055,z,.35,.11,w+.28,0xb6b8af,8);
     for(let i=-1;i<=1;i++)b(x-.09*s,y,z+i*w*.494,.06,h,.048,0x706c60,8);
     b(x-.093*s,y+.13*h,z,.06,.045,w,0x716c5f,8);
-    // A cold projection of the mullions lies across the floor, fading at the far end.
-    if(y<3)for(let j=0;j<3;j++){
-      const left=z+w*(j/3-.5),right=left+w*.31;
-      const A=[x-.2*s,.023,left],B=[x-.2*s,.023,right],C=[x-3.1*s,.023,right+.86],D=[x-3.1*s,.023,left+.86];
-      for(const p of [A,B,C,A,C,D])m.point?.(p,p===A||p===B?0x19252c:0,-2,0,0);
-    }
+    windowLight(x-s*.066,y,z,w,h,-s);
     // A clerestory can be directly above a passage. Keep the high glass
     // and sill, but only mount a ground-floor radiator on a solid wall.
     if(s>0&&wing?.[1].some(([centre,width])=>Math.abs(centre-z)<(width+w+.15)/2))return;
@@ -780,9 +838,14 @@ function makeRoom(m,id,items={},saved={}){
   }
   function tube(x,z,on=true,y=H-.28){
     for(let a of [-1,1])line([x,y,z+.56*a],[x,H,z+.56*a],.022,iron);
-    b(x,y,z,.42,.13,1.68,iron,10);
-    for(let a of [-1,1])b(x+.113*a,y-.08,z,.06,.052,1.52,on?0xc7e9ef:0x9b9e97,on?-1:10);
-    if(on)light(x,y-.22,z,5.9,0xc4e6ed,.55);
+    pad(x,y+.014,z,.391,.086,1.68,0x586165,.017,306);
+    b(x,y-.034,z,.362,.014,1.593,on?bone:iron,10);
+    for(let a of [-1,1]){
+      const X=x+.105*a;
+      for(let s of [-1,1])pad(X,y-.064,z+s*.761,.072,.097,.057,0x766f64,.012,306);
+      loft([-.739,.739],10,(k,t)=>[X+.025*cos(t),y-.081+.025*sin(t),z+k],()=>on?0xddfaff:0x9b9e97,on?-1:306);
+    }
+    if(on)light(x,y-.22,z,5.9,0xc4e6ed,.33);
     overhead.push([x-.236,x+.236,z-.85,z+.85,y-.141]);
   }
   function plumbing(s=1){
@@ -813,10 +876,10 @@ function makeRoom(m,id,items={},saved={}){
     b(x,y,z,.109,.438,.133,0x75543b,10);
     line([x,y-.16,z],[x,y-.104,z+.239],.036,brass,10);
     round(x,y-.131,z+.247,.114,.061,.079,brass,7);
-    b(x,y+.053,z+.247,.129,.229,.127,color,-1);
-    b(x,y+.178,z+.247,.166,.037,.164,0x785238,10);
-    m.glow(x,y+.039,z+.31,.78,color);
-    for(const s of [-1,1])shaft([x-.088,y,z+.082],[x+.088,y,z+.082],[x+.586,y+1.184*s,z+.082],[x-.586,y+1.184*s,z+.082],0x64321b);
+    turned(x,z+.247,[[y-.054,.055],[y-.01,.082],[y+.127,.079],[y+.168,.055]],color,12,-1);
+    m.cone(x,y+.165,z+.247,.093,.041,.045,brass,12);
+    for(const s of [-1,1])line([x+.067*s,y-.067,z+.286],[x+.067*s,y+.18,z+.286],.009,brass);
+    light(x,y+.039,z+.343,2.053,color,.45);
   }
   // Small-scale fittings on the vertical edges of interior windows.
   function reveal(x,z,w,h,y,s,tint,blinds=false){
@@ -1192,13 +1255,35 @@ function makeRoom(m,id,items={},saved={}){
     }else if(id==='cellar')light(x+.47,h+.48,z+.08,3.62,warm,0);
     else{
       const X=x+.78;
-      round(X,h,z,.147,.117,.046,iron);
-      line([X,h+.05,z],[X+.04,h+.56,z-.15],.04,brass);
-      line([X+.04,h+.56,z-.15],[X-.35,h+.682,z],.04,iron);
-      round(X-.35,h+.53,z,.19,.09,.16,id==='school'?0x99392a:green);
-      b(X-.35,h+.51,z,.19,.026,.19,0xffdfae,-1);
-      light(X-.37,h+.42,z+.14,4.14,warm,0);
-      m.glow(X-.35,h+.488,z,.42,warm);
+      const enamel=id==='school'?0x963c2b:green;
+      turned(X,z,[[h,.139],[h+.013,.142],[h+.028,.123],[h+.043,.098],[h+.051,.031],[h+.092,.02]],enamel,18,306);
+      for(const a of [-1,1]){
+        const u=X+.021*a;
+        wiring([[u,h+.063,z],[u+.044,h+.487,z-.104],[u-.334,h+.745,z]],.014,brass);
+      }
+      disc(X+.045,h+.49,z-.078,.037,iron);disc(X+.045,h+.49,z-.071,.016,brass);
+      turned(X-.335,z,[[h+.516,.185],[h+.531,.189],[h+.551,.166],[h+.642,.124],[h+.69,.084],[h+.712,.039],[h+.765,.036],[h+.771,.003]],enamel,24,320);
+      m.cone(X-.335,h+.508,z,.182,.183,.009,0xffdfa8,20);
+      m.cone(X-.335,h+.492,z,.051,.07,.02,0xffe6ce,14,-1);
+      wiring([[X+.073,h+.028,z],[X+.147,h+.011,z-.091],[X+.108,h+.01,z-.261],[X-.037,h+.008,z-.474],[X-.042,h-.22,z-.531]],.012);
+      light(X-.335,h+.42,z+.05,2.94,warm,0);
+      m.glow(X-.335,h+.482,z,.29,warm);
+    }
+    if(id==='hospital'||id==='lab'){
+      vial(x+.79,h,z-.17,0x86441f);
+      vial(x+.64,h,z-.036,0x466966,iron);
+      pad(x+.68,h+.025,z+.161,.279,.046,.146,bone,.012);
+      flat(x+.748,h+.049,z+.161,.056,.145,0xa64133);
+    }else if(id==='market'||id==='mall'){
+      for(let i=0;i<3;i++){
+        const X=x+.54+i*.119;
+        m.cone(X,h,z-.134,.056,.056,.139,bone,12);
+        m.cone(X,h+.139,z-.134,.014,.014,.004,iron);
+      }
+      for(let i=0;i<8;i++)m.cone(x+.57+.083*(i%4),h,z+.123+.076*(i>>2),.03,.03,.004*(1+i%4),i%3?brass:iron,10);
+    }else if(id!=='cellar'){
+      stationery(x+.812,h+.003,z-.305,id==='school'?rust:green);
+      spectacles(x+.51,h+.005,z+.263);
     }
     spot('note',x,z+.21,[x+(journal?.144:0),y+(journal?.056:.026),z+.174]);
   }
@@ -1319,10 +1404,15 @@ function makeRoom(m,id,items={},saved={}){
   function candles(x,z,y,n=4){
     for(let k=0;k<n;k++){
       const X=x+(k-(n-1)*.5)*.123,h=.12+rand()*.18;
-      b(X,y+h*.5,z,.063,h,.063,0xd7b572);
-      b(X,y+h+.038,z,.026,.07,.026,0xffcc88,-1);
-      m.glow(X,y+h+.055,z,.24,0xff993f);
+      const Y=y+h;
+      turned(X,z,[[y,.038],[y+.013,.039],[y+.019,.029],[Y-.008,.028],[Y,.023],[Y-.013,.003]],0xe4c282,8);
+      m.cone(X+.023,Y-.069,z+.012,.006,.009,.067,0xf6d994,6);
+      m.cone(X,Y-.009,z,.004,.003,.026,black,5);
+      loft([[.009,.003],[.027,.017],[.049,.012],[.086,.001]],7,
+        ([v,r],t)=>[X+r*cos(t)+v*v*1.6,Y+v,z+r*sin(t)],([v])=>v>.04?0xffab43:0xfff4a7,-1);
+      fleck(X,Y+.043,z,.16,0xe68735,-1.9);
     }
+    if(n>1)light(x,y+.331,z+.04,1.46,0xff9134,0);
   }
   function cross(x,y,z,h,c){
     b(x,y,z,h*.083,h,h*.061,c,10);
@@ -1457,10 +1547,7 @@ function makeRoom(m,id,items={},saved={}){
         b(x+s*(w/2+.08),1.52,z+.44,.64,.046,.09,brass);
       }
       light(x,2.16,z+.68,5.63,0x99d6ff,0);
-      for(let j=0;j<3;j++){
-        const a=x+(j/3-.5)*w+.064;
-        shaft([a,.031,z+.5],[a+w*.29,.031,z+.5],[a+w*.29+1.18,.031,z+4.81],[a+1.18,.031,z+4.81],0x384556,0x040608);
-      }
+      windowLight(x,1.856,z+.1,w,1.94,0);
     }
     function ivy(x,y,z,size=1){
       const p=(u,v,w)=>[x+size*u,y+size*v,z+size*w];
@@ -1519,15 +1606,23 @@ function makeRoom(m,id,items={},saved={}){
     function tea(x,y,z){
       for(const s of [-1,1]){
         const X=x+s*.28;
-        m.cone(X,y,z,.111,.134,.023,bone);
-        m.cone(X,y+.021,z,.054,.077,.104,cream);
-        m.cone(X,y+.127,z,.062,.062,.003,walnut);
-        hoop(X+s*.081,y+.086,z,.033,cream,.014,9);
+        m.shadow(X,y+.007,z,.362,.327);
+        turned(X,z,[[y,.07],[y+.018,.126],[y+.026,.129],[y+.028,.113],[y+.013,.062],[y+.013,.002]],cream,16);
+        turned(X,z,[[y+.012,.042],[y+.024,.049],[y+.046,.069],[y+.115,.079],[y+.121,.076],[y+.119,.071],[y+.062,.063]],cream,16);
+        m.cone(X,y+.103,z,.071,.071,.002,0x331509,16);
+        m.cone(X,y+.107,z,.079,.08,.006,brass,16);
+        hoop(X+s*.086,y+.077,z,.033,cream,.013,10);
+        line([X-.107*s,y+.03,z+.063],[X+.082*s,y+.028,z+.089],.009,iron);
       }
-      m.cone(x,y,z-.149,.12,.143,.161,0x557573);
-      m.cone(x,y+.161,z-.149,.141,.04,.065,0x76908a);
-      line([x+.068,y+.06,z-.15],[x+.22,y+.18,z-.15],.045,0x8aaba0);
-      hoop(x-.142,y+.131,z-.14,.074,0x638278,.024);
+      const Z=z-.149;
+      m.shadow(x,y+.008,Z,.512,.41);
+      turned(x,Z,[[y,.08],[y+.014,.095],[y+.07,.142],[y+.138,.146],[y+.195,.11],[y+.204,.092],[y+.219,.104],[y+.232,.082],[y+.241,.027],[y+.256,.019],[y+.273,.033],[y+.281,.001]],0x557573,18);
+      m.cone(x,y+.207,Z,.102,.107,.008,brass,16);
+      loft([[.078,.069,.059],[.152,.081,.047],[.186,.127,.033],[.208,.19,.021],[.255,.217,.024]],10,
+        ([u,h,r],a)=>[x+u+r*cos(a)*.69,y+h-r*cos(a)*.71,Z+r*sin(a)],()=>0x71948b);
+      hoop(x-.144,y+.119,Z,.081,0x557573,.023);
+      flat(x,y+.003,z+.156,.161,.132,bone,0,1,1,.22);
+      for(let j=0;j<3;j++)m.cone(x+.04*(j-1),y+.005+.013*j,z+.155,.039,.037,.014,0xd59f57,12);
     }
     // Three original woodcut prints, shared across every building.
     function print(scene){
@@ -1707,7 +1802,13 @@ function makeRoom(m,id,items={},saved={}){
           pad(x,1.397,Z,.84,.184,.236,black,.072);
           line([x-.32,1.39,Z],[x-.32,.921,Z],.026,brass);
           hoop(x+.42,1.29,Z+.14,.159,iron);
-          for(let j=0;j<5;j++)m.cone(x-.71-j*.116,.85,Z,.049,.049,.207,j%2?red:cream);
+          for(let j=0;j<5;j++){
+            const u=x-.71-j*.116;
+            m.cone(u,.851,Z,.053,.053,.017,oak);
+            m.cone(u,.868,Z,.042,.042,.127,[tone,red,cream,green,black][j]);
+            m.cone(u,.995,Z,.053,.053,.013,oak);
+            m.cone(u,1.008,Z,.017,.017,.006,black);
+          }
         }else if(kind==='photo'){
           for(const a of [-1,1])pad(x+.592*a,.887,Z,.98,.08,.67,red,.03);
           for(let j=0;j<4;j++)flat(x+.58*(j%2?1:-1),.931,Z+.153*(j<2?1:-1),.289,.224,bone,13,1,1,j*.23);
@@ -1715,6 +1816,7 @@ function makeRoom(m,id,items={},saved={}){
           m.cone(x,1.69,Z,.107,.15,.37,black);
           light(x,1.78,Z+.11,3.55,0xff2717,.29);
         }else{
+          stationery(x-.78,.845,Z-.12,tone);spectacles(x+.29,.844,Z+.254);
           telephone(x+.71,.85,Z,rust);paper(x-.23,Z,.853,6,.287);
           if(kind==='desk'||kind==='ticket'){
             for(let j=0;j<6;j++)for(let i=0;i<3;i++){
@@ -1902,14 +2004,19 @@ function makeRoom(m,id,items={},saved={}){
           flat(X,Y,Z,.11,.11,(i+j)%2?black:cream);
           if((i*3+j*7)%9<2){
             const h=.09+(j%3)*.035,c=j>3?0xc57126:bone;
-            m.cone(X,.855,Z,.043,.019,h,c);
-            m.cone(X,.855+h,Z,.032,.014,.038,c);
+            turned(X,Z,[[.855,.042],[.872,.044],[.884,.03],[.855+h-.025,.014],[.855+h,.034],[.867+h,.018],[.89+h,.029],[.91+h,.004]],c,9,307);
           }
         }
         tea(x+.74,.854,z);clock(x,2.01,N+.19,.46);
       }else if(kind==='clocks'){
         for(let j=-1;j<2;j++)clock(x+.76*j,2.09+j*.24,N+.22,j?.29:.405);
-        for(let j=0;j<8;j++)m.cone(x+rand()-.5,Y,z+rand()*.63-.32,.097,.097,.043,brass,12);
+        for(let j=0;j<8;j++){
+          const u=x+rand()-.5,v=z+rand()*.63-.32;
+          m.cone(u,Y,v,.087,.087,.022,brass,16);
+          m.cone(u,Y+.022,v,.063,.063,.004,iron,14);
+          m.cone(u,Y+.026,v,.018,.018,.024,brass,9);
+          for(let k=0;k<12;k++)b(u+.09*cos(k*pi/6),Y+.01,v+.09*sin(k*pi/6),.021,.02,.021,brass,10);
+        }
         dial(x+.41,1.18,z,.321);
       }else if(kind==='train'){
         for(let j=0;j<2;j++)b(x,.87,z+.11*j,2.07,.03,.031,iron);
@@ -2379,6 +2486,8 @@ function makeRoom(m,id,items={},saved={}){
       if(id==='flatsea')wireless(0,N+1.31,.849);
       else if(id==='plants')ivy(-.68,.846,N+1.27,1.04);
       else tea(-.57,.85,N+1.42);
+      stationery(.984,.846,N+1.128,tone);
+      spectacles(.895,.848,N+1.602);
       flat(.47,.862,N+1.43,.34,.26,cream,14,1,1,.21);
       if(id==='redroom'){
         find(-(W+hall)/2,back+1.76,true);
@@ -2947,10 +3056,7 @@ function makeRoom(m,id,items={},saved={}){
     for(const z of [5.96,-.84]){
       side(2.329,2.411,z,1.56,2.36,0xc6deeb,16);
       reveal(2.28,z,1.56,2.36,2.413,1,0x938a76);
-      for(let k=0;k<2;k++){
-        const Z=z-.727+k*.77;
-        shaft([2.24,.033,Z],[2.24,.033,Z+.65],[-1.42,.033,Z+.171],[-1.42,.033,Z-.412],0x384957,0x070b12);
-      }
+      windowLight(2.328,2.411,z,1.56,2.36,-1);
       wall(2.274,z,.278,1.663,1.06);
       for(const j of [-1,1])b(2.361,.699,z+.492*j,.127,.072,.054,iron,10);
       b(2.281,1.195,z,.263,.093,1.663,bone);
@@ -2976,6 +3082,12 @@ function makeRoom(m,id,items={},saved={}){
     for(let x of [-3.82,-1.56,2.39])for(let z of [-4.33,-6.77]){
       desk(x,z,1.64,0xa97e52,.73);chair(x-.1,z+.98,0x916a45);
       paper(x,z,.739,3,.23);
+      if(z< -6)stationery(x-.623,.735,z-.29,x>0?green:rust);
+      else{
+        pad(x+.55,.759,z-.189,.312,.049,.127,x< -2?green:rust,.024,308);
+        line([x+.417,.786,z-.19],[x+.681,.786,z-.19],.008,brass);
+        for(let i=0;i<3;i++)line([x-.61,.74,z+.03*i],[x-.423,.74,z+.06*i],.013,[rust,brass,green][i]);
+      }
     }
     note(-1.56,-9.88);paper(-.16,-5.71);
     // A black upright with open fallboard and a score marked in red pencil.
@@ -4043,7 +4155,7 @@ function makeRoom(m,id,items={},saved={}){
       reveal(R-.158,z,w,1.99,2.02,1,0x978c79);
       b(R-.244,.989,z,.269,.08,w+.24,bone,8);
       for(let i=0;i<9;i++)b(R-.229,.58,z+(i-4)*.154,.17,.58,.118,0xaaaca1,10);
-      shaft([R-.24,.024,z-w*.46],[R-.24,.024,z+w*.43],[R-3.8,.024,z+w*.27],[R-3.8,.024,z-w*.62],0x29354a,0x070b12);
+      windowLight(R-.124,2.02,z,w,1.99,-1);
       light(R-.81,2.25,z,4.76,0x9edbff,0);
     }
     function lockers(x,z,count,c){
@@ -4190,6 +4302,7 @@ function makeRoom(m,id,items={},saved={}){
       desk(x,z,2.36,c);
       chair(x-.26,z-1.08,c,-1);
       paper(x+.21,z,.846,6,.243);
+      stationery(x+.94,.844,z-.14);spectacles(x-.302,.845,z+.28);
       if(phone)telephone(x-.79,.847,z+.11,0x90372f);
       else {
         b(x-.728,.892,z,.528,.092,.381,green,5);
@@ -4644,11 +4757,13 @@ function makeRoom(m,id,items={},saved={}){
         block(14.936,z,2.206,.584,1.032,iron);
         pad(14.936,.693,z,2.228,.224,1.046,bone,.095,308);
         pad(15.565,.862,z,.539,.186,.774,0xf2f1e7,.062,308);
-        blanket(14.652,z,1.665,1.151,.821,0x427575);
+        blanket(14.652,z,1.665,1.24,.863,0x427575);
         b(16.122,1.114,z,.151,.078,1.262,0x7d8383);
         for(let a of [-1,1])b(16.117,.826,z+.507*a,.051,.568,.063,iron);
         block(16.036,z+1.298,.564,.858,.581,0xa0aaa3);
-        round(16.051,.862,z+1.26,.092,.095,.152,bone);
+        vial(15.91,.86,z+1.19,0x70401e);
+        vial(16.066,.86,z+1.154,green,iron);
+        turned(16.084,z+1.38,[[.86,.065],[.985,.071],[.992,.069],[.992,.063],[.905,.06]],bone,12);
       }
       tube(13.461,-4.716,true,3.25);
       for(let j=0;j<2;j++){
@@ -4663,8 +4778,7 @@ function makeRoom(m,id,items={},saved={}){
       desk(8.426,-7.653,2.21,0x79968c);
       for(let i=0;i<8;i++){
         const x=7.712+i*.193;
-        round(x,.853,-7.543,.064,.067,.201,i%3?0xd4e1d7:0x80563a,7);
-        round(x,1.055,-7.543,.041,.038,.063,iron,7);
+        vial(x,.853,-7.543,i%3?0x819694:0x80563a,i%2?iron:bone);
       }
       inspect(8.41,-7.142,'На ампулах написано «Тишина». Срок хранения истёк в апреле сорок пятого.',1.051);
       washstand(7.514,-3.678);

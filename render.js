@@ -745,6 +745,33 @@ function packMesh(a,out){
  }
  return {n:solid/9,ns:ns/9,ng:ng/9}
 }
+// The offline baker and room upload walk the same packed rectangles. Leave
+// four texels between charts so bilinear filtering and WebP chroma stay local.
+function roomCharts(a,n){
+ const charts=[],width=1536
+ const same=(i,j)=>a[i]===a[j]&&a[i+1]===a[j+1]&&a[i+2]===a[j+2]
+ for(let i=0;i+54<=n*9;i+=27){
+   if(!same(i,i+27)||!same(i+18,i+36))continue
+   const j=i;i+=27
+   const t=Math.round(a[j+8])
+   if(t<0||t>=28&&t<257||t>=280&&t!==307&&t!==306)continue
+   const x=a[j],y=a[j+1],z=a[j+2],u=a[j+9]-x,v=a[j+10]-y,w=a[j+11]-z,
+     l=a[j+45]-x,m=a[j+46]-y,k=a[j+47]-z
+   const A=u*u+v*v+w*w,B=l*l+m*m+k*k
+   if(A<.045||B<.045||A*B<.088||abs(u*l+v*m+w*k)>.001||
+      abs(x+u+l-a[j+18])+abs(y+v+m-a[j+19])+abs(z+w+k-a[j+20])>.001)continue
+   const horizontal=abs(v)+abs(m)<.001
+   const density=horizontal?(abs(y-3.5*Math.round(y/3.5))<.055?25:y>2.65&&A*B>49?6:23):10
+   charts.push({j,w:Math.ceil(Math.sqrt(A)*density),h:Math.ceil(Math.sqrt(B)*density)})
+ }
+ charts.sort((a,b)=>b.h-a.h)
+ let x=0,y=0,h=0
+ for(const c of charts){
+   if(x+c.w+4>width){y+=h;x=h=0}
+   c.x=x+2;c.y=y+2;x+=c.w+4;h=max(h,c.h+4)
+ }
+ return {charts,width,height:y+h}
+}
 function meshBounds(a,g){
  let x=Infinity,y=x,z=x,X=-x,Y=X,Z=X
  for(let i=0;i<a.length;i+=9){
@@ -983,6 +1010,18 @@ function streetMaterials(gl,program){
  gl.activeTexture(gl.TEXTURE0)
 }
 
+// Decode during the door fade. Retain at most the current image, and let
+// missing or stale plates fall back to the procedural room field.
+let roomPlate
+function preparePlate(id){
+ if(!id||roomPlate?.id===id)return
+ const image=new Image()
+ roomPlate={id,image}
+ graphics.then(files=>{
+   const url=location.protocol==='file:'?files.lighting?.[id]:'light-'+id+'.webp'+assetQuery
+   if(url)image.src=url
+ })
+}
 function renderer(canvas){
  const gl=canvas.getContext('webgl2',{alpha:false,antialias:false,preserveDrawingBuffer:false})
  if(!gl)throw Error('Для игры нужен WebGL 2. Включите аппаратное ускорение в браузере.')
@@ -1080,9 +1119,27 @@ function renderer(canvas){
  }`)
  const city=program(project+`
  layout(location=0)in vec3 pos;layout(location=1)in vec3 color;layout(location=2)in vec3 uvw;
+ layout(location=3)in vec2 chart;
+ out vec2 atlasUV;
  out vec3 v,c,tex;flat out int groundLayer;
- void main(){v=pos;c=color;tex=uvw;groundLayer=int(c.r>1.5);if(groundLayer==1)c.r-=2.;
- if(round(uvw.z)== -2.)v+=uvw.x*rightV+uvw.y*upV-front*.11;
+ void main(){atlasUV=chart;v=pos;c=color;tex=uvw;groundLayer=int(c.r>1.5);if(groundLayer==1)c.r-=2.;
+ if(round(uvw.z)== -2.){
+   // Positive fractional codes distinguish the tiny moving particles and
+   // candle halos from regular glow cards in the same additive pass.
+   float radius=1.;
+   if(uvw.z> -1.95){
+     float phase=dot(pos,vec3(57.1,13.7,22.4));
+     if(uvw.z> -1.85){
+       v+=vec3(.062*sin(t*.71+phase),.096*sin(t*.45+phase),.053*cos(t*.62+phase));
+       c*=smoothstep(.64,1.36,length(v-eye))*(.46+.33*sin(t*1.3+phase));
+       tex.z=-2.0001;
+     }else{
+       radius=.87+.08*sin(t*8.+phase)+.055*sin(t*13.4+phase);
+       c*=radius;tex.z=-2.0016;
+     }
+   }
+   v+=(uvw.x*rightV+uvw.y*upV)*radius-front*.11;
+ }
  if(round(uvw.z)==310.){
    vec3 tangent=uvw-vec3(0.,0.,310.);
    vec3 across=cross(tangent,front);
@@ -1093,6 +1150,10 @@ function renderer(canvas){
  }
  gl_Position=project(v);
  }`,film+cloud+sunGrid+viaduct.canopy+`
+ in vec2 atlasUV;
+ uniform highp sampler2D irradiance;
+ uniform bool mapped;
+ uniform float roomDim;
  in vec3 v,c,tex;flat in int groundLayer;
  uniform highp sampler2DArray tiles;
  uniform highp sampler2D faultMap,streetMap,tabby,roomField,finishes,pantry,silver;
@@ -1245,6 +1306,13 @@ function renderer(canvas){
     float alpha=.19+.42*pow(1.-abs(dot(dir,n)),3.)+.057*salt+.34*rim+.22*drop;
     vec3 refl=town(r,v,.41)*.84+vec3(.04,.081,.109)+rim*.23+drop*.27+filmGrain*.052;
     outColor=vec4(film(mix(refl,sky(dir),fog)),min(.95,alpha+.71*fog));return;
+  }
+  if(m== -3.&&tex.x>1.5){
+    float h=tex.y;
+    float width=.116+.089*smoothstep(.15,.43,h)-.091*smoothstep(.67,.84,h);
+    float edge=abs(tex.x-2.5)-width;
+    float silhouette=(1.-smoothstep(-.075,.119+.18*h,edge))*smoothstep(.0,.17,h)*(1.-smoothstep(.61,1.,h));
+    outColor=vec4(.036,.041,.063,c.r*silhouette*(1.-fog));return;
   }
   if(m== -3.){outColor=vec4(c,.76*(1.-fog)*(1.-smoothstep(.05,.5,length(tex.xy-.5))));return;}
   if(m==310.){
@@ -1609,20 +1677,25 @@ function renderer(canvas){
    float varnish=0.;
    float directWeight=1.;
    if(hasField){
-     vec2 uv=(v.xz+vec2(16.,26.))*.025;
-     uv+=norm.xz*.005;
-     if(storey>0.)uv.y=(level-lowest+uv.y)/(3.-lowest);
-     vec4 bounce=texture(roomField,uv);
-     float floorMix=(1.-smoothstep(.08,.72,v.y-level*storey))*max(norm.y,0.);
-     directWeight=1.-.83*floorMix;
-     lit*=vec3(.77,.797,.824);
-     lit+=bounce.rgb*(.28+.86*floorMix);
-     if(dark){
-       lit=vec3(.147,.184,.226)*(.86+.21*incidence)*ao;
-       shine*=.15;
-       directWeight=blackout>0.?1.:.037;
+     if(mapped&&atlasUV.x>0.&&!dark){
+       lit=textureLod(irradiance,atlasUV,0.).rgb*(255./115.)*roomDim;
+       directWeight=0.;
+     }else{
+       vec2 uv=(v.xz+vec2(16.,26.))*.025;
+       uv+=norm.xz*.005;
+       if(storey>0.)uv.y=(level-lowest+uv.y)/(3.-lowest);
+       vec4 bounce=texture(roomField,uv);
+       float floorMix=(1.-smoothstep(.08,.72,v.y-level*storey))*max(norm.y,0.);
+       directWeight=1.-.83*floorMix;
+       lit*=vec3(.77,.797,.824);
+       lit+=bounce.rgb*(.28+.86*floorMix);
+       if(dark){
+         lit=vec3(.147,.184,.226)*(.86+.21*incidence)*ao;
+         shine*=.15;
+         directWeight=blackout>0.?1.:.037;
+       }
+       lit*=1.-bounce.a*floorMix*.84;
      }
-     lit*=1.-bounce.a*floorMix*.84;
      if(m==6.||m==7.||m==10.||m==20.||m==258.){
        float age=texture(tiles,vec3(vec2(v.x+v.z,v.y*.46)*.74,1.)).r;
        albedo*=.77+.39*age;
@@ -1634,13 +1707,15 @@ function renderer(canvas){
        varnish=(.12+.48*wear)*(m==21.?.42:1.);
      }
    }
-   for(int i=0;i<8;i++){
+   // Mapped diffuse surfaces need no runtime point lights. Retain the
+   // view-dependent highlight on polished wood, tiles and metal.
+   if(directWeight>0.||varnish>0.)for(int i=0;i<8;i++){
     vec3 d=lamps[i].xyz-v;
     float q=length(d);float f=clamp(1.-q/max(.1,lamps[i].w),0.,1.);
     lit+=hues[i]*f*f*directWeight*(.65+max(0.,dot(norm,d/max(q,.01))));
     if(varnish>0.&&f>0.&&!dark){
       float reflection=max(0.,dot(reflect(dir,norm),d/max(q,.01)));
-      shine+=varnish*hues[i]*f*(.37*pow(reflection,13.)+1.27*pow(reflection,72.));
+      shine+=varnish*(directWeight==0.?min(.78,lit.g):1.)*hues[i]*f*(.37*pow(reflection,13.)+1.27*pow(reflection,72.));
     }
     if(indoors==0.&&lamps[i].w>0.){
       // A short illuminated volume around the bulb, truncated at the nearest wall.
@@ -1687,7 +1762,7 @@ function renderer(canvas){
      lit=lit/(1.+.56*max(vec3(0.),lit-1.04));
    }
    col=albedo*lit+shine+refl*vec3(.45,.5,.56);
-   if(hasField&&(m<300.||m==320.)){
+   if(hasField&&(m<300.||m==320.||m==307.||m==306.)){
      // Soften the shoulder of overlapping light pools on plaster and glaze.
      vec3 peak=max(col-.73,vec3(0.));
      col+=peak/(1.+2.9*peak)-peak;
@@ -1787,6 +1862,23 @@ function renderer(canvas){
  const blackoutLocation=gl.getUniformLocation(city.p,"blackout")
  const lowestLocation=gl.getUniformLocation(city.p,"lowest")
  const storeyLocation=gl.getUniformLocation(city.p,"storey")
+ const roomDim=gl.getUniformLocation(city.p,"roomDim")
+ const mapped=gl.getUniformLocation(city.p,'mapped'),irradiance=gl.createTexture()
+ gl.uniform1i(gl.getUniformLocation(city.p,'irradiance'),13)
+ gl.activeTexture(gl.TEXTURE13);gl.bindTexture(gl.TEXTURE_2D,irradiance)
+ gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR)
+ gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR)
+ gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(4))
+ gl.activeTexture(gl.TEXTURE0)
+ function mapRoom(buff){
+   if(!buff.uv||buff.mapped||roomPlate?.id!==buff.id)return
+   const image=roomPlate.image
+   if(!image.complete||!image.naturalWidth||buff.height!==image.naturalHeight||buff.width!==image.naturalWidth)return
+   gl.activeTexture(gl.TEXTURE13);gl.bindTexture(gl.TEXTURE_2D,irradiance)
+   gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,image)
+   gl.activeTexture(gl.TEXTURE0)
+   buff.mapped=true
+ }
  let baked=null
  function bakeRoom(area){
    // Pack independent irradiance and contact masks vertically. The same
@@ -2238,6 +2330,18 @@ function renderer(canvas){
   if(!previous){
    gl.bindVertexArray(buff.vao)
    for(let i=0;i<3;i++){gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,3,gl.FLOAT,false,36,i*12)}
+   if(m.interior){
+     preparePlate(m.interior)
+     const {charts,width,height}=roomCharts(data,buff.n),uv=new Uint16Array(size/9*2)
+     for(const {j,x,y,w,h} of charts){
+       const l=Math.round(x/width*65535),r=Math.round((x+w)/width*65535)
+       const t=Math.round(y/height*65535),b=Math.round((y+h)/height*65535)
+       uv.set([l,t,r,t,r,b,l,t,r,b,l,b],j/9*2)
+     }
+     Object.assign(buff,{id:m.interior,width,height,uv:gl.createBuffer()})
+     gl.bindBuffer(gl.ARRAY_BUFFER,buff.uv);gl.bufferData(gl.ARRAY_BUFFER,uv,gl.STATIC_DRAW)
+     gl.enableVertexAttribArray(3);gl.vertexAttribPointer(3,2,gl.UNSIGNED_SHORT,true,4,0)
+   }
    gl.bindVertexArray(null)
   }
   return buff
@@ -2318,6 +2422,7 @@ function renderer(canvas){
    gl.bindVertexArray(null);gl.bindFramebuffer(gl.FRAMEBUFFER,post?target:null)
  }
  function draw(buffers,cam,look,player,time,inside,lights,opts){
+  if(opts.room)mapRoom(buffers[0])
   if(opts.room&&baked!==opts.room)bakeRoom(opts.room)
   if(!inside&&opts.post&&opts.casters)reflectCars(opts.casters,buffers,player)
   let W=canvas.width,H=canvas.height,post=opts.post&&attach(W,H);gl.viewport(0,0,W,H)
@@ -2366,6 +2471,8 @@ function renderer(canvas){
   }
   gl.clear(gl.DEPTH_BUFFER_BIT);gl.disable(gl.BLEND)
   gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);use(city);gl.uniform1i(sunOn,+cast);gl.uniform1i(hasField,opts.room?1:0);gl.uniform1f(storeyLocation,opts.room?.storey||0)
+  gl.uniform1f(roomDim,1-(opts.vision||0)*(.46+.17*sin(time*4)))
+  gl.uniform1i(mapped,opts.room&&buffers[0].mapped?1:0)
   gl.uniform1f(blackoutLocation,opts.blackout??-100)
   gl.uniform1f(lowestLocation,opts.room?.lowest||0)
   gl.uniform1f(silverZ,lastGlass?.z??-100)
@@ -2406,5 +2513,5 @@ function renderer(canvas){
    gl.activeTexture(gl.TEXTURE0)
   }
  }
- return {upload,updateParts,draw,bake,free(b){gl.deleteVertexArray(b.vao);gl.deleteBuffer(b.buf)}}
+ return {upload,updateParts,draw,bake,free(b){if(b.uv)gl.deleteBuffer(b.uv);gl.deleteVertexArray(b.vao);gl.deleteBuffer(b.buf)}}
 }
