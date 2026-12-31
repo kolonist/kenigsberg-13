@@ -626,7 +626,7 @@ const sound = (() => {
         src.playbackRate.value=(end-start)/duration
         // Keep the initial gasp below the footsteps. Fade the last quiet
         // cycles completely as stamina recovers, without touching music/SFX.
-        const volume=(n<0?.1:.22)*Math.pow(sat((strength-.19)/.81),.81)
+        const volume=(n<0?.065:.143)*Math.pow(sat((strength-.19)/.81),.81)
         g.gain.setValueAtTime(0,now)
         g.gain.linearRampToValueAtTime(volume,now+.06)
         g.gain.setValueAtTime(volume,now+duration-.09)

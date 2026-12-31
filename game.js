@@ -1287,6 +1287,7 @@ function createGame(){
    const bottom=box[5]??box.ground??0
    return bottom<h+1.78&&bottom+box[4]>h+.12
  }
+ const runLimit=23,catchBreath=17
  let braking=0,brakeStart=0,brakePhase=0,effort=0,breathWait=0,tired=false
  function walk(dt,scripted=null){
   let held=(a,b)=>Number(keys.has(a)||keys.has(b))
@@ -1399,9 +1400,9 @@ function createGame(){
   let ground=inside?null:city.locate(P.x,P.z,P.y)
   const upstairs=!inside&&city.stairsAt(P.x,P.z)!==null
   climbing=mix(climbing,upstairs?1:0,1-Math.exp(-dt*13))
-  if(real>2.7){effort=min(18,effort+dt);if(effort>=18)tired=true}
-  else {effort=max(0,effort-dt*.6);if(effort<=.00001)tired=false}
-  if(tired&&(breathWait-=dt)<=0){sound.fx('pant',0,.19+.81*effort/18);breathWait=1.86-.78*effort/18+.08*sin(time*4)}
+  if(real>2.7){effort=min(runLimit,effort+dt);if(effort>=runLimit)tired=true}
+  else {effort=max(0,effort-dt*runLimit/catchBreath);if(effort<=.00001)tired=false}
+  if(tired&&(breathWait-=dt)<=0){sound.fx('pant',0,.19+.81*effort/runLimit);breathWait=1.86-.78*effort/runLimit+.08*sin(time*4)}
   if(!tired)breathWait=0
   if(brakingNow){
     if(real)phase=brakePhase+2*PI*clamp((.58-braking)/.53)
