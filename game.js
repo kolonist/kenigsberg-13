@@ -33,6 +33,16 @@ function adaptiveQuality(){
  return {reset,sample,get step(){return level+1}}
 }
 
+// Only unobstructed straight aisles have a track. Ease into and out of
+// the moving section over 1.5 m. Position depends on distance walked,
+// so reversing a step exactly retraces it and turning never pans the shot.
+function shotZ(c,z){
+ if(!c.track)return c[2]
+ const {start,end,rate}=c.track
+ const ramp=t=>t<=0?0:t<1.5?t*t/3:t-.75
+ return c[2]-rate*(ramp(start-z)-ramp(end+1.5-z))
+}
+
 // Fixed plans share the room builder's partitions and floor heights. Split
 // long aisles into overlapping views. All coordinates here are floor-local.
 function roomFrames(room,id){
@@ -44,6 +54,7 @@ function roomFrames(room,id){
    const c=[X,h,Z]
    c.frame=[x,1.04,z];c.fov=fov;c.zone=zone;c.main=true
    zone.angles.push(c);frames.push(zone)
+   return c
  }
  if(id==='church'){
    wide(3.42,5.25,7.1,0,2.4,1.33)
@@ -54,17 +65,14 @@ function roomFrames(room,id){
    wide(-1.47,2.38,7.02,0,1.6)
    for(const side of [-1,1]){
      const x=side*6.19
-     wide(x,2.94,6.8,x,.1,1.44)
-     wide(x,2.78,-1.24,x,-8.1,1.4)
-     wide(x,2.38,-10.16,x,-17.35,1.46)
+     wide(x,2.46,5.25,x,-1.43,1.33).track={start:1.45,end:-17.7,rate:.86,width:2.7}
    }
  }else if(id==='school'){
    wide(7.13,2.67,7.18,9.23,5.08,1.19)
  }else if(id==='hospital'){
    wide(2.62,2.17,1.18,2.68,5.4)
  }else if(id==='cellar'){
-   wide(0,2.19,7.25,0,.8,1.48)
-   wide(0,2.19,-1.2,0,-7.6,1.48)
+   wide(0,2.06,7.04,0,4.42,1.22).track={start:4.25,end:-7.68,rate:.9,width:1.05}
  }else if(id==='loft')wide(-1.48,3.33,7.13,0,2.1,1.43)
  if(room.storey){
    for(let floor=room.lowest;floor<=2;floor++){
@@ -109,10 +117,11 @@ function fixedView(room,{x,y,z},aspect,previous,interest,travelX=0,travelZ=0,id)
  const prop=interest?.pos&&abs((interest.y||0)-y)<.2&&hypot(interest.x-x,interest.z-z)<2.2?interest.pos:null
  let best=null,score=Infinity
  function consider(c,hold){
-   const [X,H,Z]=c,h=H+c.zone.y-y,dx=X-x,dz=Z-z,d=hypot(dx,dz)
+   const [X,H]=c,Z=shotZ(c,z),h=H+c.zone.y-y,dx=X-x,dz=Z-z,d=hypot(dx,dz)
+   if(c.track&&abs(dx)>c.track.width+(hold?.45:0))return false
    const tight=!!c.fov&&!c.main
    if(d<(tight?(hold?0:.84):hold?1.44:1.9)||d>(c.main?(hold?12.4:11.5):hold?10.3:8.6))return false
-   const ax=c.frame[0]-X,az=c.frame[2]-Z,ay=c.frame[1]-H
+   const ax=c.frame[0]-X,az=c.frame[2]-c[2],ay=c.frame[1]-H
    const r=hypot(ax,az),len=hypot(r,ay),zoom=(c.fov||1.27)*min(1,aspect*1.08)
    function fits(u,v,w,width,pad){
      const along=(u*ax+w*az)/r,depth=(along*r+v*ay)/len
@@ -124,7 +133,7 @@ function fixedView(room,{x,y,z},aspect,previous,interest,travelX=0,travelZ=0,id)
        fits(u-.48*ax/r,-h,v-.48*az/r,0,pad)&&fits(u+.18*ax/r,1.94-h,v+.18*az/r,0,pad)&&
        fits(u-.18*ax/r,1.94-h,v-.18*az/r,0,pad)
    }
-   if(!framed(-dx,-dz,hold?.98:tight?.88:.81))return false
+   if(!framed(-dx,-dz,hold?.98:c.track?.89:tight?.88:.81))return false
    if(hold&&c.recess)return true
    const ix=1/(dx||1e-8),iz=1/(dz||1e-8)
    function clear(u,v,k){
@@ -148,9 +157,10 @@ function fixedView(room,{x,y,z},aspect,previous,interest,travelX=0,travelZ=0,id)
    // Walking direction only affects the choice of the NEXT shot.
    if(hold)return true
    let cost=abs(d-5.3)*.23+abs(dx*az-dz*ax)/(r*d)
-   if(c.main)cost-=3
+   if(c.main)cost-=c.track?6:3
    if(previous){
-     const turn=(dx*(previous[0]-x)+dz*(previous[2]-z))/(d*max(.1,hypot(previous[0]-x,previous[2]-z)))
+     const prevZ=shotZ(previous,z)
+     const turn=(dx*(previous[0]-x)+dz*(prevZ-z))/(d*max(.1,hypot(previous[0]-x,prevZ-z)))
      cost+=.83*(1-turn)
    }else cost+=.55*(1-dz/d)
    if(prop&&!fits(prop[0]-X,prop[1]-h,prop[2]-Z,.12,.95))cost+=3
@@ -2195,20 +2205,22 @@ function createGame(){
    dest[0]=P.x+k*vx;dest[2]=P.z+k*vz
    dest[1]=1.56+dy*k+(inside?.51:.78)*(1-smooth(k/.47))
  }
- // The automatic camera only cuts. Manual look has its own moving arm.
+ // Cut between shots. Only a predefined track can translate within a shot.
  let orbit=null
  function fixedCamera(){
    const {x,y,z}=P,previous=cam?.plan
    const dx=previous?x-cam.lastX:0,dz=previous?z-cam.lastZ:0
    const ahead=2.8/max(.001,hypot(dx,dz))
    const plan=fixedView(inside,P,innerWidth/innerHeight,previous,target,dx*ahead,dz*ahead,room)
-   if(previous!==plan){
+   const Z=shotZ(plan,z),moving=previous===plan&&cam[2]!==Z
+   if(previous!==plan||moving){
      const base=plan.zone.y
-     cam=[plan[0],base+plan[1],plan[2]]
-     cam.plan=plan;cam.fov=plan.fov||1.27;cam.backdrop=true
-     look=[plan.frame[0],base+plan.frame[1],plan.frame[2]]
+     cam=[plan[0],base+plan[1],Z]
+     cam.plan=plan;cam.fov=plan.fov||1.27
+     look=[plan.frame[0],base+plan.frame[1],plan.frame[2]+(Z-plan[2])]
      cam.lightOrigin={x:look[0],y:base,z:look[2]}
    }
+   cam.backdrop=!moving
    cam.lastX=x;cam.lastZ=z
  }
  function indoorCamera(dest,focus,dt){
