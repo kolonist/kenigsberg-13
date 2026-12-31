@@ -140,6 +140,7 @@ function leaveCar(t) {
 
 // Early-2000s saloon. Local origin is the centre of the wheelbase, front is -Z.
 function sedan(m, damage=false, door=0, color=0x433941, plate='К 013 КГ  39') {
+  ;(m.cars??=[]).push([m.x,m.y+(m.streetLevel||0)+1.2,m.z,m.c,m.s])
   const {sin,cos,PI}=Math, Q=(a,b,c,d,k,t=0)=>m.quad(a,b,c,d,k,k===glass||k===0x394252?282:t===10&&(k===color||k===cold)?283:t);
   if(damage&&color===0x433941)color=0x353844;
   const trim=0x191b21, chrome=0x9ca5b0, glass=0x28313e;
@@ -588,6 +589,7 @@ const coachwork=[
  [.943,2.227,1.381,.343,.949,1.933,-1.562,-1.006,2.174,2.073,.217] // delivery
 ]
 function winterCar(m,id,paint,plate){
+  ;(m.cars??=[]).push([m.x,m.y+(m.streetLevel||0)+1.2,m.z,m.c,m.s])
  const start=m.v.length
  const [W,L,axle,R,H,T,A,B,C,D,sill]=coachwork[id]
  const panel=id===4,truck=id===2||panel,sport=id===3

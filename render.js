@@ -873,10 +873,12 @@ function renderer(canvas){
    tex=vec3(clamp(radius/pixel,0.,1.),0.,310.);
  }
  gl_Position=project(v);
- }`,film+sunGrid+viaduct.canopy+`
+ }`,film+cloud+sunGrid+viaduct.canopy+`
  in vec3 v,c,tex;flat in int groundLayer;
  uniform highp sampler2DArray tiles;
  uniform highp sampler2D faultMap,streetMap,tabby;
+ uniform highp samplerCube carMap;
+ uniform vec4 carCentre;
  uniform highp sampler2DArray detailMap;
  uniform highp sampler2DShadow shadeMap;
  uniform bool sunOn;
@@ -1297,7 +1299,11 @@ function renderer(canvas){
        vec3 r=reflect(dir,norm);
        float facing=abs(dot(dir,norm));
        float fres=pow(max(0.,1.-facing),3.);
-       vec3 reflected=town(r,v,autoGlass?.24:1.26);
+       vec3 reflected=mix(vec3(.109,.139,.161),stratus(r),smoothstep(-.19,.015,r.y));
+       if(carCentre.w>.5&&length(v-carCentre.xyz)<2.98){
+         vec4 hit=textureLod(carMap,r,autoGlass?.42:1.96);
+         reflected=mix(reflected,hit.rgb,hit.a);
+       }
        float salt=texture(tiles,vec3((v.xz+v.y)*.86,1.)).g;
        float clean=smoothstep(.15,.83,groundY+.24*salt);
        vec3 coat=albedo*lit*vec3(1.05,1.,.96);
@@ -1617,6 +1623,77 @@ function renderer(canvas){
   for(const p of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,p,gl.CLAMP_TO_EDGE)
   gl.activeTexture(gl.TEXTURE0)
  }
+ // One small reflection probe for the nearest parked car. Draw one face
+ // per frame from static chunks, including geometry behind the player.
+ // The clear alpha represents sky, so changing clouds don't need a recapture.
+ const capture=program(project+`
+ layout(location=0)in vec3 pos;layout(location=1)in vec3 color;layout(location=2)in vec3 uvw;
+ out vec3 p,c,tex;
+ void main(){
+   p=pos-eye;c=color;tex=uvw;
+   if(c.r>1.5)c.r-=2.;
+   gl_Position=project(pos);
+ }`,`
+ in vec3 p,c,tex;out vec4 outColor;
+ uniform highp sampler2DArray tiles,detailMap;
+ void main(){
+   float k=round(tex.z);
+   vec2 local=vec2(dot(p.xz,aim.xy),dot(p.xz,vec2(-aim.y,aim.x)));
+   if((abs(local.x)<1.26&&abs(local.y)<2.57&&abs(p.y)<1.24)||k==310.)discard;
+   vec3 col=c;
+   if(k==286.||k==287.){
+     vec4 sprig=texture(detailMap,vec3(tex.xy,k-285.));
+     if(sprig.a<.32)discard;
+     col*=sprig.rgb;
+   }else if(k>0.&&k<256.)col*=texture(tiles,tex).rgb;
+   if(k==4.)col=vec3(.118,.235,.284);
+   if(k>=0.)col*=vec3(.58,.65,.76);
+   outColor=vec4(col,1.-smoothstep(8.,55.,length(p)));
+ }`)
+ const side=192,probeFbo=gl.createFramebuffer(),probeDepth=gl.createRenderbuffer()
+ const cube=gl.createTexture(),cubePos=gl.getUniformLocation(city.p,'carCentre')
+ gl.activeTexture(gl.TEXTURE8);gl.bindTexture(gl.TEXTURE_CUBE_MAP,cube)
+ gl.texStorage2D(gl.TEXTURE_CUBE_MAP,8,gl.RGBA8,side,side)
+ gl.texParameteri(gl.TEXTURE_CUBE_MAP,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR)
+ gl.activeTexture(gl.TEXTURE0)
+ gl.useProgram(city.p);gl.uniform1i(gl.getUniformLocation(city.p,'carMap'),8)
+ gl.useProgram(capture.p);gl.uniform1i(gl.getUniformLocation(capture.p,'detailMap'),5)
+ gl.bindRenderbuffer(gl.RENDERBUFFER,probeDepth)
+ gl.renderbufferStorage(gl.RENDERBUFFER,gl.DEPTH_COMPONENT16,side,side)
+ gl.bindFramebuffer(gl.FRAMEBUFFER,probeFbo)
+ gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.RENDERBUFFER,probeDepth)
+ gl.bindFramebuffer(gl.FRAMEBUFFER,null)
+ const axes=[
+  [[1,0,0],[0,0,-1],[0,-1,0]],[[-1,0,0],[0,0,1],[0,-1,0]],
+  [[0,1,0],[1,0,0],[0,0,1]],[[0,-1,0],[1,0,0],[0,0,-1]],
+  [[0,0,1],[1,0,0],[0,-1,0]],[[0,0,-1],[-1,0,0],[0,-1,0]]
+ ]
+ let probe=null,face=0
+ function reflectCars(chunks,buffers,player){
+   let best=16*16,next=null
+   for(const b of buffers)if(b.cars)for(const car of b.cars){
+     const [x,y,z]=car,d=(player.x-x)**2+(player.y+1.24-y)**2+(player.z-z)**2
+     if(d<best){best=d;next=car}
+   }
+   if(!next)return
+   if(!probe||probe[0]!==next[0]||probe[2]!==next[2]){probe=next;face=0}
+   if(face>=6)return
+   gl.bindFramebuffer(gl.FRAMEBUFFER,probeFbo)
+   gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_CUBE_MAP_POSITIVE_X+face,cube,0)
+   gl.viewport(0,0,side,side);gl.enable(gl.DEPTH_TEST);gl.disable(gl.BLEND)
+   gl.clearBufferfv(gl.COLOR,0,[0,0,0,0]);gl.clear(gl.DEPTH_BUFFER_BIT)
+   gl.useProgram(capture.p)
+   const a=capture.u,[f,r,u]=axes[face],[x,y,z,c,s]=probe
+   gl.uniform3f(a.eye,x,y,z);gl.uniform3f(a.aim,c,-s,0)
+   gl.uniform2f(a.size,side,side);gl.uniform1f(a.fov,1)
+   gl.uniform3fv(a.front,f);gl.uniform3fv(a.rightV,r);gl.uniform3fv(a.upV,u)
+   for(const b of chunks){
+     if(!b.n||b.dynamic)continue
+     gl.bindVertexArray(b.vao);gl.drawArrays(gl.TRIANGLES,0,b.n)
+   }
+   gl.bindVertexArray(null);gl.bindFramebuffer(gl.FRAMEBUFFER,null)
+   if(++face===6){gl.activeTexture(gl.TEXTURE8);gl.generateMipmap(gl.TEXTURE_CUBE_MAP);gl.activeTexture(gl.TEXTURE0)}
+ }
  const target=gl.createFramebuffer()
  const colour=gl.createTexture(),depth=gl.createTexture()
  let frameW=0,frameH=0,complete=false
@@ -1658,6 +1735,7 @@ function renderer(canvas){
     else{dest=solid;solid+=27}
     for(let j=0;j<27;j++)scratch[dest+j]=a[i+j]
   }
+  buff.cars=m.cars;buff.dynamic=!!previous
   buff.n=solid/9;buff.ns=ns/9;buff.ng=ng/9
   gl.bindBuffer(gl.ARRAY_BUFFER,buff.buf)
   if(previous&&size<=buff.capacity)gl.bufferSubData(gl.ARRAY_BUFFER,0,scratch,0,size)
@@ -1670,6 +1748,7 @@ function renderer(canvas){
   return buff
  }
  function draw(buffers,cam,look,player,time,inside,lights,opts){
+  if(!inside&&opts.casters)reflectCars(opts.casters,buffers,player)
   let W=canvas.width,H=canvas.height,post=opts.post&&attach(W,H);gl.viewport(0,0,W,H)
   let d=look.map((k,i)=>k-cam[i]),dist=hypot(...d),len=hypot(d[0],d[2])||.001
   let f=d.map(k=>k/dist),r=[-d[2]/len,0,d[0]/len],u=[-f[1]*r[2],len/dist,f[1]*r[0]]
@@ -1704,6 +1783,8 @@ function renderer(canvas){
    gl.bindVertexArray(b.vao)
    gl.drawArrays(gl.TRIANGLES,start,n)
   }
+  if(probe&&face===6)gl.uniform4f(cubePos,probe[0],probe[1],probe[2],1)
+  else gl.uniform4f(cubePos,0,0,0,0)
   for(let b of buffers)batch(b,b.n,0)
   if(opts.horizon){
    const {mesh,sight}=opts.horizon
