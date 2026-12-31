@@ -794,6 +794,14 @@ function buildCity(){
  winterStreets({...ctx,job:projected,roads,near:roadsAt})
  table.clear()
  for(const b of walls)indexWall(b)
+ // Shoe contacts use the actual horizontal tops. Keep the existing
+ // collision heights for movement, overhead clearance and routing.
+ function treadAt(x,z,y){
+  const h=viaduct.tread(x,z,y)??stairsAt(x,z)??exchange.level(x,z,true)
+  if(h!==null)return h
+  const b=bunkerLevel(x,z,true)
+  return b?grade(x,z)+b:null
+ }
  function surface(x,z,y=0){
   const upper=viaduct.height(x,z,y)
   return upper??stairsAt(x,z)??exchange.level?.(x,z)??wharf.level(x,z)??(grade(x,z)+bunkerLevel(x,z))
@@ -825,5 +833,5 @@ function buildCity(){
   else if(hypot(x+480,z+744)<47)name='Площадь Победы'
   return [name,surface,g+.029]
  }
- return {walks,fixtures,walls,additions,clues,steps,stairsAt,spots,lights,phones,planted,paths,tracks,blocks,roads,water,buildings,courtWindows,chunks:[...chunks.values()],base,nearby,facesAt,locate,surface,grade}
+ return {walks,fixtures,walls,additions,clues,steps,stairsAt,treadAt,spots,lights,phones,planted,paths,tracks,blocks,roads,water,buildings,courtWindows,chunks:[...chunks.values()],base,nearby,facesAt,locate,surface,grade}
 }

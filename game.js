@@ -77,6 +77,7 @@ function createGame(){
  const bootPlants=[]
  let pivotPose=null,idle=null
  let strideSpeed=0,climbing=0,boom=1,angleZone=null
+ let flight=null,stepMotion=0
  let signalTime=0,time=0,timer=0,phase=0,speed=0,turn=0,crouch=0,door=0,camA=0,pan=0,pitch=0,viewT=0,manualT=0,cam=null,look=null
  let titleT=0,lineT=0,tutorial=0,lastPlace='',stick=null,drag=null,mx=0,my=0,phone=null,dropped=new Set(),phoneOK=false,quality=1,samples=0,fpsTime=0
  let lastGuide='',earlyUse=0
@@ -86,6 +87,7 @@ function createGame(){
   bootPlants.length=0
   pivotPose=null
   idle=null
+  flight=null;stepMotion=0
   braking=0;earlyUse=0;keys.clear();resetStick();drag=null;strideSpeed=speed=turn=0;run.classList.remove('active')
  }
  touch.onpointerdown=e=>{const b=touch.getBoundingClientRect();touch.setPointerCapture(e.pointerId);stick={x:b.x+b.width/2,y:b.y+b.height/2};touch.onpointermove(e)}
@@ -1458,6 +1460,13 @@ function createGame(){
   let rotate=clamp(held('KeyD','ArrowRight')-held('KeyA','ArrowLeft')+(abs(mx)<.13?0:mx),-1,1)
   let sprint=held('ShiftLeft','ShiftRight'),v=forward*(forward<0?1.38:sprint?(inside?3.48:4.65):1.81)
   if(scripted!==null){v=scripted;rotate=0}
+  // Match horizontal speed to tread depth so the boots can land on
+  // each step, even on a narrow flight.
+  if(flight&&v&&scripted===null){
+    const cadence=forward<0?1.98:sprint?3.77:2.48
+    const cap=max(.22,flight.width)*cadence*abs(forward)
+    v=mix(v,clamp(v,-cap,cap),flight.blend)
+  }
   if(v||scripted!==null)braking=0
   else if(!braking&&speed>2.91&&strideSpeed>2.7){
    braking=.58;brakeStart=speed;brakePhase=phase
@@ -1526,7 +1535,7 @@ function createGame(){
           if(r2>=.341*.341)continue
           // A riser may have been built from ordinary wall primitives. Check
           // the tread on both sides of the contact, including its nosing.
-          if([1,1.08,.95,1.23].some(t=>(city.stairsAt(P.x-u*t,P.z-v*t)??-Infinity)>=e.hi-.055))continue
+          if([1,1.08,.95,1.23].some(t=>(city.treadAt(P.x-u*t,P.z-v*t,P.y)??-Infinity)>=e.hi-.055))continue
           if(r2<.24*.24){
             if(u*(P.x-x0)+v*(P.z-z0)>0)continue
             return false
@@ -1570,7 +1579,8 @@ function createGame(){
   strideSpeed=mix(strideSpeed,real,1-Math.exp(-dt*(real?19:31)))
   if(!real&&abs(strideSpeed)<.035)strideSpeed=0
   let ground=inside?null:city.locate(P.x,P.z,P.y)
-  const upstairs=!inside&&city.stairsAt(P.x,P.z)!==null
+  const path=scripted===null&&(!inside||inside.onStairs)?stairPath(inside||city,P):null
+  const upstairs=!!path||(!inside&&city.stairsAt(P.x,P.z)!==null)
   climbing=mix(climbing,upstairs?1:0,1-Math.exp(-dt*13))
   if(real>2.7){effort=min(runLimit,effort+dt);if(effort>=runLimit)tired=true}
   else {effort=max(0,effort-dt*runLimit/catchBreath);if(effort<=.00001)tired=false}
@@ -1580,6 +1590,9 @@ function createGame(){
     if(real)phase=brakePhase+2*PI*clamp((.58-braking)/.53)
     else braking=0
   }else phase+=moved*PI/stepLength(strideSpeed,climbing)
+  stepMotion=clamp(stepMotion+(real?1:-1)*dt*5.5)
+  flight=path?stairPose(path,phase,smooth(stepMotion)):null
+  if(flight&&real)phase=mix(phase,flight.phase,flight.blend)
   if(strideSpeed)plantBoots(bootPlants,P,phase,strideSpeed,climbing,sin(PI*braking/.58))
   else bootPlants.length=0
   if(scripted!==null||abs(strideSpeed)>=1.29)pivotPose=null
@@ -1593,12 +1606,12 @@ function createGame(){
   }
   if(pivotPose&&!real)pivotPose.blend=min(1,pivotPose.blend+dt*6)
   const landing=pivotPose&&turnInPlace(pivotPose,P.a,turn,dt)
-  const walkingStep=floor(phase/PI)!=floor(last/PI)
+  const walkingStep=real&&floor(phase/PI)!=floor(last/PI)
   if(walkingStep||landing&&!real){
    const floorType=inside?inside.tread?.(P.x,P.z)||'stone':
-     ground[1]===1?'asphalt':ground[1]===3?'wood':ground[1]?'stone':'snow'
+     flight?.blend>.5?'stone':ground[1]===1?'asphalt':ground[1]===3?'wood':ground[1]?'stone':'snow'
    sound.step(floorType,abs(strideSpeed)>2.7,room,walkingStep?1:.53)
-   if(!inside&&!ground[1]){
+   if(!inside&&!ground[1]&&floorType==='snow'){
     const boot=bootPlants[1-floor(phase/PI)%2]
     if(!walkingStep){
       const {x,z,a}=landing,c=cos(P.a),s=sin(P.a)
@@ -2097,12 +2110,15 @@ function createGame(){
    m.shadow(0,.013,.08,1.21,.97)
    m.shadow(0,.009,.38,.86,1.98)
    if(ending?.kind=='hell'&&timer>7.7)m.shadow(0,.017,.94,1.37,2.82)
+   // The collision point stays on its usual surface. Move the visual
+   // root through the weight transfer instead of snapping at each riser.
+   if(flight)m.at(P.x,P.z,-P.a,mix(y,flight.base+.008,flight.blend))
    const support=!room&&scene==='play'&&!ending?(x,z)=>{
      const h=city.stairsAt(P.x+x*m.c+z*m.s,P.z-x*m.s+z*m.c)
      return h===null?0:clamp(h-P.y,-.072,.207)
    }:null
    const listening=take?.id==='wireDesk'?1.76*smooth((take.t-.586)/1.33)*(1-smooth((take.t-3.18)/1.186)):-1
-   const head=drawActor(m,phase,scene==="play"||take?strideSpeed:speed,time,turn,crouch,phone?timer:listening,ending,scene==='play'||take?reaction:null,hypot(cam[0]-P.x,cam[2]-P.z),support,support?climbing:0,sin(PI*braking/.58),listening>=0?deskPose(take.t):undefined,scene==="play"||take?bootPlants:null,scene==="play"&&!take?pivotPose:null,scene==='play'&&!take?idle:null)
+   const head=drawActor(m,phase,scene==="play"||take?strideSpeed:speed,time,turn,crouch,phone?timer:listening,ending,scene==='play'||take?reaction:null,hypot(cam[0]-P.x,cam[2]-P.z),support,support?climbing:0,sin(PI*braking/.58),listening>=0?deskPose(take.t):undefined,scene==="play"||take?bootPlants:null,scene==="play"&&!take?pivotPose:null,scene==='play'&&!take?idle:null,flight)
    if(!room&&scene=='play')frostBreath(m,P,time,head)
    }
    dynamic=gpu.upload(m,dynamic);buffers.push(dynamic)

@@ -9,11 +9,14 @@ const exchange=(()=>{
  const ochre=0xe6c78f,lightStone=0xf5ddb3,cream=0xffedd2,ivory=0xf6ede0,brass=0xcdaa65,ice=0xdddfe2
  const sandstone=0xc8ac83,steel=0x9ca5a7,ash=0xb6aba0,rust=0x805642,dark=0x272323,iron=0x3e4148,black=0x19191c,slate=0x4c5d6a
  const runs=[[C,2.77,1.08,4.85,12],[wing,1.23,.86,3.98,12]]
- function level(x,z){
+ function level(x,z,tread=false){
   if(x< -224||x> -214||z<60||z>78)return null
   const [u,v]=loc(x,z),d=-u-L
-  for(const [center,half,landing,end] of runs)
-   if(abs(v-center)<half+.225&&d>-.073&&d<end+.069)return F*clamp((end-d)/(end-landing))
+  for(const [center,half,landing,end,n] of runs)
+   if(abs(v-center)<half+.225&&d>-.073&&d<end+.069){
+    const f=clamp((end-d)/(end-landing))
+    return tread&&d>landing&&d<=end?F*(min(n-1,floor(f*n))+.5)/n:F*f
+   }
   return null
  }
  function clear(x,z){

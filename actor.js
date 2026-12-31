@@ -149,8 +149,104 @@ function idleMotion(state,dt,waiting,outside,random=Math.random){
   return state;
 }
 
+// Measure the run along the actual heading, including oblique approaches
+// and flights made from separate boxes. Distances increase towards the toes.
+function stairPath(city,P){
+  const {sin,cos,abs,min,max}=Math;
+  const c=cos(P.a),s=sin(P.a);
+  const top=d=>{
+    const x=P.x+s*d,z=P.z-c*d;
+    if(city.treadAt)return city.treadAt(x,z,P.y);
+    return city.onStairs(x,z)?city.surface(x,z,P.y):null;
+  };
+  if(top(0)===null&&top(.42)===null&&top(-.42)===null&&top(.81)===null&&top(-.81)===null)return null;
+  const at=d=>top(d)??city.surface(P.x+s*d,P.z-c*d,P.y)??P.y;
+  const edges=[];
+  let prev=at(-1.35),near=-1;
+  for(let i=-17;i<=18;i++){
+    const d=i*.075,h=at(d),rise=h-prev;
+    if(abs(rise)>.048&&abs(rise)<=.26){
+      let a=d-.075,b=d;
+      for(let j=0;j<8;j++){
+        const m=(a+b)*.5;
+        if(abs(at(m)-prev)<abs(rise)*.5)a=m;else b=m;
+      }
+      const edge=(a+b)*.5;
+      if(near<0||abs(edge)<abs(edges[near]))near=edges.length;
+      edges.push(edge);
+    }
+    prev=h;
+  }
+  if(near<0||abs(edges[near])>=.82)return null;
+  // Extend the rhythm a short way onto each landing. Never stretch a
+  // stride across an entire landing or around a corner.
+  const edge=i=>edges[near+i],d=edge(0);
+  function run(i){
+    const width=edge(i+1)-edge(i);
+    return width>=.16&&width<.54?width:.38;
+  }
+  const width=run(d<0?0:-1);
+  const before=at(d-.04),after=at(d+.04),up=after>before;
+  // Measure the edge at the two boot tracks as well. A diagonal stride
+  // reaches the same riser earlier on one side than on the other.
+  function crossing(x){
+    let a=d-.116,b=d+.116;
+    for(let i=0;i<8;i++){
+      const m=(a+b)*.5,X=P.x+s*m+c*x,Z=P.z-c*m+s*x;
+      const h=city.treadAt?.(X,Z,P.y)??city.surface(X,Z,P.y)??P.y;
+      if((h>(before+after)*.5)===up)b=m;else a=m;
+    }
+    return (a+b)*.5;
+  }
+  const skew=(crossing(.085)-crossing(-.085))*.5;
+  const blend=min(1,max(0,(.82-abs(d))/.4));
+  const q=-d/width+(up?0:.26);
+  // The ankle sits behind the centre of the sole. Allow the heel to
+  // overhang a narrow tread going up, or the toe going down.
+  function place(i){
+    let start=d;
+    for(let k=0;k<i;k++)start+=run(k);
+    for(let k=-1;k>=i;k--)start-=run(k);
+    const depth=run(i),mid=start+depth*.5;
+    const margin=.48*abs(skew);
+    const offset=up?min(-.055,depth*.5-.211-margin):max(-.055,.097+margin-depth*.5);
+    // On a short descent the toe hangs over the edge. Pivot on the
+    // last supported part of the sole instead of pushing off thin air.
+    const toe=up?-.188:-min(.188,depth*.5-offset-.02);
+    return {z:-mid-offset,y:at(mid),toe};
+  }
+  const j=Math.floor(q);
+  return {q,width,up,skew,blend:blend*blend*(3-2*blend),back:place(j-1),plant:place(j),next:place(j+1)};
+}
+
+// Each integer beat is a landing. The free boot passes two risers
+// while the other one remains planted on the intervening tread.
+function stairPose(path,phase,motion){
+  const {floor,round,PI,sin}=Math;
+  const {back,plant,next,up,q}=path;
+  const ease=t=>{t=Math.min(1,Math.max(0,t));return t*t*(3-2*t)};
+  const mix=(a,b,t)=>a+(b-a)*t;
+  const u=q-floor(q),beat=round(phase/PI-q)+floor(q);
+  const roll=up?.32:.26,arc=sin(PI*u)**2;
+  const base=up?mix(back.y,plant.y,ease(u/.84)):mix(plant.y,next.y,ease(u));
+  const swing=up?ease((u-.17)/.73):ease((u-.07)/.72);
+  // Clear the lip before moving forward. On descent keep the heel
+  // high until it has passed the edge, then lower the leg under load.
+  const rise=ease((u-.025)/.23),drop=ease((u-.74)/.26);
+  const y=up?mix(mix(back.y,plant.y,rise),next.y,ease((u-.25)/.29)):
+    mix(mix(back.y,plant.y,ease((u-.46)/.28)),next.y,drop);
+  const fixed={toe:plant.toe,z:plant.z,y:plant.y,pitch:-roll*ease((u-.66)/.34)*motion};
+  const free={toe:back.toe,z:mix(plant.z,mix(back.z,next.z,swing),motion),
+    y:mix(plant.y,y+.095*arc,motion),pitch:-roll*(1-ease((u-.05)/.55))*motion};
+  const feet=beat%2?[fixed,free]:[free,fixed];
+  feet[0].z+=path.skew;
+  feet[1].z-=path.skew;
+  return {feet,base:mix(plant.y,base,motion),width:path.width,
+    phase:(beat+u)*PI,up,blend:path.blend,motion,arc};
+}
+
 // The rig faces -Z. Distances are in metres, phase zero is the right heel strike.
-function drawActor(m, phase, speed, time, turn=0, crouch=0, phoneTime=-1, ending=null, reaction=null, distance=0, floorAt=null, stairs=0, brake=0, held, feet, pivotPose, idle) {
+function drawActor(m, phase, speed, time, turn=0, crouch=0, phoneTime=-1, ending=null, reaction=null, distance=0, floorAt=null, stairs=0, brake=0, held, feet, pivotPose, idle, flight) {
   const far=distance>2.65;
   const {sin, cos, abs, max, min, sqrt, PI} = Math, tau = PI * 2;
   const sat = x => max(0, min(1, x)), ease = x => sat(x) ** 2 * (3 - 2*sat(x));
@@ -317,7 +413,8 @@ function drawActor(m, phase, speed, time, turn=0, crouch=0, phoneTime=-1, ending
   const recoil=ease((phoneTime-2.4)/.15)*(1-ease((phoneTime-2.55)/.74));
   const gait=locomotion(phase,speed,stairs,brake);
   const {stride,stance,p}=gait,cycle=cos(p);
-  const walk=gait.walk*stand,run=gait.run*stand;
+  const onSteps=flight?.blend||0,stepping=onSteps*(flight?.motion||0);
+  const walk=mix(gait.walk,.82*(flight?.motion||0),onSteps)*stand,run=gait.run*stand*(1-onSteps);
   const weight=sin(p+.19+.42*run),impact=2*p-.78-.98*run;
   const bob=cos(impact)+.13*sin(2*impact);
   const twist=turn*stand, breath=sin(time*2.35+.3*sin(time*.8))*still, look=sin(time*1.1)*cos(.41*time)*still;
@@ -344,7 +441,8 @@ function drawActor(m, phase, speed, time, turn=0, crouch=0, phoneTime=-1, ending
   const tug=gesture('bag',.91,1.24,1.49,1.96);
   const bagLift=gesture('bag',1,1.35,1.58,2.22)-.2*gesture('bag',2,2.24,2.27,2.72);
   const side=(.039-.016*run)*weight*walk+.006*look+.013*twist-.027*wary*sideLook+.055*shift+.059*balance;
-  const hipY=driver?driver.y:mix(.48,.937-walk*(.032+.012*run+(.021+.019*run)*bob),stand)
+  const hipY=driver?driver.y:mix(.48,mix(.937-walk*(.032+.012*run+(.021+.019*run)*bob),
+    .927-(flight?.motion||0)*((flight?.up?.012:.018)-.014*(flight?.arc||0)+.41*max(0,(flight?.width||0)-.383)),onSteps),stand)
     -.468*kneel-.098*slump-.045*fear-.067*shock-.024*rest-.018*startle-.033*brake-.034*bendTurn
     -.013*abs(balance)-.022*settle-.012*huddle;
   const hipZ=-.057*kneel+.106*slump+.083*fear+.069*shock;
@@ -358,7 +456,7 @@ function drawActor(m, phase, speed, time, turn=0, crouch=0, phoneTime=-1, ending
     -.27*shoulderTurn-.053*balance+.112*wrapHand-.127*slingHand;
   const lean=driver?driver.lean+.009*breath:-.038-.052*walk-.143*run-walk*(.014+.014*run)*sin(impact-.52)+.012*breath-.14*crouch-.117*grip*(1-listen)+.142*recoil
     -.311*kneel-.467*slump+.157*upward+.188*fear+.233*shock+.067*rest+.073*startle-.061*wary+.165*brake
-    -.069*huddle-.047*slingHand+.052*tug;
+    -.069*huddle-.047*slingHand+.052*tug-stepping*(flight?.up?.125:.013);
   const tilt=(driver?.roll||0)+walk*(.024*sin(p-.87)-.011-.013*run*cos(p))-(.09+.085*run-.075*turning)*twist-.035*shift-.01*look+.043*grip-.127*recoil+.083*fear-.16*shock+.043*sideLook*wary;
   const body=frame([side,hipY+.004*breath,hipZ],torsoYaw,lean,tilt+.046*balance-.087*tug+.042*snug);
 
@@ -444,6 +542,7 @@ function drawActor(m, phase, speed, time, turn=0, crouch=0, phoneTime=-1, ending
     record=null;
     return points;
   }
+  const knees=[];
   for(const s of [-1,1]) {
     const step=p+(s===1?0:PI), t=step/tau-Math.floor(step/tau);
     // During support the sole rolls on the heel, rests flat and pivots
@@ -460,9 +559,11 @@ function drawActor(m, phase, speed, time, turn=0, crouch=0, phoneTime=-1, ending
     const stepBack=hell?cue(s>0?4.22:5.86,s>0?4.87:6.62):0;
     const foot=driver?.foot[(s+1)/2];
     const heelRaise=max(0,-s*balance)*(.096+.037*breath)*(1-walk);
-    const footPitch=foot?foot.pitch||0:walk*sole-.17*crouch-1.024*sink+.12*rest+turning*(planted?.pitch||0)-heelRaise;
-    const heel=max(.084*sin(footPitch),-.188*sin(footPitch))-.102*(1-cos(footPitch));
-    const pivot=(footPitch<0?-.188:.084)*(1-cos(footPitch))+.102*sin(footPitch);
+    const contact=flight?.feet[(s+1)/2];
+    const footPitch=foot?foot.pitch||0:mix(walk*sole,contact?.pitch||0,onSteps)-.17*crouch-1.024*sink+.12*rest+turning*(planted?.pitch||0)-heelRaise;
+    const toe=contact?mix(-.188,contact.toe,onSteps):-.188;
+    const heel=max(.084*sin(footPitch),toe*sin(footPitch))-.102*(1-cos(footPitch));
+    const pivot=(footPitch<0?toe:.084)*(1-cos(footPitch))+.102*sin(footPitch);
     const advance=reach*(off-.414+.064*run-ease(swing))
       +travel*swing*(1-swing)*(1-2*swing)-(.017+.017*run)*lift
       +run*lift*(.19*ease((swing-.57)/.27)-.078*(1-ease(swing/.38)));
@@ -497,10 +598,17 @@ function drawActor(m, phase, speed, time, turn=0, crouch=0, phoneTime=-1, ending
     if(foot) for(let j=0;j<3;j++)ankle[j]=mix(ankle[j],foot.p[j],driver.active);
     // Both shoes sample support independently before solving the knee.
     // The trailing foot rolls off the riser while the free foot clears it.
-    const support=floorAt?floorAt(ankle[0],ankle[2]):0;
+    let support=floorAt?floorAt(ankle[0],ankle[2]):0;
     ankle[1]+=support+.102*stairs*lift*walk;
-    const hip=hips(s*.093,0,0);
     const yaw=foot?mix(-s*.105,foot.yaw,driver.active):-s*(.105-.041*walk)+turning*(planted?.yaw||0)-.454*s*rest;
+    if(contact){
+      const level=contact.y-flight.base;
+      ankle[0]=mix(ankle[0],s*(.106-.021*flight.motion)+pivot*sin(yaw),onSteps);
+      ankle[2]=mix(ankle[2],contact.z+pivot*cos(yaw),onSteps);
+      ankle[1]=mix(ankle[1],.104+level+heel,onSteps);
+      support=mix(support,level,onSteps);
+    }
+    const hip=hips(s*.093,0,0);
     const boot=frame(ankle,yaw,footPitch);
     // The pole follows each knee through the doorway. Keeping both hinge
     // axes in the same bend plane prevents the side seams twisting around.
@@ -512,6 +620,7 @@ function drawActor(m, phase, speed, time, turn=0, crouch=0, phoneTime=-1, ending
     const flex=.422**2-.25*dot(ray,ray);
     const bend=sqrt(mix(max(.00059,flex),.00048+.5*(flex+sqrt(flex*flex+.000013)),walk));
     const knee=hip.map((x,i)=>(x+ankle[i])*.5+bend*forward[i]);
+    if(contact)knees.push(ease((hip[1]-knee[1]-.175)/.245));
     if(lost) {
       const down=cue(3.19,3.8);
       knee[0]+=s*.035*down;
@@ -576,7 +685,7 @@ function drawActor(m, phase, speed, time, turn=0, crouch=0, phoneTime=-1, ending
     const key=(far?'boot':'bootClose')+s;
     rigid(drawActor[key]||(drawActor[key]=shoeShape(s)),boot);
     if(!hell&&ankle[1]<.29){
-      const opacity=1-ease((ankle[1]-.11)/.18);
+      const opacity=(1-ease((ankle[1]-.11)/.18))*(1-onSteps*ease(support/.12));
       const shade=frame([ankle[0],.011+support,ankle[2]],yaw);
       const u=.159*opacity,v=.264*opacity;
       m.quad(shade(-u,0,-.061+v),shade(u,0,-.061+v),shade(u,0,-.061-v),shade(-u,0,-.061-v),0x141519,-3);
@@ -629,9 +738,10 @@ function drawActor(m, phase, speed, time, turn=0, crouch=0, phoneTime=-1, ending
     const skirt=(1-ease((y+.103)/.18))*(1-crouch)*(1-kneel);
     const split=rear*max(0,1-abs(u)*7);
     // Let the coat drape over the bent knee on the unloaded side.
-    const drape=skirt*(.035*max(0,-balance*u)+.014*settle+.012*huddle
+    const raised=stepping?stepping*(1-mix(knees[0],knees[1],ease(.5+u))):0;
+    const drape=skirt*(.035*max(0,-balance*u)+.014*settle+.012*huddle+(.061*stepping+.106*raised)*chest
       +chest*(.031*abs(balance)+.018*settle+.023*huddle));
-    return body(lateral+(.016*skirt+drape)*u,b+.303*seated+walkUp-skirt*(.123-.049*walk-.036*run-.022*split),
+    return body(lateral+(.016*skirt+drape)*u,b+.303*seated+walkUp-skirt*(.123-.049*walk-.036*run-.022*split-.079*raised*chest),
       depth+skirt*v*(.013+.022*walk+.037*run-.021*split)-drape*chest);
   }
   const leather=shell(breadth,body,coat,waxed,crease,(i,j)=>{
@@ -754,7 +864,8 @@ function drawActor(m, phase, speed, time, turn=0, crouch=0, phoneTime=-1, ending
   // then carry it with the head joint. Eyelids and gaze remain independent.
   const nod=driver?driver.nod+.025*breath:-.069+.025*breath-.24*crouch-walk*(.013+.011*run)*cos(impact-.75)+.176*recoil
     -(lost?.26+.451*kneel+.513*slump:0)+1.046*upward+.336*fear+.342*shock+.255*rest
-    +.14*startle+(.083+(reaction?.focus||0))*wary-.141*huddle+.106*snug-.203*slingHand+.102*tug+.073*lookAside;
+    +.14*startle+(.083+(reaction?.focus||0))*wary-.141*huddle+.106*snug-.203*slingHand+.102*tug+.073*lookAside
+    -stepping*(flight?.up?.066:.29);
   const headYaw=torsoYaw+.84*chest+.021*walk*sin(p-.54)-(.49-.14*turning)*twist-.113*look-.226*recoil+.68*scan+(driver?.glance||0)-glance
     -.81*lookAside+.155*slingHand+.105*huddle;
   const headRoll=tilt*.3+.012*look+.138*grip*listen+.476*rest-.048*sideLook*wary-.063*lookAside+.091*huddle;

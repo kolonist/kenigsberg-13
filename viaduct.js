@@ -7,7 +7,7 @@ const viaduct=(()=>{
  const across=(x,z)=>(x-X)*c-(z-Z)*s,along=(x,z)=>(x-X)*s+(z-Z)*c
  const W=8.25,N=-48,T=152,H=7.74,B=5.12,M=10.02,F=23.42,J=7,R=1.22
  const D=M+R,E=J-R,G=J+R,Q=M-R,A=F-5.5
- const stairs=[]
+ const stairs=[],risers=14
  for(let k of [-1,1])for(let j of [-1,1])stairs.push([from(F*k,T+j*J),from(M*k,T+j*J),from(M*k,T),from(6.7*k,T)])
  // Additional run-up along the north approach provides clearance over
  // Московский проспект. Stations include both banks of each river channel.
@@ -51,6 +51,20 @@ const viaduct=(()=>{
   // Height is continuous on the stair stringer. The visual treads differ
   // by at most half a riser. Never snap up from the open space underneath.
   return h!==null&&abs(h-prevY)<.59?h:null
+ }
+ // The collision surface is continuous. The top of each stone slab
+ // is at the midpoint of the matching segment of the stringer.
+ function tread(x,z,y){
+  const u=abs(across(x,z)),t=abs(along(x,z)-T)
+  if(u<Q||u>F||t>G||height(x,z,y)===null)return null
+  const slab=(d,length,base,rise)=>base+rise*(min(risers-1,floor(d*risers/length))+.5)/risers
+  if(u>=D){
+   if(t<E)return null
+   if(u>A)return slab(F-u,5.5,0,B/2)
+   if(u<D+5.5)return slab(D+5.5-u,5.5,B/2,B/2)
+   return B/2
+  }
+  return t<=R?H:t>=E?B:slab(E-t,E-R,B,H-B)
  }
  function ceiling(x,z){
   const u=abs(across(x,z)),v=along(x,z)
@@ -400,9 +414,9 @@ const viaduct=(()=>{
    lamp(i*D,H+3.021,T,6.177,0xffc788)
    for(let j of [-1,1]){
     const v=T+j*J,rest=(A+D+5.5)/2
-    flight(i*F,v,i*A,v,0,B/2,14)
-    flight(i*(D+5.5),v,i*D,v,B/2,B,14)
-    flight(u,T+j*E,u,T+j*R,B,H,14)
+    flight(i*F,v,i*A,v,0,B/2,risers)
+    flight(i*(D+5.5),v,i*D,v,B/2,B,risers)
+    flight(u,T+j*E,u,T+j*R,B,H,risers)
     for(let q of [-1,1]){
      rail(i*A,v+q*R,i*(D+5.5),v+q*R,B/2,B/2,metal)
      guard(i*F,v+q*R,i*A,v+q*R,-.221,2.77,.102)
@@ -487,5 +501,5 @@ const viaduct=(()=>{
      lightAt(-.651,d,4.52,10*spark,0x88ceff)
    }
  }
- return {replayStart,replay,build,height,topAt,ceiling,contains,road,stairs,lens,boundLens,canopy,overlook}
+ return {replayStart,replay,build,height,tread,topAt,ceiling,contains,road,stairs,lens,boundLens,canopy,overlook}
 })()
