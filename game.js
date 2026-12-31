@@ -1124,7 +1124,7 @@ function createGame(){
     if(s.kind==='blocked'&&s.id==='river'&&s.x>0&&memory.winch)continue
     if(s.kind==='blocked'&&s.id==='river'&&s.x<0&&bridgeOpen()&&P.x> -195)continue
     if(s.kind=='pickup'&&collected(s.id))continue
-    if(s.id==='sprat'&&P.z< -3)continue // solid back of the supermarket rack
+    if(s.id==='sprat'&&r>1.5)continue // leave the scale across the aisle accessible
     if(s.kind=='relic'&&(memory.pocket||memory.found).includes(s.id))continue
     // Both instruments are on the visitor side of the duty desk.
     if((s.kind==='intercom'||s.kind==='handset')&&(P.z<2.33||r>1.46))continue

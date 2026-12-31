@@ -2924,9 +2924,6 @@ function makeRoom(m,id,items={},saved={}){
       overhead.push([-1.48,1.48,4.785,4.981,2.55]);
       for(let i of [-1,1])line([i,3.17,4.889],[i,H,4.889],.027,iron);
     }
-    // Third rack on the right. The otherwise empty middle shelf holds the last tin.
-    sign(2.05,2.05,-2.688,1.31,.188,'РЫБНЫЕ КОНСЕРВЫ','#fff8dc','#375c51');
-    sign(1.79,1.013,-2.687,.398,.086,'КИЛЬКА  13,00','#362a26','#ffe4a3',0,'paper');
     for(let x of [-2.18,2.18])for(let z of [4.05,-1.69,-7.9])tube(x,z,z!==-1.69||x<0,3.56);
     for(let z of [1.9,-.55,-3])for(let s of [-1,1])rack(s*3.13,z,3.52,4,true);
     for(let s of [-1,1]){
@@ -2961,11 +2958,6 @@ function makeRoom(m,id,items={},saved={}){
     b(-3.66,.874,-6.72,1.771,.061,.893,black,10);
     sign(-3.66,.513,-6.174,1.414,.312,'КАССА   03','#faf0cb','#304639');
     for(let j=0;j<11;j++)b(-4.446+.149*j,.91,-6.72,.013,.012,.84,iron);
-    for(let i=0;i<13;i++){
-      const x=(rand()-.5)*1.62,z=rand()*5-3;
-      round(x,.015,z,.065,.065,.159,[rust,green,brass][i%3],6);
-      b(x,.11,z,.108,.056,.117,0xe4d9ac);
-    }
     paper(0,-3.5,.02,5,.9);
   }
   else if(id==='mall'){
@@ -4047,10 +4039,17 @@ function makeRoom(m,id,items={},saved={}){
         for(let i=0;i<4;i++){
           const y=.53+i*.514;
           face(x,y,N+.921,2.15,.465,0x262724);
-          b(x,y-.237,N+.963,2.25,.04,.203,0xa9aaa4);
+          // The reserved tin sits in front of the cartons under the deli sign.
+          const reserved=x===13.19&&i===2;
+          if(reserved){
+            b(x,y-.237,N+1.068,2.25,.04,.418,0xa9aaa4);
+            sign(x,y-.25,N+1.284,.57,.113,'КИЛЬКА  13,00','#362a26','#ffe4a3',0,'paper');
+            b(x,y+.22,N+1.041,1.16,.024,.044,0xffedc4,-1);
+            light(x,y+.14,N+1.36,1.34,0xbc9967,0);
+          }else b(x,y-.237,N+.963,2.25,.04,.203,0xa9aaa4);
           for(let j=0;j<7;j++){
             const X=x+(j-3)*.286,h=.193+.164*rand();
-            if(rand()<.21)continue;
+            if(rand()<.21||reserved&&j===3)continue;
             b(X,y-.216+h/2,N+.932,.173,h,.119,[0x868352,0x8e4731,0x91824b][j%3],10);
             face(X,y-.09,N+.997,.162,.083,0xe2d2ad);
           }

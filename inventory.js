@@ -46,7 +46,7 @@ const sockets={
 // The watch replaces the tin in one save. Neither goes into the ending pairs.
 const collected=id=>memory.items.includes(id)||id==='sprat'&&memory.items.includes('watch')
 const things=[
- {id:'sprat',site:'market',x:1.75,z:-2.69,pos:[1.79,1.044,-2.826],scale:.207},
+ {id:'sprat',site:'market',x:13.19,z:-9.03,pos:[13.19,1.341,-9.17],scale:.238},
  {id:'key',site:'',x:73.95,z:84.37,pos:[73.97,1.306,84],scale:.396},
  {id:'fuse',site:'',x:-269.74,z:-449.92,pos:[-269.74,1.074,-450.356],scale:.34},
  {id:'reel',site:'cellar',x:2.31,z:-1.6,pos:[2.44,1.018,-1.873],scale:.47}
@@ -100,7 +100,7 @@ function animateThings(m,P,time,room,inside){
    }
    if(collected(a.id))continue
    placeModel(m,a.id,x,y,z,a.scale,time,-.22)
-   const flare=.34+.17*sin(time*2.7)
+   const flare=(a.id==='sprat'?.48:1)*(.34+.17*sin(time*2.7))
    m.at().glow(x,y+.066,z+.044,flare,0xffd18c)
  }
  if(!inside||!memory.slots.includes(room))return
