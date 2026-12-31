@@ -3158,7 +3158,6 @@ function createGame(){
      return h===null?0:clamp(h-P.y,-.072,.207)
    }:null
    const listening=take?.id==='wireDesk'?1.76*smooth((take.t-.586)/1.33)*(1-smooth((take.t-3.18)/1.186)):-1
-   if(room&&scene==='play'&&!take&&!shot&&manualT<=0)m.actorStart=m.used
    const head=drawActor(m,phase,scene==="play"||take?strideSpeed:speed,time,turn,crouch,phone?timer:listening,ending,scene==='play'||take?reaction:null,hypot(cam[0]-P.x,cam[2]-P.z),support,support?climbing:0,scene==='play'&&!take?pace:null,listening>=0?deskPose(take.t):undefined,scene==="play"||take?bootPlants:null,scene==="play"&&!take?pivotPose:null,scene==='play'&&!take?idle:null,flight)
    if(!room&&scene=='play')frostBreath(m,P,time,head)
    }

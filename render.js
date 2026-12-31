@@ -700,7 +700,7 @@ class FrameMesh extends Mesh{
  get v(){return this.data.subarray(0,this.used)}
  set v(value){this.data=value;this.used=value.length}
  reset(){
-   this.used=0;this.actorStart=-1;this.cars=undefined;this.offsetX=this.offsetZ=0
+   this.used=0;this.cars=undefined;this.offsetX=this.offsetZ=0
    return this.at()
  }
  reserve(n){
@@ -774,10 +774,9 @@ class FrameMesh extends Mesh{
 
 // Preserve source order inside each pass. Worker and local uploads share the
 // same layout, including the translucent overlays and additive lights.
-function packMesh(a,out,actorStart=-1){
- let ns=0,ng=0,actor=-1
+function packMesh(a,out){
+ let ns=0,ng=0
  for(let i=8;i<a.length;i+=27){
-   if(i-8===actorStart)actor=(actorStart-ns-ng)/9
    if(Math.round(a[i])===-2)ng+=27
    else if(a[i]===-3||a[i]===-8||a[i]===-9)ns+=27
  }
@@ -801,7 +800,7 @@ function packMesh(a,out,actorStart=-1){
    else for(let j=i;j<end;j++)out[dest++]=a[j]
    i=end
  }
- return {n:solid/9,ns:ns/9,ng:ng/9,actor}
+ return {n:solid/9,ns:ns/9,ng:ng/9}
 }
 // The offline baker and room upload walk the same packed rectangles. Leave
 // four texels between charts so bilinear filtering and WebP chroma stay local.
@@ -2474,11 +2473,10 @@ function renderer(canvas){
  const grade=program(`void main(){
    gl_Position=vec4((gl_VertexID==1?3.:-1.),(gl_VertexID==2?3.:-1.),0.,1.);
  }`,`uniform highp sampler2D colourMap,depthMap;
- uniform bool simple,layered;
+ uniform bool simple;
  out vec4 result;
  float zAt(vec2 uv){
    float z=texture(depthMap,uv).r;
-   if(layered)z=z<.25?z*4.:(z-.25)/.75;
    return .07/(1.000175-z);
  }
  float horizon(float dz,float r){
@@ -2761,7 +2759,7 @@ function renderer(canvas){
  const colour=gl.createTexture(),depth=gl.createTexture()
  let frameW=0,frameH=0,complete=false
  gl.useProgram(grade.p)
- const simple=gl.getUniformLocation(grade.p,'simple'),layered=gl.getUniformLocation(grade.p,'layered')
+ const simple=gl.getUniformLocation(grade.p,'simple')
  gl.uniform1i(gl.getUniformLocation(grade.p,'colourMap'),1)
  gl.uniform1i(gl.getUniformLocation(grade.p,'depthMap'),2)
  function attach(W,H){
@@ -2790,7 +2788,7 @@ function renderer(canvas){
   let a=m.v,buff=previous||{buf:gl.createBuffer(),vao:gl.createVertexArray()},size=a.length
   if(!m.packed&&scratch.length<size)scratch=new Float32Array(max(size,scratch.length*2))
   const data=m.packed?a:scratch
-  Object.assign(buff,m.packed||packMesh(a,data,m.actorStart))
+  Object.assign(buff,m.packed||packMesh(a,data))
   buff.cars=m.cars;buff.dynamic=m instanceof FrameMesh&&!m.interior||!!previous
   gl.bindBuffer(gl.ARRAY_BUFFER,buff.buf)
   // WebGL interprets a zero length as the remainder of the source buffer.
@@ -2907,7 +2905,7 @@ function renderer(canvas){
  // One reusable colour + depth plate, allocated only for settled fixed
  // views. Match the postprocessing target so a blit preserves depth exactly.
  let backdrop=null
- function drawBackdrop(W,H,room,cam,look,lights,opts,protect){
+ function drawBackdrop(W,H,room,cam,look,lights,opts){
    if(!backdrop)backdrop={fbo:gl.createFramebuffer(),color:gl.createRenderbuffer(),depth:gl.createRenderbuffer()}
    const b=backdrop
    if(W!==b.w||H!==b.h){
@@ -2923,7 +2921,7 @@ function renderer(canvas){
      gl.bindFramebuffer(gl.FRAMEBUFFER,target)
    }
    if(!b.ready)return false
-   const key=[...cam,...look,cam.fov,protect,opts.blackout,opts.lid?.[2],opts.valves,...lights.slice(0,8).flat()].join()
+   const key=[...cam,...look,cam.fov,opts.blackout,opts.lid?.[2],opts.valves,...lights.slice(0,8).flat()].join()
    if(b.room!==room||b.key!==key){
      b.room=room;b.key=key
      gl.bindFramebuffer(gl.FRAMEBUFFER,b.fbo)
@@ -3033,24 +3031,14 @@ function renderer(canvas){
   // Only opaque, static geometry is reusable. Draw Ilya, his shadow,
   // props, glows and film grain live. A flashlight needs the full scene.
   const room=buffers[0]
-  // Reserve the near quarter of the depth buffer for Ilya. During a
-  // sweep only his actual silhouette cuts through foreground geometry.
-  // Keep the relative depth of coat, arms and face, and undo the split
-  // in zAt for ambient occlusion. Mirrors and shadow maps use normal Z.
-  const last=buffers[buffers.length-1],protect=inside&&last.actor>=0
-  if(protect)gl.depthRange(.25,1)
-  const reuse=fixed&&offscreen&&!lastGlass&&drawBackdrop(W,H,room,cam,look,lights,opts,protect)
+  // Test all live geometry, including Ilya, against the same room depth
+  // whether it was just drawn or restored from the fixed camera.
+  const reuse=fixed&&offscreen&&!lastGlass&&drawBackdrop(W,H,room,cam,look,lights,opts)
   if(reuse&&room.live){
     gl.bindVertexArray(room.vao)
     gl.drawElements(gl.TRIANGLES,room.indices,gl.UNSIGNED_INT,0)
   }
-  for(let i=reuse?1:0;i<buffers.length-Number(protect);i++)batch(buffers[i],buffers[i].n,0)
-  if(protect){
-    batch(last,last.actor,0)
-    gl.depthRange(0,.25)
-    batch(last,last.n-last.actor,last.actor)
-    gl.depthRange(.25,1)
-  }
+  for(let i=reuse?1:0;i<buffers.length;i++)batch(buffers[i],buffers[i].n,0)
   if(opts.horizon){
    const {mesh,sight}=opts.horizon
    gl.uniform1f(city.u.visibility,sight)
@@ -3067,14 +3055,13 @@ function renderer(canvas){
   for(let b of buffers)batch(b,b.ng,b.n+b.ns)
   gl.bindVertexArray(null)
   gl.depthMask(true)
-  if(protect)gl.depthRange(0,1)
   if(offscreen){
    gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.disable(gl.DEPTH_TEST);gl.disable(gl.BLEND)
    gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,colour)
    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,post?gl.LINEAR_MIPMAP_LINEAR:gl.NEAREST)
    if(post)gl.generateMipmap(gl.TEXTURE_2D)
    gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,depth)
-   use(grade);gl.uniform1i(simple,+!post);gl.uniform1i(layered,+protect)
+   use(grade);gl.uniform1i(simple,+!post)
    gl.drawArrays(gl.TRIANGLES,0,3)
    gl.activeTexture(gl.TEXTURE0)
   }
