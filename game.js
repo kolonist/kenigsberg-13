@@ -38,6 +38,11 @@ function createGame(){
  const keys=new Set(),caption=$('captions'),buttonHint=$('action'),where=$('loc'),guide=$('guide')
  const delta=a=>Math.atan2(sin(a),cos(a)),smooth=x=>(x=clamp(x),x*x*(3-2*x))
  const dist=(x,z)=>hypot(x-P.x,z-P.z),within=([x,z,w,d],radius=0)=>abs(x-P.x)<w/2+radius&&abs(z-P.z)<d/2+radius
+ let leafBuffer=null,leafSet=null
+ function freeInterior(){
+   if(roomBuffer){gpu.free(roomBuffer);roomBuffer=null}
+   if(leafBuffer){gpu.free(leafBuffer);leafBuffer=leafSet=null}
+ }
  let room='',inside=null,roomBuffer=null,dynamic=null,outside=null,trail=[],target=null,signal=0
  const frameMesh=new FrameMesh()
  const props=new Map(),footprints=[],events=new Set()
@@ -200,7 +205,7 @@ function createGame(){
   for(const id of memory.firstLooks||[])events.add(id)
   stop();signalTime=time=timer=0;dropped.clear();trail=[];room='';inside=outside=phone=null;lastPlace='';signal=0;P.lamp=false;door=crouch=0
   guide.textContent=lastGuide='';buttonHint.hidden=true;where.style.opacity=0
-  if(roomBuffer){gpu.free(roomBuffer);roomBuffer=null}
+  freeInterior()
   let tel=city.phones.find(t=>t[2]==memory.phone)
   if(fresh||!tel){
    scene='intro';$('cinema').hidden=false;tutorial=0
@@ -371,7 +376,7 @@ function createGame(){
   sound.fx('paper')
   let list=memory.found.filter(id=>archive[id]),count=list.length
   let sms=memory.sms?'<button class="smslink" data-act="sms">АТС-13  ·  СМС  ·  06:13</button>':''
-  threads=[[null,leads(room?outside:P,room,pinAddress)],...margins()]
+  threads=[[null,leads(room?outside:P,room,pinAddress)],...keyThreads(),...margins()]
   if(memory.score)threads.splice(1,0,[null,'Проба № 13. Пианино в классе. '+scoreMark])
   if(memory.cloakNote)threads.splice(1,0,[null,transmission])
   else if(memory.resonance)threads.splice(1,0,[null,'На вахте я услышал, как в гардеробе лязгнул замок.'])
@@ -433,9 +438,9 @@ function createGame(){
    const trailReturn=exit?trail.pop():null
    if(!exit&&!via)trail.push({id:room,x:P.x,z:P.z,y:P.y,a:P.a+PI})
    let from=room;room=id
-   if(roomBuffer){gpu.free(roomBuffer);roomBuffer=null}
+   freeInterior()
    if(room){
-    let m=new Mesh();inside=room==='museum'?museumHall(m):makeRoom(m,room,visits[room]?{}:{note:atlas.paper(room),detail:atlas.paper(room+'+')});putThings(inside,room);roomBuffer=gpu.upload(m)
+    let m=new Mesh();inside=room==='museum'?museumHall(m):makeRoom(m,room,visits[room]?{}:{note:atlas.paper(room),detail:atlas.paper(room+'+')},memory);putThings(inside,room);roomBuffer=gpu.upload(m)
     if(exit){
      let p=trailReturn
      setPose(p.x,p.z,p.a,p.y)
@@ -834,6 +839,26 @@ function createGame(){
    }
    earlyUse=0
    const {kind,id}=target
+   if(kind==='leaf'){
+     const d=target.leaf
+     if(d.key&&!collected(d.key)){
+       sound.fx('locked')
+       const seen=memory.triedLocks??=[]
+       if(!seen.includes(d.key)){seen.push(d.key);write(saveKey,memory)}
+       say(apartmentKeys[d.key].hint,7.4)
+       return
+     }
+     if(d.key&&memory.flatDoors?.[d.code]===undefined){
+       sound.fx('key');say('Ключ подошёл. В замке щёлкнуло.',2.6)
+     }
+     d.goal=1-d.goal;d.blocked=false
+     ;(memory.flatDoors??={})[d.code]=!!d.goal
+     if(!write(saveKey,memory))say('Положение двери сохранится только до выхода.',3)
+     d.pan=clamp((target.x-P.x)*cos(P.a)+(target.z-P.z)*sin(P.a),-1,1)*.52
+     sound.fx(d.goal?'swing':'shut',d.pan)
+     nearest()
+     return
+   }
    if(kind==='inspect'&&id==='rupp'){
      direct('rupp',rupp.x,rupp.z,'Юлиус Рупп… На камне иней, а бронза тёплая.',4.39)
      return
@@ -1083,6 +1108,14 @@ function createGame(){
    for(let s of (inside||city).spots){
     let r=distanceTo(s)
     if(r<5.3&&inside?.visible&&!inside.visible(P,s))continue
+    if(s.kind==='leaf'){
+      const facing=((s.x-P.x)*sin(P.a)-(s.z-P.z)*cos(P.a))/max(.05,r)
+      if(r>2.22||facing<-.24&&r>.87)continue
+      // Face the handle to select it in a hall with several nearby doors.
+      const rank=r+.32-.69*facing+1.14*abs(sin(P.a+s.leaf.start))+(s.leaf.goal?.14:0)
+      if(rank<near){target=s;near=rank}
+      continue
+    }
     if(s.kind==='winch'&&memory.winch)continue
     if(s.kind==='jack'&&memory.gangway||memory.gangway&&s.id==='ridge'&&abs(s.x+300)<10)continue
     // Keep the passage beside the logbook clear of the spiral landings.
@@ -1160,6 +1193,12 @@ function createGame(){
     if(target.kind=='pickup')label=target.id==='sprat'?'Рассмотреть банку':'Рассмотреть предмет'
     if((target.kind=='down'||target.kind=='final')&&!memory.slots.includes(room))label='Осмотреть · '+sockets[room][0]
     if(target.kind=='paper')label=({tram:'Осмотреть кабину',lightbox:'Отклеить афишу',boat:'Снять афишу «Ласточки»',medic:'Проверить дверь',plate:'Сверить номер',letter:'Достать открытку'})[target.id]||label
+    if(target.kind==='leaf'){
+      const d=target.leaf
+      const first=d.key&&memory.flatDoors?.[d.code]===undefined
+      const action=d.goal?'Закрыть':first&&collected(d.key)?'Отпереть':'Открыть'
+      label=action+(d.number?' · кв. '+d.number:' дверь')
+    }
     if(target.label)label=target.label
     if(target.id==='loft'&&target.kind==='story'){
       const cards=Object.keys(errands)
@@ -2065,7 +2104,17 @@ function createGame(){
     return
    }
    if(room){
-    buffers.push(roomBuffer);lights=inside.lightsAt?.(P)||inside.lights
+    buffers.push(roomBuffer)
+    if(inside.doors){
+      if(leafSet!==inside.doors){
+        const leaves=new Mesh()
+        inside.doors.draw(leaves)
+        leafBuffer=gpu.upload(leaves,leafBuffer)
+        leafSet=inside.doors
+      }else leafSet.update(gpu,leafBuffer)
+      buffers.push(leafBuffer)
+    }
+    lights=inside.lightsAt?.(P)||inside.lights
     if(room==='bunker'){
       const powered=memory.slots.includes('bunker'),colour=powered?0x5bdd8b:0xff3718
       const [x,y,z]=inside.spots.find(s=>s.kind==='down').pos
@@ -2387,6 +2436,13 @@ function createGame(){
       }
     }
     const oldX=P.x,oldZ=P.z
+    if(inside?.doors){
+      const d=target?.leaf,held=d?.blocked
+      inside.doors.tick(dt,P,door=>sound.fx('latch',door.pan))
+      const warning='Мешаю двери. Надо отступить на шаг.'
+      if(d?.blocked&&!held)say(warning,2.1)
+      if(held&&!d.blocked&&caption.textContent===warning)say('',0)
+    }
     walk(dt);camera(dt);nearest()
     if(inside&&P.y<blackoutHeight()&&!events.has('blackout')){
       events.add('blackout')

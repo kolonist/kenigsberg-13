@@ -765,6 +765,18 @@ const sound = (() => {
         hit(569,569,.264,.04,.22,.031,.742)
         hit(1320,68,.401,.12,-.11,.007,1.11,.35)
         break;
+      case 'swing':
+      case 'shut': {
+        const close=name==='shut'
+        hit(1180,457,.074,.123,side,.002,0,1.52)
+        hit(close?449:316,close?277:586,.392,.034,side,.041,.067,3.8)
+        hit(936,461,.261,.017,side,.091,.149)
+        break
+      }
+      case 'latch':
+        hit(136,49,.249,.23,side,.004,0)
+        hit(788,197,.105,.17,side,.002,.045,1.27)
+        break
       case 'hinge':
         for(let i=0;i<2;i++){
           hit(1100,820,.51,.027,side,.022,.84*i);

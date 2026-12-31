@@ -6,6 +6,38 @@ const instruments={
  fuse:['Фарфоровая вставка','На глазури две синие полосы и клеймо «6 А». Между колпачками натянута тонкая серебряная нить.'],
  reel:['Магнитная лента','На ракорде видна надпись «Обратная связь». Отверстие со скошенным краем. На коробке штамп «Университетская, 2А».']
 }
+// The tag identifies a specific cylinder. These never occupy a plot socket
+// or count as a relic. The player can find the key before seeing its lock.
+const apartmentKeys={
+ flat15:{home:'postbox',site:'seam',side:1,title:'Ключ с красной биркой',
+   note:'Эпроновская, 33, кв. 15. К кольцу прилипла шёлковая нитка. На обороте бирки — выкройка рукава.',
+   hint:'Под звонком квитанция. «Запасной оставила в швейной мастерской в Малом переулке. Спроси у закройщицы».'},
+ flat12:{home:'flatsea',site:'service',side:-1,title:'Ключ с синей биркой',
+   note:'Октябрьская, 27, кв. 12. Ушко припаяли медной проволокой. Пахнет канифолью.',
+   hint:'Заперто. На косяке записка. «Ключ в радиомастерской на Ленинском, 32. Заберёшь вместе с наушниками».'},
+ flat4:{home:'shiphome',site:'berth',side:1,title:'Ключ с зелёной биркой',
+   note:'Ленинский проспект, 85, кв. 4. В отверстии бирки крупинки соли. На кольце вытравлено «Витязь».',
+   hint:'За ручку заткнут билет. «Нашли на палубе. Сдали за кассы Речного вокзала на Октябрьской».'},
+ flat9:{home:'plants',site:'trains',side:-1,title:'Ключ с жёлтой биркой',
+   note:'Иванникова, 10–12, кв. 9. Ключ висел на синей леске. На ней остался узелок из детского шарфа.',
+   hint:'Детским почерком. «Мам, я уронил его в электричке из Зеленоградска. На Северном есть стол находок».'},
+ flat6:{home:'redroom',site:'stacks',side:1,title:'Ключ с лиловой биркой',
+   note:'Зарайская, 19, кв. 6. Вместо имени на обороте бирки номер читательского билета и засвеченная полоска плёнки.',
+   hint:'В щели формуляр. «Ваш ключ выпал из фотоальбома. Ищите в библиотеке Чехова на Московском».'}
+}
+for(const [id,key] of Object.entries(apartmentKeys)){
+  key.number=Number(id.slice(4))
+  instruments[id]=[key.title,key.note]
+}
+function keyThreads(){
+ const notes=[]
+ for(const [id,k] of Object.entries(apartmentKeys)){
+   if(memory.flatDoors?.[k.home+'/'+k.number]!==undefined)continue
+   if(collected(id))notes.push([null,k.title+'. '+k.note])
+   else if(memory.triedLocks?.includes(id))notes.push([null,addresses[k.home]+', кв. '+k.number+'. '+k.hint])
+ }
+ return notes
+}
 const sockets={
  church:['Скважина в решётке','Четырёхлистник над замочной скважиной. В прорези засохла речная тина.','key','Засов ушёл в стену. Внизу горит свет.'],
  bunker:['Аварийный щит','Между двумя зажимами остались осколки фарфора. Две синие полосы. На крышке написано от руки «Резерв у кочегара».','fuse','Загорелись лампы. Под полом снова гудит вентилятор.'],
@@ -46,6 +78,11 @@ function putThings(area,site){
  if(site==='cellar')area.walls.push([2.44,-1.873,1.07,.72,1.025])
 }
 function animateThings(m,P,time,room,inside){
+ for(const a of inside?.lostKeys||[]){
+   if(collected(a.id))continue
+   placeModel(m,a.id,...a.pos,.41,time,-.19)
+   m.at().glow(a.x,1.176,a.z,.24+.075*sin(time*2.7),0xffcf80)
+ }
  for(const a of things){
    if(a.site!==room||hypot(P.x-a.x,P.z-a.z)>26)continue
    let [x,y,z]=a.pos
@@ -184,7 +221,7 @@ function bag(){
   hell:'От узла и печати слышны шаги. Линия отвечает на последнюю пару.',
   sky:'Сквозь линзу и диск слышна улица. Линия отвечает на последнюю пару.'
  })[memory.heardPair===kind?kind:'lost']:''
- const prints=['key','reel','fuse','lens','orbit','veil','bone','sprat','watch']
+ const prints=['key','reel','fuse','lens','orbit','veil','bone','sprat','watch',...Object.keys(apartmentKeys)]
  const things=list.map(id=>'<button data-act="inspect-'+id+'"><i aria-hidden="true" style="--at:'+prints.indexOf(id)/(prints.length-1)*100+'%"></i><span>'+objectName(id)+'</span></button>').join('')
  if(page!=='inspect'&&page!=='pair')sound.fx('satchel')
  overlay('bag','<article class="satchel"><h2>Сумка</h2><div class="leather"><div class="strap" aria-hidden="true"></div>'+
@@ -195,6 +232,6 @@ function bag(){
 }
 function tryLock(room){
  const [title,text]=sockets[room]
- const list=remaining()
- overlay('fit','<article class="panel"><h2>'+title+'</h2><p>'+text+'</p><p id="rejection">'+(list.length?'Что здесь подойдёт?':'Сумка пуста.')+'</p><nav>'+list.map(id=>button('use-'+id,objectName(id))).join('')+back+'</nav></article>')
+ const bag=remaining(),list=bag.filter(id=>!apartmentKeys[id])
+ overlay('fit','<article class="panel"><h2>'+title+'</h2><p>'+text+'</p><p id="rejection">'+(list.length?'Что здесь подойдёт?':bag.length?'В сумке только квартирные ключи.':'Сумка пуста.')+'</p><nav>'+list.map(id=>button('use-'+id,objectName(id))).join('')+back+'</nav></article>')
 }

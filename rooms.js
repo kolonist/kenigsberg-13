@@ -1,5 +1,112 @@
+// The same pivot and rotation drive the leaf mesh, collision capsule,
+// camera clearance and the line of sight to objects on the other side.
+function apartmentDoors(){
+  const leaves=[]
+  const changed=new Set()
+  function pose(d,t,player){
+    const a=d.start+d.arc*t*t*(3-2*t),dx=Math.cos(a),dz=-Math.sin(a)
+    const s=d.box.segment,{x,z,length}=s
+    if(player&&Math.abs(player.y-d.y)<.31){
+      const u=player.x-x,v=player.z-z,f=Math.max(0,Math.min(length,u*dx+v*dz))
+      if(Math.hypot(u-dx*f,v-dz*f)<s.r-.000001)return false
+    }
+    d.t=t;d.angle=a;s.dx=dx;s.dz=dz
+    d.box[0]=x+dx*length/2;d.box[1]=z+dz*length/2
+    d.box[2]=Math.abs(dx)*length+.106;d.box[3]=Math.abs(dz)*length+.106
+    changed.add(d)
+    return true
+  }
+  function add(spot,code,w,vertical,dir,swing,number,key,open,wood){
+    const hinge=dir*(w/2-.078),box=[0,0,0,0,2.27,spot.y]
+    box.segment={x:spot.x+(vertical?swing*.102:hinge),z:spot.z+(vertical?hinge:-.102),length:w-.151,r:.378}
+    const start=vertical?dir*Math.PI/2:dir>0?Math.PI:0
+    const arc=-dir*(vertical?swing:1)*Math.PI/2
+    const d={code,box,number,key,wood,start,arc,y:spot.y,goal:+open}
+    pose(d,d.goal);leaves.push(d);spot.leaf=d
+    return box
+  }
+  function tick(dt,player,onShut){
+    for(const d of leaves){
+      if(d.t===d.goal)continue
+      // Subdivide even a long frame. If someone stands in the sweep,
+      // rest against them until they step away or reverse the handle.
+      let left=dt/.34
+      while(left>0&&d.t!==d.goal){
+        const step=Math.min(left,.018,Math.abs(d.goal-d.t))
+        d.blocked=!pose(d,d.t+Math.sign(d.goal-d.t)*step,player)
+        if(d.blocked)break
+        if(!d.t)onShut?.(d)
+        left-=step
+      }
+    }
+  }
+  function blocked(x,z,y,dx,dz,skip){
+    const margin=skip?.045:.162
+    for(const d of leaves){
+      if(d===skip?.leaf||Math.abs(d.y-y)>.4)continue
+      const s=d.box.segment,X=x-s.x,Z=z-s.z
+      const u=X*s.dx+Z*s.dz,v=Z*s.dx-X*s.dz
+      const a=dx*s.dx+dz*s.dz||1e-8,b=dz*s.dx-dx*s.dz||1e-8
+      const i=(-margin-u)/a,j=(s.length+margin-u)/a,k=(-margin-v)/b,l=(margin-v)/b
+      if(Math.max(0,Math.min(i,j),Math.min(k,l))<Math.min(1,Math.max(i,j),Math.max(k,l)))return true
+    }
+    return false
+  }
+  function drawLeaf(m,d){
+    const s=d.box.segment,w=s.length,c=w/2,outer=!!d.number
+    m.at(s.x,s.z,d.angle,d.y)
+    const box=(...v)=>m.box(...v)
+    const brass=0xc3985b,iron=0x392925,wood=d.wood
+    box(c,1.15,0,w,2.26,.084,wood,8)
+    for(const y of [.26,1.28,2.09])box(.012,y,0,.056,.186,.134,brass,10)
+    for(const side of [-1,1]){
+      for(const [y,h] of outer?[[.524,.739],[1.588,1.104]]:[[.574,.832],[1.703,.88]]){
+        box(c,y,side*.046,w-.219,h,.022,0x41302a,8)
+        box(c,y,side*.058,w-.274,h-.056,.025,wood,8)
+        box(c,y,side*.069,w-.378,h-.152,.016,tint(wood,1.17),8)
+      }
+      box(w-.138,1.047,side*.082,.096,.298,.047,outer?brass:iron,10)
+      box(w-.138,1.104,side*.148,.052,.054,.127,brass)
+      m.cushion(w-.217,1.104,side*.21,.208,.043,.045,brass,.014,306)
+      if(outer){
+        box(c,1.617,side*.092,.067,.067,.042,brass)
+        box(c,1.617,side*.117,.035,.035,.014,iron)
+        box(w-.138,.969,side*.11,.018,.048,.014,iron)
+        if(d.key){
+          box(w-.14,1.371,side*.079,.174,.165,.074,iron,10)
+          box(w-.14,1.371,side*.121,.096,.094,.027,brass)
+          box(w-.14,1.371,side*.139,.016,.052,.012,iron)
+        }
+      }
+    }
+    const solid=m.v.length
+    m.shadow(c,.03,0,w+.11,.39)
+    m.at()
+    return solid
+  }
+  // gpu.upload groups contact shadows after solids. Keep offsets in
+  // floats so a turn of the handle only updates this one leaf.
+  function draw(m){
+    let solid=0,shade=0
+    for(const d of leaves){
+      const start=m.v.length,end=drawLeaf(m,d)
+      d.offset=solid;d.shadowOffset=shade
+      solid+=end-start;shade+=m.v.length-end
+    }
+    changed.clear()
+  }
+  function update(gpu,buffer){
+    for(const d of changed){
+      const mesh=new Mesh(),end=drawLeaf(mesh,d)
+      gpu.updateParts(buffer,mesh,d.offset,d.shadowOffset,end)
+    }
+    changed.clear()
+  }
+  return {add,leaves,tick,blocked,draw,update}
+}
+
 // Each interior lives in its own local space. The exit and spawn face one another.
-function makeRoom(m,id,items={}){
+function makeRoom(m,id,items={},saved={}){
   const roomsWithFlats=new Set(['postbox','redroom','shiphome','flatsea','plants']);
   const media={note:14,detail:13,...items};
   const {sin,cos,hypot}=Math;
@@ -28,6 +135,7 @@ function makeRoom(m,id,items={}){
   let W,N,H,seed=1321;
   const lowest=id==='postbox'?-1:0;
   const storey=3.5,levels=[],residential=roomsWithFlats.has(id);
+  const doors=residential?apartmentDoors():null,lostKeys=[];
   let base=0,occluders=[],overhead=[];
   function level(i){
     base=i*storey;
@@ -1058,19 +1166,33 @@ function makeRoom(m,id,items={}){
       for(const s of [-1,1])for(let i=0;i<42;i++)
         flat(x+w*(i/42-.485),.019,z+s*(d/2+.033),w/86,.06+rand()*.051,cream,5);
     }
-    function divide(axis,l,r,doors,vertical=false){
+    function divide(axis,l,r,openings,vertical=false){
       const span=(a,b)=>{
         const mid=(a+b)/2,d=b-a;
         if(d>0)partition(vertical?axis:mid,vertical?mid:axis,vertical?.17:d,vertical?d:.17,
           0xe9dabe,tone,old?7:home?258:6,hotel||old?8:6);
       };
-      for(const [u,w=1.61,name,dir=1,swing] of doors){
+      for(const [u,w=1.61,name,dir=1,swing] of openings){
         span(l,u-w*.5);l=u+w*.5;
         const x=vertical?axis:u,z=vertical?u:axis;
         opening(x,z,w,2.4,vertical,old?brass:walnut,8);
         if(name)sign(x,2.72,z+.236,Math.min(w+.08,Math.max(.4,name.length*.15)),.24,name,'#ffe7c0','#3d5152',0,'enamel');
-        // A door leaf swung back to the reveal, with a matching collision box.
-        if(w<2){
+        if(home&&w<2){
+          const number=name?Number(name.slice(4)):0;
+          const key=number&&Object.keys(apartmentKeys).find(k=>apartmentKeys[k].home===id&&apartmentKeys[k].number===number);
+          const code=id+'/'+(number||[base,x.toFixed(2),z.toFixed(2)].join('/'));
+          const open=key&&!saved.items?.includes(key)?false:saved.flatDoors?.[code]??(!number&&vertical&&dir*x<0);
+          const wood=number?[walnut,0x744631,0x664234,0x40514d][number%4]:tint(tone,1.14);
+          const doorSpot=spot('leaf',x,z);
+          walls.push(doors.add(doorSpot,code,w,vertical,dir,swing||Math.sign(x),number,key,open,wood));
+          if(key){
+            const X=x-dir*(w/2+.24);
+            b(X,1.451,z+.142,.12,.19,.075,iron);
+            disc(X,1.46,z+.188,.039,bone);
+            face(X,1.204,z+.156,.254,.222,cream,14);
+            face(X,1.31,z+.161,.079,.053,0xb1996e);
+          }
+        }else if(w<2){
           const a=vertical?swing||Math.sign(x):1,v=dir*(w/2-.09);
           const leaf=(j,y,f,A,B,C,k,t=8)=>b(x+(vertical?a*j:v+f),y,z+(vertical?v+f:-j),vertical?A:C,B,vertical?C:A,k,t);
           leaf(.82,1.132,0,1.26,2.26,.072,walnut);
@@ -1245,14 +1367,14 @@ function makeRoom(m,id,items={}){
     function furnish(kind,x,n,s,width,primary=false){
       const z=n+.72,mid=(n+s)/2,d=s-n,w=Math.min(width-1.11,3.06);
       if(kind==='sleep'){
-        const X=x-.62;
+        const shift=home&&!base&&x>0?.94:0,X=x-.62+shift;
         wall(X,n+1.61,1.86,2.46,1.02);
         pad(X,.36,n+1.61,1.84,.439,2.41,walnut,.05);
         pad(X,.67,n+.45,1.93,1.29,.168,oak,.059);
         pad(X,.615,n+1.63,1.86,.239,2.28,bone,.085,308);
         for(const a of [-1,1])pad(X+a*.431,.809,n+.927,.796,.189,.512,cream,.086,308);
         blanket(X,n+2.01,1.98,1.68,.754,tone,true);
-        floorLamp(x+1.09,n+.86);
+        floorLamp(x+1.09+shift,n+.86);
         runner(x,mid+1.12,w,1.29);
         frame(x,2.06,n+.167);
       }else if(kind==='living'||kind==='child'){
@@ -1751,7 +1873,9 @@ function makeRoom(m,id,items={}){
           // The hall can end at the first arch, run to the window room,
           // or dissolve into an enfilade along one side of the furniture.
           if(shape<3){
-            const openings=[[split/2+1.6,1.72,'',1,-side]];
+            // Swing clear of the kitchen chairs and the toy table.
+            const narrow=front==='cook'||front==='child';
+            const openings=[[split/2+1.6,narrow?1.41:1.72,'',narrow?-1:1,-side]];
             if(shape===1)openings.unshift([split-1.49,1.69,'',1,-side]);
             divide(edge,shape===1?end:split,2,openings,true);
           }
@@ -1879,7 +2003,7 @@ function makeRoom(m,id,items={}){
     if(home){
       const hall=1.56,split=id==='plants'?-3.58:id==='flatsea'?-3.11:-3.24;
       const back=-8.28;
-      divide(2,-W,W,[[0,1.78,'КВ. '+home[0]]]);
+      divide(2,-W,W,[[0,1.78,'КВ. '+home[0],-1]]);
       letterRack(-2.51,2.394);
       sign(3.76,1.91,2.185,2.21,.36,'ЭТАЖИ  2–3  →','#fff1d2','#384b50',0,'enamel');
       if(id==='postbox')sign(3.76,1.46,2.185,2.39,.273,'ПОДВАЛ ↓   ЧЕРДАК ↑','#eedab0','#39494a',0,'enamel');
@@ -1977,6 +2101,32 @@ function makeRoom(m,id,items={}){
           pad(X,.48,Z,.61,.951,.66,walnut,.028);
           ivy(X,.962,Z,.736);
         }
+      }
+      // The service passage is accessible without any other key. Keep
+      // the stamped tag and the hand-written note visible from the aisle.
+      for(const [key,info] of Object.entries(apartmentKeys)){
+        if(info.site!==id)continue;
+        const x=info.side*width*.5,z=back+.343;
+        wall(x,z,1.212,.546,1.04);
+        b(x,1.04,z,1.208,.081,.542,walnut,8);
+        for(const a of [-1,1]){
+          line([x+.456*a,.609,z-.21],[x+.456*a,1.017,z+.167],.049,brass);
+          b(x+a*.557,1.132,z,.048,.14,.471,oak,8);
+        }
+        b(x,1.59,z-.193,1.094,.91,.086,oak,8);
+        face(x,1.59,z-.141,.977,.809,0x71624c,5);
+        for(let j=0;j<3;j++){
+          const X=x+(j-1)*.321;
+          face(X,1.717-j*.04,z-.12,.263,.239,cream,14);
+          disc(X,1.796-j*.04,z-.11,.023,rust);
+          b(X,1.339,z-.089,.029,.073,.125,brass);
+        }
+        sign(x,2.213,z-.097,1.644,.257,'СТОЛ НАХОДОК','#fbebcd','#384e52',0,'enamel');
+        flat(x-.249,1.086,z+.088,.427,.246,cream,14,1,1,.131);
+        const item=spot('pickup',x+.114,z+.134,[x+.114,1.093,z+.093]);
+        Object.assign(item,{id:key,label:'Рассмотреть ключ'});
+        lostKeys.push(item);
+        light(x,1.909,z+.42,2.91,warm,0);
       }
       // The public rooms are recognisable from the threshold. Additional
       // glazing and counters form side aisles, without narrowing the doors.
@@ -4289,7 +4439,7 @@ function makeRoom(m,id,items={}){
     function clear(c,limit=2.24){
       const dx=c[0]-x,dz=c[2]-z,dy=c[1]-1.12;
       if(dx*dx+dz*dz<limit*limit||c[0]<-W+.21||c[0]>(residential?stairEast:wing?.[0]||W)-.21||c[2]<N+.27||c[2]>S-.24)return false;
-      if(residential&&!stairView(x,z,y,c))return false;
+      if(residential&&(!stairView(x,z,y,c)||doors.blocked(x,z,y,dx,dz)))return false;
       for(const set of [occluders,overhead]){
         for(const [l,r,n,s,h] of set){
           const ax=(l-.115-x)/(dx||.0001),bx=(r+.115-x)/(dx||.0001);
@@ -4386,6 +4536,7 @@ function makeRoom(m,id,items={}){
   function visible(P,s){
     if(residential&&abs((P.y||0)-s.y)>.32)return false;
     const dx=s.x-P.x,dz=s.z-P.z;
+    if(doors?.blocked(P.x,P.z,s.y,dx,dz,s))return false;
     for(const [l,r,n,b,h] of residential?levels[s.y/storey].occluders:occluders){
       if(h<2.1)continue;
       const X=(l-P.x)/(dx||1e-8),U=(r-P.x)/(dx||1e-8);
@@ -4403,7 +4554,7 @@ function makeRoom(m,id,items={}){
     return latest=lights.slice().sort((a,b)=>dist(a)-dist(b)).slice(0,8);
   }
   const acoustics=visits[id]?(roomsWithFlats.has(id)?'study':id==='berth'||id==='trains'?'hall':id==='beacon'?'tower':id==='gilding'?'cellar':'school'):id;
-  return {walls,acoustics,...(residential?{surface,onStairs,boundLens,storey,lowest}:{}),sources:lights,lights:lightsAt({x:0,z:5}),lightsAt,spots,camera,tread,visible};
+  return {walls,acoustics,doors,lostKeys,...(residential?{surface,onStairs,boundLens,storey,lowest}:{}),sources:lights,lights:lightsAt({x:0,z:5}),lightsAt,spots,camera,tread,visible};
 }
 
 

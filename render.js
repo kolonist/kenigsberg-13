@@ -1621,7 +1621,7 @@ function renderer(canvas){
    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,S,S*count,0,gl.RGBA,gl.UNSIGNED_BYTE,null)
    for(let f=0;f<count;f++){
      const y=(f+area.lowest)*area.storey
-     const walls=count===1?area.walls:area.walls.filter(b=>b[5]===y)
+     const walls=count===1?area.walls:area.walls.filter(b=>b[5]===y&&!b.segment)
      const sources=count===1?area.sources||area.lights:area.sources.filter(a=>a[1]>=y&&a[1]<y+area.storey)
        .map(([x,h,z,r,c])=>[x,h-y,z,r,c])
      gl.texSubImage2D(gl.TEXTURE_2D,0,0,f*S,S,S,gl.RGBA,gl.UNSIGNED_BYTE,roomLayer({walls,sources}))
@@ -2044,6 +2044,14 @@ function renderer(canvas){
   }
   return buff
  }
+ // A moving part has a fixed triangle count and its contact shadow
+ // follows its solid faces in the source mesh.
+ function updateParts(buffer,mesh,solid,shade,end){
+   scratch.set(mesh.v)
+   gl.bindBuffer(gl.ARRAY_BUFFER,buffer.buf)
+   gl.bufferSubData(gl.ARRAY_BUFFER,solid*4,scratch,0,end)
+   gl.bufferSubData(gl.ARRAY_BUFFER,(buffer.n*9+shade)*4,scratch,end,mesh.v.length-end)
+ }
  function draw(buffers,cam,look,player,time,inside,lights,opts){
   if(opts.room&&baked!==opts.room)bakeRoom(opts.room)
   if(!inside&&opts.post&&opts.casters)reflectCars(opts.casters,buffers,player)
@@ -2075,7 +2083,10 @@ function renderer(canvas){
    gl.clear(gl.DEPTH_BUFFER_BIT);gl.enable(gl.DEPTH_TEST);gl.disable(gl.BLEND)
    gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(1.6,2.)
    use(winterSun)
-   if(inside)batch(buffers[0],buffers[0].n,0)
+   if(inside){
+     batch(buffers[0],buffers[0].n,0)
+     if(opts.room.doors)batch(buffers[1],buffers[1].n,0)
+   }
    else for(const b of opts.casters)batch(b,b.n,0)
    gl.disable(gl.POLYGON_OFFSET_FILL);gl.bindVertexArray(null)
    gl.bindFramebuffer(gl.FRAMEBUFFER,post?target:null);gl.viewport(0,0,W,H)
@@ -2117,5 +2128,5 @@ function renderer(canvas){
    gl.activeTexture(gl.TEXTURE0)
   }
  }
- return {upload,draw,bake,free(b){gl.deleteVertexArray(b.vao);gl.deleteBuffer(b.buf)}}
+ return {upload,updateParts,draw,bake,free(b){gl.deleteVertexArray(b.vao);gl.deleteBuffer(b.buf)}}
 }
