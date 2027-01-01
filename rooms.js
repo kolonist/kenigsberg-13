@@ -3566,6 +3566,54 @@ function makeRoom(m,id,items={},saved={}){
       b(x,y+h/2,z,w,h,.064,j%2?0xa34533:brass);
       print(x,y+h/2,z+.033,w,h,u+1,130,u+63,254);
     }
+    // These are fixed observations. Keep the point for the E prompt on
+    // the near face, separate from the centre of its close-up.
+    function observe(pos,yaw,study,label,line,effect){
+      action('inspect',pos[0],pos[2],pos,yaw,{study,label,line,effect});
+    }
+    // Shared seven-segment displays on the lift, pagers and gate machine.
+    function display(x,y,z,text,r,c){
+      for(let j=0;j<text.length;j++){
+        const X=x+(j-(text.length-1)/2)*r*1.56;
+        if(text[j]===':'){
+          for(let a of [-1,1])face(X,y+r*.49*a,z,r*.21,r*.21,c,-1);
+          continue;
+        }
+        const mask=[63,6,91,79,102,109,125,7,127,111][+text[j]];
+        for(let i=0;i<7;i++)if(mask&(1<<i)){
+          const h=i===0||i===3||i===6;
+          face(X+r*(h?0:i<3?.5:-.5),y+r*[1,.5,-.5,-1,-.5,.5,0][i],z,
+            (h?.865:.154)*r,(h?.15:.821)*r,c,-1);
+        }
+      }
+    }
+    function lift(){
+      // A sealed pair of doors faces the gallery beyond DNS.
+      m.at(0,S-.13,pi,base);
+      b(0,1.635,.135,4.52,3.27,.26,rail);
+      for(let a of [-1,1]){
+        b(a*.746,1.396,.277,1.47,2.792,.049,steel,10);
+        b(a*1.569,1.411,.326,.153,2.822,.151,bronze,10);
+        b(a*.704,.23,.31,1.37,.282,.022,0x6a6563,10);
+        for(let i=0;i<3;i++)b(a*(1.134+i*.088),1.552,.306,.026,1.932,.013,pearl);
+      }
+      b(0,2.784,.397,3.33,.059,.127,ivory,-1);
+      b(0,3.023,.276,.842,.372,.058,black);
+      display(0,3.027,.307,'13',.136,0xff6532);
+      b(-1.91,1.493,.281,.456,1.079,.086,steel,10);
+      b(-1.91,1.83,.327,.389,.286,.018,black);
+      display(-1.91,1.83,.339,'13',.097,0xff5733);
+      for(let i=0;i<2;i++){
+        const y=1.48-i*.293;
+        disc(-1.91,y,.337,.119,black);disc(-1.91,y,.344,.094,i?steel:0xff9d36,i?10:-1);
+        const d=i?-.043:.043;
+        for(let k of [-1,1])line([-1.91,y+d,.351],[-1.91+k*.053,y-d,.351],.017,rail);
+      }
+      reset();band(0,S-.302,4.55,.59,3.28);
+      light(.76,2.632,S-1.11,4.78,warm,0);
+      observe([1.91,1.64,S-.605],pi,[1.91,1.58,S-.499,1.262,.136,pi-.16],
+        'Вызвать лифт','Тринадцатый? Здесь столько этажей нет.','lift');
+    }
     function marzipan(end,z){
       // Three illuminated display walls, with drawers under the shelves.
       const cabinet=(x,v,a,count)=>{
@@ -3623,6 +3671,24 @@ function makeRoom(m,id,items={},saved={}){
       round(-.64,1.117,0,.138,.212,.149,bronze);
       hoop(-.64,1.254,0,.183,bronze,.019,14);
       for(let j=0;j<6;j++)round(-.78+j*.051,1.21,.02,.039,.037,.112,j%2?red:honey,6);
+      // Sugar model on a sheet of blue icing. One railing folds around
+      // the nose of a car, like the opening scene on Honey Bridge.
+      b(0,1.134,.115,.674,.034,.518,navy);
+      b(0,1.156,.115,.645,.016,.493,0x6bb2c3);
+      for(let u of [-.23,.23])b(u,1.2,.12,.099,.085,.245,honey);
+      b(0,1.253,.12,.634,.032,.222,0xf5c584);
+      for(let a of [-1,1])for(let i=-6;i<=6;i++){
+        const X=i*.05,V=.12+a*.103+(a>0&&i===2?.069:0);
+        b(X,1.295,V,.011,.061,.012,bronze);
+        if(i<6)line([X,1.324,V],[X+.05,1.324,.12+a*.103+(a>0&&i===1?.069:0)],.013,bronze);
+      }
+      for(let a of [-1,1])for(let k of [-1,1])b(.1+a*.049,1.287,.155+k*.063,.023,.035,.038,rail);
+      b(.1,1.309,.155,.095,.044,.182,red);
+      b(.1,1.345,.139,.081,.034,.092,navy);
+      b(.1,1.365,.139,.085,.009,.087,red);
+      for(let a of [-1,1])b(.1+a*.03,1.31,.248,.021,.015,.006,ivory);
+      observe([x+.413,1.32,v],pi/2,[x+.11,1.32,v,.57,.45,1.22],
+        'Рассмотреть марципановый мост','Медовый мост. Даже перила смяты в том же месте.','ceramic');
       reset();band(x,v,1.028,3.12,1.12);
       // Hanging navy parcels, tied with gold ribbon, float above the clear aisle.
       for(let j=0;j<9;j++){
@@ -3703,6 +3769,26 @@ function makeRoom(m,id,items={},saved={}){
         m.at(-12.4,z+s*4.99,s>0?pi:0,base);
         shelf(11,s+1);reset();band(-12.4,z+s*4.99,13.04,.81,2.32);
       }
+      // An altered book in a display cradle on the last end panel.
+      // Its pages have been cut into the descending rows of a tiny cinema.
+      const X=end+1.26,V=z-2.435;
+      m.at(X,V,pi,base);
+      b(0,1.129,.097,.766,.071,.334,oak,8);
+      b(0,1.518,.054,.662,.708,.062,navy);
+      b(0,1.511,.098,.623,.659,.034,pearl);
+      b(0,1.49,.118,.518,.562,.014,rail);
+      b(0,1.638,.129,.444,.206,.014,ivory,-1);
+      for(let j=0;j<4;j++){
+        const Y=1.402-j*.063,Z=.14+j*.047;
+        b(0,Y-.042,Z,.514,.064,.059,ivory);
+        for(let i=-3;i<=3;i++)if(i)b(i*.068,Y,Z,.057,.061,.035,j===1&&i===3?navy:red);
+      }
+      for(let a of [-1,1])for(let j=0;j<6;j++)
+        b(a*(.275+.006*j),1.49,.124+j*.013,.023,.617,.019,j%2?ivory:pearl);
+      reset();band(X,V-.14,.78,.31,1.91);
+      light(X,1.97,V-.47,1.68,0xffd898,0);
+      observe([X,1.54,V-.31],pi,[X,1.54,V-.177,.868,.313,pi-.16],
+        'Заглянуть в книгу','Из страниц вырезали кинозал. На крайнем кресле что-то синее.','rustle');
       for(let x=-18;x<-6;x+=3.07){
         b(x,3.54,z,.071,.074,10.38,iron);
         for(let k of [-1,1])b(x,3.85,z+4.9*k,.031,.62,.031,iron);
@@ -3759,6 +3845,24 @@ function makeRoom(m,id,items={},saved={}){
         }
         band(X,v,1.84,1.24,1.151);
       }
+      // Car keys hang from the shoulders on the last rail.
+      const rear=end+1.56;
+      m.at(rear,z,pi/2,base);
+      for(let j=-2;j<=2;j++){
+        const u=j*.409,y=1.48+.084*cos(2*j);
+        line([u,2,0],[u,1.74,.499],.021,brass);
+        line([u,1.74,.499],[u,y+.055,.499],.019,red);
+        hoop(u,y,.499,.055,brass,.012,12);
+        b(u,y-.108,.499,.11,.134,.043,black);
+        b(u,y-.11,.525,.046,.048,.011,steel);
+        b(u,y-.231,.5,.035,.126,.012,brass);
+        for(let k=0;k<4;k++)b(u+.019,y-.19-k*.024,.5,.024,.016,.012,brass);
+        b(u+.101,y-.062,.501,.068,.142,.023,red);
+        for(let k=0;k<3;k++)b(u+.102,y-.029-k*.032,.515,.044,.009,.006,ivory);
+      }
+      reset();light(rear+1,2.14,z,2.97,warm,0);
+      observe([rear+.555,1.42,z],pi/2,[rear+.49,1.447,z,1.216,.127,1.39],
+        'Осмотреть вешалки','К каждому пальто пришили ключ от машины. Все брелоки одинаковые.','key');
       // Fitting room curtains, gathered into vertical folds.
       for(let j=0;j<3;j++){
         const v=z+(j-1)*1.84;
@@ -3803,10 +3907,29 @@ function makeRoom(m,id,items={},saved={}){
         b(0,1.65,0,.2,3.3,.52,iron);
         b(0,1.831,.193,2.839,1.66,.171,black);
         cover(0,1.831,.282,2.752,1.566,j%3);
+        if(j===3){
+          // A test pattern on one demo set. The lead terminates on the
+          // counter in two exposed prongs, clear of the wall.
+          for(let k=0;k<7;k++)face((k-3)*.39,1.952,.295,.391,1.25,
+            [milk,0xedc844,0x64ded1,0x77b167,0xc35187,red,navy][k],-1);
+          face(0,1.166,.296,2.73,.326,rail);
+          for(let k=0;k<19;k++)face((k-9)*.137,1.163,.298,.065,.185,k%2?steel:milk);
+          let p=[.746,1.036,.257];
+          for(let k=1;k<=28;k++){
+            const t=k/28,q=[.746-1.47*t,.854+.182*(1-t)**9,.489+.192*sin(10*t)-.232*(1-t)**8];
+            line(p,q,.027,black);p=q;
+          }
+          b(-.821,.884,p[2],.203,.096,.124,black);
+          for(let a of [-1,1])b(-.965,.884,p[2]+a*.037,.103,.015,.015,brass);
+        }
         b(0,.38,.27,2.86,.76,1,orange);
         b(0,.798,.27,2.89,.076,1,milk);
         reset();band(end-.58,v,1.16,2.898,2.8);
       }
+      const tv=n+2.056+3*3.1;
+      light(end-1.44,2.013,tv,4.76,0xbbf4ff,0);
+      observe([end-1.168,1.43,tv],-pi/2,[end-.952,1.591,tv,2.069,.498,-1.34],
+        'Проверить телевизор','Тестовая таблица. А вилка вон, на полке лежит.','interference');
       for(let u=0;u<3;u++)for(let j=0;j<3;j++){
         const X=W+5+u*6,v=n+3.83+j*6;
         band(X,v,1.69,3.72,1.54);
@@ -4210,7 +4333,7 @@ function makeRoom(m,id,items={},saved={}){
         b(-.53,2.015,1.5,.049,2.103,.049,steel,10);
         b(-.53,2.862,1.5,.526,.591,.176,mint);
         sign(-.53,2.862,1.61,.451,.474,String(i),'#ffffff','#568a37');
-        for(let j=0;j<i;j++)grocery(j*.207-.295,1.019,-.907+.262*sin(4*j),j%4,i*2);
+        for(let j=0;i>1&&j<i;j++)grocery(j*.207-.295,1.019,-.907+.262*sin(4*j),j%4,i*2);
         reset();band(x-.53,-53,.525,.25,3.16);
       }
       sign(0,3.51,-50.269,6.45,.87,'ВЫХОД ↑','#fff6df','#333034',pi);
@@ -4267,6 +4390,47 @@ function makeRoom(m,id,items={},saved={}){
         reset();band(x+.19*s,-77.01,1.49,34.232,2.671);
       }
     }
+    function marketTraces(){
+      // The first checkout has a full belt of the same jar. The last
+      // jar in each row is open, with the three lids stacked by the rail.
+      for(let j=0;j<3;j++)for(let k=0;k<3;k++)grocery(-17.21+j*.213,1.019,-55.72+k*.23,2,1);
+      for(let j=0;j<3;j++){
+        const x=-16.592,v=-55.72+j*.23;
+        round(x,1.019,v,.064,.064,.18,0x8c512e);
+        round(x,1.199,v,.059,.059,.014,honey);
+        round(x,1.213,v,.054,.054,.003,0xb16919,16);
+        for(let k=0;k<8;k++){
+          const a=k*.291;
+          line([x+.031*cos(a),1.22,v+.031*sin(a)],[x+.031*cos(a+.291),1.22,v+.031*sin(a+.291)],.013,0x542511);
+        }
+        for(let k of [-1,1])flat(x+.083,1.021,v+k*.024,.031,.011,honey);
+        round(-16.56,1.019+j*.019,-55.94,.068,.068,.019,brass);
+      }
+      observe([-16.38,1.193,-55.61],pi/2,[-16.84,1.22,-55.49,.89,.73,1.32],
+        'Осмотреть кассовую ленту','Три банки открыли. В каждой одинаковый след от пальца.','scanner');
+      // One fogged pane in the dairy cabinet. An open palm and five
+      // streaks run down its inner surface.
+      const x=.15,z=N+1.403;
+      b(x,1.334,z,.898,1.839,.021,0x8fb8bf,6);
+      for(let j=0;j<27;j++){
+        const h=.08+.21*abs(sin(j*2.7));
+        b(x-.428+j*.033,2.25-h/2,z+.014,.032,h,.008,0xd1e4dc,6);
+      }
+      for(let a of [-1,1]){
+        const u=x+a*.209,y=1.56+a*.087;
+        disc(u,y,z+.024,.085,0x1e3943,6);
+        for(let i=0;i<5;i++){
+          const w=(i-2)*.046*a,h=[.048,.166,.196,.183,.143][i];
+          const X=u+w*1.37;
+          line([u+w*.65,y+.02,z+.026],[X,y+h,z+.026],.032,0x233d47);
+          disc(X,y+h,z+.042,.016,0x233d47);
+          b(u+w*.72,y-.18,z+.021,.012,.33+.17*cos(i),.006,0x59818e);
+        }
+      }
+      light(x,2.28,z+.52,2.14,0x99ecff,0);
+      observe([x,1.56,z+.058],0,[x,1.584,z,.99,.14,-.12],
+        'Приглядеться к инею','С моей стороны стекло сухое. Ладони отпечатались изнутри.','glass');
+    }
     function foodCourt(){
       tiles(-19,12,-82,-64);
       tiles(-W,W,-64,-53);
@@ -4297,6 +4461,22 @@ function makeRoom(m,id,items={},saved={}){
           round(x+k,1.118,-80.02,.08,.157,.117,ivory,10);
         }
       }
+      // A single pager off the charging stack is still lit.
+      const pager=-16.72;
+      b(pager-.29,1.16,-79.95,.421,.084,.359,black);
+      for(let i=0;i<7;i++){
+        const y=1.204+i*.064;
+        b(pager-.29,y+.033,-79.95,.35,.064,.24,rail);
+        b(pager-.29,y+.034,-79.822,.319,.026,.014,red);
+        display(pager-.29,y+.034,-79.811,'0'+(7-i),.023,milk);
+      }
+      b(pager+.14,1.165,-79.813,.342,.094,.233,red);
+      b(pager+.14,1.298,-79.896,.291,.214,.055,black);
+      display(pager+.14,1.302,-79.863,'00',.067,0xff7034);
+      for(let i=-1;i<=1;i++)round(pager+.14+i*.089,1.212,-79.76,.021,.021,.017,0xff5232);
+      light(pager,2.16,-79.43,2.67,warm,0);
+      observe([pager,1.29,-79.653],0,[pager-.058,1.366,-79.84,.878,.236,.13],
+        'Проверить пейджер','Нулевой заказ готов. А у окошка с той стороны решётка.','pager');
       // The tables keep the cross aisle clear on the way to the food court.
       for(const x of [-15,-10,-5,4,9])for(const z of [-76,-72,-68]){
         const c=[0xb4452b,0x557662,0xcc882b][(x-z)%3];
@@ -4310,7 +4490,23 @@ function makeRoom(m,id,items={},saved={}){
           m.cushion(X,.487,z,.59,.117,.679,c,.054);
           m.cushion(x+s*1.29,.732,z,.115,.611,.624,c,.052);
         }
-        if((x-z)%3!==0){
+        if(x===4&&z===-76){
+          // Twelve settings around one saucer. The teaspoons are hands.
+          for(let k=0;k<12;k++){
+            const a=k*pi/6,u=x+.484*sin(a),v=z-.484*cos(a);
+            round(u,.869,v,.103,.119,.022,ivory,16);
+            round(u,.891,v,.058,.081,.123,milk,16);
+            round(u,1.014,v,.067,.067,.003,0x492c1d,16);
+            hoop(u+.075,.956,v,.039,milk,.015,10);
+          }
+          round(x,.869,z,.133,.178,.028,navy,16);
+          for(const [a,d] of [[3.254,.266],[1.361,.359]]){
+            line([x,.92,z],[x+sin(a)*d,.932,z-cos(a)*d],.024,steel);
+            round(x+sin(a)*d,.925,z-cos(a)*d,.042,.032,.018,steel,12);
+          }
+          observe([x,.984,z+.589],0,[x,.982,z,.51,1.47,.05],
+            'Заглянуть в чашки','Двенадцать чашек по кругу. Ложки показывают то же время, что часы внизу.','ceramic');
+        }else if((x-z)%3!==0){
           flat(x,.873,z,.74,.487,red,0,1,1,.13);
           round(x-.128,.875,z,.128,.173,.042,milk);
           round(x+.18,.875,z-.053,.059,.084,.173,random()>.5?red:ivory);
@@ -4417,6 +4613,32 @@ function makeRoom(m,id,items={},saved={}){
       for(let x of [14,18.48,23])b(x,2.95,-15.86,1.51,.64,.19,black);
       light(18.52,2.73,-15.42,7.95,0x98b7cf,0);
       b(18.48,2.95,-15.72,.31,.29,.12,0x354350,10);
+      // The service shelf under the left projection port.
+      b(14,1.064,-15.58,2.26,2.128,.574,rail);
+      band(14,-15.493,2.26,.786,2.13);
+      b(14,1.386,-15.274,2.08,1.268,.079,0x566062,10);
+      for(let a of [-1,1]){
+        const x=14+.506*a;
+        disc(x,1.463,-15.212,.412,steel,10,32);
+        disc(x,1.463,-15.207,.386,iron,10,32);
+        for(let i=0;i<6;i++){
+          const t=i*pi/3;
+          line([x,1.463,-15.192],[x+.386*sin(t),1.463+.386*cos(t),-15.192],.059,steel,10);
+        }
+        disc(x,1.463,-15.154,.121,brass,10);
+        disc(x,1.463,-15.147,.062,black);
+        // Both leaders wind outward instead of passing through the gate.
+        const end=x+.398*a;
+        b(end,.733,-15.136,.122,1.463,.022,0x352021);
+        for(let j=0;j<15;j++){
+          const y=.05+.098*j;
+          face(end,y,-15.122,.086,.084,0x905e37);
+          for(let k of [-1,1])face(end+k*.052,y,-15.121,.012,.029,pearl);
+        }
+      }
+      light(14,2.258,-14.53,3.38,0xf2bd80,0);
+      observe([14,1.42,-15.11],0,[14,1.298,-15.192,2.19,.259,-.078],
+        'Осмотреть катушки','Оба конца плёнки на полу. А за стеклом что-то крутится.','reel');
       action('inspect',24.99,-4.67,[24.29,1.22,-4.78],pi/2,{id:'cinemaSeat',label:'Проверить карман плаща'});
     }
     function parking(){
@@ -4477,7 +4699,44 @@ function makeRoom(m,id,items={},saved={}){
       }
       for(let x of [-13,-9,5])for(let k of [0,1])b(x+k*.31,3.42,-75,.21,.23,37,k?iron:rust,10);
       for(let z=-93;z<-57;z+=5)b(-6,3.71,z,29.9,.86,.46,grey,6);
+      // Twin tread marks lead from the closed exit to the far bay. At
+      // the back wall they turn straight up, without a gap at the skirting.
+      for(let a of [-1,1]){
+        const x=5.7+a*.743;
+        for(let i=0;i<80;i++){
+          const t=i/80,v=N+.139+34.8*t,u=x+11*t**3;
+          flat(u,.025,v,.241,.413,0x211e24,0,1,1,-Math.atan(.947*t*t));
+        }
+        b(x,1.966,N+.107,.241,3.932,.012,0x211e24);
+        for(let j=0;j<20;j++){
+          const y=.098+.194*j;
+          for(let k of [-1,1])line([x,y,N+.113],[x+k*.108,y+.065,N+.113],.035,0x544e4c);
+        }
+      }
+      light(5.7,2.52,N+1.97,5.91,blue,0);
+      observe([5.7,1.31,N+.132],0,[5.7,1.245,N+.121,2.81,.81,-.15],
+        'Проследить колею','Следы шин по стене уходят под самый потолок.','hum');
       gate(-10,N+.25,0,7,'ЛЕНИНСКИЙ  •  ВЪЕЗД');
+      // Entry dispenser on the gate, with a continuous accordion of passes.
+      const unit=-11.9;
+      b(unit,1.12,N+.632,.76,2.24,.42,amber);
+      b(unit,1.631,N+.861,.631,.916,.063,rail);
+      b(unit,1.82,N+.902,.512,.24,.048,0x244348);
+      display(unit,1.82,N+.931,'06:13',.055,0xbcf59f);
+      b(unit,1.419,N+.927,.357,.07,.092,black);
+      for(let i=0;i<9;i++){
+        const y=1.414-i*.149,z=N+.971+i*.033;
+        const u=.092*(i%2),v=.092-u;
+        q([unit-.112,y,z+u],[unit+.112,y,z+u],[unit+.112,y-.149,z+.033+v],[unit-.112,y-.149,z+.033+v],i%2?pearl:milk);
+        for(let k of [-1,1])b(unit+.082*k,y-.074,z+.071,.015,.069,.021,red);
+        for(let k=-5;k<=5;k++)b(unit+k*.011,y-.074,z+.071,k%3?.004:.008,.029,.022,rail);
+      }
+      for(let k=0;k<8;k++)flat(unit+.064*sin(k),.013+k*.009,N+1.37+.061*k,.21,.139,ivory,0,1,1,.62*sin(k));
+      band(unit,N+.714,.78,.573,2.24);
+      band(unit,N+1.191,.32,.52,1.42);
+      light(unit,2.56,N+1.69,4.87,warm,0);
+      observe([unit,1.389,N+1.196],0,[unit,1.437,N+.941,1.389,.223,.182],
+        'Проверить автомат на въезде','Талоны слиплись гармошкой. На всех один штрихкод.','ticket');
       sign(0,3.27,pit-.16,3.32,.56,'↑  В ТОРГОВЫЙ ЦЕНТР','#ffefcc','#32594c',pi);
       b(0,3.33,pit-.09,3.58,1.63,.18,steel);
       action('inspect',-8.76,-80.3,[-7.42,.53,-80.3],-pi/2,{label:'Заглянуть под бампер',line:'Талая вода ещё капает с бампера. До выезда тянется только одна колея.'});
@@ -4584,7 +4843,7 @@ function makeRoom(m,id,items={},saved={}){
       }
       across(S,-W,W,i===2?0x492127:pearl);
       if(i===0){
-        marketHall();
+        marketHall();marketTraces();
         shopfront(-1,-4,S,'Sunlight',2);
         wreck();
         shopfront(-1,-22,-12,'MANAS',3);
@@ -4611,7 +4870,7 @@ function makeRoom(m,id,items={},saved={}){
         light(-3.92,2.31,2.98,3.48,warm,0);
         action('story',-3.92,2.83,[-3.92,1.49,2.72],0,{id,viewCos:.78,label:'Прочитать афишу'});
       }else if(i===1){
-        gate(0,n,0,2*W,'СНЕЖНАЯ  КОРОЛЕВА');
+        lift();gate(0,n,0,2*W,'СНЕЖНАЯ  КОРОЛЕВА');
         shopfront(-1,-18,S,'Love Republic',3);
         gate(-W,-23.5,pi/2,11,'Это Ты');
         shopfront(-1,-38,-29,'Дефиле',4);
