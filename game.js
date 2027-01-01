@@ -113,6 +113,9 @@ function roomFrames(room,id){
    compose(2.62,2.19,1.71,0,5.25,1.12,2.38,2.1,2*H)
    compose(25.28,2.73,-1.63,24.21,-4.76,1.19,1.53,1.4,2*H)
    compose(-10.93,2.15,-77.61,-7.76,-80.3,1.32,2.39,2.1,-H)
+   compose(-2.44,2.12,2.47,1.27,5.93,1.24,2.24,1.74,room.top)
+   compose(2.84,2.38,-2.61,0,-6.21,1.17,2.32,2.04,room.top)
+   for(const z of [6.82,1,-4.7])wide(1.47,2.48,z,0,z-7.5,1.14,room.top)
    // Show the closed exit from the parking aisle, including the stop line.
    room.exitView=wide(15.51,2.69,-65.35,16.51,-57.7,1.08,-H)
    room.exitView.frame[1]=1.58
@@ -1630,6 +1633,74 @@ function createGame(){
    }
    m.at()
  }
+ function plazaScene(id){
+   const fob=id==='plazaFob'
+   if(fob&&memory.plazaThirteen){
+     sound.fx('click');say('Села батарейка. А они всё смотрят.',2.6);return
+   }
+   direct(fob?id:'plazaRide',0,fob?-6.47:7.24,'',fob?8.66:7.82)
+   take.lamp=P.lamp;P.lamp=false
+   if(fob){
+     memory.plazaThirteen=true
+     write(saveKey,memory)
+   }else{
+     take.up=id==='plazaUp'
+     take.dest=take.up?inside.top:inside.deck
+     sound.fx('lift')
+   }
+   $('hud').hidden=true;$('cinema').hidden=false
+ }
+ function finishPlaza(){
+   const dest=take.dest
+   if(dest)setPose(0,5.06,0,dest)
+   leaveShow()
+   if(dest)flashPlace(dest===inside.top?'13-й этаж':'Калининград Плаза · 2-й этаж')
+ }
+ function plazaFrame(q,t,cue){
+   const cab=q.id==='plazaRide'
+   const cut=(eye,aim,fov,dark=false)=>{
+     cam=eye;look=aim;cam[1]+=P.y;look[1]+=P.y
+     shot={fov,detail:true,radio:0,blackout:dark?100:-100}
+   }
+   if(cab){
+     // Cross both thresholds in first person. Swap the identical cabins
+     // only with both leaves shut, never move the walking collision gate.
+     q.open=smooth((t-.53)/.92)-smooth((t-2.85)/.72)+smooth((t-5.58)/.89)-smooth((t-7.12)/.65)
+     const n=Math.floor(11*clamp((t-3.64)/1.82))
+     q.number=q.up?2+n:13-n
+     if(cue(2.84))sound.fx('servo')
+     if(cue(3.57))sound.fx('hum',0,.67)
+     if(cue(4.49))setPose(0,5.06,0,q.dest)
+     if(cue(5.18))sound.fx('lift')
+     if(t<.56)cut([1.59,1.64,6.34],[1.91,1.67,7.05],2.14)
+     else if(t<2.8){
+       const u=smooth((t-.94)/1.86)
+       cut([.38*(1-u),1.61+.022*sin(13*t),4.15+5*u],[0,1.35,10.81],1.38)
+     }else if(t<5.6){
+       const u=smooth((t-3.04)/.86)
+       cut([0,1.61+.016*sin(32*t)*u,10.34],[0,1.59+1.32*u,7.78],1.49+1.18*u)
+     }else{
+       const u=smooth((t-6.02)/1.75)
+       cut([0,1.65+.018*sin(13*t),9.16-u*4.1],[0,1.44,-6.47],1.55)
+     }
+   }else{
+     if(cue(.62))sound.fx('key')
+     if(cue(1.06))sound.fx('starter',0,.73)
+     if(cue(1.77))say('Я же оставил её на мосту…',2.4)
+     if(cue(3.86))sound.fx('relay')
+     if(cue(4.4))sound.fx('hooks',.57)
+     if(cue(5.36))sound.fx('glass',.68)
+     if(cue(6.6))sound.fx('breath',-.42,.62)
+     if(t<1.06)cut([.115,1.379,-6.21],[0,1.077,-6.47],2.43)
+     else if(t<3.86)cut([.46,.82,-7.02],[0,.88,-9.6],1.61)
+     else if(t<4.4)cut([.46,.82,-7.02],[0,.88,-9.6],1.61,true)
+     else if(t<6.57){
+       const u=smooth((t-5.26)/.41)
+       cut([2.46+.76*u,2.09,-4.83],[3.73,2.113,-4.75],2.28)
+     }else cut([0,1.73,-6.06],[0,1.86,6.94],1.12)
+   }
+   if(t>=q.duration)finishPlaza()
+ }
  function leaveShow(){
    P.lamp=take.lamp
    shot=take=reaction=null;scene='play';stop();camA=P.a;cam=null
@@ -1851,6 +1922,7 @@ function createGame(){
  function directFrame(dt){
    const q=take,t=q.t+=dt,before=t-dt
    const cue=n=>before<n&&t>=n
+   if(q.id==='plazaRide'||q.id==='plazaFob'){plazaFrame(q,t,cue);return}
    if(q.id==='seatCable'){cableFrame(t,cue);return}
    if(q.id==='lastShow'){showFrame(q,t,cue);return}
    if(q.special){specialFrame(q,t,cue);return}
@@ -2278,6 +2350,7 @@ function createGame(){
    }
    if(target.tenant){nightShift.read(target.tenant);return}
    if(keepsakes[target.souvenir]){nightShift.station(target.souvenir);return}
+   if(id==='plazaUp'||id==='plazaDown'||id==='plazaFob'){plazaScene(id);return}
    if(id==='cinemaSeat'){chair();return}
    if(kind==='inspect'&&id==='rupp'){
      direct('rupp',rupp.x,rupp.z,'Юлиус Рупп… На камне иней, а бронза тёплая.',4.39)
@@ -2622,6 +2695,10 @@ function createGame(){
     }else readItem(clueId,'world')
     return
   }
+  if(take?.id==='plazaRide'||take?.id==='plazaFob'){
+    if(a==='skip')finishPlaza()
+    return
+  }
   if(take?.id==='lastShow'||take?.id==='seatCable'){
     if(a==='skip')leaveShow()
     return
@@ -2881,7 +2958,7 @@ function createGame(){
       if(r<range){door=id;range=r}
       active=hasFinds(id)
     }else if(s.kind==='inspect'){
-      active=!!(s.id==='cinemaSeat'||s.loose||keepsakes[s.souvenir]||s.id==='valves'&&!memory.water?.full&&!collected('floatKey')||
+      active=!!(s.id==='cinemaSeat'||s.id==='plazaFob'&&!memory.plazaThirteen||s.loose||keepsakes[s.souvenir]||s.id==='valves'&&!memory.water?.full&&!collected('floatKey')||
         s.id==='basin'||s.id==='tackle')
     }else if(s.kind==='story'&&id==='loft')active=!memory.modelLit
     else if(s.kind==='lineTest'||s.kind==='piano')active=!memory.resonance
@@ -2991,6 +3068,7 @@ function createGame(){
       label=action+(d.number?' · кв. '+d.number:' дверь')
     }
     if(target.label)label=target.label
+    if(target.id==='plazaFob'&&memory.plazaThirteen)label='Проверить брелок'
     if(target.id==='cinemaSeat')label=chairLabel()
     if(target.id==='basin'||target.id==='tackle')label=waterworks.label(target.id)
     if(keepsakes[target.souvenir]&&collected(target.souvenir))label='Вспомнить историю'
@@ -4469,7 +4547,8 @@ function createGame(){
    if(room==='plaza'){
      const inHall=take?.id==='lastShow'||take?.id==='seatCable'
      // lightsAt caches the nearest lamps across frames. Keep the projector local.
-     if(inHall)lights=lights.slice(0,4)
+     if(inHall||take?.id==='plazaRide'||take?.id==='plazaFob')lights=lights.slice(0,4)
+     plazaLanding(m,lights,inside,P,take,memory.plazaThirteen)
      showHall(m,lights,inHall?take:null)
    }
    if(shot?.detail&&take?.id!=='lastShow'&&take?.id!=='seatCable')closeDetails(m,take)
