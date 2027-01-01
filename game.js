@@ -134,14 +134,16 @@ function roomFrames(room,id){
    const entrance=wide(1.09,1.065,7.06,0,-3.2,1.02)
    entrance.frame[1]=1.96
    entrance.zone.w=1.91
-   for(const [x,z,y] of room.flights){
-     const ascent=wide(x+.06,2.19,z+(x>60?-1.98:1.98),x,z-6.92,1.21,y)
+   for(const [x,z,y,dir] of room.flights){
+     const ascent=wide(x+.06,2.19,z+dir*(x>60?-1.98:1.98),x,z-dir*6.92,1.21,y)
      ascent.frame[1]=x>60?4.34:4.04
      Object.assign(ascent.zone,{w:1.75,d:5.15,flight:true})
    }
    compose(3.64,1.69,-1.27,2.58,3.8,1.18,1.12,1.94)
    // Keep the curved balustrades, signboards and the next wing in view.
-   compose(-55.34,1.59,-49.76,-61.03,-54.4,1.09,4.2,4.2).frame[1]=1.74
+   compose(1.12,1.56,-16.46,.38,-10.07,1.17,3.8,4.21).frame[1]=2.14
+   compose(-54.49,1.52,-44.12,-58.63,-51.03,1.06,3.52,3.31).frame[1]=1.77
+   compose(-56.62,1.6,-49.32,-61.39,-54.21,1.09,3.48,3.55).frame[1]=1.96
    compose(7.21,1.61,-77.13,1.15,-78.18,.964,3.8,4.3).frame[1]=2.16
    compose(3.14,1.62,-71.54,1.46,-79.64,1.01,4.6,4.82).frame[1]=2.78
    compose(60.32,1.68,-99.2,68.34,-101.86,1.04,4.4,4.3).frame[1]=2.33
@@ -152,9 +154,9 @@ function roomFrames(room,id){
    compose(57.34,1.53,-93.45,62.76,-100.48,.921,4.8,4.86,14.58).frame[1]=3.53
    compose(66.17,1.72,-96.07,70.59,-104.82,1.044,5.55,4.65,14.58).frame[1]=3.92
    for(const s of [-1,1]){
-     wide(s*5.61,2.14,.91,s*5.68,-4.17,1.28,room.deck).zone.w=1.52
-     wide(s*5.59,2.32,-11.78,s*5.62,-5.24,1.27,room.deck).zone.w=1.52
-     for(const z of [-11.69,-.27])wide(6.89*s,2.04,z,0,z,1.32,room.deck).zone.d=1.3
+     wide(s*7.61,2.14,.91,s*7.58,-4.17,1.28,room.deck).zone.w=1.52
+     wide(s*7.59,2.32,-13.68,s*7.62,-5.24,1.27,room.deck).zone.w=1.52
+     for(const z of [-14.28,-1.62])wide(7.59*s,2.04,z,0,z,1.32,room.deck).zone.d=1.3
    }
  }else if(id==='market'){
    compose(7.85,2.38,-2.68,9.06,-4.01,1.07,.52,.66)

@@ -332,7 +332,8 @@ function textures(gl){
      if(layer>=256)throw Error('Атлас переполнен')
      page.slot=0;page.layer=layer++
    }
-   const cols=size>=6?2:1,W=S/cols,H=floor(S*cols/size)
+   // Twelve rows for both mall sheets. Short labels fit three across.
+   const cols=size===36?3:size>=6?2:1,W=floor(S/cols),H=floor(S*cols/size)
    const left=page.slot%cols*W,top=floor(page.slot++/cols)*H
    page.ctx.drawImage(canvas,0,0,256,84,left,top,W,H)
    // The mall submits hundreds of labels in one mesh. Upload a full
@@ -346,8 +347,10 @@ function textures(gl){
  const docs=new Map()
 
  return {flushMall(){
-    const size=signCapacity('','mall'),page=pages[size]
-    if(page&&page.slot<size){ct.drawImage(page.ctx.canvas,0,0);uploadSlice(page.layer)}
+    for(const size of [24,36]){
+      const page=pages[size]
+      if(page&&page.slot<size){ct.drawImage(page.ctx.canvas,0,0);uploadSlice(page.layer)}
+    }
  },paper(id){
     if(docs.has(id))return docs.get(id)
     if(typeof paperArt!='function'||!archive[id])return 13
@@ -565,7 +568,7 @@ function paintSign(ct,text,fg,bg,type,aspect){
 }
 function signCapacity(text,type){
    if(type==='plaza')return 18
-   if(type==='mall')return 24
+   if(type==='mall')return text.length<=10?36:24
    // Half-width glass fasciae and short storefront names. Keep the larger
    // slots for registration plates, enamel numbers and clue graphics.
    if(type==='glass'&&!/\d/.test(text)&&text.length<=12)return 12
