@@ -8,7 +8,7 @@ button:focus-visible{outline:1px dashed #bbb;outline-offset:6px}
 button:disabled{opacity:.42;cursor:default}
 button:hover{color:white}
 svg{fill:none;stroke:currentColor;stroke-width:1.55;stroke-linejoin:round;stroke-linecap:round;width:22px;height:22px}
-#splash{background:linear-gradient(90deg,rgba(5,10,15,.53),transparent 65%),linear-gradient(0deg,#02050ad9,transparent 23%),url(dawn.webp?v=ca9e734315b299f4) 62% 48% / cover no-repeat}
+#splash{background:linear-gradient(90deg,rgba(5,10,15,.53),transparent 65%),linear-gradient(0deg,#02050ad9,transparent 23%),url(dawn.webp?v=3ba108a5979e9037) 62% 48% / cover no-repeat}
 #weather{pointer-events:none}
 .titleblock{position:absolute;top:48.6%;transform:translateY(-50%);left:var(--edge)}
 .eyebrow,.headphones,#guide,#loc,#action,#cinema button,small,.count,.stamp{display:flex;align-items:center;font:normal 14px var(--mono);letter-spacing:.14em;text-transform:uppercase;gap:15px}
@@ -171,7 +171,7 @@ body:has(#screen:not([hidden])) #captions{display:none}
 .map p{color:#d5d4cb;line-height:1.45;font:16px/1.5 Georgia}
 @media(pointer:coarse),(max-width:720px){#mobile{display:block}#guide{display:none}#action{bottom:32%;font-size:14px;padding:11px 26px}#radio{top:12%;bottom:auto}#captions{bottom:15%;width:60%}#loc{max-width:53%}#action kbd,#cinema kbd{display:none}}
 @media(max-aspect-ratio:1/1){
- #splash{background:linear-gradient(0deg,#05090e 0%,#080d14c9 36%,transparent 82%),url(dawn.webp?v=ca9e734315b299f4) 77% center/cover}
+ #splash{background:linear-gradient(0deg,#05090e 0%,#080d14c9 36%,transparent 82%),url(dawn.webp?v=3ba108a5979e9037) 77% center/cover}
  .titleblock{top:auto;transform:none;bottom:16%}
  h1{width:84vw;margin:14px 0 4vh}
  .eyebrow{letter-spacing:.12em;gap:10px}
@@ -290,7 +290,7 @@ body:has(#screen:not([hidden])) #captions{display:none}
  background:repeating-linear-gradient(45deg,#bea88609 0 1px,transparent 1px 3px),repeating-linear-gradient(-45deg,#0404052e 0 1px,transparent 1px 3px),radial-gradient(#393431,#241f1d)}
 .satchel nav button{width:24%;min-width:0;padding:7px 1px 9px;justify-content:center;flex-direction:column;align-items:center;font:400 clamp(14px,2vh,18px)/1.32 Oswald,sans-serif;letter-spacing:.03em;text-transform:none;color:#cfbfad;text-align:center}
 .satchel nav button i{width:min(94%,15vh);aspect-ratio:4/3;display:block;position:relative;overflow:hidden;filter:brightness(.84) drop-shadow(1px 4px 4px #0e0804);transition:transform .18s,filter .18s;margin-bottom:6px}
-.satchel nav button i:before{content:"";position:absolute;left:var(--x);top:var(--y);width:var(--sheet-width);height:var(--sheet-height);background:url(satchel.webp?v=ca9e734315b299f4) 0 0 / 100% 100% no-repeat}
+.satchel nav button i:before{content:"";position:absolute;left:var(--x);top:var(--y);width:var(--sheet-width);height:var(--sheet-height);background:url(satchel.webp?v=3ba108a5979e9037) 0 0 / 100% 100% no-repeat}
 .satchel nav button:before,.satchel nav button:after{display:none}
 .satchel nav button.chosen{color:#fff3dc;background:radial-gradient(ellipse,#ad834236,transparent 72%)}
 .satchel nav button.chosen span{box-shadow:0 1px #bc7c55;padding-bottom:2px;margin-bottom:-2px}
@@ -416,23 +416,19 @@ body.filming #hud{visibility:hidden;pointer-events:none}
 .mobileView{margin:auto;display:grid;justify-items:center;gap:12px}
 .mobileView .back,.mobileView p{margin:0;text-align:center}
 .mobileView p{color:#c1c6c8;font-size:clamp(15px,3vw,18px)}
-.mobilePhone{font-size:min(16px,4vw,1.9dvh);width:20em;height:42em;flex:none;padding:1.55em .95em 2em;border-radius:33% 33% 36% 36% / 13% 13% 17% 17%;text-align:center;letter-spacing:0;background:linear-gradient(98deg,#0d1323,#445571 6%,#253850 13%,#19283e 45%,#15243c 82%,#10182b 93%,#374257);box-shadow:inset .2em .25em .38em #b3c2d880,inset -.22em -.4em .5em #000a,0 .28em #0e111b,0 .46em #646879,0 1.15em .24em #101321,0 1.8em 2em #000b}
-.earpiece{width:7em;height:1.42em;margin:0 auto 1.3em;background:repeating-linear-gradient(90deg,#090c13 0 .28em,#697383 .33em,#26364b .38em .74em);border-radius:50%;box-shadow:inset 0 .23em .38em #0009}
-.faceplate{border-radius:20% 20% 38% 38% / 17% 17% 20% 20%;padding:1.65em .96em 2.25em;background:linear-gradient(115deg,#808588,#e3e3da 22%,#a7acaa 58%,#686e74);box-shadow:inset .12em .17em .2em #fff7,0 .16em .1em #020714}
-.lcd{height:10em;display:flex;flex-direction:column;justify-content:center;align-items:center;border:.42em solid #202428;border-radius:8%;background:repeating-linear-gradient(#a8bc7e 0 2px,#a0b678 2px 3px);color:#182214;box-shadow:inset .15em .1em .88em #25342b9c,0 .11em #fff6,0 -.2em #0005;font:700 1em/1.4 var(--mono);text-shadow:.04em .1em #53632a5c}
-.lcd strong{font-size:2.05em;letter-spacing:.04em}
-.lcd span{font-size:.89em;white-space:nowrap}
-.lcd span+strong{font-size:1.6em;margin-top:.32em}
-.keypad{display:grid;grid-template-columns:repeat(3,1fr);gap:1em .62em;padding:.6em .38em}
-.keypad i{display:grid;grid-auto-flow:column;align-items:center;justify-content:center;background:linear-gradient(#e4e6df,#b3b6b3 66%,#8c9295);color:#111723;height:1.87em;border-radius:46% 46% 47% 47% / 42% 42% 58% 58%;box-shadow:0 0 0 .11em #020813,0 .24em .2em #000b,inset .07em .12em .1em #fff8;font:700 1.27em Arial}
-.keypad i:nth-child(3n+1){transform:rotate(9deg)}
-.keypad i:nth-child(3n){transform:rotate(-9deg)}
-.keypad i:nth-child(3n+2){position:relative;top:.35em}
-.keypad i:nth-child(2){background:linear-gradient(#9ebdd6,#52647d);color:#e4eeff;transform:scaleX(1.14)}
-.keypad sup{font-size:.44em;letter-spacing:.03em;white-space:pre}
-.mobilePhone:after{content:'';display:block;margin:1.25em auto;width:1em;height:.39em;background:#070a10;border-radius:50%;box-shadow:0 .09em #727986}
-#handheld:has(.mobilePhone){overflow:hidden;align-items:start;background:radial-gradient(ellipse,#080e0f96,#010607ee)}
-#handheld .mobilePhone{font-size:min(22px,4.85vw,4dvh);margin-top:max(-3em,calc(45dvh - 16em))}
+.mobilePhone{position:relative;font-size:min(19px,4.35vw,calc((100dvh - 144px)/41.56));width:20em;aspect-ratio:870/1808;flex:none;background:url(me45.webp?v=3ba108a5979e9037) center/contain no-repeat;filter:drop-shadow(0 .75em .82em #000b)}
+/* LCD aperture on the 870 × 1808 shell. Keep the amber light and edge shading. */
+.lcd{position:absolute;inset:18.9% 20.6% 55.9% 19.5%;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;color:#351e0c;letter-spacing:0;font:700 1em/1.2 monospace;border-radius:16%;background:repeating-linear-gradient(#51290010 0 1px,transparent 1px 3px),repeating-linear-gradient(90deg,#5129000c 0 1px,transparent 1px 3px)}
+.lcdStatus{position:absolute;inset:6% 10% auto;display:flex;align-items:center;justify-content:space-between;font-size:.78em;padding-bottom:.28em;border-bottom:.1em solid}
+.lcdStatus:before{content:"06:13";order:1}.lcdStatus b{order:2}
+.lcdStatus i{width:1.55em;height:.85em;background:currentColor;clip-path:polygon(0 0,58% 0,34% 50%,34% 100%,23% 100%,23% 50%,0 0,65% 35%,75% 35%,82% 55%,91% 35%,100% 35%,88% 67%,100% 100%,91% 100%,82% 79%,74% 100%,64% 100%,77% 67%,65% 35%)}
+.lcdStatus b{width:1.5em;height:.72em;border:.1em solid;box-shadow:-.31em 0 0 -.19em;background:linear-gradient(90deg,transparent 25%,currentColor 25%)}
+.lcd strong{position:absolute;clip-path:inset(50%);white-space:nowrap}
+.lcd svg{stroke:none;width:84%;height:21%;margin-top:8%;filter:drop-shadow(.04em .065em .035em #602e1655)}
+.lcd span{font:600 .74em/1.42 Arial,sans-serif;white-space:nowrap;margin-top:12%}
+.lcd span~svg{height:12%;margin-top:5%}
+#handheld:has(.mobilePhone){overflow:hidden;align-items:start;grid-template-columns:100%;background:radial-gradient(ellipse,#080e0f96,#010607ee)}
+#handheld .mobilePhone{font-size:min(29px,7.65vw,5.75dvh);margin-top:calc(44dvh - 13.1em)}
 #handheld:has(.mobilePhone)~#cinema button{background:#070b12e8;padding:12px 18px;color:#eee;border-radius:6px}
 @media(max-height:500px) and (orientation:landscape){
  .mobileView{grid-template-columns:1fr 1fr;align-items:center}

@@ -462,12 +462,24 @@ const collection={
  },
  screen(m,verse=false){
    const {count,max}=this.totals(m)
-   const keys=['1','2 АБВ','3 ГДЕ','4 ЖЗИ','5 КЛМ','6 НОП','7 РСТ','8 УФХ','9 ЦЧШ','✱','0 +','#']
-   return '<div class="mobilePhone"><div class="earpiece"></div><div class="faceplate"><div class="lcd">'+
+   const value=(verse?13:count)+' / '+max
+   // Five columns per glyph, low bit at the top of the LCD.
+   const glyphs=[[62,81,73,69,62],[0,66,127,64,0],[66,97,81,73,70],[33,65,69,75,49],
+     [24,20,18,127,16],[39,69,69,69,57],[60,74,73,73,48],[1,113,9,5,3],
+     [54,73,73,73,54],[6,73,73,41,30]]
+   let path='',x=0
+   for(const c of value){
+     if(c===' '){x+=2;continue}
+     for(const column of c==='/'?[96,16,8,4,3]:glyphs[c]){
+       for(let y=0;y<7;y++)if(column>>y&1)path+='M'+x+' '+y+'h.94v.94h-.94z'
+       x++
+     }
+     x++
+   }
+   return '<div class="mobilePhone"><div class="lcd">'+
+     '<div class="lcdStatus" aria-hidden="true"><i></i><b></b></div>'+
      (verse?'<span>Пока тринадцать бьют часы,<br>Сложи осколки янтаря.<br>В них запечатаны голоса.<br>Последний голос — твой.</span>':'')+
-     '<strong>'+(verse?13:count)+' / '+max+'</strong></div></div>'+
-     '<div class="keypad" aria-hidden="true"><i>С</i><i>━</i><i>‹　›</i>'+
-     keys.map(k=>'<i>'+k[0]+'<sup>'+k.slice(1)+'</sup></i>').join('')+'</div></div>'
+     '<strong>'+value+'</strong><svg aria-hidden="true" viewBox="0 0 '+(x-1)+' 7"><path fill="currentColor" d="'+path+'"/></svg></div></div>'
  },
  open(m){
    overlay('receiver','<article class="mobileView">'+this.screen(m)+'<p>связи нет, на экране странные числа</p>'+back+'</article>')

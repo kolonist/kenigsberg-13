@@ -16,6 +16,8 @@ var {propModel,propHeight}=(()=>{
     'Л':[[0,9,1,8,1.5,0,5,0,5,9]],
     'Ь':[[0,0,0,9,4,9,5,8,5,5.5,4,4.5,0,4.5]],
     'Е':[[5,0,0,0,0,9,5,9],[0,4.5,4,4.5]],
+    '7':[[0,0,5,0,1.5,9]],
+    '8':[[1,4.5,0,3.5,0,1,1,0,4,0,5,1,5,3.5,4,4.5,1,4.5,0,5.5,0,8,1,9,4,9,5,8,5,5.5,4,4.5]],
     '9':[[5,4,4,5,1,5,0,4,0,1,1,0,4,0,5,1,5,7,3,9,1,9]],
     '0':[[ 1,0,4,0,5,1,5,8,4,9,1,9,0,8,0,1,1,0]],
     '1':[[0,2.4,2.9,.1,2.9,9],[.5,9,5.4,9]],
@@ -101,26 +103,44 @@ var {propModel,propHeight}=(()=>{
       }
     }
     if(id==='mobile'){
-      const navy=0x203455;
-      function pad(x,z,w,d,y,Y,k){
-        const path=Array.from({length:32},(_,i)=>{
-          const a=tau*i/32,edge=n=>Math.sign(n)*Math.sqrt(abs(n));
+      const rubber=0x202126,glass=0x101217,key=0x33363c;
+      function pad(x,z,w,d,y,Y,k,power=.72){
+        const path=Array.from({length:24},(_,i)=>{
+          const a=tau*i/24,edge=n=>Math.sign(n)*abs(n)**power;
           return [edge(cos(a))*w/2+x,edge(sin(a))*d/2+z];
         });
         plate(path,y,Y,k);
       }
-      pad(0,0,.444,1,0,.114,navy);
-      pad(0,0,.449,1.005,.071,.084,iron);
-      pad(0,0,.427,.976,.114,.138,0x354c70);
-      pad(0,-.209,.402,.446,.138,.145,zinc);
-      pad(0,-.182,.372,.315,.145,.154,ink);
-      tile(0,-.182,.32,.222,.154,.157,0xafbd79);
-      for(let j=-2;j<=2;j++)pad(j*.029,-.388,.016,.045,.145,.149,ink);
-      for(let j=0;j<15;j++){
-        const x=(j%3-1)*.126,z=.063+Math.floor(j/3)*.086-abs(x)*.1;
-        pad(x,z,j===1?.147:.11,.063,.138,.154,j===1?0x628daf:zinc);
-        if(j>2&&j!==12&&j!==14)text(String((j-2)%10),x-.01,z-.016,.0036,1,ink,flat(.155));
+      pad(0,0,.423,1,0,.084,rubber,.47);
+      pad(0,0,.424,.992,.084,.091,glass,.47);
+      pad(0,0,.418,.988,.091,.125,rubber,.47);
+      pad(0,-.013,.387,.942,.125,.14,0x787c86,.5);
+      pad(0,-.184,.39,.584,.14,.146,glass,.58);
+      pad(0,-.411,.17,.104,.146,.155,key,1);
+      pad(0,-.186,.297,.261,.146,.15,0xf5b047,.36);
+      pad(0,.068,.181,.113,.14,.15,glass,1);
+      pad(0,.068,.149,.087,.15,.159,key,1);
+      for(const side of [-1,1]){
+        pad(side*.132,.047,.067,.048,.14,.155,rubber,1);
+        rim(side*.132,.047,.156,0,.005,.156,ivory);
+        pad(side*.12,.122,.056,.055,.14,.154,rubber,1);
+        stroke([-.014,.005,-.009,-.004,.009,-.004,.014,.005],.006,side<0?0x43c3ac:red,
+          (x,z)=>[x+side*.12,.155,z+.122+x*side*.38]);
       }
+      for(let j=0;j<12;j++){
+        const side=j%3-1,last=j>=9,x=side*(last?.09:.105),z=.168+Math.floor(j/3)*.064+abs(side)*.023;
+        pad(x,z,last&&side?.047:.083,.044,.14,.154,key);
+        if(!last||!side)text(String((j+1)%10),x-.007,z-.012,.0027,.004,ivory,flat(.155));
+        else if(side>0)for(const d of [-.005,.005]){
+          stroke([x+d,z-.011,x+d,z+.011],.003,ivory,flat(.155));
+          stroke([x-.011,z+d,x+.011,z+d],.003,ivory,flat(.155));
+        }
+        else for(let i=0;i<3;i++){
+          const a=i*PI/3,u=.01*cos(a),v=.01*sin(a);
+          stroke([x-u,z-v,x+u,z+v],.003,ivory,flat(.155));
+        }
+      }
+      for(let i=-2;i<=2;i++)rim(i*.019,.427,.141,0,.003,.141,glass);
     }else if(id==='sprat'){
       const tomato=0xc3311e,navy=0x14394a,gold=0xffce70;
       turned(0,0,64,[[.012,0],[.012,.41,zinc],[.019,.438,steel],[0,.465,zinc],[0,.487,iron],
