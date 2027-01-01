@@ -182,8 +182,8 @@ function roomAction(s){
  if(s.action)return s.action
  if(!s.pos||['enter','exit','gallery','leaf','locked'].includes(s.kind))return null
  const [x,h,z]=s.focus||s.pos,a=s.yaw||0
- return s.action={x,y:h+(s.y||0),z,nx:sin(a),nz:cos(a),read:s.read,
-   upright:s.tenant||s.read||['detail','score','exhibit','cloak','locker','monitor','down'].includes(s.kind)}
+ return s.action={x,y:h+(s.y||0),z,nx:sin(a),nz:cos(a),read:s.read,wide:s.kind==='detail'||s.kind==='exhibit'||s.read,
+   upright:s.tenant||s.read||['detail','slip','score','exhibit','cloak','locker','monitor','down'].includes(s.kind)}
 }
 // Both sides work. A point above the handle stays visible even when the
 // driver occludes the centre of the panel. Keep its identity while turning.
@@ -198,7 +198,7 @@ function doorAction(s,p){
 }
 function reachable(room,p,q){
  const dx=p.x-q.x,dz=p.z-q.z,d=hypot(dx,dz)
- if(dx*q.nx+dz*q.nz<.07||d>(q.read?4.1:1.99))return false
+ if(dx*q.nx+dz*q.nz<(q.upright?.015:-.18)||d>(q.read?4.1:2.14))return false
  // A short reach across the near edge is fine. A chair or another
  // counter between the actor and the object isn't part of that reach.
  if(!q.read){
@@ -219,11 +219,13 @@ function framedPoint(x,y,z,ax,ay,az,fov,aspect){
 }
 function actionVisible(room,p,q,X,H,Z,ax,ay,az,fov,aspect){
  const x=q.x-X,y=q.y-H,z=q.z-Z
- if(q.upright&&x*q.nx+z*q.nz>-.12)return false
+ if(q.upright&&x*q.nx+z*q.nz>-.045)return false
  if(!framedPoint(x,y,z,ax,ay,az,fov,aspect))return false
  // The static ray mesh does not contain Ilya or the door panels.
  const t=((p.x-X)*x+(p.z-Z)*z)/(x*x+z*z)
- if(t>0&&t<1&&H+y*t<p.y+1.89&&hypot(X+t*x-p.x,Z+t*z-p.z)<.265)return false
+ // The driver can cover the centre of a large poster while both
+ // edges remain readable. A wall or closed door still blocks the ray.
+ if(t>0&&t<1&&H+y*t<p.y+1.84&&hypot(X+t*x-p.x,Z+t*z-p.z)<(q.wide?.055:.213))return false
  return !room.sight(X,H,Z,q.x,q.y,q.z)&&!room.doors?.blocked(X,Z,p.y,x,z)
 }
 
@@ -794,7 +796,10 @@ function createGame(){
   try{
    await new Promise(resolve=>setTimeout(resolve,405))
    setPose(...destination)
-   camera(1/60);paint(0)
+   camera(1/60)
+   // Crossing a closed leaf already cut to the destination.
+   if(cam.plan)cam.cueDelay=.32
+   paint(0)
    await new Promise(requestAnimationFrame)
    sound.fx('latch')
   }catch(e){problem(e)}
@@ -2162,6 +2167,7 @@ function createGame(){
  let approaching=null
  function nearest(){
    let near=2.06,door=null,range=6
+   const previousTarget=target
    target=null;signal=0
    for(let s of (inside||city).spots){
     let r=distanceTo(s)
@@ -2225,6 +2231,12 @@ function createGame(){
     let rank=s.kind=='pickup'&&r<1.78?r-.85:r
     if(s.kind==='locker'&&active&&cos(P.a)>-.33)rank-=1.46
     if(s.kind==='monitor'&&sin(P.a)<.39)rank-=.88
+    if(inside&&r<=2.05&&roomAction(s)){
+      // Prefer the subject being faced if two arms' reaches overlap.
+      // Keep a small margin for hand tremor when changing direction.
+      const facing=((s.x-P.x)*sin(P.a)-(s.z-P.z)*cos(P.a))/max(.05,r)
+      rank-=.42*max(0,facing)+(facing>.15&&s===previousTarget?.085:0)
+    }
     if(rank>=near)continue
     if(inside){
       const q=roomAction(s)
@@ -2235,15 +2247,18 @@ function createGame(){
     }
     target=s;near=rank
    }
-   // Keep walking and manual orbit continuous. At rest an obstructed
-   // subject can request one clear two-shot, without moving the player.
+   // Establish the view on approach, including the last stride and
+   // braking steps. Never force a cut while the player aims the camera.
    if(inside&&target?.action){
      if(!cam)camera(0)
      const q=target.action
      const clear=()=>actionVisible(inside,P,q,...cam,look[0]-cam[0],look[1]-cam[1],look[2]-cam[2],cam.fov,innerWidth/innerHeight)
      if(!clear()){
        const retry=cam.failed!==q||dist(cam.tryX,cam.tryZ)>.21
-       if(cam.plan&&!cam.cueDelay&&!strideSpeed&&!pace&&abs(turn)<.04&&manualT<=0&&retry){
+       const dx=q.x-P.x,dz=q.z-P.z,d=hypot(dx,dz)
+       const approachingProp=!target.leaf&&d<2.1&&(d<1.12||dx*sin(P.a)-dz*cos(P.a)>d*.38)
+       const settled=abs(strideSpeed)<.15&&abs(turn)<.15
+       if(cam.plan&&!cam.cueDelay&&manualT<=0&&retry&&(settled||approachingProp)){
          fixedCamera(target)
          if(!clear()){cam.failed=q;cam.tryX=P.x;cam.tryZ=P.z;target=null}
        }else target=null
@@ -2940,7 +2955,8 @@ function createGame(){
  let orbit=null
  function fixedCamera(interest){
    const {x,y,z}=P,previous=cam?.plan
-   const dx=previous?x-cam.lastX:0,dz=previous?z-cam.lastZ:0
+   const movingIn=interest&&abs(strideSpeed)>.15
+   const dx=movingIn?strideSpeed*sin(P.a):previous?x-cam.lastX:0,dz=movingIn?-strideSpeed*cos(P.a):previous?z-cam.lastZ:0
    const ahead=2.8/max(.001,hypot(dx,dz))
    // Suppress a second discretionary cut within one stride. Framing and
    // actual obstruction still take precedence, even on the first step.
