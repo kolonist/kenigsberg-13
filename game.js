@@ -736,7 +736,7 @@ function createGame(){
       const {x,z}=city.spots.find(s=>s.kind==='phone'&&s.id===mark.id)
       Object.assign(mark,{x,z})
     }
-    if(mark.kind==='locked'&&hypot(mark.x+186.99,mark.z+277.44)<.02){
+    if(mark.kind==='enter'&&mark.id==='plaza'||mark.kind==='locked'&&hypot(mark.x+186.99,mark.z+277.44)<.02){
       const {x,z}=entrances.find(s=>s.id==='plaza')
       Object.assign(mark,{kind:'enter',id:'plaza',x,z})
     }

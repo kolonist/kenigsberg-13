@@ -58,6 +58,9 @@ function gardens(ctx,nearby,safe){
     const f=rng(seed)
     for(let i=0;i<w;i++){
      const u=i-(w-1)/2,d=f()*.44-.22
+     // On regraded plots seat each crown on its own patch of soil.
+     const X=x+u*cos(a)+d*sin(a),Z=z-u*sin(a)+d*cos(a)
+     m.y=relief.grade(X,Z)===relief.lotGrade(X,Z)?0:relief.grade(X,Z)-relief.grade(x,z)
      m.shadow(u,.037,d,2.1,1.42)
      const H=.48+.65*f()
      // Rose hips, snow on the upper side of forks, and last year's leaves.
@@ -77,6 +80,7 @@ function gardens(ctx,nearby,safe){
       }
      }
     }
+    m.y=0
    },false,a)
  }
  function furnish(x,z,a,type,pad){
@@ -237,10 +241,10 @@ function gardens(ctx,nearby,safe){
    function place(type,pad,d,angle=a){
      const x=X-(w+d)*s,z=Z-(w+d)*c
      if(!space(x,z,pad))return false
-     const g=relief.grade(x,z)
+     const g=relief.lotGrade(x,z)
      for(const j of [-1,1])for(const k of [-1,1]){
       const u=x+j*pad*.87,v=z+k*pad*.87
-      if(abs(relief.grade(u,v)-g)>.095||inside(u,v)||water(u,v))return false
+      if(abs(relief.lotGrade(u,v)-g)>.095||inside(u,v)||water(u,v))return false
      }
      if(type==='tree'){if(!tree(x,z,1.08+r()*.76))return false;additions.push([x,z,'tree',pad,a])}
      else furnish(x,z,angle,type,pad)
@@ -1050,7 +1054,10 @@ gardens.survey=function(){
     const X=mix(x,u,(j+.5)/n),Z=mix(z,v,(j+.5)/n)
     const clear=t=>{
      const x=X+t*cos(a),z=Z-t*sin(a)
-     return !safe(x,z)&&free(x,z,.68)&&!reserved(x,z)&&nearest(x,z)[0]>.53
+     // End surveyed railings short of the pedestrian landing.
+     return !safe(x,z)&&free(x,z,.68)&&!reserved(x,z)&&nearest(x,z)[0]>.53&&
+       !ctx.walks.some(p=>p.lit&&abs((x-p.x)*sin(p.a)+(z-p.z)*cos(p.a))<1.6&&
+          abs((x-p.x)*cos(p.a)-(z-p.z)*sin(p.a))<p.w/2+1.89)
     }
     let start=null
     const count=Math.ceil(len/.59)

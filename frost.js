@@ -72,7 +72,7 @@ function pedestrianWalks(roads,tracks,drive){
    walks.push(...best)
  }
  // Clear the side street at the south end of the Honey Bridge junction.
- const junctions=[[39.04,11.74],[67,54],[26,-127],[-162,-145],[-316,-498],[-478,-684],[105,51]]
+ const junctions=[[39.04,11.74],[67,54],[26,-127],[-162,-145],[-316,-498],[-478,-684],[105,51],[-200.9,-309.8],[-190.61,-313.77]]
  junctions.forEach(([x,z],i)=>place(x,z,true,i*11))
  // Two walks across the one-way drive. Keep the vehicle signals at
  // the City Hall end clear of the parking entrance and the main junction.

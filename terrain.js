@@ -52,10 +52,24 @@ const relief=(()=>{
  }
  const index=(i,j)=>i+80+N*(j+102)
  for(let j=-102;j<34;j++)for(let i=-80;i<56;i++)values[index(i,j)]=node(i*step,j*step)
- function grade(x,z){
+ // The original surface governs seeded lot selection. Letting a local
+ // earthwork reshuffle those draws would move distant cars and playgrounds.
+ const lots=values.slice()
+ // Level the crossing and forecourt, then descend past the cinema
+ // to the viaduct. Keep the hotel landing and VTB block on terraces.
+ for(let j=-31;j<-22;j++)for(let i=-23;i<-10;i++){
+   const x=i*step,z=j*step,k=index(i,j)
+   const profile=z<=-341?10.6:z<=-330?9.45:z<=-319?8.66:
+     min(7.71,3+(-z-242)*.1)
+   const weight=z<=-341?sat((x+231)/22)*sat((-154-x)/22):
+     sat((x+264)/26)*sat((-121-x)/33)
+   values[k]=mix(lots[k],profile,weight)
+ }
+ function grade(x,z){return height(x,z,values)}
+ function height(x,z,grid){
    const u=clamp(x/step,-79,54),v=clamp(z/step,-101,32),i=floor(u),j=floor(v),n=index(i,j)
-   const a=u-i,b=v-j,r=values[n+1],s=values[n+N]
-   return a+b<=1?values[n]*(1-a-b)+a*r+b*s:values[n+1+N]*(a+b-1)+(1-b)*r+(1-a)*s
+   const a=u-i,b=v-j,r=grid[n+1],s=grid[n+N]
+   return a+b<=1?grid[n]*(1-a-b)+a*r+b*s:grid[n+1+N]*(a+b-1)+(1-b)*r+(1-a)*s
  }
  // Clip by the grid and its diagonals before lifting. Interpolating height only
  // at a street's ends would bury paint or leave a road floating above a hill.
@@ -153,5 +167,5 @@ const relief=(()=>{
   surface(job,district.land,false)
   surface(job,district.quayPaving,true)
  }
- return {grade,landscape,drape,cuts}
+ return {grade,lotGrade:(x,z)=>height(x,z,lots),landscape,drape,cuts}
 })()

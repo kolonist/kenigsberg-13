@@ -45,7 +45,7 @@ const visits={
  gilding:['Реставрация',null,'cellar'],
  loft:['Чердак макетчика',null,'postbox'],
  ...singleFlats,
- plaza:['ТРЦ «Калининград Плаза»','Ленинский проспект, 30',-188.62,-292.73]
+ plaza:['ТРЦ «Калининград Плаза»','Ленинский проспект, 30',-194.58,-297.76]
 }
 const annexes={}
 for(const [id,[title,address,at]] of Object.entries(visits)){
@@ -406,6 +406,7 @@ function buildCity(){
  function lamp(x,z,a=0,modern=false){
    // A pole must clear every arm of a crossing, including the island paths.
    const clear=(X,Z)=>{
+     if(X>-218&&X<-184&&Z>-310&&Z<-294)return false
      const hits=([i,j,u,v,,t,w])=>{
        const dx=u-i,dz=v-j,k=clamp(((X-i)*dx+(Z-j)*dz)/(dx*dx+dz*dz||1))
        return hypot(X-i-k*dx,Z-j-k*dz)<w/2+.39
@@ -915,7 +916,7 @@ function buildCity(){
  for(const b of walls)indexWall(b)
  const nearby=(x,z)=>table.get(index(x,z))||[]
 
- ctx.landscaped=landscaped
+ ctx.landscaped=(x,z)=>landscaped(x,z)||x>-220&&x<-184&&z>-314&&z<-295
  // Keep seeded courtyard choices tied to the survey, independent of
  // how densely each curve is tessellated. Fit masts after the furniture.
  const surveyTracks=[]
