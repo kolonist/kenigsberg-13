@@ -709,10 +709,14 @@ function maritimeWalk({job,wall,spots,light,bench,projected}){
    if(i%2)bench(x-3.98,z+.409,0)
    light(x,.88,z+1.231,4.91,0x95c6d3)
  }
+ // The last tree bed meets the broken western quay at x = -448.
+ // Leave the lip exposed. The timber, snow and step share the same cut.
+ const west=-448+1.15
  for(let x=-408;x> -449;x-=10){
-   job(x,8.2,m=>{
-     m.tread(0,.106,0,8.61,.162,9.573,0x857a66,8)
-     m.flat(0,.189,0,8.34,9.37,0xc0c1b2,3)
+   const left=max(west,x-4.305),right=x+4.305,w=right-left
+   job((left+right)/2,8.2,m=>{
+     m.tread(0,.106,0,w,.162,9.573,0x857a66,8)
+     m.flat(0,.189,0,w-.27,9.37,0xc0c1b2,3)
    })
  }
  for(let i=0;i<8;i++){
