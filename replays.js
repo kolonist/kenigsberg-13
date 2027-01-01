@@ -25,8 +25,8 @@ function replayCatalogue(city){
   add(titles[kind]||errands[kind]?.[1]||kind,{kind,data,state,room:location?kind:''})
  }
  const water=section('Эпроновская, 33')
- water('Поворот вентиля',{room:'postbox',valve:0,state:{water:{mask:10}}})
- water('Последний вентиль · вода пошла',{room:'postbox',valve:4,state:{water:{mask:5}}})
+ water('Поворот вентиля',{room:'postbox',valve:0,state:{water:{plumber:true,mask:18}}})
+ water('Последний вентиль · вода пошла',{room:'postbox',valve:4,state:{water:{plumber:true,mask:5,primed:true}}})
  water('Сухой кран',{room:'postbox',fixture:'basin'})
  water('Кран · ключ на поплавке',{room:'postbox',fixture:'basin',state:{water:{mask:21}}})
  for(const open of [false,true])water(open?'Перечитать письмо':'Рыбацкий ящик и письмо',

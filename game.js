@@ -618,7 +618,8 @@ function createGame(){
  function book(){
   sound.fx('paper')
   const entries=nightShift.entries()
-  if(memory.water)entries.unshift(button('water-note','<span>Обратное течение</span><small>Эпроновская, 33 · Квартира 13</small>'))
+  if(waterworks.hasEntry())
+    entries.unshift(button('water-note','<span>Обратное течение</span><small>Эпроновская, 33 · Квартира 13</small>'))
   if(memory.score)entries.unshift(button('score','<span>Проба № 13</span><small>Партия для пианино · Школа искусств</small>'))
   let list=memory.found.filter(id=>archive[id]),count=list.length+entries.length
   let sms=memory.sms?'<button class="smslink" data-act="sms">АТС-13  ·  СМС  ·  06:13</button>':''
@@ -1291,7 +1292,7 @@ function createGame(){
      nearest()
      return
    }
-   if(id==='valves'||id==='basin'||id==='tackle'){
+   if(id==='plumber'||id==='valves'||id==='basin'||id==='tackle'){
      waterworks.use(target,startWater,say,examine);return
    }
    if(target.tenant){nightShift.read(target.tenant);return}
@@ -3022,6 +3023,12 @@ function createGame(){
     }
     if(visits[room]){
       for(const s of inside.spots){
+        if(s.id==='plumber'&&!memory.water?.plumber&&inside.visible(P,s)){
+          const [x,y,z]=s.pos
+          m.box(x+.124,y,z,.017,.19,.014,0xa4a8a6,10)
+          m.box(x+.124,y,z+.009,.092,.057,.006,0x345884)
+          m.glow(x+.124,y,z+.023,.12+.026*sin(time*2.7),0xffd68c)
+        }
         if((s.id==='basin'||s.id==='tackle')&&dist(s.x,s.z)<10&&abs(P.y-(s.y||0))<.32)
           waterworks.draw(m,s,time,take,cam)
         if(s.souvenir&&singleFlats[room]&&!memory.flatsSeen?.includes(room)&&inside.visible(P,s))

@@ -352,8 +352,8 @@ const nightShift=(()=>{
 
 // Separate from the exchange, its five stamps and the main case.
 const waterworks=(()=>{
- const names=['Ввод','Слив','Верх','Низ','Кв. 13']
- const note='«Коля, нижнюю трубу прихватило, шов разошёлся. До сварки дай воду на кухню в тринадцатую по целой ветке. Проследи, чтобы в подвал ни капли».'
+ const names=['Ввод','Слив','Верх','Низ','Стояк']
+ const note='«Коля, на нижней ветке опять разошёлся шов. В тринадцатой к празднику просят воду на кухню. Только не гони воздух в стояк, как в прошлый раз. Я сперва жду, пока из слива пойдёт ровная струя. Смотри, подвал не залей.\n\nШтифт от ввода здесь же, под изолентой».'
  // Pen strokes on a baseline in the father's hand. Width includes the
  // connection to the next letter. Keep the notebook and the ink in sync.
  const linesOfInk=['Илюша,','когда потеряешься в тумане,','стучи по трубе. Два раза коротко,',
@@ -450,16 +450,25 @@ const waterworks=(()=>{
    })??14)
  }
  const letter='На дне лежат тринадцать поплавков. На каждом выжжено имя. Под последним — сложенный вчетверо листок.\n\n«'+linesOfInk.join(' ')+'».\n\nСтучу костяшками по трубе. Из пустой кухни этажами ниже отвечают два коротких и один длинный.'
- const initial=10 // Drain and lower branch open after winter shutdown.
+ const inlet=1,drain=2,upper=4,lower=8,riser=16
+ const supply=inlet|upper,delivery=supply|riser
+ const initial=drain|riser
  const mask=()=>memory.water?.mask??initial
- const running=()=>mask()===21
+ // Old saves only recorded wheel positions. Preserve an already running tap.
+ const primed=()=>memory.water?.primed??(mask()===delivery)
+ const running=()=>mask()===delivery&&primed()
+ function hasEntry(){
+   const w=memory.water
+   return w&&(w.plumber||w.lock||w.basin||w.full||w.open||running())
+ }
  function pressure(){
    const bits=mask()
-   if(!(bits&1))return 'В трубах тихо.'
-   if(bits&2)return 'Вода хлещет в подвальный слив.'
-   if(bits&8)return 'Из лопнувшего шва бьёт струйка.'
-   if(!(bits&4))return 'Вода гудит перед развилкой.'
-   if(!(bits&16))return 'У последнего вентиля дрожит труба.'
+   if(!(bits&inlet))return 'В трубах тихо.'
+   if(bits&lower)return 'На нижней трубе из-под хомута брызжет вода.'
+   if(!(bits&upper))return 'Вода гудит перед развилкой.'
+   if(!primed())return bits&riser?'В стояке булькает. Потом тишина.':'В трубе перекатывается воздушная пробка.'
+   if(bits&drain)return 'Из слива бежит ровная струя.'
+   if(!(bits&riser))return 'Труба уходит под потолок. Под ладонью чувствуется напор.'
    return 'Под потолком стукнуло. Вода пошла на кухню в квартиру № 13.'
  }
  function refresh(){
@@ -500,31 +509,44 @@ const waterworks=(()=>{
      </g>
      </svg>${name}<small></small>`)).join('')
    overlay('valves',`<article class="shift plumbing"><header>Эпроновская, 33　/　Подвал</header>
-     <h2>Записка слесаря</h2><p>${note}</p>
+     <h2>Водомерный узел</h2>
      <nav class="manifold">${wheels}</nav>
      <output aria-live="polite"></output><div class="foot">${button('back','Отойти')}</div></article>`)
    refresh();selectIndex(index)
  }
  function turn(i,s,start){
-   memory.water.mask=mask()^(1<<i)
+   const w=memory.water
+   if(i===0&&!w.plumber){
+     sound.fx('locked')
+     panel.querySelector('output').textContent='Нет штифта. На бирке выцарапано «Первый этаж, у стрелки в подвал».'
+     return
+   }
+   const bits=mask()^(1<<i)
+   // Bleed through the drain with the riser isolated. Shutting off the
+   // supply or opening the split pipe loses pressure again.
+   const bleeding=!!w.plumber&&bits===(supply|drain)
+   w.primed=bleeding||primed()&&(bits&(supply|lower))===supply
+   w.mask=bits
    write(saveKey,memory)
    resume()
    start(s,i,running(),pressure())
  }
- function read(book){
+ function read(book,slip=false,fresh=false){
    returnPage=book?'book':'world'
    const w=memory.water
    const lines=[]
-   if(w.valves)lines.push(note)
-   if(w.open)lines.push(...letter.split('\n\n'))
+   if(w.plumber)lines.push(note)
+   if(slip){
+     if(fresh)lines.push('Снимаю с листка полоску синей изоленты. Под ней стальной штифт. Кладу его в карман.')
+   }else if(w.open)lines.push(...letter.split('\n\n'))
    else if(collected('floatKey'))lines.push(instruments.floatKey[1])
    else{
      if(w.lock)lines.push('На чердаке заперт рыбацкий ящик № 13. Под замком записка. «Ключ на поплавке. Опять провалился в слив на кухне».')
      if(w.full)lines.push('В кухонной раковине плавает пробка. К ней что-то привязано.')
      else if(running())lines.push('Вода дошла до кухни в квартире № 13.')
-     else if(w.basin||w.lock)lines.push('На кухне в тринадцатой сухой кран. Воду перекрыли в подвале.')
+     else if(w.basin)lines.push('На кухне в тринадцатой сухой кран.')
    }
-   overlay('waterNote',`<article class="shift letter"><header>Эпроновская, 33　/　Кв. 13</header><h2>Обратное течение</h2>${lines.map(l=>'<p>'+l+'</p>').join('')}<nav>${button('back',book?'В блокнот':'Отойти')}</nav></article>`)
+   overlay('waterNote',`<article class="shift letter"><header>Эпроновская, 33　/　${slip?'Первый этаж':'Кв. 13'}</header><h2>${slip?'Записка слесаря':'Обратное течение'}</h2>${lines.map(l=>'<p>'+l+'</p>').join('')}<nav>${button('back',book?'В блокнот':'Отойти')}</nav></article>`)
  }
  function label(id){
    if(id==='tackle')return memory.water?.open?'Перечитать письмо':collected('floatKey')?'Отпереть ящик № 13':'Осмотреть ящик № 13'
@@ -533,8 +555,12 @@ const waterworks=(()=>{
  }
  function use(s,start,say,examine){
    const w=memory.water??={}
-   if(s.id==='valves'){
-     w.valves=true;write(saveKey,memory);valves()
+   if(s.id==='plumber'){
+     const fresh=!w.plumber
+     w.plumber=true;write(saveKey,memory)
+     sound.fx('paper');read(false,true,fresh)
+   }else if(s.id==='valves'){
+     valves()
    }else if(s.id==='basin'){
      w.basin=true;write(saveKey,memory)
      if(collected('floatKey'))say('Вода стоит до краёв. В ней отражаются стропила чердака.')
@@ -866,5 +892,5 @@ const waterworks=(()=>{
      if(!q)m.glow(x+.063,h+.04,z,.045*rise,0xffd393)
    }
  }
- return {label,use,read,turn,draw,valves,motion,valvePose,unlock,lidPose,stationery,letterMotion}
+ return {hasEntry,label,use,read,turn,draw,valves,motion,valvePose,unlock,lidPose,stationery,letterMotion}
 })()

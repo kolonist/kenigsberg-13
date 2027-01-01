@@ -2832,7 +2832,14 @@ function makeRoom(m,id,items={},saved={}){
       divide(2,-W,W,[[0,1.78,'КВ. '+home[0],-1]]);
       letterRack(-2.51,2.394);
       sign(3.76,1.91,2.185,2.21,.36,'ЭТАЖИ  2–3  →','#fff1d2','#384b50',0,'landing',.104);
-      if(id==='postbox')sign(3.76,1.46,2.092,2.05,.306,'ПОДВАЛ ↓   ЧЕРДАК ↑','#321f19','#e6c997',0,'directions');
+      if(id==='postbox'){
+        sign(3.76,1.46,2.092,2.05,.306,'ПОДВАЛ ↓   ЧЕРДАК ↑','#321f19','#e6c997',0,'directions');
+        const x=2.34;
+        face(x,1.51,2.098,.39,.5,0xffefc6);
+        for(let i=0;i<6;i++)face(x-.026,1.63-i*.048,2.102,i===5?.13:.256,.009,0x44434a);
+        disc(x,1.73,2.108,.019,rust);
+        Object.assign(spot('inspect',x,2.24,[x,1.51,2.11]),{id:'plumber',label:'Прочитать записку слесаря'});
+      }
       door(-5.11,'inspect','КВ. '+(home[0]+1),false,2,1.21);
       Object.assign(spots.at(-1),{line:'За дверью звякнуло. В глазке погас свет.',effect:'doorTap',label:'Постучать'});
       for(let i=0;i<3;i++)b(-W+.23+i*.127,1.63,3.65,.076,3.26,.092,i?iron:rust,10);
