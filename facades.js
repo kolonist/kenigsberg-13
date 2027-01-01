@@ -145,15 +145,38 @@ function frontDoor(m,k,style,number,street='',use='',store='',variant=0,porch=''
 }
 // Highest point along an opening, including terrain grid and diagonal
 // crossings. Each interval between crossings is a straight line.
-function facadeCrest(x,z,u,v){
- let h=max(relief.grade(x,z),relief.grade(u,v))
+function facadeCrest(x,z,u,v,sign=1){
+ let h=max(sign*relief.grade(x,z),sign*relief.grade(u,v))
  for(const [a,b] of [[x,u],[z,v],[x+z,u+v]]){
    for(let k=floor(min(a,b)/11)+1;k*11<max(a,b);k++){
      const t=(k*11-a)/(b-a)
-     h=max(h,relief.grade(mix(x,u,t),mix(z,v,t)))
+     h=max(h,sign*relief.grade(mix(x,u,t),mix(z,v,t)))
    }
  }
- return h
+ return sign*h
+}
+// Local range along the four edges of a landing, including crossings
+// of the terrain triangles. The walking surface stays horizontal.
+function streetFoot(m,x,z,w,d,base=m.streetLevel){
+ const point=(u,v)=>[m.x+u*m.c+v*m.s,m.z-u*m.s+v*m.c]
+ const l=x-w/2,r=x+w/2,b=z-d/2,f=z+d/2
+ const corners=[point(l,b),point(l,f),point(r,f),point(r,b)]
+ let lo=Infinity,hi=-Infinity
+ for(let i=0;i<4;i++){
+   const [X,Z]=corners[i],[U,V]=corners[(i+1)%4]
+   hi=max(hi,facadeCrest(X,Z,U,V))
+   lo=min(lo,facadeCrest(X,Z,U,V,-1))
+ }
+ return [lo-base-m.y,hi-base-m.y]
+}
+// Keep the tread and its registered contact on exactly the same plane.
+// Only solid stone steps use this. Open stairs retain their stringers.
+function stoneStep(m,x,top,z,w,d,color,base=m.streetLevel){
+ if(base==null)return m.tread(x,top-.05,z,w,.1,d,color,21)
+ const [low]=streetFoot(m,x,z,w,d,base)
+ if(top<=low+.02)return
+ const bottom=min(low-.048,top-.08)
+ m.tread(x,(top+bottom)/2,z,w,top-bottom,d,color,21)
 }
 // Local height above the highest ground directly below a sill.
 function sillGrade(m,x,z,w,base){
@@ -169,18 +192,18 @@ function facadeDatum(p,origin,allowance){
  }
  return h
 }
-// Winter planting tight against the plinth. Stay clear of door axes,
-// using the same local datum as the facade instead of resetting Y to zero.
+// Ground every root separately, even on a single facade job. Use the
+// supplied facade datum in standalone studies without street metadata.
 function foundationShrubs(m,x,base,z,count,spacing,height){
+ const seed=floor((m.x+x)*2231+(m.z+z)*431),f=rng(seed)
  for(let j=0;j<count;j++){
-  const u=x+(j-(count-1)*.5)*spacing,r=spacing*(j%2?.54:.49)
-  const h=height*(.84+.08*((j*7+count)%4)),c=[0x30483a,0x475845,0x3e5548][j%3]
-  const tip=[u,base+h,z],pt=(i,y,d)=>[u+d*r*cos(i*PI/3),base+y,z+d*r*sin(i*PI/3)]
-  for(let i=0;i<6;i++){
-   const a=pt(i,h*.38,1),b=pt(i+1,h*.38,1)
-   m.quad(pt(i,-.23,.82),pt(i+1,-.23,.82),b,a,c)
-   m.tri(a,b,tip,i===2&&j%3===0?0x859589:c)
-  }
+   const u=x+(j-(count-1)*.5)*spacing,v=z+(f()-.5)*.07
+   const X=m.x+u*m.c+v*m.s,Z=m.z-u*m.s+v*m.c
+   const y=m.streetLevel==null?base:relief.grade(X,Z)-m.streetLevel-m.y
+   const h=height*(.79+.26*f()),r=min(v*.94,spacing*(.47+.107*f()))
+   m.shadow(u,y+.041,v,2.77*r,2.48*r)
+   m.cone(u,y-.116,v,r*.265,r*.141,.33*h+.116,0x544335,6,8)
+   m.juniper(u,y+.014,v,r,h,seed+j*3197)
  }
 }
 function urbanBlock(context,osm,style,n,p,top,door){
@@ -898,6 +921,9 @@ function courtElevation(m,{osm,axes,w,h,n,grade,paint,accent,variant=0,service=f
  const landing=(x,y,num,j)=>{
    const tone=primer[(osm+j*3)%primer.length],wide=variant===1,frame=wide?accent:tint(paint,.71)
    const W=wide?2.16:1.88,d=wide?.29:.16
+   const base=relief.grade(m.x+x*m.c,m.z-x*m.s)-y-m.y
+   const [,crest]=streetFoot(m,x,.454,W+.16,.954,base)
+   y=max(y,crest-.006)
    m.box(x,y+1.12,d/2-.022,W,2.526,d+.051,frame,21)
    jamb(x,y+.045,d+.011,1.35,2.226,0x1b2122)
    jamb(x,y+.09,d+.026,1.211,2.124,tone)
@@ -910,7 +936,7 @@ function courtElevation(m,{osm,axes,w,h,n,grade,paint,accent,variant=0,service=f
    m.box(x,y+2.416,depth/2-.018,W+.324,.141,depth,variant===2?steel:0x9a9587,21)
    m.flat(x,y+2.489,depth/2-.018,W+.361,depth+.045,frost,3)
    if(variant!==1)for(const s of [-1,1])m.beam([x+s*.843,y+1.907,d],[x+s*.843,y+2.359,depth-.088],.046,steel)
-   m.tread(x,y-.027,.454,W+.16,.167,.954,0x777677,21)
+   stoneStep(m,x,y+.0565,.454,W+.16,.954,0x777677,base)
    m.flat(x,y+.061,.621,1.04,.486,0x464344,5)
    m.shadow(x,y+.027,.68,2.84,1.681)
    courtNumber(m,x,y+2.102,d+.098,num)

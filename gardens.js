@@ -386,7 +386,11 @@ function gardens(ctx,nearby,safe){
    if(walls.some(([u,v,W,D])=>abs(x-1.37*s-u)<W*.5+.71&&abs(z-1.37*c-v)<D*.5+.71))continue
    fixtures.push([x,z,type,b+.33,a])
    lineWall(x-b*c,z+b*s,x+b*c,z-b*s,type==='rail'?.067:type==='bed'?.84:.74,type==='cycle'?1.1:.88)
-   job(x,z,m=>streetKit(m,type,0,.013,0,seed),true,a)
+   job(x,z,m=>{
+     const start=m.v.length
+     streetKit(m,type,0,.013,0,seed)
+     seatFurniture(m,start,relief.grade(x,z))
+   },true,a)
  }
  // The old roundabout straddled the east goal on way 1307913680.
  // Refit it after the seeded passes to keep the other yards unchanged.
@@ -394,6 +398,18 @@ function gardens(ctx,nearby,safe){
  if(move)furnish(-152,259,move[4],'play',move[3])
  ctx.parking=parking
  return {additions,clues,fixtures}
+}
+
+// Only for freestanding furniture on bare pavement. Keep the caps level
+// and take up the local slope at the feet. Wheels follow the same incline
+// as their frames. Do not drape the pots standing on plaza steps.
+function seatFurniture(m,start,base){
+ const v=m.v
+ for(let j=start;j<v.length;j+=9){
+   const y=v[j+1],offset=relief.grade(v[j],v[j+2])-base
+   const weight=v[j+8]===-3?1:clamp((.55-y)/.38)
+   v[j+1]+=offset*weight
+ }
 }
 
 // Pavement-scale models. +Z points towards the viewer. Keep these local so

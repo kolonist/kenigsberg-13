@@ -155,6 +155,9 @@ function buildCity(){
      if(u<t.left||u>t.right||v<t.back||v>t.front)continue
      const f=t.count<=1?1:clamp((t.front-v)/(t.front-t.back-t.landing))
      const h=t.base+t.height*(t.count<=1?1:max(1,Math.ceil(f*t.count))/t.count)
+     // Wide steps meet the uphill pavement partway across the run.
+     // Beyond that seam the exposed surface is the pavement itself.
+     if(t.count===1&&h<grade(x,z))continue
      y=y===null?h:max(y,h)
    }
    return y
@@ -425,7 +428,8 @@ function buildCity(){
    light(x+dx*cos(a),h-.37,z-dx*sin(a),modern?10:8,modern?0xf9ddbd:gold)
    job(x,z,m=>{
     const zinc=modern?0x767c7c:iron,bronze=0x8e704b
-    m.cone(0,0,0,.19,.143,.57,iron,8)
+    const foot=streetFoot(m,0,0,.38,.38,grade(x,z))[0]-.012
+    m.cone(0,foot,0,.19,.143,.57-foot,iron,8)
     m.cone(0,.57,0,.146,.094,.16,zinc,8)
     m.cone(0,.724,0,.092,.049,h-.62,zinc,8)
     if(modern){
@@ -518,7 +522,8 @@ function buildCity(){
    // Tilted sections with a flared root, age cracks and a chalk mark on a few trunks.
    const v=(p,a,e,l)=>[p[0]+l*sin(e)*cos(a),p[1]+l*cos(e),p[2]+l*sin(e)*sin(a)]
    const c1=v([0,0,0],yaw,r()*.117,top*.42),c2=v(c1,yaw+1.67,.02+r()*.14,top*.578)
-   let p=[0,0,0],w=radius*1.88,bark=r()<.17?0xa9a49c:k
+   const foot=streetFoot(m,0,0,radius*3.76,radius*3.76,grade(x,z))[0]-.012
+   let p=[0,foot,0],w=radius*1.88,bark=r()<.17?0xa9a49c:k
    for(let [q,h] of [[[0,.26,0],radius*1.14],[c1,radius],[c2,radius*.79]]){
     const edge=(u,w,i)=>[u[0]+w*cos(yaw+i*.7854),u[1],u[2]+w*sin(yaw+i*.7854)]
     for(let i=0;i<8;i++){

@@ -20,6 +20,7 @@ const westend=(()=>{
   m.flat(x,y+.008,z+d*.477,w+.031,d+.078,snow,3)
  }
  function door(m,x,y,z,w=1.38,k=iron,glass=false){
+  if(m.streetLevel!=null)y=max(y,streetFoot(m,x,z+.16,w+.204,.331)[1]-.01)
   panel(m,x,y-.067,z,w+.217,2.351,ink)
   panel(m,x,y,z+.024,w,2.219,k,glass?10:8)
   const leaves=w>1.49?2:1,span=w/leaves
@@ -35,17 +36,17 @@ const westend=(()=>{
     panel(m,X,y+.34,z+.081,span-.335,.616,tint(k,.72),10)
    }
    const at=X+(i?-1:1)*(span/2-.155)
-   // Bend one continuous brass pull. The diagonal cuts share their
-   // four vertices and both open ends terminate in the door leaf.
-   const bend=(v,d,V,D)=>[[at-.022,y+v,z+d],[at+.022,y+v,z+d],[at+.022,y+V,z+D],[at-.022,y+V,z+D]]
+   // A folded triangular pull keeps the broad front and two bevels.
+   // Both open ends terminate in the door leaf.
+   const bend=(v,d,V,D)=>[[at-.025,y+v,z+d],[at+.025,y+v,z+d],[at,y+V,z+D]]
    const rings=[bend(.852,.061,.896,.061),bend(.852,.199,.896,.155),
                 bend(1.221,.199,1.177,.155),bend(1.221,.061,1.177,.061)]
-   for(let j=1;j<4;j++)for(let q=0;q<4;q++){
-    const a=rings[j-1],b=rings[j],r=(q+1)%4
+   for(let j=1;j<4;j++)for(let q=0;q<3;q++){
+    const a=rings[j-1],b=rings[j],r=(q+1)%3
     m.quad(a[q],a[r],b[r],b[q],q%2?tint(brass,.77):brass)
    }
   }
-  m.tread(x,y+.012,z+.16,w+.204,.092,.331,stone,21)
+  stoneStep(m,x,y+.058,z+.16,w+.204,.331,stone)
  }
  function canopy(m,x,y,w,k=iron,d=.73,z=0){
   cap(m,x,y,d,w,.148,k,z)
@@ -147,7 +148,13 @@ const westend=(()=>{
    }
    panel(m,x,y+.76,d+.028,w,.056,iron)
    m.flat(x,y+.817,d+.04,w,.084,snow)
-   for(const s of [-1,1])m.beam([x+s*w*.359,y-.423,.018],[x+s*w*.359,y-.07,d*.813],.052,iron)
+   // Galvanised angle brackets. The horizontal flange and upright web
+   // meet along one fold. Both sides of the thin sheet are visible.
+   for(const s of [-1,1]){
+    const X=x+s*w*.359,A=[X,y-.449,.018],B=[X,y-.096,d*.813]
+    m.quad(A,B,[X+s*.052,y-.096,d*.813],[X+s*.052,y-.449,.018],iron)
+    m.quad(A,B,[X,y-.034,d*.813],[X,y-.387,.018],tint(iron,.74))
+   }
   }
  }
  function wall(m,f,H,k,t=6,base=metal,plinth=.535){
@@ -513,11 +520,19 @@ const westend=(()=>{
  // Four-storey blocks at Ivannikova. End walls have two small windows per
  // landing. The shop signs and individual stoops sit beneath the balconies.
  function stoop(m,x,y,w,k=metal){
-  for(let i=0;i<3;i++)m.tread(x,y-.209+i*.073,.394-i*.089,w-i*.152,.161,.769-i*.137,k,21)
+  // Lose a riser where the pavement meets the porch uphill. Keep
+  // the railing and the top landing together at the door.
+  const [lo,hi]=m.streetLevel==null?[y-.2,y-.2]:streetFoot(m,x,.394,w,.769)
+  y=max(y,hi+.035)
+  const count=min(3,max(1,Math.ceil((y+.0175-hi)/.107)))
+  for(let i=0;i<count;i++){
+    const d=.769-i*.1575
+    stoneStep(m,x,y+.0175-(count-1-i)*(y+.0175-hi)/count,d/2+.0095,w-i*.152,d,k)
+  }
   for(const s of [-1,1]){
    const X=x+s*(w/2-.138)
    m.beam([X,y+.802,.128],[X,y+.504,.751],.046,k)
-   m.box(X,y+.134,.728,.043,.762,.043,k)
+   m.box(X,(y+.515+lo-.043)/2,.728,.043,y+.558-lo,.043,k)
   }
  }
  function ivanElevation(front,paint,rail,axes,stores,stacks,roof){
@@ -810,7 +825,7 @@ const westend=(()=>{
      for(let q=0;q<levels;q++){
       if(!q&&f.door&&abs(x)<1.487)continue
       const width=min(1.256,w/N*.623),y=q*step+.729
-      const sill=!q&&osm===601604487?max(y,sillGrade(m,x,.067,width,f.datum)+.226):y
+      const sill=!q&&(osm===601604487||osm===148061692)?max(y,sillGrade(m,x,.067,width,f.datum)+.226):y
       windowBay(m,x,sill,width,1.389+y-sill,(q*11+j+osm)%37?29+(q*7+j)%4:12,.006,trim)
      }
     }
@@ -1043,23 +1058,9 @@ const westend=(()=>{
    return true
   }
  })
- // Evergreen cones in planters. Two offset crowns give the thin snow
- // patches a different outline from the body of the tree.
+ // Keep the rim and the foliage in the planter's own frame.
  function conifer(m,x,y,z,w,h,seed){
-  const rand=rng(seed)
-  for(let i=0;i<3;i++){
-   const Y=y+h*(.08+i*.193),H=h*(.56-i*.093),d=w*(.5-i*.102)
-   const tip=[x+.027*rand(),Y+H,z]
-   const pt=(j,k=1)=>[x+k*d*cos(j*PI/4+i),Y,z+k*d*sin(j*PI/4+i)]
-   for(let j=0;j<8;j++){
-    const a=pt(j),b=pt(j+1)
-    m.tri(a,b,tip,tint(i===0?0x314337:0x4a6450,.71+rand()*.41),1)
-    if(rand()>.62){
-     const u=.202+rand()*.282,A=pt(j,1.016),B=pt(j+1,1.016)
-     m.tri(A.map((v,q)=>v+(tip[q]-v)*u),B.map((v,q)=>v+(tip[q]-v)*(u+.09)),tip,snow,3)
-    }
-   }
-  }
+  m.juniper(x,y,z,w*.49,h,seed)
  }
  // The clinic's own photograph shows a single tall bank of windows
  // across both levels, with the brick ending left of the recessed door.
@@ -2819,7 +2820,10 @@ const westend=(()=>{
        if(j===(u===2?-2:1)){
         door(m,x,f.g(x),.438,1.514,k,true)
         stoop(m,x,f.g(x)+.048,2.167)
-       }else shop(m,x,.163,.362,D-.026,2.084,k,j===-1&&u!==2)
+       }else{
+        const sill=max(.163,sillGrade(m,x,.381,D-.026,f.datum)+.113)
+        shop(m,x,sill,.362,D-.026,2.247-sill,k,j===-1&&u!==2)
+       }
       }
       const bg=u===1?'#862823':'#414343'
       signed(m,X,2.727,.567,B-.119,u===2?.682:.544,['ЯРОСЛАВНА','ТРИКОТАЖ','NAIL & BEAUTY'][u],bg)
@@ -4261,7 +4265,7 @@ const westend=(()=>{
      for(let y of [.433,.776,1.119,1.462])panel(m,0,y,.296,.624,.049,ivory)
      m.tri([-.275,1.821,.294],[.275,1.821,.294],[0,2.067,.294],ivory)
      signed(m,0,2.93,.231,5.302,.427,'СОБОРНЫЙ','#2b2626')
-     for(let j=0;j<3;j++)m.tread(0,.039-.111*j,.487+.167*j,7.453+.174*j,.144,.497,stone,21)
+     for(let j=0;j<3;j++)stoneStep(m,0,.111-.111*j,.487+.167*j,7.453+.174*j,.497,stone,f.datum)
      m.box(0,9.786,-.562,.073,1.15,.082,iron)
      m.box(0,9.995,-.562,.512,.082,.083,iron)
     }else{

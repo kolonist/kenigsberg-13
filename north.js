@@ -534,7 +534,12 @@ const {north,victorySquare,motherRussia,memorialGarden,europaSquareDoor,europaPa
     }
     m.box(0,2.828,.366,1.683,.079,.394,brass)
     if(i===3){pane(m,0,2.795,.544,.818,.046,warm,-1);m.glow(0,2.738,.597,.704,0xf7cd80)}
-    for(let j=0;j<5;j++)m.tread(0,j*.136+.034,.452+(4-j)*.153,3.513,.147,1.236,0xb6aea7,21)
+    const rise=.6515-sillGrade(m,0,1.682,3.513,base)
+    const steps=max(2,Math.ceil(rise/.163))
+    for(let j=0;j<steps;j++){
+      const d=1.07+.612*j/(steps-1)
+      stoneStep(m,0,.6515-rise*j/steps,d/2,3.513,d,0xb6aea7,base)
+    }
    })
    for(const j of [-1,1])ctx.lineWall(...f.at(.98*j,.27),...f.at(.98*j,.43),.247,2.77)
   })
@@ -1892,11 +1897,16 @@ const {north,victorySquare,motherRussia,memorialGarden,europaSquareDoor,europaPa
    if(i<2||i===3)return
    face(ctx,f,base,m=>{
     const sill=max(-.294,sillGrade(m,0,.169,f.L,base)+.157)
+    // The Berlin connector has no opaque wall behind its glass.
+    const [low]=streetFoot(m,0,.129,f.L,.08,base)
+    pane(m,0,low-.088,.159,f.L+.012,sill-low+.098,slate,21,f.L/2,.32)
     curtain(m,0,sill,.169,f.L,H-.024-sill,8,7,0x71a1ae,steel)
     m.box(0,H,.007,f.L,.23,.676,slate)
     m.box(0,H+.14,.01,f.L+.07,.077,.707,snow,3)
     if(i===2){
-     glassDoor(m,0,.043,.244,2.733,2.587,steel,pale)
+     const y=max(.043,streetFoot(m,0,.38,3.01,.47,base)[1]+.045)
+     stoneStep(m,0,y,.38,3.01,.47,slate,base)
+     glassDoor(m,0,y,.244,2.733,2.63-y,steel,pale)
      m.box(0,2.919,.814,5.871,.324,1.949,steel)
      m.box(0,3.124,.823,5.921,.091,1.998,snow,3)
      m.label(0,3.76,.312,6.42,.918,'ЕВРОПА','#98cbe4','#213546',0,'glass')

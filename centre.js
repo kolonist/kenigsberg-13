@@ -550,7 +550,7 @@ const centre=(()=>{
     // glazed doors under the slab face the approach from the pond.
     const campus=kind==='uni'&&L>9&&L<10.5&&sin(a)>.74&&cos(a)>.56
     if(campus)ctx.job(x,z,m=>{
-      for(let j=0;j<5;j++)m.tread(0,.103*j-.085,1.52-j*.258,7.56,.225,.369,0x928982,21)
+      for(let j=0;j<5;j++)stoneStep(m,0,.103*j+.0275,1.52-j*.258,7.56,.369,0x928982,g+grade(0))
       m.box(0,.22,.295,7.56,.494,.604,0x887f77,21)
       for(let j=-1;j<=1;j++){
         const X=j*2.17
@@ -799,12 +799,13 @@ const centre=(()=>{
         if(front&&q===0)m.label(.52,h-.715,.4,6.32,.93,name,'#dbe8f9','#255483',0,'shop')
       }else if(kind==='uni'){
         for(let j=0;j<n;j++)for(let k=0;k<bays;k++){
-          const x=X(k),y=j*H+.77
+          const x=X(k),head=j*H+2.906
           if(!j&&(campus||front&&abs(U+x)<2))continue
-          pane(m,x,y,.07,w*.654,2.136,0xe7eeed,29+floor(rand()*4))
-          for(const s of [-1,1])pane(m,x+s*w*.114,y,.126,.055,2.136,chalk)
-          if(!j)for(let k=-2;k<=2;k++)pane(m,x+k*w*.103,y,.131,.026,1.603,coal)
-          B(x,y+1.631,.114,w*.686,.062,.105,chalk)
+          const y=j?j*H+.77:max(.77,sillGrade(m,x,.07,w*.654,g)+.202)
+          pane(m,x,y,.07,w*.654,head-y,0xe7eeed,29+floor(rand()*4))
+          for(const s of [-1,1])pane(m,x+s*w*.114,y,.126,.055,head-y,chalk)
+          if(!j)for(let k=-2;k<=2;k++)pane(m,x+k*w*.103,y,.131,.026,head-y-.533,coal)
+          B(x,head-.505,.114,w*.686,.062,.105,chalk)
           B(x,y-.108,.108,w*.632,.121,.262,linen)
         }
         B(0,.39,.075,W,.742,.198,0x777375,21)
@@ -846,7 +847,10 @@ const centre=(()=>{
             }
           }
         }
-        for(let i=0;i<bays;i++)bars(m,X(i),base+.278,.117,w-.075,2.344,2,ibis?0x868787:0xa0a5ac,17)
+        for(let i=0;i<bays;i++){
+          const sill=max(base+.278,sillGrade(m,X(i),.166,w-.075,g)+.146)
+          bars(m,X(i),sill,.117,w-.075,base+2.622-sill,2,ibis?0x868787:0xa0a5ac,17)
+        }
         B(0,h-.314,.121,W,.659,.32,drum?coal:ibis?0x988369:c,11)
         B(0,2.925,.162,W,ibis?.55:.419,.384,drum?coal:0x979594,11)
         if(ibis){
@@ -873,7 +877,7 @@ const centre=(()=>{
       const position=at(i*1.74,2.19+.23*sin(i*4))
       ctx.wall(position[0],position[1],.41,.41,2.37)
       ctx.job(...position,m=>{
-       for(let r=0;r<4;r++)m.cone(0,r*.622,0,.447-r*.053,.18-r*.058,1.36,0x2d4d3e,9,6)
+       m.juniper(0,-.076,0,.456,3.226,138+i*37)
        m.shadow(0,.046,0,1.993,1.36)
       })
     }
@@ -978,8 +982,7 @@ const centre=(()=>{
      m.box(10.3,.163,z,7.23,.22,2.26,0x696b69,21)
      m.box(10.3,.318,z,7.32,.08,2.31,snow,3)
      for(const x of [8.14,9.52,11.02,12.37]){
-      m.cone(x,.36,z,.48,.21,.76,0x536143,9,8)
-      m.cone(x,1.09,z,.266,0,.241,snow,9,3)
+      m.boxwood(x,.288,z,.487,1.013,floor(x*45+z*13))
      }
     }
    })
@@ -1411,7 +1414,8 @@ const centre=(()=>{
     m.box(0,top+.182,.06,2.56,.429,.25,silver,11)
     const floor=doorstep
     m.box(0,2.67+floor,.416,7.56,5.3,.306,strip,11)
-    bars(m,0,floor+.158,.561,5.89,4.411,7,0x6e9299)
+    const sill=max(floor+.158,sillGrade(m,0,.61,5.89,G)+.133)
+    bars(m,0,sill,.561,5.89,floor+4.569-sill,7,0x6e9299)
     for(let s of [-1,1]){
      entrance(m,s*.932,floor,.71,0x4c555b)
      const x=s*2.915

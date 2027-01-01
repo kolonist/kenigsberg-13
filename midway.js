@@ -147,6 +147,7 @@ const midway=(()=>{
   if(h>1.55||grille)m.box(x,y-.027,z+.073,w+.165,.081,.177,frame)
  }
  function door(m,x,y,z,c,glass=false,w=1.36){
+  if(m.streetLevel!=null)y=max(y,streetFoot(m,x,z+.133,w+.44,.37)[1]-.015)
   pane(m,x,y,z,w+.32,2.52,ink)
   pane(m,x,y,z+.032,w+.205,2.43,glass?steel:tint(c,.73))
   for(let j=0;j<2;j++){
@@ -157,24 +158,30 @@ const midway=(()=>{
     else pane(m,X,y+.098,z+.083,w/2-.099,.191,steel,23)
     m.box(x+(j-.5)*.24,y+1.107,z+.122,.03,.504,.092,cream)
   }
-  m.tread(x,y+.016,z+.133,w+.44,.093,.37,steel,21)
+  stoneStep(m,x,y+.0625,z+.133,w+.44,.37,steel)
  }
  function ac(m,x,y,z){
   m.box(x,y,z+.191,.69,.454,.39,0xb7b9b1,10)
   pane(m,x-.063,y-.181,z+.401,.439,.363,0x484c4e,23)
   for(let i=0;i<6;i++)pane(m,x-.063,y-.159+i*.061,z+.405,.466,.024,0xc1c0b9)
  }
- function shop(m,x,y,z,w,h,panes,band,c,text='',entry=-1){
+ function shop(m,x,y,z,w,h,panes,band,c,text='',entry=-1,datum){
   const step=w/panes
   pane(m,x,y,z,w,h,ink)
   for(let j=0;j<panes;j++){
    const X=x-w/2+step*(j+.5)
    if(j===entry)door(m,X,y,z+.061,c,true,min(1.69,step-.136))
    else{
-    pane(m,X,y+.24,z+.02,step-.08,h-.37,0xd3d9d7,33+(j+text.length)%4)
-    m.box(X-step*.5,y+h/2,z+.076,.063,h,.104,c)
-    pane(m,X,y+h*.81,z+.062,step,.057,c)
-    pane(m,X,y+.259,z+.064,step,.068,c)
+    // Keep one fascia across the row. Each light has its own stone
+    // sill and transom, with the jamb continuing down the low side.
+    const [foot,crest]=datum==null?[y,y]:streetFoot(m,X,z+.066,step,.132,datum)
+    const sill=max(y+.24,crest+.19),head=y+h-.13
+    const low=min(y,foot-.06)
+    if(datum!=null)pane(m,X,low,z+.011,step,sill-low+.02,0x5c5753,21)
+    pane(m,X,sill,z+.02,step-.08,head-sill,0xd3d9d7,33+(j+text.length)%4)
+    m.box(X-step*.5,(low+y+h)/2,z+.076,.063,y+h-low,.104,c)
+    pane(m,X,head-.16*(head-sill),z+.062,step,.057,c)
+    pane(m,X,sill+.019,z+.064,step,.068,c)
    }
   }
   m.box(x,y+h+.35,z+.08,w,.743,.34,band)
@@ -220,7 +227,7 @@ const midway=(()=>{
        const v=.457+q%2*.067
        m.beam([u,.485,v],[u+.12,.761+.113*sin(q+j),v],.028,0x644337)
        m.beam([u,.538,v],[u-.113,.695+.082*cos(q+j),v+.017],.022,0x513b33)
-       m.cone(u,.482,v,.146,.069,.249+.091*sin(q+j),0x526046,5)
+       m.boxwood(u,.454,v,.164,.322+.091*sin(q+j),314+j*41+q,6,12)
       }
      }
     }
@@ -239,7 +246,7 @@ const midway=(()=>{
  // Shop footprints turn around a run of five houses on Shevchenko.
  // The high parapet and the three short faces are separate from the
  // residential grid behind it. Leave party walls completely bare.
- function fisher(m,{w,i,y}){
+ function fisher(m,{w,i,y,datum}){
    if(i<7)return
    if(w<2){
     m.box(0,y+3.17,.084,w+.023,.736,.315,i>15?steel:0xb97f39)
@@ -248,7 +255,7 @@ const midway=(()=>{
    const band=i===19||i===20?0x585656:0xb67e3f
    const sign=({7:'ПЕЧАТЬ',11:'ФОТО',13:'АРТ • ТУРИСТИЧЕСКИЙ ЦЕНТР',15:'ТЁТКА   ФИШЕР',17:'ТЁТКА   ФИШЕР',19:'КОФЕ'})[i]
    const n=max(2,Math.round(w/1.82))
-   shop(m,0,y,.067,w-.07,2.796,n,band,0x514b45,sign,i===15?floor(n/2):i===7||i===13||i===19?1:-1)
+   shop(m,0,y,.067,w-.07,2.796,n,band,0x514b45,sign,i===15?floor(n/2):i===7||i===13||i===19?1:-1,datum)
    if(i===15||i===17){
      for(const s of [-1,1]){
        const x=s*(w/2-1.09)
@@ -483,7 +490,7 @@ const midway=(()=>{
     m.box(s*(w*.5-.132),H*.49,.153,.127,H,.141,steel)
    }
   }
-  if(shopfront)shop(m,0,y,.113,w-.111,2.454,Math.round(w/1.826),c,lead,text,floor(Math.round(w/1.826)/2))
+  if(shopfront)shop(m,0,y,.113,w-.111,2.454,Math.round(w/1.826),c,lead,text,floor(Math.round(w/1.826)/2),e.datum)
   if(front&&osm===138936603){
     // Ground floor at 71A–73A. Only the centre has a glazed vestibule.
     const u=w/Math.round(w/1.826)
@@ -538,10 +545,14 @@ const midway=(()=>{
       const x=-w*.5+.114+j*.677
       pane(m,x,y+2.439,.259,.023,.731,0x222531)
     }
-    pane(m,0,y+.024,.251,w,.362,0x864939,7,w/3,.19)
-    for(let j=0;j<Math.round(w/1.826);j++){
-      const x=w*((j+.5)/Math.round(w/1.826)-.5)
-      pane(m,x,y+.128,.273,.148,2.317,0x9b5b43,7)
+    const n=Math.round(w/1.826),pitch=(w-.111)/n
+    for(let j=0;j<n;j++){
+      if(j===floor(n/2))continue
+      const x=pitch*(j+.5-n/2)
+      const [lo,hi]=streetFoot(m,x,.207,pitch,.132,e.datum)
+      const top=max(y+.386,hi+.27)
+      pane(m,x,lo-.05,.251,pitch,top-lo+.05,0x864939,7,pitch/3,.19)
+      pane(m,x,top-.06,.273,.148,y+2.505-top,0x9b5b43,7)
     }
   }
   if(front&&osm===133035096){
@@ -803,7 +814,7 @@ const midway=(()=>{
    for(let j=0;j<n;j++){
     const X=(j+.5)*pitch-w/2
     const name=i===1?'ESTEL':['ОПТИКА','ВЕРТИКАЛЬ  •  ДВЕРИ','Бутыль','АПТЕКА'][j]
-    shop(m,X,e.base(X),.084,pitch-.09,2.184,5,0xa5532d,0x56372e,'',2)
+    shop(m,X,e.base(X),.084,pitch-.09,2.184,5,0xa5532d,0x56372e,'',2,e.datum)
     m.approach(X,e.base(X)+.0625,.463,2.13,steel)
     for(let q=0;q<4;q++)windowAt(m,X+(q-1.5)*pitch*.23,3.349,.079,pitch*.217,.915,q+j,0x918271,31)
     for(const high of [false,true]){

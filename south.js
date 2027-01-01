@@ -430,20 +430,9 @@ const south=(()=>{
   face(entry,m=>{
    const r=rng(3321)
    function bush(x,h,z,w,tall){
-    const c=tint(0x46523a,.81+r()*.33)
-    // Shared silhouettes instead of closed cones inside one another.
-    const ring=[],tip=[x,h+tall,z]
-    for(let j=0;j<13;j++){
-     const a=j*PI*2/13,R=w*(.93+r()*.34),H=tall*(.48+r()*.21)
-     const point=(d,y)=>[x+d*R*cos(a),h+y,z+d*R*sin(a)]
-     ring.push([point(.73,-.032),point(1,H),point(.57,H*.48+tall*.455)])
-    }
-    for(let j=0;j<13;j++){
-     const [a,b,d]=ring[j],[A,B,D]=ring[(j+1)%13]
-     m.quad(a,A,B,b,tint(c,.71+r()*.26),8)
-     m.quad(b,B,D,d,tint(c,1.013+r()*.13),8)
-     m.tri(d,D,tip,j%5===1?c:fog,j%5===1?8:3)
-    }
+    const seed=floor(1239*x+417*z)
+    if(tall>w*1.87)m.juniper(x,h-.044,z,w,tall,seed)
+    else m.boxwood(x,h-tall*.094,z,w,tall*1.094,seed)
    }
    m.box(-4.89,(mid-.65)/2,1.72,14.61,mid+.65,3.44,0x877363,21)
    m.flat(-4.89,mid+.012,1.72,14.59,3.44,fog,3)

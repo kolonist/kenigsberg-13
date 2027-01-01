@@ -172,8 +172,7 @@ function leninsky(ctx,osm,k,n,p,t){
       pane(m,x,sill,.025,1.878,2.725-sill,0x8d999e,17)
       trim(m,4.585*s,-.2,0,.369,3.18,.216,stone,21)
       trim(m,3.906*s,-.1,.15,.641,.605,.535,0x6a5542,21)
-      for(let j=0;j<3;j++)m.cone(3.9*s,.49+j*.269,.423,.389-j*.084,.019,.63,0x32473e,9)
-      m.cone(3.9*s,1.255,.423,.106,0,.148,ice,7)
+      m.juniper(3.9*s,.473,.423,.354,1.187,473+s)
     }
     for(let i=0;i<10;i++)m.box((i-4.5)*.877,4.161,-.6,.035,.336,.039,0x828381)
   })
@@ -385,7 +384,9 @@ function leninsky(ctx,osm,k,n,p,t){
     })
     if(x>4)mount(...faces[0].pt(x,.12),faces[0].a,m=>{
       vestibule(m,2.17,steel,.41)
-      for(let j=0;j<3;j++)m.tread(0,-.196-.07*j,.51+.14*j,3.38,.49-.14*j,1.02+.28*j,stone,21)
+      // Here the sidewalk climbs towards the kerb. End at the first
+      // exposed tread instead of registering two more under the street.
+      stoneStep(m,0,.049,.51,3.38,1.02,stone,datum+.49)
     },false,datum+.49)
   }
   const bank=faces[0]
@@ -410,9 +411,13 @@ function leninsky(ctx,osm,k,n,p,t){
       for(let j=0;j<n;j++){
         const x=(j+.5-n/2)*w/n,y=grade(i,x+c,3.36)
         const steps=Math.max(1,Math.ceil((deck-y)/.16))
-        for(let k=0;k<steps;k++){
+        for(let k=0;k<steps+5;k++){
           const h=deck-(deck-y)*k/steps,d=2.1+k*.268
-          m.tread(x,(h+y-.65)/2,d/2,w/n+.003,h-y+.65,d,0xb7a69a,21)
+          const width=w/n+.003
+          const [low]=streetFoot(m,x,d-.134,width,.268,datum)
+          if(h<=low+.02)break
+          m.tread(x,(h+y-.65)/2,d/2,width,h-y+.65,d,0xb7a69a,21)
+          if(h-low<.196)break
         }
         m.label(x,1.54,.41,w/n-.031,.45,(i===4?['БУКВОЕД','ВИКТОРИЯ','Л’ЭТУАЛЬ','585']:['БИЗНЕС ЦЕНТР','SUPPLY','KD market','MIDITI'])[j],'#fff4df','#372d34')
       }
@@ -477,9 +482,24 @@ function leninsky(ctx,osm,k,n,p,t){
       for(let j of [0,1.13])m.box(s*j,floorY+1.23,.178,.076,2.46,.081,steel)
       m.box(s*.157,floorY+1.24,.243,.054,.83,.078,bronze)
     }
-    for(let i=0;i<6;i++){
-      const d=2.61+i*.294,h=floorY-.135*i
-      m.tread(-.53,(h-3.98)/2,d/2,6.83+.24*i,h+3.98,d,0xb09783,21)
+    // The pavement rises 1.17 m from left to right. Shorten each
+    // lower tread where it meets the slope and continue down on the left.
+    for(let i=0;i<11;i++){
+      const d=2.61+i*.294,h=floorY-.135*i,w=6.83+.24*min(i,5)
+      const left=-.53-w/2
+      let right=left+w
+      const gap=u=>h+datum-relief.grade(...corner(u,d))
+      if(gap(left)<.025)break
+      if(gap(right)<.025){
+        let l=left
+        for(let n=0;n<11;n++){
+          const mid=(l+right)/2
+          if(gap(mid)<.025)right=mid
+          else l=mid
+        }
+      }
+      m.tread((left+right)/2,(h-3.98)/2,d/2,right-left,h+3.98,d,0xb09783,21)
+      if(gap(left)<.18)break
     }
     for(let s of [-1,1]){
       const x=s<0?-2.07:2.27
@@ -501,7 +521,7 @@ function leninsky(ctx,osm,k,n,p,t){
     for(let i=0;i<8;i++)m.box(-4.48+i*1.12,2.81,1.92,.083,.132,3.89,frame)
     for(let d of [1.29,2.55,3.82])m.box(-.55,2.83,d,8.04,.14,.103,steel)
     for(let i=-2;i<=2;i++)m.box(i*.85,2.79,1.13,.048,.045,1.54,0xffddaa,-1)
-    streetKit(m,'planter',3.09,floorY-.21,2.74,2)
+    streetKit(m,'planter',3.09,floorY-.135,2.74,2)
   })
   for(let s of [-1,1]){
     const [x,z]=corner(s*1.55,1.37)

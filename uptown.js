@@ -97,7 +97,7 @@ const uptown=(()=>{
    }
    if(!major)return
    for(let s of [-1,1])strip(m,s*2.118,1.504,-.015,.281,H-1.64,ecru,.37)
-   glazing(m,0,.019,.042,4.039,4.057,0x707472,6)
+   glazing(m,0,.112,.042,4.039,3.964,0x707472,6)
    strip(m,0,3.8,-.012,4.158,.862,ecru,.74)
    for(let j=0;j<8;j++){
     const depth=x=>.753+.264*(1-x*x/4.269)
@@ -1030,7 +1030,7 @@ const uptown=(()=>{
      const length=2.238
      for(let q=0;q<7;q++){
       const u=x+s*(q+.5)*length/7
-      m.cone(u,.026,.312,.234,.136,.672+.21*sin(q),0x44583b,5)
+      m.juniper(u,relief.grade(...f.at(u,.312))-(m.streetLevel??relief.grade(f.x,f.z))-.027,.312,.218,.672+.21*sin(q),71*q+s)
      }
      for(let q=0;q<10;q++){
       const u=x+s*(q+.5)*length/10

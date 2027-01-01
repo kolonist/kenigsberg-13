@@ -624,6 +624,50 @@ class Mesh{
      }
    }
  }
+ // Winter juniper. An opaque, irregular core carries the depth and
+ // mottled self-shade. Short cutout sprays grow outwards and then up,
+ // with separate leaders instead of a common apex.
+ juniper(x,y,z,r,h,seed){
+   const f=rng(seed),twist=f()*PI*2,lean=(f()-.5)*.37
+   const c=[0x92ad8d,0x829e89,0x77998c,0xa0ad80][floor(f()*4)]
+   const width=t=>(.93-.54*t*t)*(.81+.19*sin(PI*t))
+   const pt=(a,t,d,u=0)=>[x+r*(lean*t+d*cos(a)-u*sin(a)),y+h*t,z+r*(d*sin(a)+u*cos(a))]
+   const n=7,colour=t=>tint(c,.73+.56*t)
+   let prev
+   for(const t of [.032,.23,.49,.695,.853]){
+     const row=Array.from({length:n},(_,i)=>{
+       const a=twist+2*PI*i/n+.15*f()
+       return pt(a,t+(f()-.5)*.086,width(t)*(.72+.21*f()))
+     })
+     if(prev)for(let i=0;i<n;i++){
+       const j=(i+1)%n,u=.012+f()*.259,v=.02+f()*.5
+       const put=(p,k,l)=>this.point(p,colour((p[1]-y)/h),274,u+.204*k,v+.46*l)
+       put(prev[i],0,1);put(prev[j],1,1);put(row[j],1,0)
+       put(prev[i],0,1);put(row[j],1,0);put(row[i],0,0)
+     }
+     prev=row
+   }
+   for(let i=0;i<n;i++){
+     this.point(prev[i],c,274,.04,.47)
+     this.point(prev[(i+1)%n],c,274,.24,.45)
+     this.point(pt(twist,.897,.063),c,274,.12,.02)
+   }
+   const count=h>1.75?62:h>1?54:32
+   for(let i=0;i<count;i++){
+     const a=twist+i*2.39996+.86*f(),t=.017+.816*i/count+.088*(f()-.5)
+     const w=width(t),s=w*(.68+f()*.36),d=w*(.94+f()*.48)
+     const reach=min(.44,r/h*1.41)*(.55+.59*f())
+     const tip=min(.96+.12*f(),t+reach)
+     const bank=(f()-.5)*.53,bend=(f()-.5)*.69
+     const k=tint(c,(.51+.46*t)*(.69+.56*f()))
+     const v=f()<t*.67?.5:0
+     const put=(side,top)=>{
+       const p=pt(a,(top?tip:t)+side*bank*reach,top?d:s*.85,side*s*.73+(top?bend:0))
+       this.point(p,top?k:tint(k,.54),297,side<0?.501:.749,v+(top?.003:.497))
+     }
+     put(-1,0);put(1,0);put(1,1);put(-1,0);put(1,1);put(-1,1)
+   }
+ }
  boxwood(x,y,z,r,h,seed,n=9,sprays=29){
    const f=rng(seed),twist=f()*PI
    const pt=(i,d,H)=>[x+r*d*cos(twist+i*2*PI/n),y+h*H,z+r*d*sin(twist+i*2*PI/n)]

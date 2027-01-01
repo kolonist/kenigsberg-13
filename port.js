@@ -199,7 +199,9 @@ function oceanGlobe(m){
     for(const t of [-1,1])m.beam([A[0]*.96,2.1,foot[2]],wave(i+t,.69),.177,0x56595a)
    }
  }
- m.box(-22.91,6.45,3.71,23.12,13,12.41,0x9ca5ac,27)
+ // Stone foot around the rectangular wing and the entrance backs.
+ m.box(-22.91,.042,3.71,23.16,.196,12.45,0x48515a,21)
+ m.box(-22.91,6.52,3.71,23.12,12.86,12.41,0x9ca5ac,27)
  for(let i=0;i<6;i++)m.box(-22.91,i*2.1+2.35,9.994,23.21,.363,.27,0xd4d3c9,21)
  for(let i=0;i<12;i++)m.box(-34+i*2,6.5,10,.207,13.07,.23,0xcbc8c0)
 }
@@ -210,7 +212,8 @@ const oceanEntrances=[[0,11.44,4.76],[-20.36,10.48,4.33]]
 function oceanDoors(m,x,z,w){
  const frame=0x9caeb1,metal=0x344656
  const box=(u,y,v,...args)=>m.box(x+u,y,z+v,...args)
- box(0,1.67,-1.69,w,3.37,3.32,0x345169,27)
+ box(0,.026,-1.69,w+.032,.144,3.352,0x48515a,21)
+ box(0,1.718,-1.69,w,3.274,3.32,0x345169,27)
  box(0,1.43,.017,w-.11,2.76,.112,metal)
  for(let j of [-1.5,-.5,.5,1.5]){
    const u=j*(w-.2)/4

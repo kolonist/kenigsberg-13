@@ -138,6 +138,7 @@ function pond(ctx,osm,k,n,p,t){
    if(L<2.1)return
    if(door===e&&!tower&&!court&&(!row||site==='nursery')){
      m.y=threshold-base
+     if(office)m.y+=max(0,sillGrade(m,0,.183,1.51,base)-.074)
      entry(m,0,.074,station||store||diner?steel:long||wedding?white:0x4c4947,!diner&&!store&&!station)
      m.y=0
    }
@@ -429,7 +430,7 @@ function pond(ctx,osm,k,n,p,t){
    panel(m,x+.813,h+1.463,.221,.106,.022,0xd78e55,-1)
    trim(m,x,h+2.519,.024,2.222,.116,.917,rust)
    m.flat(x,h+2.641,.494,2.274,.958,snow,3)
-   for(let j=0;j<3;j++)m.tread(x,h+.136-j*.065,.308+j*.212,1.817,.134,.233,rust,21)
+   for(let j=0;j<3;j++)stoneStep(m,x,h+.203-j*.065,.308+j*.212,1.817,.233,rust)
    courtNumber(m,x-.572,h+1.837,.184,num)
  }
  function concreteTint(i){return i%3===0?0xcbb9a5:0xb5b0aa}
@@ -824,7 +825,7 @@ function pond(ctx,osm,k,n,p,t){
    if(office&&i===3){
      // The west end is downhill of the principal lock. Set the canopy,
      // steps and jambs against this edge's grade, not the roof datum.
-     const y=floorAt(e,0,.203)
+     const y=max(floorAt(e,0,.203),sillGrade(m,0,.211,1.72,base)-.046)
      trim(m,0,y-.274,.043,2.088,2.589,.137,iron)
      strip(m,0,y+.144,.211,1.72,2.044,ivory,2)
      trim(m,0,y-.194,.047,2.426,.296,.473,stone,21)

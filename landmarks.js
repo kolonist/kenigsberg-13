@@ -565,7 +565,7 @@ var { cathedral, lighthouse, savior, kantIsland } = (() => {
       for(let j=0;j<4;j++){
         const x=s*(12.981+j*.93),z=18.294+j*.773;
         m.cone(x,-.063,z,.69,.553,.761,granite,8,21);
-        m.cone(x,.678,z,.712,.079,2.677-j*.324,0x264637,9);
+        m.juniper(x,.67,z,.659,2.677-j*.324,57+j*47+s);
         m.guard(x,z,1.076,1.076,2.31);
       }
     }

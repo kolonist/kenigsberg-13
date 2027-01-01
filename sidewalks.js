@@ -44,8 +44,9 @@ function streetFurniture({job,wall,light,roads,spot},sheltersOnly=false){
   p.edge(-1.69,-.26,.45,-.26,.84,.42)
   p.bulb(.98,2.19,.12,4.55,0xdedace)
   p.draw(m=>{
+   const start=m.v.length
    m.shadow(0,.068,0,6.2,3.8)
-   m.box(0,.056,0,4.44,.09,1.83,0x939597,2)
+   m.box(0,.04,0,4.44,.122,1.83,0x939597,2)
    m.box(0,.21,-.67,4.03,.22,.076,iron,10)
    // Frosted lower glazing, open slot across the top of the windbreak.
    panel(m,0,1.12,-.67,3.98,1.62,0x91a3ae,12)
@@ -65,8 +66,10 @@ function streetFurniture({job,wall,light,roads,spot},sheltersOnly=false){
    m.box(1.228,1.36,-.593,1.21,1.742,.142,iron,10)
    m.box(.98,2.342,.04,1.79,.042,.083,0xe3eae2,-1)
    m.glow(1.1,2.31,.04,.68,0x9ba9b7)
+   seatFurniture(m,start,relief.grade(x,z))
   })
   p.draw(m=>{
+   const start=m.v.length
    for(let v of [-.341,-.18])m.flat(-.61,.525,v,2.102,.017,iron)
    for(let x of [-.97,.533])m.box(x,1.226,-.657,.055,2.29,.078,iron)
    for(let i of [-1,1]){
@@ -103,6 +106,7 @@ function streetFurniture({job,wall,light,roads,spot},sheltersOnly=false){
     m.cone(-1.37,.527,-.194,.058,.068,.168,0xa15936,7)
     m.cone(-1.37,.695,-.194,.074,.071,.018,ivory,7)
    }
+   seatFurniture(m,start,relief.grade(x,z))
   },true)
  }
  function bus(x,z,a,variant){
