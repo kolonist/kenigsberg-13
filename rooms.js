@@ -352,7 +352,10 @@ function makeRoom(m,id,items={},saved={}){
       shaft([U,.029,f+.07],[U+.102,.029,f+.07],[V+.162,.029,f+2.18],[V,.029,f+2.18],0x592711);
     }
     wall(x,z+.167,2.37,.359,3.35);
-    spot('down',x,z+.46,[x+.141,1.019,f+.166]).openLeaf=(mesh,amount)=>leaf(mesh,-1,1.48*amount);
+    const gate=spot('down',x,z+.46,[x+.141,1.019,f+.166]);
+    // The arch sign identifies the same gate if Ilya covers its keyhole.
+    gate.display=[x,2.466,f+.101];
+    gate.openLeaf=(mesh,amount)=>leaf(mesh,-1,1.48*amount);
   }
   // The two optional cabinets share a three-plunger lock.
   function serviceLock(x){
@@ -2420,6 +2423,7 @@ function makeRoom(m,id,items={},saved={}){
       spots.at(-1).souvenir=kind;
       // The top edge remains visible over the driver at the near corner.
       if(kind==='stage'||kind==='hive')spots.at(-1).display=[x,base+1.952,z+.39];
+      if(kind==='weave'||kind==='lace')spots.at(-1).display=[x,base+2.17,z+.098];
       // The supporting tables are low, but the loom, film, hive and
       // puppet theatre can completely mask the actor from the window.
       if(['lace','weave','paint','film','hive','stage','fish'].includes(kind))
@@ -3351,7 +3355,10 @@ function makeRoom(m,id,items={},saved={}){
           pots:'Рецепт на обороте телеграммы. Последнюю строчку кто-то слизнул.',
           preserves:'Под резинкой пачка круглых этикеток. На каждой — своё время года.'
         };
-        inspect(x,z+.39,traces[single],'paper','Заглянуть в ящик № '+home[0]).study=[...cell(home[0]),z+.199,.72,.07,.14];
+        const rack=inspect(x,z+.39,traces[single],'paper','Заглянуть в ящик № '+home[0]);
+        rack.study=[...cell(home[0]),z+.199,.72,.07,.14];
+        // The top row stays visible when a shoulder covers the centre.
+        rack.display=[x,1.9,z+.2];
       }
       else {
         find(x,z+.39,false,'Заглянуть в почтовые ящики')
@@ -9374,7 +9381,7 @@ function makeRoom(m,id,items={},saved={}){
   // The reading room and workshops retain their original ceiling.
   if(wing)buildWing();
 
-  // The automatic camera composes still shots from these room bounds.
+  // Survey bounds for the room preview and coverage tests. Gameplay uses roomFrames in game.js.
   const ceiling=Math.min(id==='lab'?3.19:id==='hall'?3.5:id==='mall'?3.74:3.58,H-.72);
   // The keyway, fuse holder and empty spindle each get an over-shoulder cut.
   if(id==='church'){
