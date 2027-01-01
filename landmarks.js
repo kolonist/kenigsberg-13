@@ -387,7 +387,19 @@ var { cathedral, lighthouse, savior, kantIsland } = (() => {
     const white=0xe7e3db, trim=0x454240, n=20;
     const drum=(base,r,R,h,k,t=0)=>m.cone(0,base,0,r,R,h,k,n,t);
     drum(0,4,4,.83,0x7e746b,7);
-    drum(.83,3.93,3.93,5.48,white,6);
+    // Red masonry below the white tapered shaft, with a notched parapet.
+    drum(.83,3.93,3.93,4.161,0xaa5944,7);
+    drum(4.991,3.93,3.93,1.319,white,6);
+    drum(4.87,4,4,.147,0x743c31,7);
+    for(let i=0;i<n;i++){
+      const pt=(j,y,r)=>[r*sin(j*TAU/n),y,r*cos(j*TAU/n)];
+      for(const [y,h,r,c] of [[4.943,.393,3.991,0xae5e47],[5.336,.068,4.029,snow]]){
+        const a=i-.247,b=i+.247;
+        m.quad(pt(a,y,r),pt(b,y,r),pt(b,y+h,r),pt(a,y+h,r),c);
+        m.quad(pt(a,y+h,r),pt(b,y+h,r),pt(b,y+h,3.84),pt(a,y+h,3.84),c);
+        for(const j of [a,b])m.quad(pt(j,y,r),pt(j,y,3.84),pt(j,y+h,3.84),pt(j,y+h,r),c);
+      }
+    }
     drum(6.31,3.93,3.31,7.43,white,6);
     for(const [y,r] of [[.79,4],[5.98,4],[6.36,3.99],[10.35,3.69],[13.62,3.6]]) {
       drum(y,r,r,.16,trim);
@@ -397,7 +409,7 @@ var { cathedral, lighthouse, savior, kantIsland } = (() => {
     for(let i=0;i<n;i++) {
       const a=(i+.5)*TAU/n;
       if(i%2===0) {
-        if(i>1 && i<18) face(m,3.9*sin(a),3.9*cos(a),a).window(0,1.21,1.51,3.36,true,0x877669);
+        if(i>1 && i<18) face(m,3.9*sin(a),3.9*cos(a),a).window(0,2.818,1.294,1.771,true,0xdac6a0);
         const y=7.19+(i*.47)%4.4;
         const r=3.93-(y-6.31)*.083;
         const f=face(m,r*sin(a),r*cos(a),a);

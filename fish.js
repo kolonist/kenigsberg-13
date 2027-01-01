@@ -1267,7 +1267,7 @@ function fish(ctx,osm,k,n,p,t){
    cover([4,0,1,3],H,3.048,.258,0x624642)
    for(let j=0;j<5;j++)mount(edges[j],(m,L)=>{
      const quay=j===4,street=j===1
-     face(m,L,H,0xd7ccaf,0x7a3d32,2.991)
+     face(m,L,H,street?0xe5bb8f:0xd7ccaf,0x7a3d32,2.991)
      cap(m,L,H,0xcab197,.283)
      if(j===2)return
      panel(m,0,2.893,.018,L,2.636,0xe9b37d,6,L/4,.72)
@@ -1293,7 +1293,25 @@ function fish(ctx,osm,k,n,p,t){
        m.label(0,2.943,.222,2.925,.423,'РЫБНАЯ БИРЖА','#f9df92','#5d3830',0,'wood')
        lantern(m,-.992,2.12,.296);lantern(m,.992,2.12,.296)
      }
-     const terms=quay?[-.278,0,.278]:street?[-.334,.359]:[0]
+     if(street){
+       // The raised right-hand bay is taller than the lower curved attic.
+       const x=L*.354,w=L*.285
+       raised(m,x,H-.16,-.447,w,2.78,.612,0xe5b184,6)
+       for(const s of [-1,1]){
+         m.tri([x,H+2.6,.183],[x+s*w*.51,H+2.6,.183],[x,H+3.898,.183],0xe9bb91,6)
+         m.beam([x+s*w*.539,H+2.579,.244],[x,H+3.948,.244],.186,cream)
+         m.quad([x+s*w*.539,H+2.59,.204],[x,H+3.942,.204],[x,H+3.942,-3],[x+s*w*.539,H+2.59,-3],0x65443f,25)
+         raised(m,x+s*(w*.5-.164),H,-.015,.212,2.616,.236,white)
+       }
+       raised(m,x,H+2.447,.146,w+.193,.162,.178,cream)
+       for(let j=-1;j<=1;j++)casement(m,x+j*1.325,H+.52,.198,.867,1.377,white,16,true)
+       for(let j=1;j<12;j++){
+         const X=-L*.5+j*stride
+         raised(m,X,3.024,.066,.123,2.402,.099,cream)
+         raised(m,X,5.854,.063,.193,.18,.117,white)
+       }
+     }
+     const terms=quay?[-.278,0,.278]:street?[-.334]:[0]
      for(let off of terms){
        const x=L*off,w=quay?4.5:street?5.23:5.94
        raised(m,x,H-.133,-.103,w,.806,.261,cream,6)
@@ -1321,8 +1339,12 @@ function fish(ctx,osm,k,n,p,t){
    const H=5.484
    cover([1,2,3,0],H,1.837)
    for(let j=0;j<4;j++)mount(edges[j],(m,L)=>{
-     face(m,L,H,cream,brick,3.67)
+     face(m,L,H,0xcd6046,0xb9553b,3.67)
      cap(m,L,H,teak)
+     if(j%2===0){
+       m.tri([-L*.5,H,.018],[L*.5,H,.018],[0,H+1.828,.018],0xba5039,7)
+       for(let s of [-1,1])m.beam([s*L*.5,H,.094],[0,H+1.845,.094],.117,teak)
+     }
      const wide=j%2!==0,bays=wide?7:4
      for(let i=0;i<bays;i++){
        let x=L*((i+.5)/bays-.5)

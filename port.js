@@ -83,7 +83,18 @@ function moored(m,lightship){
    const lo=onHull(edge,i=>pt(i,1),x),hi=onHull(edge,i=>pt(i,2),x)
    return mix(lo[2],hi[2],(y-lo[1])/(hi[1]-lo[1]))
   }
-  if(lightship)nameBoard(m,s,skin,-1.32,1.066,5.86,.646,'И Р Б Е Н С К И Й','#f4e3d2','#ad291c','glass')
+  if(lightship)for(let j=-6;j<=6;j++){
+    const x=j*1.22,y=1.682
+    const p=(i,r,d)=>{
+      const u=x+r*cos(i*PI/6),v=y+r*sin(i*PI/6)
+      return [u,v,skin(u,v)+s*d]
+    }
+    for(let i=0;i<12;i++){
+      m.tri(p(i,.091,.028),p(i+1,.091,.028),p(i,0,.028),blue)
+      m.quad(p(i,.091,.029),p(i+1,.091,.029),p(i+1,.114,.029),p(i,.114,.029),rail)
+    }
+  }
+  if(lightship)nameBoard(m,s,skin,-1.32,1.066,7.27,.655,'И Р Б Е Н С К И Й','#272528','#f1eade','glass')
   else nameBoard(m,s,skin,3.92,1.082,2.27,.494,'СРТ-129','#ffffff','#18222b','glass')
  }
  for(let j=0;j<4;j++)m.quad(point(0,-1,j),point(0,1,j),point(0,1,j+1),point(0,-1,j+1),hull)
@@ -173,7 +184,8 @@ function oceanGlobe(m){
    if(i%3==0)m.beam(sphere(a,h),sphere(a,g),.057,0x294960)
   }
  }
- m.cone(0,-.21,0,9.21,9.13,3.737,0x526774,42,27)
+ m.cone(0,-.21,0,9.21,9.21,.56,0x48515a,42,21)
+ m.cone(0,.35,0,9.21,9.13,3.177,0x526774,42,27)
  // Swept shell the colour of oxidised copper, reflected in the blue ball.
  const wave=(u,v)=>[u,3.97+u*u*.014+v*.49+v*v*1.14,9.71+6.38*v+.56*cos(u*.19)]
  for(let i=-13;i<13;i++)for(let j=0;j<4;j++){

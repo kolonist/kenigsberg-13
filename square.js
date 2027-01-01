@@ -327,6 +327,10 @@ const square=(()=>{
    wall(m,w,h,streetRow?0xe4c891:old?0xc27b57:outer?0xe0c284:0xc5ac87,old&&!streetRow?7:11,0x514b44,.389)
    if(streetRow)pane(m,0,.078,.082,w,.512,0x944837,7,w/3,.19)
    if(w<2.391)return
+   if(west&&w>8){
+    pane(m,0,.411,.013,w,h-.432,0xa2543c,7,w/3,h/2)
+    pane(m,0,h-.257,.023,w,.121,steel)
+   }
    const bays=Math.round(w/(shed?3.423:2.663)),b=w/bays
    for(let j=0;j<bays;j++){
     let x=b*(j+.5-bays/2)
@@ -838,7 +842,7 @@ const square=(()=>{
  }
  // The circular Dynamo sports hall has a polygonal shell with a lantern.
  function arena({face,frames,front,roof}){
-  const h=5.974,wallTint=0xd8b773
+  const h=5.974,wallTint=0xe6b34b
   roof(h)
   const X=frames.reduce((a,f)=>a+f.x,0)/frames.length
   const Z=frames.reduce((a,f)=>a+f.z,0)/frames.length
@@ -884,6 +888,8 @@ const square=(()=>{
     eave(m,0,2.803,w+.068,.593,0xd7d1b4)
     for(let j=-1;j<2;j++)roundel(m,j*1.493,3.947,.067,.445,ecru)
     strip(m,0,4.981,-.07,w,.103,pale,.346)
+    m.label(0,5.416,.081,2.475,.439,'ДИНАМО','#32598c','#e6b34b',0,'enamel')
+    for(const s of [-1,1])strip(m,s*1.431,.439,.21,.103,2.322,0xf5edcd,.098)
    }else{
     // One tall sash per facet, with a lower segmental opening. The
     // locked service door replaces the lower sash on the north side.
@@ -993,9 +999,20 @@ const square=(()=>{
   roof(h)
   for(let [i,f] of frames.entries())face(f,m=>{
    const w=f.L
-   wall(m,w,h,0xd0c1a8,11,0x59483f,.418)
+   const cheeses=id===149099487
+   wall(m,w,h,cheeses?0x785349:0xb9573a,cheeses?8:7,0x59483f,.418)
+   pane(m,0,h-.279,.016,w,.146,0x514443)
+   if(cheeses&&w>5){
+    // Narrow dark boarding above the covered passage. Brick surrounds
+    // are kept on the existing entrance plane.
+    pane(m,0,2.529,.101,w,1.102,0x494647,8,w/1.48,1)
+    if(i===3){
+     m.label(0,3.099,.151,3.23,.643,'РЫНОК','#95c952','#313c31',0,'glass')
+     for(const s of [-1,1])strip(m,s*1.233,.048,.077,.338,2.524,0xaf5939,.191)
+    }
+   }
    if(w<1.6)return
-   const c=id===149099511?0x8e3932:id===149099487?0x454947:0x33675d
+   const c=id===149099511?0x8e3932:cheeses?0x454947:0x34634e
    for(let j=0,n=Math.round(w/2.773);j<n;j++){
     const b=w/n,x=(j+.5-n*.5)*b
     if(f!==front||Math.abs(x)>1.203){
@@ -1014,18 +1031,19 @@ const square=(()=>{
      pane(m,X,.804,.105,b*.148,.238,j%2?0x46685b:0x976636)
     }
     if(double){
-     strip(m,x+b*.5-.079,.427,-.024,.16,h-.562,0xae5e3d,.107)
-     lightwell(m,x,3.646,b*.621,1.413,30,.012)
+     pane(m,x+b*.5-.079,.427,.083,.16,h-.562,0xae5e3d)
+     pane(m,x,3.431,.009,b*.806,1.863,0xf2deb3)
+     lightwell(m,x,3.646,b*.621,1.413,30,.035)
     }
-    pane(m,x,2.754,.089,b-.084,.463,j%4?c:0x8e4942)
+    if(!cheeses)pane(m,x,2.754,.089,b-.084,.463,id===149099509?c:j%4?c:0x8e4942)
    }
    strip(m,0,2.465,-.064,w+.029,.244,steel,.566)
    if(f===front){
     steps(m,0,0,2.514,1)
     gate(m,0,.076,.083,1.885,dark)
-    // Keep exactly the atlas keys already used throughout the centre.
+    // Shop signs over the individual entrances.
     if(id===149099509)m.label(0,2.978,.119,2.148,.331,'ПРЕССА','#faf3da','#183856')
-    if(id===149099487)m.label(0,2.975,.119,1.848,.526,'СЫРЫ','#ffe2a6','#554336',0,'glass')
+    if(cheeses&&i!==3)m.label(0,2.975,.119,1.848,.526,'СЫРЫ','#ffe2a6','#554336',0,'glass')
     if(id===149099512)m.label(0,2.976,.119,1.81,.409,'ЦВЕТЫ','#eeede1','#594b48',0,'glass')
     if(id===149099511)m.label(0,2.976,.119,2.423,.371,'САЛОН','#ad2021','#e6decf',0,'glass')
    }

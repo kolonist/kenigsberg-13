@@ -99,8 +99,33 @@ function october(ctx,osm,k,n,p,t){
    }
  }
  function orphan(m,i,L){
-  const front=i===0||i===2,rich=front||i===1||i===3,back=i===6
+  const front=i===0||i===2,rich=front||i===1,back=i===6
   const side=L*.5,H=9.81
+  // The Karbysheva end is a blind fire wall. Two pairs of lights sit
+  // below the upper pair in the stepped attic, clear of the hipped roof.
+  if(i===3){
+   const clay=0xb4543c
+   plane(m,0,-1.02,0,L+.012,H+1.02,clay,7,L/2.46,(H+1.02)/2.07)
+   band(m,0,-.61,0,L,1.016,.087,0x816659,21)
+   for(const s of [-1,1])band(m,s*(side-.172),.37,0,.273,H-.42,.106,ox,7)
+   for(const y of [3.36,9.52])band(m,0,y,0,L,.095,.134,ox,7)
+   casement(m,0,1.02,.739,1.083,false,false)
+   for(let j=0;j<5;j++){
+    const w=L*(1-.185*j),y=H-.083+j*.894
+    m.box(0,y+.447,-.103,w,.902,.206,clay,7,2.38)
+    const cap=j===4?w:L*.0925
+    for(const s of (j===4?[0]:[-1,1])){
+     const x=s*(w-cap)*.5
+     m.box(x,y+.89,-.103,cap+.071,.082,.313,soot)
+     m.flat(x,y+.939,-.103,cap+.074,.318,snow,3)
+    }
+   }
+   for(const s of [-1,1]){
+    for(const x of [1.894,2.47])casement(m,x*s,10.192,.386,.688,false,false)
+    casement(m,s*.559,11.551,.443,.73,false,false)
+   }
+   return
+  }
   plane(m,0,-1.02,0,L+.012,H+1.02,brick,7,L/2.46,(H+1.02)/2.07)
   plane(m,0,-1.023,.014,L,1.738,0x998778,21,L/2,.72)
   m.shadow(0,.039,0,L*1.638,2.4)
@@ -146,7 +171,7 @@ function october(ctx,osm,k,n,p,t){
    }
    m.address(0,-side+.254,1.67,.039,.336,.383,'3','#edf0e7','#204469',0,'enamel')
   }
-  if(i===0||i===2||i===3||i===6){
+  if(i===0||i===2||i===6){
    let u=side-.19
    m.cone(u,.3,.202,.062,.062,H-.55,pipe,7,10)
    for(let y=.725;y<9.5;y+=1.46)m.box(u,y,.104,.146,.049,.261,steel)

@@ -58,11 +58,11 @@ const midway=(()=>{
   133035119:['flights',1,0xceb695,10,0x945f45,1.404,'',[],'5-7',4],
   133035120:['russet',1,0xc0997d,19,0xc25432,0,'',[],'',9],
   133035130:['stucco',5,0xadada5,8,0x604e49,0,'',[],'45',5],
-  133035134:['schoolhouse',1,0xaf5939,6,0xd1ae88,0,'',[],'42',3],
+  133035134:['schoolhouse',1,0xe6e7e5,6,0xd4d8da,0,'',[],'42',3],
   133733225:['eaves',3,0xd48b56,15,0x834736,0,'',[],'39',2],
   138936600:['arcade',0,0xe3d9b8,7,0x9a7656,0,'',[],'30А',6],
   138936601:['kiosk',2,0xd6b899,5,0x513c31,0,'AL AROMA',[],'',1],
-  144329641:['classic',1,0xc07862,6,0x915043,1.08,'',[],'24',3],
+  144329641:['classic',1,0xa95736,6,0x773f31,1.08,'',[],'24',3],
   144329653:['passage',1,0xa9b2af,7,0x7c6856,0,'',[],'',3],
   144329656:['ochre',4,0xbd936d,9,0x785848,0,'',[],'27',4],
   177144575:['repair',3,0xe2dbcb,4,0xf19837,0,'ПУНКТ ВЫДАЧИ',[],'17',1],
@@ -101,7 +101,7 @@ const midway=(()=>{
   627387002:['works',0,0xb2aaa0,7,0x8d7e63,0,'',[],'',5],
   96057156:['schoolhouse',5,0xd58b62,7,0xeed4a6,0,'',[],'6',3],
   102953152:['brick',0,0x92bab7,4,0x237e7a,0,'',[],'6',2],
-  102953153:['office',1,0xb4bfcf,5,0x5f769d,0,'ПСБ',[],'4',4],
+  102953153:['office',1,0xe9e9e5,5,0x9ca5ac,0,'ПСБ',[],'4',4],
   102953154:['brick',1,0xe4d8c8,5,0x8d6951,0,'',[],'2',2],
   102953155:['clinicblock',12,0xc6c6bd,13,0x71bcb1,0,'',[],'1',4],
   307449221:['schoolhouse',1,0xa75d41,6,0xa38c77,0,'',[],'29',3],
@@ -252,6 +252,10 @@ const midway=(()=>{
    if(i===15||i===17){
      for(const s of [-1,1]){
        const x=s*(w/2-1.09)
+       for(let j=0;j<12;j++){
+        const pt=(k,r)=>[x+.62*r*cos(k*PI/6),y+3.157+.24*r*sin(k*PI/6),.371]
+        m.quad(pt(j,.89),pt(j+1,.89),pt(j+1,1),pt(j,1),cream)
+       }
        for(let j=-1;j<=1;j++){
         m.beam([x+j*.337-.18,y+3.104,.35],[x+j*.337,y+3.38,.35],.045,cream)
         m.beam([x+j*.337,y+3.38,.35],[x+j*.337+.18,y+3.104,.35],.045,cream)
@@ -574,10 +578,29 @@ const midway=(()=>{
      cap(m,0,3.307,.087,w+.06,.519)
     }
   }
+  if(osm===133035134&&i===0){
+    // Narrow end towards Bolnichnaya. The dormer has its own dark rake.
+    for(let s of [-1,1])pane(m,s*w*.414,.468,.033,.247,H-.484,0xd3d6d3)
+    for(let q=0;q<3;q++){
+      const Y=.961+q*step
+      windowAt(m,0,Y,.053,1.435,1.628,2+q,chalk,31)
+      for(let j=1;j<=2;j++)pane(m,0,Y+j*.531,.118,1.398,.041,chalk)
+    }
+    cap(m,0,3.151,.053,w,.236,0xc3c6c6)
+    pane(m,0,H,.034,1.762,1.282,0x795044)
+    windowAt(m,0,H+.193,.049,1.253,.971,2,cream,31)
+    m.tri([-1,H+1.275,.033],[1,H+1.275,.033],[0,H+1.946,.033],0x725046)
+    for(let s of [-1,1]){
+      m.quad([0,H+1.946,.11],[s,H+1.245,.11],[s,H+1.245,-1.481],[0,H+1.946,-1.481],0x8d4533,25)
+      m.beam([s,H+1.245,.127],[0,H+1.946,.127],.091,steel)
+      m.quad([s*.878,H,.034],[s*.878,H+1.324,.034],[s*.878,H+1.324,-1.48],[s*.878,H,-1.48],0x825949)
+    }
+    return
+  }
   const pitch=w/n
   for(let j=0;j<n;j++){
    const X=pitch*(j+.5)-w/2
-   const bay=modern&&(j%4===1||j%4===2),can=L&&!(med||brick||link||style==='office'||style==='ochre'||style==='clinicblock'||style==='villa')&&pitch>1.59
+   const bay=modern&&(j%4===1||j%4===2),can=L&&osm!==144329641&&!(med||brick||link||style==='office'||style==='ochre'||style==='clinicblock'||style==='villa')&&pitch>1.59
    const hasDoor=front&&!shopfront&&j===floor(n/2)
    if(bay)m.box(X,H*.5+1.382,.167,pitch,H-3.403,.454,0xd7b594,6)
    if(bay&&front&&osm===152625436&&j%4===1)continue
@@ -585,6 +608,20 @@ const midway=(()=>{
      const u=base(X)
      door(m,X,u,.048,brick?0x8c4334:0x764133,modern||slab)
      if(osm===77691335||osm===102953154)canopy(m,X,u,12,2.34)
+     else if(osm===144329641){
+       for(const s of [-1,1]){
+         m.box(X+s*.979,u+1.347,.274,.332,2.669,.591,0x9b4931,7)
+         m.quad([X+s*1.268,u+2.626,.655],[X,u+4.021,.655],
+                [X,u+4.021,.02],[X+s*1.268,u+2.626,.02],steel,25)
+         m.beam([X+s*1.268,u+2.626,.67],[X,u+4.021,.67],.089,0x453731)
+       }
+       m.tri([X-1.153,u+2.595,.554],[X+1.153,u+2.595,.554],[X,u+3.921,.554],col,7)
+       pane(m,X,u+2.317,.568,1.627,.291,0x6a372a)
+       for(let j=0;j<12;j++){
+         const pt=k=>[X+.826*cos(k*PI/12),u+2.372+.635*sin(k*PI/12),.573]
+         m.tri([X,u+2.372,.573],pt(j),pt(j+1),0x6a372a)
+       }
+     }
      else cap(m,X,u+2.694,.33,min(2.124,pitch),.837,steel)
      if(e.number&&X+1.281<w/2)m.address(0,X+.989,u+2.113,.129,.406,.244,e.number)
      if(brick)for(let s of [-1,1]){
@@ -597,13 +634,18 @@ const midway=(()=>{
     if(style==='passage'&&front&&k===0&&Math.abs(X-w*.247)<1.9)continue
     const Y=.831+k*step,idx=osm+j+7*k
     const cab=can&&k>0&&(slab?j===1||j===n-1:(j+(i%2))%4===1)&&!bay
-    const width=min(2.113,pitch*(style==='office'?.711:j%3===0?.533:.63)),h=min(step-.856,med?1.941:1.403)
+    const width=min(2.113,pitch*(style==='office'?.711:j%3===0?.533:.63)),h=min(step-.856,med||osm===144329641?1.941:1.403)
     windowAt(m,X,Y,bay?.424:.055,width,h,idx,med?cream:chalk,med?32:16,osm===95935553&&!k)
+    if(osm===102953153){
+      pane(m,X,Y+h*.69,.131,width,.051,0x413837)
+      pane(m,X,Y,.134,.061,h,0x413837)
+      for(const s of [-1,1])pane(m,X+s*(width*.5+.047),Y-.079,.121,.064,h+.16,0xd4d7d4)
+    }
     if(style==='infirmary'){
        if(!k)pane(m,X,.19,.018,pitch,.597,0x875756,37,pitch*.45,.67)
        for(let q=0;q<5;q++)pane(m,X,Y+h+.287+q*.072,.104,pitch,.023,0xb97e58)
      }
-     if(med){
+     if(med||osm===144329641){
      const P=(u,r)=>[X+sin(u)*(width/2+r),Y+h-.072+cos(u)*(.222+r),.135]
      for(let q=-4;q<4;q++){
        const a=q*PI/8,b=a+PI/8
@@ -767,7 +809,12 @@ const midway=(()=>{
     for(const high of [false,true]){
       const B=high?H-1.383:y+2.151,h=high?1.408:1.034
       const L=X-pitch*.5+(n>1&&j===2?1.175:0),R=X+pitch*.5-(n>1&&j===1?1.175:0)
-      m.quad([L,B,.654],[R,B,.654],[R,B+h,.092],[L,B+h,.092],0xf29855,25,(R-L)*.48,h*.64)
+      m.quad([L,B,.654],[R,B,.654],[R,B+h,.092],[L,B+h,.092],0xe9642c,25,(R-L)*.48,h*.64)
+      for(let k=1;k<6;k++){
+        const f=k/6
+        m.quad([L,B+h*f,.669-.562*f],[R,B+h*f,.669-.562*f],
+               [R,B+h*f+.028,.669-.562*f],[L,B+h*f+.028,.669-.562*f],0x923a1f)
+      }
       cap(m,(L+R)/2,B,.612,R-L,.24,0x694331)
       for(let q of [L,(L+R)*.5,R])m.beam([q,B,.67],[q,B+h,.101],.085,0xc3bbaa)
       if(!high){
@@ -814,16 +861,18 @@ const midway=(()=>{
     for(const s of [-1,1]){
      const X=s*w*.301,span=w*.394
      m.box(X,(bottom+H)*.5,.301,span,H-bottom,.648,0xd3c6a9,11)
-     for(let q=0;q<6;q++){
-      const step=span/6
+     for(let q=0;q<8;q++){
+      const step=span/8
       for(let j=0;j<14;j++){
        const h=(H-bottom)/14
-       pane(m,X+(q-2.5)*step,bottom+.013+j*h,.637,step-.021,h-.025,
+       pane(m,X+(q-3.5)*step,bottom+.013+j*h,.637,step-.021,h-.025,
          tint(0xeee2be,.908+.084*cos(12*q+j*7.7)))
       }
      }
      for(let j=0;j<5;j++)pane(m,s*w*.076,bottom+1.128+j*2.519,.057,.342,.865,0x1e4d7b)
      m.box(X,y+1.516,.264,.51,3.109,.554,0xb9a382,11)
+     pane(m,s*w*.107,bottom,.031,.072,H-bottom,0xa79a83)
+     pane(m,s*w*.102,bottom,.026,.057,H-bottom,0xf2e5c4)
     }
     cap(m,0,H+.101,.241,w+.11,.929)
     pane(m,0,y,.043,w,3.045,0x43403b)
@@ -875,6 +924,12 @@ const midway=(()=>{
    }
   }
   if(style==='classic'){
+   if(osm===144329641){
+     for(const k of [.397,2.913,H-.128])cap(m,0,k,.033,w+.03,.363,0x513b33)
+     for(let q=1;q<=5;q++)pane(m,0,.496+q*.412,.034,w,.053,0x473431)
+     for(let j=0;j<Math.ceil(w/.281);j++)pane(m,j*.281-w*.5+.108,H-.327,.086,.128,.187,0x773b28)
+     return
+   }
    for(const k of [.31,2.911,H-.111])cap(m,0,k,.033,w+.03,.363,cream)
    for(let q=1;q<=8;q++)pane(m,0,q*.283,.032,w,.025,0x855446)
    for(const s of [-1,1])for(let q=0;q<7;q++)m.box(s*(w/2-.133),q*.369+.179,.031,.34,.312,.206,0xd18c6c)
@@ -892,6 +947,11 @@ const midway=(()=>{
    cap(m,0,H-.161,.146,w,.279,0x654e3b)
    for(let s of [-1,1])m.box(s*(w/2-.13),1.676,.16,.099,3.429,.163,0x7d654a)
   }
+  if(osm===133035134&&long){
+    cap(m,0,3.021,.067,w,.334,0xc1c5c6)
+    for(const s of [-1,1])m.box(s*(w/2-.166),H*.483,.087,.319,H*.969,.351,0xd9d8d2,6)
+    return
+  }
   if(style==='schoolhouse'&&long&&osm!==152625437){
     cap(m,0,3.021,.067,w,.334,0xbd9074)
     for(const s of [-1,1])m.box(s*(w/2-.166),H*.483,.087,.319,H*.969,.351,0x945036,7,3)
@@ -905,6 +965,15 @@ const midway=(()=>{
      return
    }
    shop(m,0,y,.061,w-.048,2.422,8,c,0x806746,'',3)
+   pane(m,0,y+2.921,.323,w-.024,.22,0xe9c291)
+   pane(m,0,y+2.889,.337,w-.026,.043,0xa6824c)
+   for(let j=0;j<8;j++){
+      if(j===3)continue
+      const x=w*((j+.5)/8-.5)
+      for(const s of [-1,1])pane(m,x+s*w*.046,y+.285,.164,.042,2.061,0xb98c4c)
+      pane(m,x,y+.31,.164,w*.092,.044,0xb98c4c)
+      pane(m,x,y+2.306,.164,w*.092,.043,0xb98c4c)
+   }
    const Y=y+3.073,F=(j,k,z)=>[w*(j/24-.5)*(.408+k*.093),Y+(.98+k*.603)*sin(PI*j/24),z]
    const tile=atlas.label(text,'#ffcb64','#19533f','glass',10)
    const [id,v,V,u,U]=Array.isArray(tile)?tile:[tile,0,1,0,1]
@@ -913,6 +982,7 @@ const midway=(()=>{
       const a=F(j,0,.345),b=F(j+1,0,.345)
       m.tri([0,Y,.345],b,a,ink)
       if(j%3===0)m.beam([0,Y,.36],a,.033,0x987749)
+      if(j%4===0)m.beam(a,F(j+4,0,.345),.047,0xc2a674)
       m.beam(F(j,1,.367),F(j+1,1,.367),.089,0xbdbfaa)
       m.quad(F(j,1,.366),F(j+1,1,.366),F(j+1,1,-.169),F(j,1,-.169),c)
       point(j,0);point(j+1,0);point(j+1,1);point(j,0);point(j+1,1);point(j,1)

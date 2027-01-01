@@ -100,6 +100,13 @@ const uptown=(()=>{
    glazing(m,0,.019,.042,4.039,4.057,0x707472,6)
    strip(m,0,3.8,-.012,4.158,.862,ecru,.74)
    for(let j=0;j<8;j++){
+    const depth=x=>.753+.264*(1-x*x/4.269)
+    const a=j*.516-2.064,b=a+.516
+    const point=(x,y)=>[x,y,depth(x)]
+    m.quad(point(a,3.791),point(b,3.791),point(b,4.632),point(a,4.632),0xaeb9bb)
+    m.quad(point(a,4.632),point(b,4.632),[b,4.632,.622],[a,4.632,.622],0xe2e1da)
+   }
+   for(let j=0;j<8;j++){
     const u=j*.501-2.004,v=u+.501,D=x=>.199+.523*(1-x*x/4.017)
     const Q=(a,b,k)=>m.quad([u,a,D(u)],[v,a,D(v)],[v,b,D(v)],[u,b,D(u)],k)
     m.quad([u,4.65,D(u)],[v,4.65,D(v)],[v,H,D(v)],[u,H,D(u)],j<4?0x9eb0bd:0x899eaa,17,1,3)
@@ -107,7 +114,7 @@ const uptown=(()=>{
     m.flat((u+v)/2,H+.018,D(v)*.5,.562,D(v)+.23,fog,3)
     m.beam([u,4.662,D(u)],[u,H,D(u)],.038,steel)
    }
-   m.label(0,4.227,.735,3.831,.616,'ЮБИЛЕЙНЫЙ','#b48a3f','#e3e1d9',0,'office')
+   m.label(0,4.227,1.023,3.831,.616,'ЮБИЛЕЙНЫЙ','#b48a3f','#c4c6bf',0,'office')
    for(let s of [-1,1]){
     strip(m,s*.937,.021,.036,.13,2.52,0xc4c6bf,.29)
     m.box(s*2.118,2.723,.374,.108,.17,.036,0xffe6af,-1)
@@ -132,7 +139,7 @@ const uptown=(()=>{
     }
    }
    // The dark fascia continues around the three short faces on the bend.
-   strip(m,0,2.862,-.046,w+.13,.53,dark,.328)
+   strip(m,0,2.862,-.046,w+.13,.53,dark,publicSide?.664:.328)
    for(let s of [-1,1]){
     let x=s*(w/2-.157)
     strip(m,x,.04,-.061,.312,2.832,0xe4c57e,.202)
@@ -149,7 +156,10 @@ const uptown=(()=>{
     steps(m,0,0,2.77)
     gate(m,0,.168,.061,1.754,0xb7b0a1)
     if(i===4){
-     m.label(0,3.131,.294,3.5,.486,'ЗАПАДНЫЙ','#7aaada','#222329',0,'shop')
+     m.label(.22,3.131,.631,2.874,.486,'ЗАПАДНЫЙ','#7aaada','#222329',0,'shop')
+     m.quad([-1.584,3.257,.643],[-1.408,3.463,.643],[-1.042,3.463,.643],[-1.183,3.257,.643],0xc7494b)
+     m.tri([-1.394,3.258,.644],[-1.045,3.458,.644],[-1.142,3.056,.644],0xe74848)
+     m.quad([-1.487,2.979,.643],[-1.156,3.152,.643],[-1.032,2.926,.643],[-1.433,2.896,.643],0xba3b3e)
      for(let s of [-1,1]){
       m.beam([s*1.12,.99,.17],[s*1.12,.799,.782],.055,ecru)
       m.box(s*1.12,.452,.782,.038,.72,.041,ecru)
@@ -158,19 +168,22 @@ const uptown=(()=>{
    }
   })
  }
- // The southern approach to Barnaulskaya. A winter awning over the café
- // and a folded blue-glass corner identify the two adjoining addresses.
+ // The southern approach to Barnaulskaya. Small grouped windows sit
+ // above a continuous line of shop signs.
  function pieShop({frames,face,front,roof}){
   const h=6.589
   roof(h)
   for(let [i,f] of frames.entries())face(f,m=>{
    const w=f.L,count=Math.round(w/2.278)
-   wall(m,w,h,0xacc5b9,11,0x61554b,.462)
+   wall(m,w,h,0xded7c7,6,0x61554b,.462)
+   if(i===1)pane(m,0,.457,.019,w,2.452,0xcd9e85,6)
    for(let j=0;j<count;j++){
     const b=w/count,x=(j+.5-count/2)*b
-    lightwell(m,x,3.588,b-.265,2.369,17,.008,0xb7afac)
-    pane(m,x,3.588,.082,.048,2.369,dark)
-    strip(m,x+b/2-.054,.226,-.018,.142,6.171,ecru,.204)
+    if(i!==1||j!==0){
+     lightwell(m,x,3.448,1.281,1.35,17,.008,0xb7afac)
+     pane(m,x,3.448,.083,.045,1.351,ecru)
+    }
+    if(i===1&&j>=count-2)lightwell(m,x,5.449,1.277,.898,16,.028)
     if(i===1)glazing(m,x,.438,.038,b-.201,2.392,0x7d7775,3)
     else if(!((f===front||!i)&&Math.abs(x)<1.17))lightwell(m,x,.888,b-.516,1.774,30,.01)
    }
@@ -180,31 +193,17 @@ const uptown=(()=>{
     if(!i)for(let s of [-1,1])strip(m,s*1.478,.041,-.045,.308,6.487,0x984f44,.298)
    }
    if(i!==1)return
-   // Compression keeps the folded café front within the pavement curb.
-   const cx=1.712,w2=9.822,x1=cx-w2/2,x2=cx+w2/2,z=.362
-   m.quad([x1,2.596,z+.19],[x2,2.596,z+.19],[x2,3.153,0],[x1,3.153,0],0xd4a034)
-   strip(m,cx,2.418,z+.11,w2,.191,0xb98531,.109)
-   strip(m,cx,-.315,0,w2,.987,0x463731,z)
-   for(let i=0;i<5;i++){
-    let x=x1+i*w2/4
-    m.box(x,1.227,z,.063,2.521,.072,dark)
-    for(let s of [-1,1]){
-     if((!i&&s<0)||(i===4&&s>0))continue
-     for(let j=0;j<7;j++){
-      const point=(k,y)=>[x+s*(.035+k*.173)*(.198+.81*y),1.112+y*1.394+.052*sin(k*.651),z+.056+(k%2)*.054]
-      m.quad(point(j,0),point(j+1,0),point(j+1,1),point(j,1),j%2?0xa9a393:0xe6dfc7)
-     }
-     for(let k=0;k<4;k++){
-      const lower=q=>[x+s*q*.111,.681+.06*sin(q*1.391),z+.081+(q%2)*.055]
-      m.quad([x+s*k*.053,1.137,z+.115],[x+s*(k+1)*.053,1.137,z+.102],lower(k+1),lower(k),k%2?0xa9a393:0xe6dfc7)
-     }
-     pane(m,x+s*.116,1.087,z+.137,.273,.072,0x927c54)
-    }
+   const cx=1.712,w2=9.822
+   strip(m,cx,2.647,.085,w2,.619,0x323336,.211)
+   for(let j=0;j<count;j++){
+    const b=w/count,x=(j+.5-count/2)*b
+    for(let s of [-1,1])pane(m,x+s*b*.46,.433,.075,.069,2.202,ecru)
+    pane(m,x,.432,.08,b-.14,.586,0xbeb39f)
+    if(Math.abs(x-cx)<3.658)continue
+    pane(m,x,2.784,.307,b*.566,.045,gilt)
+    pane(m,x,2.991,.307,b*.683,.108,ecru)
    }
-   m.box(cx,.734,z-.126,w2,.144,.285,0x5c4232,8)
-   m.flat(cx,.812,z-.126,w2,.297,fog,3)
-   strip(m,cx,2.674,.17,2.774,.568,0x742f2a,.265)
-   m.label(cx,2.963,.445,2.61,.456,'ШТОЛЛЕ','#f3d9a1','#7f2820',0,'shop')
+   m.label(cx,2.952,.31,2.61,.456,'ШТОЛЛЕ','#f3d9a1','#323336',0,'shop')
   })
  }
  function blueCorner({face,frames,front,roof}){
@@ -484,6 +483,8 @@ const uptown=(()=>{
     for(let q of [3.557,5.963]){
      lightwell(m,x,q,b*.683,1.578,30,.031,0xecefe9)
      pane(m,x,q+1.171,.099,b*.682,.056,pale)
+     pane(m,x,q+.456,.11,b*.673,.041,pale)
+     for(let s of [-1,1])pane(m,x+s*b*.153,q,.111,.044,1.573,pale)
      if((j+Math.round(q*2))%4===0){
       const X=x+b*.359
       m.box(X,q,.174,.521,.38,.453,0xc1bba8,10)
@@ -494,6 +495,8 @@ const uptown=(()=>{
     if(i===2){
      const W=b*.839,colours=[0x88af61,0xe9b352,0xb94f38]
      glazing(m,x,.538,.071,W,2.151,0xa7a896,3)
+     for(let v=-1;v<=1;v++)pane(m,x+v*W/3,.557,.14,.041,2.114,pale)
+     for(const s of [-1,1])pane(m,x+s*W*.487,.539,.15,.061,2.143,pale)
      pane(m,x,.594,.095,W-.098,.618,0xf5eddc)
      for(let u=-1;u<2;u++){
       if((j+3*u)%5===0)continue
@@ -823,12 +826,17 @@ const uptown=(()=>{
      glazing(m,s*3.48,.473,.072,3.862,2.184,0x797267,3)
      strip(m,s*1.24,.083,-.021,.312,3.138,bronze,.279)
     }
+    // The starburst sits on the tilted diamond at the right of the mural.
+    const sun=(j,r)=>[4.28+r*cos(j*PI/12),6.253+r*sin(j*PI/12),.194]
+    for(let j=0;j<24;j++){
+     m.tri(sun(0,0),sun(j,.303),sun(j+1,.303),0x6a4830)
+     if(!(j%2))m.tri(sun(j-1,.278),sun(j,.708),sun(j+1,.278),0x6c4b35)
+    }
     const point=(q,R,d)=>[R*cos(q*PI/16),6.253+R*sin(q*PI/16),d]
     for(let q=0;q<32;q++){
      m.tri(point(0,0,.382),point(q,1.22,.171),point(q+1,1.22,.171),q%4===0?0x365877:0x416581)
      m.quad(point(q,1.221,.179),point(q+1,1.221,.179),point(q+1,1.295,.179),point(q,1.295,.179),0x678ccd,-1)
-     const ring=(j,r)=>[r*cos(j*PI/16),6.233+r*.24*sin(j*PI/16)+r*.26*cos(j*PI/16),.299-.177*sin(j*PI/16)]
-     m.quad(ring(q,1.789),ring(q+1,1.789),ring(q+1,2.015),ring(q,2.015),0xc99458,-1)
+     if(q%2===0)m.quad(point(q,1.001,.316),point(q+1,1.001,.316),point(q+1,1.108,.316),point(q,1.108,.316),0xc1c4c0)
     }
     m.glow(0,6.252,.428,2.143,0x5979ba)
     gate(m,0,.148,.037,1.961,bronze)
@@ -948,9 +956,9 @@ const uptown=(()=>{
    const w=f.L,street=i<=9,stair=i===4||i===20,colour=stair?red:street?cream:0xc39965
    const wing=i===0||i===25||i===26||i===27
    const H=wing?9.342:h
-   const foot=i===8||i===0?0x655550:street?0x9a4641:0xa75254
+   const foot=street?0xb65f51:0xa75254
    wall(m,w,H,colour,7,foot,1.377)
-   if(street&&!stair)pane(m,0,1.378,.014,w,H-1.378,0xfae1c4,37,w/2.37,(H-1.378)/1.973)
+   if(street&&!stair)pane(m,0,1.378,.014,w,H-1.378,0xe5be9e,37,w/2.37,(H-1.378)/1.973)
    if(wing)strip(m,0,h-.19,-.026,w,.244,colour,.239)
    strip(m,0,1.342,-.044,w,.119,stair?red:0x967260,.197)
    if(w<1.38)return
@@ -986,7 +994,7 @@ const uptown=(()=>{
    const bays=i===8?3:i===0?7:i===27?5:Math.max(1,Math.round(w/2.494))
    for(let j=0;j<bays;j++){
     const x=(j-(bays-1)*.5)*w/bays,door=(f===front||i===4)&&Math.abs(x)<1.213
-    const width=i===8?.884:1.063
+    const width=i===8?.884:street&&!stair?1.236:1.063
     if(!door){
      cellar(m,x,.388)
      if(i===8&&j===0){
@@ -1067,6 +1075,8 @@ const uptown=(()=>{
     if(sports){
      strip(m,x,3.43,-.025,2.129,2.716,rust,.125)
      lightwell(m,x,3.623,1.864,2.394,29,.097)
+     for(let s of [-1,1])pane(m,x+s*.334,3.622,.171,.048,2.389,pale)
+     for(let k=1;k<=3;k++)pane(m,x,3.624+k*.596,.183,1.856,.046,pale)
      for(const s of [-1,1])sash(m,x+s*.481,7.383,.038,.746,1.298,.591,rust)
     }else{
      lightwell(m,x,3.842,1.388,1.969,31)

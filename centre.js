@@ -708,6 +708,10 @@ const centre=(()=>{
         if(long&&n>2){
          // Three ribbons on the tall wing, with a projecting roof edge.
          B(W*.087,h-.113,.39,W*.844,.173,.914,0x465b63,10)
+         for(let j=2;j<n;j++){
+           const y=j*H-.294
+           B(W*.087,y-.082,.289,W*.817,.144,.233,0xeee9e1,11)
+         }
          m.flat(W*.087,h-.018,.39,W*.848,.934,snow,3)
          B(-W*.315,(h+5.4)/2,.247,.194,h-5.4,.155,0x9f4d36,7)
         }
@@ -820,26 +824,46 @@ const centre=(()=>{
            B(0,Y+.092,.168,W,.913,.362,0xe8e8e7,11)
            B(0,Y+.516,.31,W,.084,.154,snow,3)
            for(let i=0;i<bays;i++)if(i===0||i===bays-1)B(X(i),Y+H*.54,.258,w*.982,H-.83,.143,c,11)
+          }else if(ibis){
+           // The top storey is a continuous strip under the projecting cornice.
+           const top=j===n-1
+           bars(m,0,Y+(top?.37:.855),.074,W-.045,top?1.877:1.168,bays*4,0x607d8b,17)
+           if(!top)for(let i=0;i<bays;i++){
+            if((i+q*bays+j)%4!==1)continue
+            B(X(i),Y+1.439,.135,w*.355,1.321,.12,0xe5dccb,11)
+           }
+           if(top)for(let i=0;i<bays;i++)B(X(i)-w*.5,Y+1.302,.186,.115,1.94,.298,coal)
           }else for(let i=0;i<bays;i++){
             const x=X(i)
-            const width=w*(ribs?.89:ibis?.668:.871)
-            bars(m,x,Y+(ibis?.47:.843),.068,width,ribs?1.87:ibis?1.721:1.148,phone?5:ribs?4:2,ibis?0xb7b9c9:0x6d8592,ibis?16:27)
-            if(!ibis)B(x+w/2,Y+H/2,.137,ribs?.159:.219,H,.429,ribs?linen:c,11)
+            const width=w*(ribs?.89:.871)
+            bars(m,x,Y+(phone?1.211:.843),.068,width,ribs?1.87:phone?.797:1.148,phone?5:ribs?4:2,0x6d8592,27)
+            B(x+w/2,Y+H/2,.137,ribs?.159:.319,H,.429,ribs?linen:c,11)
+            if(ribs)for(let r=-1;r<=1;r++)B(x+r*w*.25,Y+H/2,.141,.096,H,.257,linen,11)
             if(phone){
              B(x,Y+.083,.067,w,.024,.141,0x666d70)
-             for(let r=1;r<4;r++)pane(m,x-w*.5+w*r/4,Y-.719,.045,.02,H-1.264,0x758186)
+             for(let r=1;r<4;r++)pane(m,x-w*.5+w*r/4,Y+.113,.045,.02,1.033,0x758186)
+             pane(m,x,Y+1.674,.133,width,.032,coal)
             }
           }
         }
         for(let i=0;i<bays;i++)bars(m,X(i),base+.278,.117,w-.075,2.344,2,ibis?0x868787:0xa0a5ac,17)
         B(0,h-.314,.121,W,.659,.32,drum?coal:ibis?0x988369:c,11)
         B(0,2.925,.162,W,ibis?.55:.419,.384,drum?coal:0x979594,11)
+        if(ibis){
+          B(0,h-.172,.311,W,.231,.772,coal)
+          m.flat(0,h-.047,.318,W,.782,snow,3)
+          for(let i=0;i<bays;i++)B(X(i)-w*.5,base+1.438,.212,.274,2.834,.369,coal)
+        }
         if(front&&ibis&&q===count-1){
           for(let x of [-.938,.938])B(W*.204+x,h+.15,.085,.083,1.154,.152,coal)
           B(W*.204,h+.311,.236,2.508,1.32,.144,0xb72929)
           m.label(W*.204,h+.312,.313,2.395,1.154,'ibis','#f6f6ef','#ca2631',0,'shop')
         }
-        if(front&&phone&&q===count-1)m.label(.462,4.995,.447,6.1,.865,name,'#db562e','#d1d1cb',0,'glass')
+        if(front&&phone&&q===count-1){
+          for(let s of [-1,1])B(s*2.88,h+.43,.06,.073,.921,.09,coal)
+          B(0,h+.871,.069,6.291,.067,.091,coal)
+          m.label(0,h+.564,.134,6.1,.865,name,'#273b52','#d1d1cb',0,'glass')
+        }
       }
      },false,a,g)
     }
@@ -1502,7 +1526,16 @@ const centre=(()=>{
      entrance(m,0,.018,.22,0xc3c8c9)
      m.box(0,2.583,.534,2.67,.435,1.078,0xe5e1d7)
      m.box(0,2.853,.541,2.73,.107,1.159,snow,3)
-     m.label(-.68,2.601,1.087,.81,.354,'ВТБ','#1f4568','#eee9db')
+     m.label(-.46,2.601,1.087,1.381,.354,'ВТБ','#1f4568','#eee9db')
+     for(let q=0;q<3;q++)pane(m,-1.041-q*.036,2.537+q*.067,1.102,.242,.029,0x3784a9)
+     // Turn the deep aluminium entrance casing into the side glazing.
+     for(const s of [-1,1]){
+      m.box(s*1.223,1.312,.571,.093,2.409,1.023,0x93989b,11)
+      m.box(s*1.222,.431,.575,.152,.873,1.016,0x4b575f,21)
+      m.box(s*1.216,1.667,.589,.165,1.518,1.031,0x76909b,17)
+      m.box(s*1.215,1.673,.582,.184,.054,1.006,chalk)
+      m.box(s*1.215,1.676,1.075,.193,1.586,.048,chalk)
+     }
      m.address(0,1.43,1.98,.042,.32,.282,'5','#ffffff','#214569')
     },false,a,g+grade(d))
     ctx.spot(...at(d,.799),'locked',undefined,a)

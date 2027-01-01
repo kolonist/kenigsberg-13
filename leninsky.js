@@ -124,16 +124,16 @@ function leninsky(ctx,osm,k,n,p,t){
         const y=4.442+j*floorH
         pane(m,0,y+.352,.043,L,1.631,0x4b5155)
         for(let i=0;i<6;i++)guest(m,(i-2.5)*L/6,y+.326,1.74,j,b*6+i)
-        pane(m,0,y-.192,.081,L,.428,ivory,11,L/3.5,.15)
+        pane(m,0,y-.192,.081,L,.428,0xeaeae4,11,L/3.5,.15)
         pane(m,0,y+.229,.092,L,.044,0x96948f)
       }
       for(let i=0;i<6;i++){
         const x=-L/2+i*L/6
-        trim(m,x,4.225,.059,i===0?.34:.156,17.989,i===0?.291:.158,white,11)
+        trim(m,x,4.225,.059,i===0?.414:.156,17.989,i===0?.313:.158,white,11)
       }
       pane(m,0,22.352,.058,L,.543,0x45484b)
       for(let i=0;i<16;i++)pane(m,(i-7.5)*L/16,22.376,.071,.061,.455,0xb7b9b8)
-      trim(m,0,22.894,.04,L,.419,.233,white)
+      trim(m,0,22.894,.04,L,.419,.233,0x53a5bc)
       trim(m,0,H-.161,0,L,.161,.306,cap)
       m.flat(0,H+.019,.125,L,.399,ice,3)
       // Dark shopfronts under the rooms.
@@ -193,6 +193,7 @@ function leninsky(ctx,osm,k,n,p,t){
      pane(m,0,y+2.183,.219,1.937,.426,0x448fae,11)
     }
     trim(m,0,22.352,.111,1.942,.917,.221,0x4792ab,11)
+    for(const side of [-1,1])trim(m,side*.943,4.209,.181,.085,18.963,.168,0x63b5c8)
   })
   at(-4,-3.987,m=>{
     m.box(0,H+.67,0,7,1.334,3,stone,11)

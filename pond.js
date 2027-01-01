@@ -538,8 +538,10 @@ function pond(ctx,osm,k,n,p,t){
        }
      }
      if(face){
-       trim(m,0,3.219,.018,L,.568,.161,ivory)
-       m.label(0,3.507,.208,5.534,.5,'ШИНДОРАДО','#b71b1d','#d5d4ce',0,'glass')
+       trim(m,0,3.219,.018,L,.568,.161,0x88af38)
+       m.label(0,3.507,.208,5.534,.5,'ШИНДОРАДО','#c6221b','#a1bd43',0,'glass')
+       panel(m,0,3.266,.193,L,.044,ivory)
+       panel(m,0,3.708,.193,L,.044,ivory)
      }
      trim(m,0,H-.35,.012,L,.134,.358,steel)
      if(!street&&L>8)for(let k=0;k<2;k++){
@@ -579,6 +581,14 @@ function pond(ctx,osm,k,n,p,t){
      }
      trim(m,0,2.697,.036,L,.722,.211,0x455b52)
      if(i===1){
+       const x=-6.813
+       for(const dx of [-.077,.187]){
+         m.beam([x+dx-.117,3.247,.271],[x+dx+.124,2.877,.271],.126,0xffa52f)
+       }
+       for(let j=0;j<10;j++){
+         const pt=k=>[x-.271+.102*cos(k*PI/5),2.947+.102*sin(k*PI/5),.274]
+         m.tri([x-.271,2.947,.274],pt(j),pt(j+1),0xe8533c)
+       }
        m.label(-1.408,3.059,.282,4.716,.558,'ВКУСНО — И ТОЧКА','#f4f3ec','#364d46',0,'glass')
        for(let x of [-9,-3,2,7]){
          m.glow(x,2.587,.338,.604,0xf6be71)
@@ -594,29 +604,29 @@ function pond(ctx,osm,k,n,p,t){
        const x=d*(s+.5-count/2)
        const sill=min(.238,floorAt(e,x,.093))+.122
        if(e!==door||abs(x)>1.967)strip(m,x,sill,.083,d*.829,3.223-sill,steel,5)
-       trim(m,x-d/2,.132,.066,.302,4.921,.204,iron)
+       trim(m,x-d/2,.132,.066,.302,4.921,.204,0xc6b79f)
      }
-     trim(m,0,3.277,.035,L,.165,.899,steel)
-     trim(m,0,3.468,.019,L,1.594,.17,0x5c6366,10)
+     trim(m,0,3.277,.035,L,.165,.899,0xd4c4ae)
+     trim(m,0,3.468,.019,L,1.594,.17,0xb6a48c,10)
      if(i===2||i===3){
        m.label(0,4.344,.298,5.547,.934,i===2?'МОСКОВСКИЙ':'УНИВЕРСАМ','#ffdbb0','#833734',0,'glass')
      }else{
        // Paired round emblems above the rebuilt storefronts.
        const x=i===5?L*.422:-L*.412
-       trim(m,x,.072,.036,2.928,6.712,.49,0x41494b)
+       trim(m,x,.072,.036,2.928,6.712,.49,0xc3b69e)
        trim(m,x+1.184,.095,.479,.178,6.669,.117,ivory)
-       arch(m,x-.062,5.127,.918,.934,.067,bronze,14)
+       arch(m,x-.062,5.127,.918,.934,.067,red,14)
        for(let j=0;j<14;j++){
          const pt=k=>[x-.062+.96*cos(k*PI/14),5.127-.96*sin(k*PI/14),.901]
-         m.beam(pt(j),pt(j+1),.072,bronze)
+         m.beam(pt(j),pt(j+1),.072,red)
        }
        for(let s of [-1,1]){
-         m.beam([x-.062,4.658,.827],[x-.062+s*.548,5.662,.827],.158,0xffdb94)
-         m.beam([x-.062+s*.548,5.662,.827],[x-.062+s*.563,4.638,.827],.158,0xfac885)
+         m.beam([x-.062,4.658,.827],[x-.062+s*.548,5.662,.827],.158,red)
+         m.beam([x-.062+s*.548,5.662,.827],[x-.062+s*.563,4.638,.827],.158,red)
        }
        // Five-point star in the crest above the M.
        const rim=j=>[x-.062+sin(j*PI/5)*(j%2?.103:.24),5.759+cos(j*PI/5)*(j%2?.103:.24),.846]
-       for(let j=0;j<10;j++)m.tri([x-.062,5.759,.846],rim(j),rim(j+1),0xffce73)
+       for(let j=0;j<10;j++)m.tri([x-.062,5.759,.846],rim(j),rim(j+1),red)
        m.glow(x-.062,5.068,1.032,2.534,0xc58237)
      }
    }else if(L>5)for(let y of [2.41,4.024])strip(m,0,y,.049,L*.763,.736,steel,Math.ceil(L/1.527))

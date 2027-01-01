@@ -342,7 +342,7 @@ const lowbank=(()=>{
     cash:[3],cakes:[0,1,4,5],cafe:[0,1,2,3,6,8],corner:[1,2,3],news:[1,2,3],
     row:[0],counter:[0,2],quay:[2]
    })[kind].includes(i)
-   const skin=pale||left?birch:C
+   const skin=left?0xe5c59a:pale?birch:C
    const y=level(0),T=H-.756
    job(m=>{
     lip(m,0,T,.013,L+.034,H-T,.129,skin,8)
@@ -394,7 +394,19 @@ const lowbank=(()=>{
       }
      }
     }
-    if(sign)m.label(0,T+.296,.166,min(L*.947,3.051),.331,sign,skin===birch?'#302f2a':'#eee8df',skin===birch?'#d2b58e':'#26292f')
+    if(sign)m.label(0,T+.296,.166,min(L*.947,3.051),.331,sign,pale||left?'#302f2a':'#eee8df',left?'#e5c59a':pale?'#d2b58e':'#26292f')
+    if(kind==='cakes'&&sign){
+     for(let q=1;q<5;q++)panel(m,(q/5-.5)*L,T+.031,.158,.031,.674,0x15181c)
+     panel(m,0,T-.041,.161,L,.041,0x202428)
+    }
+    if(pale||shelf){
+     // Dark frames and a continuous transom unite the winter retail row.
+     panel(m,0,T-.244,.143,L-.081,.057,0x24333f)
+     for(let k=0;k<=(shelf?5:3);k++){
+      const x=L*(k/(shelf?5:3)-.5)
+      panel(m,x,y+.069,.143,.078,T-y-.092,0x24333f)
+     }
+    }
     if(kind==='news'&&i===3){
      // Set-back display by the office and a full-height slatted return.
      lip(m,1.3,y+.072,.069,1.709,T-y-.068,.099,0x292a29,8)
@@ -447,7 +459,8 @@ const lowbank=(()=>{
     const pt=(a,y)=>[1.893*sin(a),y,1.893*cos(a)-1.65]
     for(let s of [-1,1])for(let j=0;j<12;j++){
      const a=s*(.448+j*.085),b=a+.085*s
-     m.quad(pt(a,2.474),pt(b,2.474),pt(b,H),pt(a,H),tint(birch,.94+.061*cos(3*j)),8)
+     m.quad(pt(a,2.474),pt(b,2.474),pt(b,H),pt(a,H),tint(0xe5c59a,.94+.061*cos(3*j)),8)
+     m.quad(pt(a,2.451),pt(b,2.451),pt(b,2.474),pt(a,2.474),iron)
      m.quad(pt(a,H+.008),pt(b,H+.008),[0,H+.008,-1.69],[0,H+.008,-1.601],snow,3)
     }
    })
@@ -457,7 +470,7 @@ const lowbank=(()=>{
   // The actual public convenience at Kant 1B has a brick enclosure and
   // a narrow roof lantern visible above it, with a vent stack to the east.
   const H=2.816
-  shell(H,0xb86543,7,0x64554c,0x7e4134)
+  shell(H,0xbe6340,7,0x64554c,0x7e4134)
   for(let i of [3,9])edges[i].job(m=>{
    m.quad([-2.351,H,.102],[2.351,H,.102],[2.351,H+.873,-2.523],[-2.351,H+.873,-2.523],0x909ca1,10,2.56,1.54)
    for(let j=-3;j<=3;j++)m.beam([j*.783,H,.111],[j*.783,H+.912,-2.523],.08,red)
@@ -470,7 +483,7 @@ const lowbank=(()=>{
    if(i===0){
     // Double pointed arch seen from the monument.
     for(let s of [-1,1]){
-     const arch=(v,w,z)=>[s*w*(1-v*v),1.284+1.991*(1.4*v-.4*v*v),z]
+     const arch=(v,w,z)=>[s*w*cos(v*PI*.5),1.284+1.991*sin(v*PI*.5),z]
      lip(m,s*1.168,.031,.06,.212,1.284,.247,rust,7)
      panel(m,s*.536,.055,.046,1.076,1.331,wood,8)
      for(let j=0;j<10;j++){
@@ -483,6 +496,10 @@ const lowbank=(()=>{
     }
    }
    front(m,0,0,.064,1.232,wood,false,1.954)
+   if(i===0){
+    for(let s of [-1,1])panel(m,s*.637,.083,.204,.039,1.955,0xe6b458)
+    panel(m,0,2.033,.207,1.322,.044,0xe6b458)
+   }
    m.label(0,2.121,.189,.556,.281,'WC')
   })
   edges[7].job(m=>{
@@ -1223,6 +1240,10 @@ const lowbank=(()=>{
    m.flat(0,H+.03,.031,L+.229,.194,snow)
    if(i===3||i===1){
     riverMark(m,0,.142,.037,L-.072,1.161,5)
+    if(i===1){
+     panel(m,0,.199,.043,L-.116,.151,0x9ca99e)
+     for(let j=0;j<4;j++)panel(m,L*(j/4-.374),.256,.049,.153,.741,0x384148)
+    }
     for(let j=0;j<=4;j++){
      let x=L*(j/4-.5)
      panel(m,x,.131,.054,.021,1.182,iron)
@@ -1712,6 +1733,12 @@ const lowbank=(()=>{
     for(let j=0;j<3;j++)panel(m,x+s*(.357+j*.107),2.358+j*.047,.224,.165,.027,gold)
    }
    strip(m,-3.322,.771,.079,1.913,1.224,2,snow)
+   for(let j=0;j<3;j++){
+    const u=-3.606+j*.194
+    panel(m,u,1.661,.119,.133,.159,[0xdb4743,0xe3cc43,0x8cbe60][j])
+   }
+   for(let u of [-4.292,-2.324])panel(m,u,.726,.122,.056,1.311,snow)
+   panel(m,-3.309,2.011,.123,2.021,.065,snow)
    front(m,-1.471,y,.088,1.456,white,true,2.108)
    panel(m,-1.479,y+.219,.251,1.143,.586,0x929d9e,10)
    for(let j=0;j<4;j++)panel(m,-1.943+.304*j,.282,.271,.029,1.687,lead)
@@ -1805,8 +1832,19 @@ const lowbank=(()=>{
     m.box(-1.354,1.632,1.416,.069,3.264,.069,rail)
     m.address(0,.018,1.554,.04,.405,.222,'20А')
    }
-   if(i===1||i===3)pane(m,0,3.026,.061,.799,1.009,16)
-   if(i===0)pane(m,-.234,3.044,.058,.862,.951,16)
+   if(i===1||i===3){
+    pane(m,0,3.026,.061,.799,1.009,16)
+    if(i===3){
+     panel(m,0,3.021,.096,.043,1.008,white)
+     panel(m,0,3.663,.098,.798,.055,white)
+     panel(m,0,2.978,.102,1.021,.06,zinc)
+    }
+   }
+   if(i===0){
+    pane(m,-.234,3.044,.058,.862,.951,16)
+    panel(m,-.234,3.043,.093,.041,.952,white)
+    panel(m,-.234,3.688,.095,.858,.049,white)
+   }
   })
  }
 
@@ -1886,6 +1924,8 @@ const lowbank=(()=>{
      if(e===door&&abs(x)<1.07)continue
      panel(m,x,.49,.068,w-.069,2.503,0x92acaa,17)
      panel(m,x,2.482,.092,w-.031,.055,0x7f785a)
+     panel(m,x,1.151,.092,w-.091,.042,0x81785e)
+     panel(m,x,.467,.112,w-.089,.076,0xaca78e)
      lip(m,x-w/2,.41,.026,.067,2.618,.115,0xc0ad81)
      m.flat(x,.462,.153,w+.014,.239,snow)
     }
@@ -1898,6 +1938,7 @@ const lowbank=(()=>{
       for(let z of [.172,1.063])m.box(x,.646,z,.047,.992,.048,zinc)
      }
      lip(m,-1.738,2.907,.033,3.389,.29,1.113,0x8e7858)
+     panel(m,-1.738,2.867,1.144,3.38,.064,0x6a5846)
      m.flat(-1.738,3.214,.602,3.4,1.151,snow)
     }
     if(e===door)front(m,0,0,.074,1.711,0xc7c2a8)
@@ -1988,7 +2029,7 @@ const lowbank=(()=>{
  // The winter panorama also shows the upper edge of one pale wall.
  function pumpHouse({shell,edges,door}){
   const H=3.393
-  shell(H,0xd3cfc3,37,0x696b6c,0x898c8b)
+  shell(H,0xe7e6df,37,0x696b6c,0x898c8b)
   for(const e of edges)e.job(m=>{
    const {i,L}=e,N=L<3.6?1:L<6?2:L<10?3:7
    lip(m,0,H-.132,.014,L+.163,.162,.179,0x868985)
@@ -1996,6 +2037,7 @@ const lowbank=(()=>{
    if(i===0||i===6){
     for(let q=1;q<5;q++)panel(m,L*(q*.2-.5),.373,.028,.021,H-.555,0xb5b3aa)
     m.beam([-L*.403,3.168,.101],[L*.392,3.1,.123],.037,0x474846)
+    panel(m,0,H-.329,.054,L,.069,0x645f58)
    }
    for(let j=0;j<N;j++){
     const x=(j+.5-N/2)*L/N
@@ -2462,7 +2504,7 @@ const lowbank=(()=>{
   }
  }
  function amberFactory({shell,edges,door}){
-  const c=0xb15b3e,stone=0xcab596,ledge=0x9b816d,H=9.843
+  const c=0xc06545,stone=0xd2c3ad,ledge=0xa59383,H=9.843
   shell(H,c,7,0x806454)
   edges[0].job(m=>{
    hip(m,19.442,12.764,H,2.095,0x665956)
@@ -2507,11 +2549,17 @@ const lowbank=(()=>{
       panel(m,0,y-.071,.062,W+.133,h+.223,wood)
       panel(m,0,y,.089,W,h,0x9c806a,31)
       panel(m,0,y+h*.762,.121,W,.072,wood)
+      if(fancy){
+       panel(m,0,y,.128,.047,h,wood)
+       for(let side of [-1,1])panel(m,side*W*.353,y,.117,.037,h,wood)
+       panel(m,0,y+h*.758,.135,W,.041,stone)
+      }
       lip(m,0,y-.124,.067,W+.357,.124,.189,ledge)
       if(!fancy)continue
       for(let s of [-1,1])lip(m,s*(W*.5+.086),y-.067,.062,.133,h+.173,.138,stone)
       lip(m,0,y+h+.081,.087,W+.341,.132,.147,stone)
       if(!r||wide){
+       if(!r)panel(m,0,y+h+.064,.247,W+.442,.113,0x645147)
        if((j+r)%2)gable(m,0,y+h+.179,.241,W+.493,.454,ledge,stone)
        else{
         archTop(m,0,y+h+.162,.237,W+.522,stone,0,.448)
@@ -2570,6 +2618,7 @@ const lowbank=(()=>{
       lip(m,w*.5,2.798,.046,.16,6.416,.125,brick,7)
       circle(m,w*.5,7.786,.179,.215,brick,8)
       circle(m,w*.5,7.786,.191,.144,plaster,8)
+      for(let side of [-1,1])panel(m,w*.5+side*.153,2.878,.102,.049,6.106,brick,7)
      }
      for(let f=0;f<3;f++){
       if(!f&&i===7&&j===7)continue
@@ -2579,6 +2628,11 @@ const lowbank=(()=>{
       archTop(m,0,y+1.684,.099,W,wood)
       if(!f&&i===7)for(let k=-2;k<=2;k++)panel(m,.122*k,y,.133,.036,1.711,iron)
       panel(m,0,y+1.286,.145,W,.067,wood)
+      if(i===7&&f){
+       panel(m,0,y,.147,.044,1.712,wood)
+       panel(m,0,y+1.361,.137,W,.052,0xb7a189)
+       if(f===1)for(let k=-2;k<=2;k++)panel(m,k*.166,y-.287,.118,.092,.245,brick,7)
+      }
       m.flat(0,y-.022,.152,W+.137,.174,snow)
      }
     },x)
@@ -2736,7 +2790,7 @@ const lowbank=(()=>{
   if(door!==edges[0])door.job(m=>lobby(m,0,0,lead))
  }
  function hope({shell,edges,door}){
-  const blue=0x75889e,H=8.827
+  const blue=0x89a1bc,H=8.827
   shell(H,blue,11,lead)
   for(let e of edges.slice(2)){
    const {i,L,job,level}=e,N=[0,0,4,7,5,6][i],w=L/N
@@ -2753,13 +2807,24 @@ const lowbank=(()=>{
      for(let y of [3.311,6.237]){
       strip(m,x,y,.326,w-.451,1.984,3,0xe5e6df)
       panel(m,x,y+1.926,.353,w-.322,.096,iron)
+      if(i===4||i===5){
+       panel(m,x,y+.893,.358,w-.45,.068,0xe6e9e9)
+       for(let s of [-1,1])panel(m,x+s*(w*.5-.129),y-.387,.302,.056,2.731,0x56697d)
+      }
      }
     }
     if(i===4||i===5){
      m.label(0,5.744,.359,4.427,.565,'✚ НАДЕЖДА','#ff5854','#50657e')
      m.label(0,2.955,.358,4.918,.518,'РУБЛЁВКА','#ffdea0','#536982')
     }
-    if(i===4)for(let s of [-1,1])m.box(s*4.07,H+.416,-1.821,.089,1.336,.088,iron)
+    if(i===4){
+     for(let s of [-1,1])m.box(s*4.07,H+.416,-1.821,.089,1.336,.088,iron)
+     for(let j=0;j<5;j++){
+      const x=L*((j+.5)/5-.5)
+      panel(m,x,H+.031,-.256,.033,.362,iron)
+     }
+     panel(m,0,H+.369,-.256,L,.037,iron)
+    }
    })
   }
  }
@@ -2855,9 +2920,11 @@ const lowbank=(()=>{
       }
       panel(m,x-w*.5,.575,.106,.112,2.458,white)
       panel(m,x,2.263,.132,w,.058,white)
+      if(i!==3)panel(m,x,.688,.109,w-.18,.057,0xc0c6c1)
      }
     }
     lip(m,0,2.721,.012,L+.11,.979,.273,scarlet)
+    if(i===1||i===5)panel(m,0,2.689,.297,L+.107,.067,0x4c3b39)
     if(i===3){
      strip(m,0,.458,.106,4.671,2.168,6,white)
      front(m,0,level(0),.125,2.113,white)
@@ -3036,8 +3103,25 @@ const lowbank=(()=>{
      lip(m,x,2.351,.103,8.816,.705,.465,yellow,10)
      m.label(x-2.683,2.713,.591,2.047,.632,'СЛОН','#fffdde','#b52323')
      m.label(x+1.069,2.698,.589,5.044,.431,'АВТОМАСЛА','#b32627','#f4bd2d')
-     for(let k=0;k<8;k++)for(let s of [-1,1])m.beam([x-3.435,.129+.266*k,.466],[x-3.436+s*.313,.347+.266*k,.466],.087,white)
+     // Chevron stripes and yellow-and-black trim on the red shop front.
+     for(let u of [x-3.435,x-.83,x+2.121]){
+      panel(m,u,.124,.441,.691,2.317,scarlet)
+      for(let k=0;k<8;k++)for(let s of [-1,1])m.beam([u,.129+.266*k,.466],[u+s*.313,.347+.266*k,.466],.087,white)
+     }
+     for(let j=0;j<8;j++){
+      const y=.194+j*.309
+      m.quad([x-4.366,y,.413],[x-3.824,y+.278,.413],[x-3.824,y+.403,.413],[x-4.366,y+.125,.413],iron)
+     }
+     panel(m,x-4.089,.128,.401,.555,2.477,yellow)
+     panel(m,x,2.364,.58,8.787,.154,ivory)
      front(m,0,level(0),.391,1.239,lead)
+     for(let j=0;j<3;j++){
+      const u=1.896+j*2.045
+      panel(m,u,.347,.091,1.93,2.079,scarlet)
+      strip(m,u,.491,.102,1.658,1.828,2,white)
+     }
+     panel(m,3.904,2.348,.11,6.557,.504,scarlet)
+     panel(m,3.904,2.786,.124,6.557,.069,ivory)
     }else if(e===door)front(m,0,level(0),.076,1.775,iron)
     if(i===1){
      lip(m,-1.367,.117,.029,1.547,2.942,.168,yellow)
@@ -3064,6 +3148,7 @@ const lowbank=(()=>{
    const k=0xb72d2e
    for(const z of [.021,-D-.021]){
     m.box(0,H-.132,z,L+.254,.406,.207,k)
+    panel(m,0,H-.379,z+(z>0?.137:-.137),L+.247,.048,0x9c2029)
     for(let i=0;i<10;i++){
      const a=PI*i/10,b=PI*(i+1)/10
      const point=(s,v)=>[s*(L/2+.126),H-.132+.219*cos(v),z+(z>0?1:-1)*.142*sin(v)]
@@ -3087,6 +3172,7 @@ const lowbank=(()=>{
     }
     if(j===N)continue
     for(let z of [-.385,-D+.385])m.box(x+w/2,H-.119,z,w-.151,.045,.066,ivory,-1)
+    for(let z of [-.161,-D+.161])m.box(x,.237,z,.159,.246,.151,0x85817d,21)
     m.box(x+.209,1.41,-.534,.303,.854,.552,k,10)
     m.box(x+.209,1.527,-.231,.226,.398,.062,iron)
     for(let q=0;q<3;q++)circle(m,x+.212,1.649-q*.114,-.194,.036,q===1?gold:0x9cb382,8)
@@ -3119,6 +3205,8 @@ const lowbank=(()=>{
     const x=w*(j-2.5),y=e.level(x)
     motorShutter(m,x,y,.04,w-.453,2.817,j===4?0x9c754c:0x68707a,j!==0&&j!==1)
     if(j<2){
+     panel(m,x,2.924,.193,w-.381,.079,0xa52b36)
+     panel(m,x,3.091,.195,w-.451,.041,0x6e7477)
      lip(m,x,2.865,.024,w-.238,.996,.154,0xe6e1d6)
      fascia(m,x,3.258,.198,w-.369,.368,5)
      hazard(m,x+(j===0?-1:1)*(w/2-.118),.109,.215,.252,3.736)
@@ -3126,6 +3214,7 @@ const lowbank=(()=>{
     }
    }
    lip(m,-w,.064,.175,.589,3.784,.051,0xaf2527)
+   for(let j=0;j<4;j++)panel(m,-w,2.518+j*.145,.235,.391,.046,white)
    for(let j=0;j<3;j++){
     let x=-w+(j-1)*.137
     m.beam([x+.052,2.054,.253],[x-.027,1.973,.253],.026,white)
@@ -3161,7 +3250,11 @@ const lowbank=(()=>{
      fascia(m,0,2.963,.19,4.512,.397,6)
     }else if(e===door){
      front(m,0,e.level(0),.088,1.307,lead,false)
-     for(let j of [-3,-2,-1,1,2,3])pane(m,j*3.21,1.784,.038,1.713,.848,16)
+     // The street side is a long, mostly blank wall behind the trees.
+     panel(m,0,.384,.023,e.L,2.941,0xb4b6ae,37,e.L/3,1)
+     panel(m,0,.363,.026,e.L,.431,0x898c88,37,e.L/3,1)
+     for(let j of [-3,-2,-1,1,2,3])panel(m,j*3.21,.353,.039,.037,3.008,0x858784)
+     panel(m,0,3.291,.067,e.L,.152,0x6a7070)
     }
    })
   }
@@ -3171,6 +3264,17 @@ const lowbank=(()=>{
   shell(H,0x78523e,7,0x5c5246,0x495766)
   for(let e of edges)e.job(m=>{
    const L=e.L
+   if(tires&&e.i===0||!tires&&e.i===5){
+    // Painted blockwork exposed on the unmarked back of the garage.
+    panel(m,0,.319,.035,L,H-.597,0xb7b9b1,37,L/2,.83)
+    panel(m,0,.307,.041,L,1.237,0x959a98,37,L/2,.51)
+    for(let j=1;j<=6;j++)panel(m,0,.346+j*.416,.047,L,.021,0x878d88)
+    for(let j=0;j<7;j++){
+     const y=.348+j*.416
+     for(let q=0;q<4;q++)panel(m,L*((q+.25+.5*(j%2))/4-.5),y,.048,.019,.41,0x8c9391)
+    }
+    lip(m,0,H-.243,.022,L+.096,.162,.183,0x494e50)
+   }
    if(e.i===(tires?2:0)){
     m.box(0,H-.064,.245,L+.106,.142,.785,0x4b5357,10)
     m.flat(0,H+.024,.245,L+.132,.808,snow)
@@ -3184,6 +3288,7 @@ const lowbank=(()=>{
      for(let q=0;q<4;q++)m.cone(-1.697,.036+q*.17,.378,.285,.285,.156,0x2b2c2e,14)
     }else{
      const w=L/5
+     panel(m,0,H-.274,.084,L,.136,0x465b6b)
      for(let j=0;j<4;j++){
       const x=(j-2)*w
       lip(m,x,.049,.043,w-.058,2.623,.105,j<2?0x406352:0x994536,10)
@@ -3191,6 +3296,7 @@ const lowbank=(()=>{
       m.box(x+.051,1.183,.178,.073,.193,.112,iron)
      }
      front(m,.324,.031,.18,1.099,0x864238,false,1.996)
+     panel(m,.324,2.071,.223,1.117,.181,0xe1d4b8)
      lip(m,w,.121,.149,w-.059,2.501,.044,0x46363a)
      fascia(m,w,2.172,.22,w-.106,.415,2)
      for(let j=0;j<9;j++)for(let q of [-1,1])panel(m,w+q*.462,.411+j*.172,.208,j%2?.718:.82,.054,ivory)
@@ -3225,6 +3331,11 @@ const lowbank=(()=>{
      }
     }
     if(!doorRow&&e===door)front(m,0,level(0),.081,1.415,accent,false)
+    if(i===1){
+     // Light pilasters and the flattened roof edge of the repair shop.
+     for(let q=0;q<=N;q++)panel(m,L*(q/N-.5),.325,.091,.132,H-.571,0xddd0b6)
+     panel(m,0,H-.378,.103,L,.105,0x514f4d)
+    }
     if(wash&&(e===door||doorRow)){
      lip(m,0,2.942,.045,L,.726,.124,0x326172)
      m.label(0,3.294,.211,min(3.71,L-.211),.481,'АВТОМОЙКА','#fffdec','#326172')
@@ -3248,10 +3359,19 @@ const lowbank=(()=>{
      if(e!==door||abs(x)>1.571)strip(m,x,.478,.071,w-.13,2.863,2,iron)
      for(let r=1;r<8;r++){
       const y=3.065+(r-1)*2.617
+      // Stagger the wide metal panels on the rounded street corner.
+      if(i===0||i===7||i===8){
+       const shade=[0xc0c1bf,0x897877,0xb5a6a0,0x9ca6a8][(j+2*i+Math.floor(r/2))%4]
+       panel(m,x,y,.118,w-.032,2.598,shade,11,1,1.649)
+       if((r+j+i)%3!==1)panel(m,x,y+.743,.131,w*.658,1.689,0xb5c1c6,17)
+       panel(m,x,y+.726,.151,w,.036,slate)
+       continue
+      }
       const tau=(r+j*2+i)%7===0?peach:cool
       panel(m,x,y,.119,w-.037,.884,tau,11)
       panel(m,x,y+.902,.131,w-.047,1.687,0xd8dfe1,17)
       panel(m,x,y+2.434,.152,w,.084,slate)
+      if(i===6)panel(m,x,y+.908,.158,.046,1.513,0x9fa6ab)
      }
      lip(m,x-w*.5,.356,.049,.097,H-.498,.154,slate,10)
     }
@@ -3349,6 +3469,7 @@ const lowbank=(()=>{
     for(let j=0;j<n;j+=2)m.beam(roof(x,j,-.039),roof(x,j+2,-.039),.059,rail)
     m.box(x,1.211,-D+.043,.076,2.422,.089,rail)
     if(i===0||i===3){
+     if(!east)panel(m,x,1.748,-D+.097,.093,.611,0x918b77)
      m.box(x,1.211,-.066,.076,2.422,.089,rail)
      m.box(x,2.183,-D/2,.067,.068,D,rail)
      m.beam([x,2.057,-1.34],[x,2.393,-.817],.058,rail)
@@ -3371,6 +3492,14 @@ const lowbank=(()=>{
    edge.job(m=>{
     const cap=atlas.art?.('leninsky-bills',billboard)??6
     m.box(0,1.106,-.041,edge.L-.129,1.802,.053,0x797972,10)
+    if(!east&&i===0){
+     // Poster fragments on the closed side panel by the avenue.
+     for(let j=0;j<4;j++){
+      const x=w*(j*.192-.324)
+      panel(m,x,.799+.139*j,.049,w*.163,.321,j===1?0x9c6d41:0xc2bdb2)
+      panel(m,x,.825+.139*j,.055,w*.126,.026,lead)
+     }
+    }
     for(let j=-1;j<2;j++){
      if(i!==back&&j)continue
      const a=j*w
@@ -4130,9 +4259,14 @@ const lowbank=(()=>{
    front(m,0,0,.066,1.226,lead,false)
    for(let s of [-1,1])strip(m,s*2.302,1.929,.057,1.688,.528,4,iron)
   })
+  edges[3].job(m=>{
+   panel(m,0,.198,.027,edges[3].L,1.623,0xb1b5b4,37)
+   panel(m,0,1.813,.034,edges[3].L,1.019,0x646e6a,11)
+   panel(m,0,1.794,.054,edges[3].L,.051,lead)
+  })
   const {job,L}=edges[2]
   for(let j=0;j<3;j++)job(m=>{
-   const tint=[0x715551,0x557268,0x6a6d6a][j]
+   const tint=[0x808689,0x66767b,0x82898a][j]
    if(j===0)motorShutter(m,0,.052,.059,2.439,2.625,tint)
    else{
     lip(m,0,.072,.036,2.496,2.542,.112,iron)
@@ -4143,6 +4277,7 @@ const lowbank=(()=>{
     }
    }
    m.box(0,2.883,.142,2.788,.174,.349,lead,10)
+   if(j===2)panel(m,0,2.642,.044,2.684,.182,0x646e6a)
    m.flat(0,2.981,.138,2.823,.381,snow)
   },L*(j-1)/3)
  }

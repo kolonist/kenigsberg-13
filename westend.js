@@ -611,14 +611,15 @@ const westend=(()=>{
   top(h)
   for(const f of faces)face(f,m=>{
    const w=f.L
-   wall(m,f,h,0xc8bc97,11,burgundy)
+   wall(m,f,h,0xd7d3c3,11,burgundy)
    for(let j=0;j<2;j++){
     const y=2.353*j
     if(f.door&&!j){
      for(let s of [-1,1])shop(m,s*w*.321,.218,.048,w*.339,1.742,iron)
      door(m,0,0,.088,1.6,iron,true)
     }else shop(m,0,y+.282,.042,w-.433,j?1.154:1.695,iron)
-    cap(m,0,y+(j?2.176:2.545),.215,w,.412,j?sage:burgundy)
+    cap(m,0,y+(j?2.176:2.545),.215,w,.412,j?0x89986a:0xd6d0c0)
+    if(!j)panel(m,0,2.191,.226,w,.085,0xbb4336)
     if(!f.i)signed(m,0,y+(j?1.973:2.353),.227,w-.209,.369,j?'САЛОН':'БАР')
    }
   })
@@ -1368,7 +1369,7 @@ const westend=(()=>{
  // No. 3A. The row of dormers, two beige storeys and charcoal base
  // follow the 2021 panorama. The arched shopfront opened later.
  plans[1292667953]=({faces,face,top})=>{
-  const h=8.391,base=0x636463,paint=0xe6c6ab
+  const h=8.391,base=0x636463,paint=0xe6cfb7
   top(h)
   for(const f of faces)face(f,m=>{
    const w=f.L
@@ -1436,7 +1437,8 @@ const westend=(()=>{
      panel(m,x,.197,.133,.067,2.078,ink)
      cap(m,x,.241,.274,1.673,.094,stone)
     }
-    archedHead(m,x,2.281,.071,1.557,.328,0x584e42)
+    archedHead(m,x,2.281,.071,1.557,.328,0x514b45)
+    panel(m,x,2.261,.148,1.584,.049,0xb6ab99)
     const X=x-.929
     m.cushion(X,1.793,.148,.118,.334,.125,ink,.034,306)
     for(let s of [-1,1])m.glow(X,1.795+s*.211,.179,.331,0xffca8a)
@@ -1504,18 +1506,26 @@ const westend=(()=>{
   }
   return true
  })
- plans[1292667952]=wings(4,0xc8beac,6,0x89857d,{0:4,1:7,5:2,7:7,9:4,11:5},[
+ plans[1292667952]=wings(4,0xd3cabc,6,0x89857d,{0:4,1:7,5:2,7:7,9:4,11:5},[
    [1,8.094,1.213,0xcac7bf,3.601],[7,7.512,1.289,0xcac7bf,3.388]
  ],(m,f,h,step,n)=>{
   if(![0,1,7].includes(f.i))return
   const w=f.L
   panel(m,0,.509,.031,w,2.677,0xaaa79f,21,w/4,.766)
-  for(let j=0;j<7;j++)panel(m,0,.625+j*.33,.046,w,.039,ivory)
+  for(let j=0;j<7;j++){
+   panel(m,0,.625+j*.33,.046,w,.021,ivory)
+   for(let k=1;k<2*n;k++)panel(m,(k/(2*n)-.5)*w,.645+j*.33,.048,.019,.312,ivory)
+  }
   for(let j=0;j<n;j++){
    const x=w*((j+.5)/n-.5)
    for(let q=0;q<3;q++){
     if(q===0&&f.door&&abs(x)<1.492)continue
     windowBay(m,x,.719+q*step,1.134,1.681,16,.051,ivory,true)
+    if(!q){
+     panel(m,x,.338,.095,1.157,.279,0x8e8070)
+     panel(m,x,.371,.097,1.078,.207,0xb6ac9c)
+     panel(m,x,1.923,.177,1.136,.055,ivory)
+    }
     if(q>0){
      panel(m,x,q*step+.273,.075,.993,.269,stone)
      panel(m,x,q*step+.307,.089,.849,.182,trim)
@@ -1855,13 +1865,18 @@ const westend=(()=>{
   top(h)
   for(const f of faces)face(f,m=>{
    const w=f.L
-   wall(m,f,h,0x8e695d,7)
-   panel(m,0,5.163,.041,w,2.849,0xd5be96)
+   wall(m,f,h,0x6d5650,7)
+   panel(m,0,5.163,.041,w,2.849,0xc0ad8e)
    if(w>1.3){
     shop(m,0,.213,.053,w-.219,2.391,iron)
     shop(m,0,3.107,.046,w-.183,1.864,metal)
     shop(m,0,5.838,.054,w-.288,1.591,trim)
     cap(m,0,h,.451,w+.146,.186,metal)
+    if(f.i>=4&&f.i<=8){
+     panel(m,0,2.908,.149,w,.159,0x5b4c46)
+     panel(m,0,5.094,.139,w,.132,0x735649)
+     panel(m,0,5.487,.118,w,.146,0x745a4c)
+    }
     if(f.i===7){
      door(m,0,0,.143,1.559,iron,true)
      signed(m,0,3.925,.197,3.828,.796,'ОПТИКА','#4c4143')
@@ -2069,11 +2084,17 @@ const westend=(()=>{
   })
  }
  // The arcade beside the station runs against the rear of a grey wing.
- plans[128027855]=wings(3,0xa9aeb0,6,0x836254,[2,6,2,6],[],(m,f,h)=>{
+ plans[128027855]=wings(3,0xb5babe,6,0x996c5e,[2,6,2,6],[],(m,f,h)=>{
   if(f.i!==3)return
+  for(let y of [.196,.391])panel(m,0,y,.027,f.L,.014,0x77574f)
+  for(let j=1;j<39;j++)panel(m,(j/39-.5)*f.L,.041,.028,.016,.538,0x77574f)
   for(let i=-3;i<=3;i++)for(let q=0;q<3;q++){
    if(!q&&!i)continue
-   windowBay(m,i*1.789,.792+q*2.519,.973,1.61,16,.061,ivory,true)
+   const x=i*1.789,y=.792+q*2.519
+   windowBay(m,x,y,.843,1.61,16,.061,ivory,true)
+   panel(m,x,y+1.231,.149,.843,.049,ivory)
+   panel(m,x,y,.153,.045,1.61,ivory)
+   if(!q)for(let t of [.311,.614,.917])panel(m,x,y+t,.155,.843,.028,ivory)
   }
   door(m,0,0,.139,1.798,cedar,true)
   canopy(m,0,2.67,2.588,metal)
@@ -2084,7 +2105,7 @@ const westend=(()=>{
   top(h)
   for(const f of faces)face(f,m=>{
    const w=f.L
-   wall(m,f,h,0xa0725e,7,0x635952)
+   wall(m,f,h,0x976351,7,0x635952)
    const n=max(1,floor(w/2.141))
    for(let j=0;j<n;j++){
     const x=w*((j+.5)/n-.5)
@@ -2092,10 +2113,12 @@ const westend=(()=>{
     const sill=max(.269,sillGrade(m,x,.082,1.553,f.datum)+.215)
     arch(m,x,sill,.082,1.553,1.893-sill,0xc19174,0x8e9795)
     panel(m,x,sill+.002,.161,.065,1.893-sill,cedar)
+    panel(m,x,1.872,.163,1.549,.082,cedar)
+    for(let s of [-1,1])panel(m,x+s*.699,sill,.149,.061,1.893-sill,cedar)
    }
    if(f.door)door(m,0,0,.139,1.586,cedar,true)
    cap(m,0,3.121,.427,w+.062,.138,iron)
-   panel(m,0,3.151,.053,w,.563,0xaba197,21)
+   panel(m,0,3.151,.053,w,.563,0xb3aa9e,21)
    if(f.i<=1){
     signed(m,0,3.383,.117,w*.833,.414,f.i?'ПЕКАРНЯ':'ПИЦЦЕРИЯ','#696153')
     for(let i=-4;i<=4;i++)m.glow(i*w/10,2.927,.411,.182,0xffcb76)
@@ -2255,10 +2278,13 @@ const westend=(()=>{
    }
    for(const s of [-1,1]){
     const X=s*2.091
-    panel(m,X,4.004,.041,3.215,4.449,ivory,6)
+    panel(m,X,4.004,.041,3.215,4.449,0xe2d9c7,6)
+    panel(m,X,6.321,.065,3.182,.096,0xc3b3a5)
     for(let j=-1;j<=1;j++){
      const x=X+j*1.042
      windowBay(m,x,4.392,.788,1.737,16,.075,frame,true)
+     panel(m,x,4.465,.162,.061,1.571,frame)
+     panel(m,x,5.208,.166,.767,.046,frame)
      arch(m,x,6.689,.089,.783,1.404,ivory,0xadb3ba)
      panel(m,x,6.697,.155,.04,1.659,frame)
      panel(m,x,7.752,.16,.814,.042,frame)
@@ -2288,13 +2314,13 @@ const westend=(()=>{
   }
  })
  plans[105154964]=({faces,top,face})=>{
-  const h=11.016,red=0x934f40
+  const h=11.016,red=0xa6533e
   top(h)
   face(faces[1],m=>{
    pitched(m,15.914,h,6.467,1.815,0xae5a46,1.921)
    for(let x of [-3.455,1.873,5.786]){
-    m.box(x,h+1.342,-3.176,.382,1.234,.32,trim,7)
-    cap(m,x,h+2.112,.483,.517,.156,metal,-3.414)
+    m.box(x,h+1.342,-3.176,.382,1.234,.32,ivory,7)
+    cap(m,x,h+2.112,.483,.517,.156,ivory,-3.414)
    }
   })
   for(const f of faces)face(f,m=>{
@@ -2303,6 +2329,11 @@ const westend=(()=>{
    // Keep the pale brick string course continuous around the court.
    cap(m,0,h-.259,.227,w+.112,.113,trim)
    cap(m,0,5.839,.168,w,.093,0xb97859)
+   if(front)for(let j of [1,4,6,9]){
+    const x=w*((j+.5)/n-.5)
+    panel(m,x,5.917,.057,.978,.182,ivory)
+    panel(m,x,8.527,.047,.961,.267,ivory)
+   }
    if(f.i===3){
     // Offset stair lights and a broken band of brick dentils on
     // the opposite side of the schoolhouse (PhotoBuildings 3953).
@@ -2565,7 +2596,7 @@ const westend=(()=>{
  }
  // The little white house at No. 8 has its own hipped end, with
  // a curved, lightly framed hood over the entrance from the street.
- plans[107141167]=wings(2,0xe0dbcc,6,0xb1a797,[4,0,0,3,6,3,0,9,2,4,0],[
+ plans[107141167]=wings(2,0xe8cf98,6,0xb1a797,[4,0,0,3,6,3,0,9,2,4,0],[
   [4,6.818,1.791,0xb25745,2.922],[7,6.187,1.566,0xaa5648,2.282],[0,8.263,1.523,0xb35542,2.622]
  ],(m,f,h,step,N)=>{
   const w=f.L
@@ -2679,7 +2710,7 @@ const westend=(()=>{
   top(h)
   for(const f of faces)face(f,m=>{
    const w=f.L
-   wall(m,f,h,0x59362b,11,0x473633,.248)
+   wall(m,f,h,0x9a7045,11,0x473633,.248)
    if(f.i===2){
     grille(m,-2.163,1.884,.067,.853,.517)
     downpipe(m,w/2-.117,.276,h-.203)
@@ -2690,8 +2721,10 @@ const westend=(()=>{
     if(L>.617)shop(m,s*(w/2-L*.5-.061),.233,.061,L,2.244,copper)
    }
    if(f.i!==3)door(m,0,0,.113,1.622,copper,true)
-   cap(m,0,h,.391,w+.031,.634,0x53392f)
+   cap(m,0,h,.391,w+.031,.634,0x735640)
    if(!f.i){
+    for(const s of [-1,1])panel(m,s*1.031,.247,.179,.159,2.364,copper)
+    panel(m,0,2.356,.181,w-.061,.084,copper)
     signed(m,0,h-.308,.412,3.349,.494,'БУТЫЛЬ','#51382e')
     for(let s of [-1,1]){
      const x=s*2.613
@@ -2831,6 +2864,14 @@ const westend=(()=>{
      panel(m,x+s*1.13,.221,.118,.077,2.062,tint(k,.716))
     }
     grille(m,x,2.564,.093,.494,.288)
+    if(j===0||j===1){
+     const paint=j===0?0xcbd6d3:0xa76b8b
+     for(let q=0;q<7;q++){
+      const a=x-1.071+q*.339
+      lozenge(m,a,.918+.12*(q%3),.149,.204,.496,paint)
+      lozenge(m,a,.934+.12*(q%3),.152,.113,.316,0x53625c)
+     }
+    }
    }
   })
  }
@@ -3004,12 +3045,15 @@ const westend=(()=>{
    return true
   }
  })
- plans[152625427]=wings(3,0xd9d8d1,11,0x565052,[8,1,1,1,2,1,8,2,0,1,0,1],[],(m,f,h,step,N)=>{
-  if(f.i!==0&&f.i!==6)return
+ plans[152625427]=wings(3,0xe1e0d9,11,0x565052,[8,1,1,1,2,1,8,2,0,1,0,1],[],(m,f,h,step,N)=>{
+  if(f.i!==0&&f.i!==6){
+   if(f.i===1||f.i===2)panel(m,0,.758,.023,f.L,h-.891,0xb45640,7,f.L/3,h/3)
+   return
+  }
   const w=f.L,B=w/N
   for(let j=0;j<N;j++){
    const x=(j+.5-N/2)*B
-   m.box(x-B/2,h*.536,.074,.381,h*.915,.198,0xae5942,7)
+   m.box(x-B/2,h*.536,.074,.381,h*.915,.198,0xbe593f,7)
    const glazed=!f.i&&j>3
    for(let q=0;q<3;q++){
     if(f.door&&!q&&abs(x)<1.731)continue
@@ -3162,21 +3206,21 @@ const westend=(()=>{
   top(h)
   for(const f of faces)face(f,m=>{
    const w=f.L
-   wall(m,f,h,0xcdb775,6,0x806057,.814)
-   cap(m,0,h,.311,w,.129,metal)
+   wall(m,f,h,0xe3b752,6,0x806057,.814)
+   cap(m,0,h,.311,w,.129,0x784c38)
    if(f.i%2===0){
-    for(let i=0;i<6;i++){
-     const x=((i+.5)/6-.5)*w
-     panel(m,x,2.978,.074,2.285,2.815,ivory)
-     shop(m,x,3.126,.101,1.971,2.455,ivory)
-     panel(m,x,3.126,.177,2.022,.066,metal)
+    for(let i=0;i<5;i++){
+     const x=((i+.5)/5-.5)*w
+     panel(m,x,2.617,.074,1.924,1.783,ivory)
+     shop(m,x,2.733,.101,1.711,1.568,ivory)
+     panel(m,x,2.733,.177,1.716,.066,metal)
     }
    }
    if(f.i===1||f.door){
-    door(m,0,0,.084,1.617,sage,true)
-    canopy(m,0,2.717,2.821,metal)
+    door(m,0,0,.084,1.617,0x884331)
+    canopy(m,0,2.717,2.821,0x8e4633)
     stoop(m,0,.092,2.417)
-    if(f.i===1)for(let s of [-1,1])grille(m,s*1.711,4.323,.062,.784,.496)
+    if(f.i===1)for(let s of [-1,1])panel(m,s*1.184,.312,.058,.327,2.412,0xf2c04c)
    }
    downpipe(m,w/2-.138,.073,h-.163)
   })
@@ -3425,13 +3469,14 @@ const westend=(()=>{
   }
  }
  plans[105730117]=({faces,face,top})=>{
-  const h=4.315,red=0xb0472c,dk=0x8e3727
+  const h=4.315,red=0xb74e31,dk=0x8e3727
   top(h)
   face(faces[3],m=>{
-   pitched(m,7.223,h,6.158,1.768,0x964137,.366)
+   pitched(m,7.223,h,6.158,1.768,0x873f31,.366)
    m.box(.17,h+.692,-1.553,3.985,1.063,2.411,0x693c32,10)
    cap(m,.17,h+1.369,2.512,4.217,.182,0x813528,-2.712)
    for(let j=0;j<5;j++)windowBay(m,.17+(j-2)*.767,h+.214,.679,.845,16,-.338,ivory,true)
+   panel(m,.17,h+.085,-.285,4.142,.128,dk)
    for(let s of [-1,1])m.beam([s*3.549,h,-.022],[s*3.197,h+1.784,-3.117],.12,dk)
   })
   for(const f of faces)face(f,m=>{
@@ -3728,7 +3773,7 @@ const westend=(()=>{
    })
   }
  }
- plans[149099498]=marketWing({front:2,width:11,depth:4.772,paint:0xe1c38f,step:5.036,tiles:false,roof:1.482,accent:[4,'ЦЕНТРАЛЬНЫЙ РЫНОК']})
+ plans[149099498]=marketWing({front:2,width:11,depth:4.772,paint:0xd9c499,step:5.036,tiles:false,roof:1.482,accent:[4,'ЦЕНТРАЛЬНЫЙ РЫНОК']})
  plans[149099504]=marketWing({front:0,width:5,depth:4.273,paint:0xe2c999,step:5.036,tiles:false,roof:1.451,accent:[3,'РЫНОК']})
  plans[149099503]=marketWing({front:0,width:12,depth:4.367,paint:0xd9c8ac,step:5.374,tiles:false,roof:1.325,accent:[5,'ОПТИКА']})
  plans[149099490]=marketWing({front:3,width:4,depth:6.144,paint:0xe2bd85,step:4.944,tiles:false,roof:1.474,side(m,f,h){
@@ -3816,8 +3861,8 @@ const westend=(()=>{
   }
  }
  const pine=0x235851
- plans[149099463]=kioskLine(3,3.739,0x96432f,pine,7,[[1,pine,.611],[2,0x275b53,null],[1,pine,null,'АПТЕКА'],[1,0x275a57,.427]])
- plans[149099462]=kioskLine(3,3.423,0x37635d,pine,11,[[1,pine,.551,'ПРЕССА'],[1,0x396955,.398],[1,pine,null],[1,pine,.597,'ЦВЕТЫ'],[1,pine,.481]])
+ plans[149099463]=kioskLine(3,3.739,0xb0492d,pine,7,[[1,0x993d29,.611],[2,0x275b53,null],[1,pine,null,'АПТЕКА'],[1,0x903e2b,.427]])
+ plans[149099462]=kioskLine(3,3.423,0x3c6965,0x238467,11,[[1,pine,.551,'ПРЕССА'],[1,0x396955,.398],[1,pine,null],[1,pine,.597,'ЦВЕТЫ'],[1,pine,.481]])
  // The central arch between the stalls belongs to the adjacent block.
  // The two flanking kiosks have different signs and cladding.
  plans[149099499]=({faces,face,top})=>{
@@ -3834,18 +3879,40 @@ const westend=(()=>{
      if(!f.door||i!==1)continue
      door(m,0,0,.142,1.411,metal,true)
     }
-    for(let j=0;j<4;j++)panel(m,0,2.632+j*.193,.125,w,.066,0x936b4c)
-    const B=w*.51
-    for(let i=0;i<5;i++){
-     const x=(i-2)*B/5,k=i%2?snow:pine
-     m.quad([x-B/10,2.407,.111],[x+B/10,2.407,.111],[x+B/10,2.131,.778],[x-B/10,2.131,.778],k)
-     panel(m,x,2.048,.778,B/5,.089,k)
+    for(let j=0;j<5;j++)panel(m,0,2.634+j*.174,.125,w,.047,0xbc8a58)
+    const B=w*.74
+    for(let i=0;i<9;i++){
+     const x=(i-4)*B/9,k=i%2?snow:pine
+     m.quad([x-B/18,2.407,.111],[x+B/18,2.407,.111],[x+B/18,2.131,.778],[x-B/18,2.131,.778],k)
+     panel(m,x,2.048,.778,B/9,.089,k)
     }
    }
    cap(m,0,h,.298,w,.323,0x323336)
   })
  }
- plans[149099502]=kioskLine(3,3.418,0x909186,0x6a7446,11,[[1,iron,.478],[2,metal,.27,'ЧАСЫ'],[1,0x75746f,.645]])
+ plans[149099502]=({faces,face,top})=>{
+  const h=3.418,wood=0x9e5931
+  top(h)
+  for(const f of faces)face(f,m=>{
+   const w=f.L
+   wall(m,f,h,wood,8,0x785234,.284)
+   if(f.i===3){
+    stores(m,f,[[1,wood,.478],[2,wood,.27,'ЧАСЫ'],[1,wood,.645]],.071,2.658)
+    panel(m,0,2.721,.088,w-.123,.544,0x8caa5d)
+   }else if(f.i===0||f.i===2){
+    shop(m,0,.751,.094,w-.613,1.773,wood)
+    for(let s of [-1,1])panel(m,s*(w/2-.117),.286,.151,.234,2.516,0x7d472d)
+    panel(m,0,.383,.173,w-.097,.431,wood,8,w/3,.225)
+   }
+   if(f.door)door(m,0,0,.274,1.426,wood,true)
+   cap(m,0,h,.382,w+.084,.637,ivory)
+   const n=Math.ceil(w/.412)
+   for(let j=0;j<n;j++){
+    const x=(j/n-.5)*w
+    m.tri([x,2.801,.384],[x+w/n,2.801,.384],[x+w/(2*n),2.659,.384],ivory)
+   }
+  })
+ }
  // Baranova before the renovation. The 2016 panoramas still show
  // both projecting rows, including the succession of metal fascias.
  function baranova(front,h,wallPaint,parts){
@@ -3908,7 +3975,27 @@ const westend=(()=>{
  plans[275482867]=baranova(3,3.717,0x6a483d,[[.354,0x603e36,3,'ОБУВЬ',0x966226,.962],[.337,0x624139,3,null,0x463437,.962],[.309,0x65443e,3,'КОЖА',0x6a4440,.962]])
  plans[275482865]=baranova(1,3.337,0x406693,[[1,0xbf902c,3,'ОДЕЖДА',0x346699]])
  plans[275482864]=baranova(1,3.425,0x8e4538,[[.329,0x89302f,3,'ОБУВЬ',0x7d3649],[.381,0x7d2c2d,3,'КУРТКИ',0x793537],[.29,0xbc8e26,3,null,0x6b4470]])
- plans[275482869]=baranova(0,3.473,0x793f36,[[1,0x4c3b3e,5,'ЯНТАРЬ',0x966226,.847]])
+ plans[275482869]=({faces,face,top})=>{
+  const h=3.473
+  top(h)
+  for(const f of faces)face(f,m=>{
+   const w=f.L
+   wall(m,f,h,0x914f3e,7,0x6a4840,.282)
+   cap(m,0,h,.283,w+.032,.186,0x43403f)
+   if(f.i!==0){
+    if(f.door)door(m,0,0,.114,1.538,iron)
+    return
+   }
+   for(let j=0;j<5;j++){
+    const x=(j-2)*w/5
+    if(j===2&&f.door)door(m,0,0,.147,1.536,iron,true)
+    else shop(m,x,.592,.063,w/5-.173,1.659,0x584c44)
+   }
+   panel(m,0,2.388,.099,w,.846,0x595856)
+   panel(m,0,2.372,.127,w,.074,metal)
+   signed(m,0,2.816,.141,3.562,.424,'ЯНТАРЬ','#595856')
+  })
+ }
  plans[48003305]=({faces,face,top})=>{
   const h=3.526,beige=0xceb68c
   top(h)
@@ -4039,19 +4126,21 @@ const westend=(()=>{
    wall(m,f,h,0xeaeae4,6,stone,.113)
    cap(m,0,h-.527,.166,w+.029,.093,trim)
    if(f.i!==1)return
-   for(let j=-1;j<2;j++){
-    const x=j*w/3,y=f.g(x)
-    panel(m,x,y-.033,.062,1.793,2.411,ink)
+   for(let j=0;j<4;j++){
+    const x=((j+.5)/4-.5)*w,y=f.g(x)
+    if(j===0)panel(m,x,y+2.663,.075,1.052,.389,0x694334)
+    panel(m,x,y-.033,.062,1.421,2.411,ink)
     for(let s of [-1,1]){
-     const u=x+s*.434
-     panel(m,u,y,.09,.847,2.34,0x56352f,8)
+     const u=x+s*.343
+     panel(m,u,y,.09,.671,2.34,j?0x56352f:0x9b2b29,8)
      for(let q=0;q<4;q++){
-      panel(m,u,y+.14+q*.568,.11,.668,.411,0x382a29)
-      panel(m,u,y+.158+q*.568,.122,.625,.375,0x60443c)
+      panel(m,u,y+.14+q*.568,.11,.532,.411,j?0x382a29:0x682620)
+      panel(m,u,y+.158+q*.568,.122,.481,.375,j?0x60443c:0xb83731)
      }
      m.box(x+s*.154,y+1.089,.179,.062,.243,.124,iron)
     }
-    panel(m,x+.318,y+1.391,.153,.351,.175,ivory)
+    panel(m,x+.277,y+1.391,.153,.281,.175,ivory)
+    if(!j)continue
     m.box(x,y+2.55,.137,.174,.181,.195,brass)
     panel(m,x,y+2.478,.239,.131,.119,0xf6d8a7,-1)
    }
@@ -4126,7 +4215,7 @@ const westend=(()=>{
  // Soborny bookshop. A single barrel vault runs perpendicular to the
  // street. Under the curved reveal, mullions cross both floors of the hall.
  plans[1120770345]=({faces,face,top})=>{
-  const h=7.21,cream=0xe9ebea,dark=0x5e4d47,grey=0x757373
+  const h=7.21,cream=0xe9ebea,dark=0x7f6454,grey=0x757373
   top(h)
   for(const f of faces)face(f,m=>{
    const w=f.L,i=f.i,front=i===3,rear=i===5
@@ -4157,11 +4246,13 @@ const westend=(()=>{
      m.box(x,.65,.314,.402,1.347,.651,trim,11)
      if(front)m.box(x,7.471,-3.427,.396,.624,6.99,iron)
     }
-    panel(m,0,.159,.124,6.426,6.944,0x8293a5,17,1.53,1.29)
+    panel(m,0,.159,.124,6.426,6.944,0x9db5c2,17,1.53,1.29)
     for(let q=-3;q<=3;q++)panel(m,q*1.03,.15,.187,.079,crown(q*1.03)-.151,ivory)
     for(let y of [.943,1.764,2.465,3.27,4.362,5.493,6.527,7.47])panel(m,0,y,.213,6.381,.078,ivory)
     if(front){
      for(let s of [-1,1]){
+      panel(m,s*3.395,.356,.646,.396,1.081,ivory)
+      panel(m,s*3.395,6.965,.632,.372,.113,ivory)
       door(m,s*1.063,.033,.243,1.279,ivory,true)
       m.box(s*2.553,.217,.287,.61,.387,.462,stone,21)
      }
@@ -4186,12 +4277,21 @@ const westend=(()=>{
  // masonry from the next wing and the little blue-trimmed stalls
  // from the footpath panorama, grouping them against the wall.
  plans[161274863]=({faces,face,top})=>{
-  const h=3.478,blue=0x48839c,cream=0xe6d7bd
+  const h=3.478,blue=0x4288a4,cream=0xe6d7bd
   top(h)
   for(const f of faces)face(f,m=>{
    const w=f.L
    wall(m,f,h,cream,37,0x817469,.355)
    cornice(m,w,h,ivory)
+   if(f.i===1||f.i===3){
+    panel(m,0,.471,.078,w-.184,2.555,0x945b36,8,w/2.5,1.2)
+    for(let s of [-1,1])panel(m,s*(w/2-.18),.453,.098,.144,2.591,blue)
+    panel(m,0,.786,.118,1.348,1.987,blue)
+    panel(m,0,.924,.137,1.126,1.719,cream)
+    for(let j=0;j<9;j++)lozenge(m,.51*cos(j*PI*2/9),1.798+.801*sin(j*PI*2/9),.145,.102,.136,0x8e4632)
+    lozenge(m,0,1.777,.158,.431,.601,0x567b83)
+    return
+   }
    if(f.i===2){
     door(m,0,.026,.148,1.432,cedar,true)
     archedHead(m,0,2.284,.133,1.449,.516,0x63544a)
@@ -4251,11 +4351,11 @@ const westend=(()=>{
  // The projecting, rounded dining room at Teatralnaya preserves the
  // polygonal glazing and grey skirt, with the service door on the party wall.
  plans[175378346]=({faces,face,top})=>{
-  const h=3.823,grey=0x74828b
+  const h=3.823,grey=0x909fa3
   top(h)
   for(const f of faces)face(f,m=>{
    const w=f.L,i=f.i
-   wall(m,f,h,grey,11,0x425069,.589)
+   wall(m,f,h,grey,11,0x647688,.589)
    cap(m,0,h,.187,w+.081,.49,grey)
    if(i===11){
     door(m,0,0,.079,1.271,iron)
@@ -4266,8 +4366,8 @@ const westend=(()=>{
     return
    }
    panel(m,0,.548,.069,w,2.788,i===2||i===6?0xffd1ab:0xc2d0d5,i===2||i===6?12:17)
-   for(let x of [0,(w-.069)/2])panel(m,x,.541,.102,.069,2.818,iron)
-   for(let y of [.617,1.351,2.428,3.072])panel(m,0,y,.117,w,.065,iron)
+   for(let x of [0,(w-.069)/2])panel(m,x,.541,.102,.069,2.818,0x808d91)
+   for(let y of [.617,1.351,2.428,3.072])panel(m,0,y,.117,w,.065,0x849297)
    if(i===4||i===9){
     door(m,0,.045,.147,1.477,iron,true)
     signed(m,0,3.544,.249,1.992,.329,'БРАНЧ & БОУЛ','#4c5158')

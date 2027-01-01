@@ -121,6 +121,19 @@ var {newSynagogue,village}=(()=>{
         f.ledge(t*7.709,.142,.271,6.535,.138,band,7);
       }
     }
+    for(const s of [-1,1]){
+      // Raised, gabled side bays frame the stratified central facade.
+      const x=6.47*s,f=wall(m,x,5.932);
+      m.box(x,8.87,5.296,2.839,3.741,1.247,brick,7);
+      m.tri(f.p(-1.424,10.679,.001),f.p(1.424,10.679,.001),f.p(0,12.603,.001),sand,6);
+      for(const sign of [-1,1]){
+        f.stripe(sign*1.41,10.632,0,12.629,.147,.089,light);
+        f.ledge(sign*1.282,3.424,.17,7.41,.138,light);
+      }
+      for(const u of [-.657,0,.657])arched(f,u,7.539,.539,1.94);
+      arched(f,0,9.557,.691,1.733);
+      f.ledge(0,7.264,2.8,.127,.144,light);
+    }
     const back=wall(m,0,-6.84,PI);
     for(let i=-3;i<=3;i++){
       for(const y of [.942,3.951,7.919])arched(back,i*1.293,y,.899,y<1?2.103:y<7?2.548:2.956,y>7);
@@ -128,31 +141,45 @@ var {newSynagogue,village}=(()=>{
     for(const y of [.654,3.526,7.239,11.145])back.ledge(0,y,9.531,.21,.209,light,6);
     const front=wall(m,0,6.526);
     for(const y of [.345,3.392,11.416])front.ledge(0,y,9.504,.185,.255,light,6);
-    // The deep brick archivolt and its alternating limestone voussoirs
-    // surround the large circular window above the entrance.
-    front.panel(0,3.528,6.951,4.032,.04,0x743c32,7,3.31,1.92);
-    front.arc(0,7.56,0,3.507,.041,0x793f36,26);
-    for(const [r,R,k,d] of [[3.406,3.681,light,.12],[3.182,3.409,red,.101],
-      [3.051,3.186,stone,.09],[2.832,3.056,[light,light,light,red,red,red],.082],[2.704,2.832,band,.075]]){
-      front.arc(0,7.56,r,R,d,k,36);
-      for(const s of [-1,1])front.panel(s*(r+R)*.5,3.504,R-r,4.056,d,Array.isArray(k)?brick:k);
+    // Oktyabrskaya. The rose sits inside a tall pointed blue light.
+    // Alternating courses continue out to the two slender turrets.
+    for(let i=0;i<13;i++){
+      const y=3.507+i*.615;
+      front.panel(0,y,7.35,.618,.035,i%2?0xce8966:0xecd2a4,6,3,.3);
     }
-    const gallery=wall(m,0,6.573);
-    for(let i=-3;i<=3;i++)arched(gallery,i*.751,4.231,.603,1.774);
-    front.ledge(0,6.123,5.743,.194,.232,light);
-    for(const [r,R,k,d] of [[0,1.984,dark,.082],[1.856,1.997,light,.102],
-        [1.694,1.865,[red,red,light],.121],[1.55,1.699,sand,.128],[0,1.53,0x344962,.135]]){
-      front.arc(0,8.327,r,R,d,k,36,TAU);
+    function lancet(f,w,y,spring,peak,d,k){
+      f.panel(0,y,w,spring-y,d,k);
+      const point=i=>f.p(i*w/12,peak-(peak-spring)*Math.pow(Math.abs(i)/6,1.42),d);
+      for(let j=-6;j<6;j++)m.tri(f.p(0,spring-.015,d),point(j),point(j+1),k);
     }
-    for(let i=0;i<12;i++){
-      const x=1.279*sin(i*PI/6),y=8.327+1.279*cos(i*PI/6);
-      front.arc(x,y,0,.239,.147,i%2?0x8e704b:0x507995,8,TAU);
-      front.arc(x,y,.23,.269,.153,stone,8,TAU);
+    m.tri(front.p(-3.64,11.43,.05),front.p(3.64,11.43,.05),front.p(0,14.01,.05),sand,6);
+    for(const s of [-1,1]){
+      front.stripe(0,13.964,s*3.773,11.337,.236,.146,red);
+      front.stripe(0,13.815,s*3.628,11.294,.129,.17,light);
+      front.ledge(s*2.091,4.094,.316,5.222,.177,light,6);
     }
-    front.arc(0,8.327,.966,1.037,.156,light,24,TAU);
-    front.star(0,8.327,.917,.164,light,.142);
-    front.arc(0,8.327,0,.292,.191,0xb28949,12,TAU);
-    front.arc(0,8.327,0,.214,.197,blue,12,TAU);
+    lancet(front,4.63,5.672,9.201,11.834,.077,light);
+    lancet(front,4.19,5.728,9.104,11.571,.109,band);
+    lancet(front,3.892,5.835,9.069,11.364,.135,0x364f6a);
+    for(let i=-3;i<=3;i++){
+      const x=i*.529;
+      front.panel(x,5.932,.043,2.103,.174,bronze);
+      front.stripe(x-.26,6.03,x+.26,6.903,.047,.176,0x829396);
+      front.stripe(x+.26,6.03,x-.26,6.903,.047,.176,0x829396);
+      arched(wall(m,0,6.58),i*.54,4.193,.479,1.383);
+    }
+    front.ledge(0,5.683,4.733,.161,.245,stone);
+    front.arc(0,8.874,0,1.591,.183,0x253548,32,TAU);
+    for(let i=0;i<8;i++){
+      const x=1.026*sin(i*PI/4),y=8.874+1.026*cos(i*PI/4);
+      front.arc(x,y,0,.354,.198,i%2?0x507995:0x636b84,10,TAU);
+      front.arc(x,y,.345,.406,.203,bronze,10,TAU);
+    }
+    front.arc(0,8.874,1.469,1.553,.211,red,32,TAU);
+    front.arc(0,8.874,0,.606,.211,0x597789,14,TAU);
+    front.star(0,8.874,.562,.224,sand,.089);
+    front.arc(0,12.148,0,.294,.158,stone,12,TAU);
+    front.arc(0,12.148,0,.189,.17,band,12,TAU);
     // Three recessed doors, paired colonnettes, sloping vestibule roof.
     for(let i=0;i<3;i++){
       const z=6.793+.142*i;
@@ -354,7 +381,7 @@ var {newSynagogue,village}=(()=>{
       }
       front.ledge(x,.236,.192,2.571,.145,base,21);
     }
-    // The central ridge, red pantiles and roof windows on the street side.
+    // The central ridge and red pantiles behind both sets of peaks.
     for(const s of [-1,1]){
       m.quad([-6,8.971,4.531*s],[6,8.971,4.531*s],[6,12.974,0],[-6,12.974,0],s===1?roof:rust,25,6,3);
       m.beam([-5.99,8.993,4.53*s],[5.99,8.993,4.53*s],.119,iron,23);
@@ -378,12 +405,20 @@ var {newSynagogue,village}=(()=>{
     m.beam([-6,13.132,0],[6,13.132,0],.093,snow);
     for(let i=-1;i<=1;i++){
       const x=i*bay;
-      m.box(x,9.959,-2.841,1.821,1.506,1.937,earth,20);
-      const dormer=wall(m,x,-3.813,PI);
-      pane(dormer,0,9.812,1.479,.786,1);
-      m.quad([x-1.026,10.755,-4.01],[x+1.026,10.755,-4.01],[x+1.026,11.618,-1.47],[x-1.026,11.618,-1.47],roof,25);
-      m.beam([x-1.046,10.744,-4.034],[x+1.046,10.744,-4.034],.137,board,8);
-      for(const s of [-1,1])m.tri([x+s*.91,10.69,-3.803],[x+s*.91,10.69,-1.459],[x+s*.91,11.634,-1.459],timber,8);
+      // The street has the same three steep cross gables as the quay.
+      const peak=i?12.947:13.124;
+      m.tri(back.p(x-bay/2,8.974,.012),back.p(x+bay/2,8.974,.012),back.p(x,peak,.012),cream,20);
+      for(const s of [-1,1]){
+        const u=x+s*bay/2,A=back.p(u,8.964,.337),B=back.p(x,peak,.337);
+        m.quad(A,back.p(u,8.964,-4.32),back.p(x,peak,-4.32),B,s>0?roof:rust,25,2.4,2.12);
+        m.beam(A,B,.173,board,8);
+        back.stripe(u,9.029,x,peak,.141,.129,timber,8);
+        back.panel(x+s*.807,9.012,.118,2.032,.137,board,8);
+        back.stripe(x+s*.825,10.152,x+s*1.56,9.094,.099,.107,timber,8);
+      }
+      back.ledge(x,10.914,1.94,.119,.149,board,8);
+      back.panel(x,11.011,.108,1.916,.148,timber,8);
+      pane(back,x,9.283,1.314,1.417,1);
     }
     for(const x of [-4.883,1.687]){
       m.box(x,12.329,-1.742,.617,2.387,.623,0xa7765c,7);
@@ -393,9 +428,10 @@ var {newSynagogue,village}=(()=>{
     // Both end elevations and the hotel entrance facing the street.
     for(const i of [-1,0,1]){
       const f=i?wall(m,i*5.8,0,i*PI/2):back;
-      const pitch=i?1.681:2.254;
-      for(let j=-2;j<=2;j++){
-        const x=pitch*j,w=pitch*.709;
+      const pitch=i?1.681:bay;
+      const count=i?2:1;
+      for(let j=-count;j<=count;j++){
+        const x=pitch*j,w=i?pitch*.709:1.596;
         if(i===-1&&j===0)continue;
         for(const y of [3.241,6.238]){
           timberFrame(f,x,y,pitch,2.523);
@@ -415,7 +451,7 @@ var {newSynagogue,village}=(()=>{
         f.ledge(x+pitch*.459,.173,.169,2.593,.107,earth,21,-.073);
       }
       for(const s of [-1,1]){
-        const u=(pitch*2.5+.001)*s;
+        const u=(pitch*(count+.5)+.001)*s;
         m.beam(f.p(u,.246,.17),f.p(u,8.945,.17),.093,iron,23);
         m.beam(f.p(u,.246,.17),f.p(u,.096,.399),.098,iron,23);
         for(const y of [1.124,3.988,6.61])m.beam(f.p(u,y,.138),f.p(u,y+.064,.138),.137,0x68544d,23);
