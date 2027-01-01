@@ -415,7 +415,7 @@ function streetDetails({job,wall,plant,light,spot,walks}){
         m.quad(q(-.229,-.34),q(.229,-.34),q(.229,.34),q(-.229,.34),0xfff2d5,atlas.paper?.('letter')??13)
         m.box(.341*s,1.702,.172*s,.182,.06,.021,0xcaad7f,21)
       }
-    },false,a);
+    },false,a,victoryLevel(x,z)??relief.grade(x,z));
   }
   poster(25.2,15.19,0,'lightbox');
   poster(-501,-740,PI,'hands');

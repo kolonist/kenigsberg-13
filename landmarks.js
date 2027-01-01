@@ -430,6 +430,134 @@ var { cathedral, lighthouse, savior, kantIsland } = (() => {
     m.box(0,6,3.53,3.96,.07,1.23,snow);
     portal(m,0,4,'МАЯК');
   }
+  function saviorPorch(m,g){
+    const white=0xefe9dc,limestone=0xcabda6,granite=0x867b72,copper=0x5c7067;
+    const gold=0xc99b4e,oak=0x69402b,H=3.12;
+    // The high central portal has a real soffit between the recessed
+    // tympanum and the five concentric limestone archivolts.
+    g.arch(0,H,9.23,9.632,.14,0x897d6b,true);
+    g.arch(0,H,8.936,9.436,.16,white,true);
+    for(let i=-3;i<=3;i++){
+      const x=i*.949,h=Math.sqrt(12.96-x*x)+2.521;
+      g.arch(x,13.139,.866,h,.179,0x927c56,true);
+      g.panel(x,13.291,.681,h-.428,.19,0x57717a,27);
+      for(let j=1;j<=4;j++)g.panel(x,13.291+j*(h-.428)/5,.684,.058,.202,bronze);
+    }
+    const p=(j,r,d)=>g.p(r*cos(j*PI/28),7.697+r*sin(j*PI/28),d);
+    g.arch(0,H,6.52,7.828,.246,0x4c4940,true);
+    for(const [j,r,d,k] of [[0,3.187,.289,limestone],[1,3.361,.411,white],[2,3.535,.539,limestone],[3,3.709,.64,white],[4,3.883,.794,white]]){
+      for(const s of [-1,1]){
+        m.box(s*(r+.09),5.381,13.741+d*.5,.183,4.657,d,k,6);
+        m.box(s*(r+.09),7.635,13.757+d*.5,.219,.225,d+.128,limestone);
+      }
+      for(let i=0;i<28;i++){
+        m.quad(p(i,r,d),p(i+1,r,d),p(i+1,r+.176,d),p(i,r+.176,d),k,6);
+        m.quad(p(i,r,d-.164),p(i+1,r,d-.164),p(i+1,r,d),p(i,r,d),j%2?limestone:white);
+      }
+    }
+    g.arch(0,H,5.896,7.451,.282,0x996c39,true);
+    g.arch(0,H,5.547,7.249,.309,0x604633,true);
+    for(let j=-2;j<2;j++){
+      const x=(j+.5)*1.246;
+      g.panel(x,H,1.213,4.419,.352,oak,8,2,4);
+      for(let i=0;i<4;i++){
+        g.panel(x,H+.123+1.062*i,1.069,.941,.383,bronze);
+        g.panel(x,H+.177+1.062*i,.979,.825,.403,0x42281f,8);
+        g.panel(x,H+.246+1.062*i,.848,.691,.416,oak,8);
+        const y=H+.583+i*1.062;
+        for(let l=0;l<8;l++){
+          const star=(v,r)=>g.p(x+r*cos(v*PI/4),y+r*sin(v*PI/4),.435);
+          m.tri(star(l-.5,.067),star(l,l%2?.115:.157),star(l+.5,.067),gold);
+        }
+        g.panel(x,y-.05,.093,.1,.436,bronze);
+      }
+    }
+    for(const s of [-1,1]){
+      g.panel(s*2.512,H,.088,4.473,.461,gold);
+      for(const y of [H+.351,H+3.983]){
+        g.panel(s*2.101,y,.874,.078,.464,bronze);
+        m.tri(g.p(s*1.812,y-.061,.475),g.p(s*1.812,y+.141,.475),g.p(s*1.498,y+.036,.475),gold);
+      }
+      m.box(s*.131,4.779,14.24,.081,1.077,.158,gold);
+      for(let j=0;j<10;j++)g.panel(s*2.561,H+.214+j*.422,.099,.085,.445,gold);
+    }
+    g.panel(0,H,.073,4.477,.462,gold);
+    g.panel(0,7.61,5.742,.135,.473,gold);
+    // Gold ground, cruciform halo, hair, robe and face in the roundel.
+    function oval(y,r,h,d,k){
+      const pt=i=>g.p(r*cos(i*TAU/32),y+h*sin(i*TAU/32),d);
+      for(let i=0;i<32;i++)m.tri(g.p(0,y,d),pt(i),pt(i+1),k);
+    }
+    oval(9.063,1.346,1.346,.451,white);
+    oval(9.063,1.209,1.209,.481,0xa36a33);
+    oval(9.063,1.162,1.162,.491,0xdaa443);
+    g.panel(0,8.051,.367,2.127,.502,0xffdb79);
+    g.panel(0,9.073,2.234,.29,.505,0xffdb79);
+    oval(8.421,.826,.44,.51,0x594044);
+    oval(9.009,.631,.88,.532,0x4a2f21);
+    oval(9.127,.418,.594,.543,0xcb8859);
+    for(const s of [-1,1]){
+      const line=(u,y,v,h,r,k)=>m.beam(g.p(s*u,y,.564),g.p(s*v,h,.565),r,k);
+      line(.073,9.204,.234,9.252,.049,0x57321c);
+      line(.231,9.252,.334,9.201,.043,0x653a22);
+      line(.094,9.137,.278,9.149,.045,0x3c291f);
+      line(.095,9.118,.268,9.119,.024,0xf6d598);
+      g.panel(s*.181,9.112,.045,.052,.597,0x362116);
+      line(.08,8.805,.257,8.728,.051,0x70412a);
+      line(.285,8.665,.127,8.477,.084,0x61341e);
+      line(.026,9.668,.441,9.393,.078,0x58341e);
+      line(.058,9.209,.067,8.946,.041,0xe0ae74);
+      for(let j=0;j<3;j++)line(.382+j*.082,8.62,.65+j*.066,8.314,.049,j%2?bronze:0x32465b);
+      for(let j=0;j<8;j++){
+        const a=(j+.5)*PI/8;
+        line(1.02*sin(a),9.063+1.02*cos(a),1.146*sin(a),9.063+1.146*cos(a),.037,gold);
+      }
+    }
+    g.panel(0,8.769,.177,.045,.555,0x814331);
+    g.panel(0,8.94,.079,.236,.556,0xa36039);
+    // Two ten-step flights with a broad intermediate landing.
+    m.tread(0,1.439,15.284,23.57,3.362,3.218,granite,21);
+    m.tread(0,.718,20.636,23.57,1.684,1.091,granite,21);
+    for(let j=0;j<20;j++){
+      const z=17.053+j*.32+(j>=10?1.091:0),y=H-.156*(j+1);
+      m.tread(0,y/2-.06,z,23.57,y+.12,.32,granite,21);
+      m.flat(0,y+.004,z+.137,23.56,.04,0xc0ad98);
+    }
+    for(const s of [-1,1]){
+      for(const x of [s*4.48,s*9.684]){
+        for(const y of [.51,.917])for(const [v,h,V,K] of [[14.8,H,16.893,H],[16.893,H,20.093,H/2],[20.093,H/2,21.184,H/2],[21.184,H/2,24.384,0]])
+          m.beam([x,y+h,v],[x,y+K,V],.054,0xa9aea9);
+        for(let j=0;j<=9;j++){
+          const z=16.893+j*.8+(j>=5?.291:0),y=H-.39*(j>4?j-1:j);
+          m.box(x,y+.433,z,.055,1.028,.055,0x999e9c);
+        }
+        m.guard(x,19.563,.072,9.652,4.1);
+      }
+      for(let i=0;i<20;i++){
+        const z=17.053+i*.32+(i>=10?1.091:0),h=H-i*.156+.559;
+        m.box(s*11.822,h/2,z,.692,h,.332,0x72685b,21);
+        m.flat(s*11.822,h+.004,z,.703,.332,snow,3);
+      }
+      m.box(s*11.822,1.149,20.639,.697,2.298,1.122,granite,21);
+      for(const [z,y] of [[16.1,H],[20.656,H/2],[24.492,0]]){
+        const x=s*11.82;
+        m.box(x,y/2+.563,z,.984,y+1.126,.942,granite,21);
+        m.box(x,y+1.123,z,1.13,.207,1.116,limestone);
+        m.cone(x,y+1.215,z,.224,.165,.594,copper,8);
+        m.cone(x,y+1.81,z,.278,.306,.462,0xffe6ae,8,-1);
+        m.cone(x,y+2.268,z,.391,.047,.342,copper,8);
+        m.glow(x,y+2.061,z,.628,0xffd18c);
+        m.guard(x,z,1.136,1.123,y+2.5);
+      }
+      m.guard(s*11.822,19.605,.692,10.119,3.97);
+      for(let j=0;j<4;j++){
+        const x=s*(12.981+j*.93),z=18.294+j*.773;
+        m.cone(x,-.063,z,.69,.553,.761,granite,8,21);
+        m.cone(x,.678,z,.712,.079,2.677-j*.324,0x264637,9);
+        m.guard(x,z,1.076,1.076,2.31);
+      }
+    }
+  }
   function savior(m) {
     const wall=0xeee9db, stone=0xb8ac94, gold=0xf6c059, patina=0x536d61;
     // A cross-shaped nave with vaulted portals on all four sides.
@@ -463,6 +591,7 @@ var { cathedral, lighthouse, savior, kantIsland } = (() => {
         m.quad(p(i,-8),p(i+1,-8),p(i+1,.05),p(i,.05),patina,10,1,3);
         m.beam(p(i,.05),p(i+1,.05),.19,snow);
       }
+      if(!side){saviorPorch(m,g);continue;}
       for(let i=-2;i<=2;i++) {
         const h=10-.52*i*i;
         g.arch(i*1.41,9.22,1.2,h,.11,0x806d52,true);

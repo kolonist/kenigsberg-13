@@ -371,19 +371,36 @@ function entranceModel(m,id,portalOnly=false){
       box(i*1.69,4.185,1.753,.133,.052,.319,0xffedc9,-1);
       m.glow(i*1.69,4.128,1.753,.43,0xffd2a3);
     }
-    for(const s of [-1,1]){
-      const x=s*1.34;
-      box(x,2.194,.435,2.516,2.41,.349,green,10);
-      for(let j=-1.5;j<=1.5;j++){
-        const u=x+j*.609;
-        panel(u,1.087,.623,.572,2.155,0x729ba2,17);
-        panel(u,2.105,.631,.583,.047,0xe6d6ad);
-        arc(u,2.389,.639,.069,.094,1,gold,12,tau);
-        box(u,1.107,.66,.611,.109,.063,steel);
+    // The drum and sensor stay in the static street mesh.
+    // The outer shell stops short of the opening on the landing.
+    const drum=(i,y,r=1.063)=>[r*sin(i*tau/32),y,.449+r*cos(i*tau/32)];
+    for(let i=-16;i<16;i++){
+      const arcBand=(y,h,r,k,t=0)=>m.quad(drum(i,y,r),drum(i+1,y,r),drum(i+1,y+h,r),drum(i,y+h,r),k,t);
+      arcBand(3.292,.273,1.105,iron,10);
+      arcBand(3.548,.046,1.116,steel);
+      arcBand(1.015,.043,1.077,steel);
+      m.tri(drum(i,3.291,1.106),drum(i+1,3.291,1.106),[0,3.291,.449],dark);
+      if(i>=4&&i<10||i>=-10&&i< -4){
+        arcBand(1.048,2.25,1.063,0x528586,27);
+        arcBand(1.19,.762,1.069,0x31787b);
+        arcBand(2.083,.058,1.072,cream);
       }
-      box(x,3.341,.659,2.579,.168,.17,green);
-      box(x,3.304,.774,.194,.114,.092,dark);
-      m.label(x,3.021,.644,.723,.184,s<0?'ВЫХОД':'ВХОД','#f6f1db','#34383a');
+    }
+    for(const i of [-8,-6,-4,4,6,8])bar(drum(i,1.047),drum(i,3.307),.047,steel);
+    box(0,2.147,.449,.102,2.293,.102,steel);
+    m.guard(0,1.184,1.334,.08,3.29);
+    box(0,3.432,1.558,.256,.113,.11,dark);
+    for(const s of [-1,1]){
+      const x=s*2.173;
+      box(x,2.216,.422,2.081,2.435,.193,green);
+      for(const j of [-1,1]){
+        const u=x+j*.497;
+        panel(u,1.13,.533,.941,2.14,0x649096,27);
+        panel(u,2.067,.548,.976,.049,cream);
+        arc(u,2.354,.557,.068,.094,1,gold,12,tau);
+        box(x+j*.114,2.094,.596,.039,.488,.079,steel);
+      }
+      m.label(x,3.034,.569,.786,.179,s<0?'ВЫХОД':'ВХОД','#f6f1db','#34383a');
       // Ornamental rails follow the stair pitch, with a level return.
       const u=s*3.808;
       for(let i=0;i<=8;i++){
@@ -402,6 +419,21 @@ function entranceModel(m,id,portalOnly=false){
       m.flat(0,top+.006,z+.121,7.781,.052,0xc7ac96);
     }
     m.flat(0,1.015,1.163,5.217,.819,iron,10);
-    access(2.824,2.211,.536);
+    for(let i=-20;i<=20;i++)m.flat(i*.158,.042,4.981,.087,.519,0xe3b44a,21);
+    access(3.211,2.211,.536);
+  }
+}
+
+// One 120-degree index when the sensor sees an approach. The three
+// identical wings come to rest in the same openings after each visit.
+function europaRotor(m,angle){
+  const [x,z,a]=district.doors.mall
+  m.at(x+.449*sin(a),z+.449*cos(a),a+angle,relief.grade(x,z))
+  for(let j=0;j<3;j++){
+    const b=PI+j*2*PI/3
+    const tip=h=>[.897*sin(b),h,.897*cos(b)]
+    m.quad([0,1.06,0],tip(1.06),tip(3.289),[0,3.289,0],0x769899,27)
+    m.beam(tip(1.06),tip(3.286),.057,0x7d8383)
+    for(const y of [1.124,2.022,3.245])m.beam([0,y,0],tip(y),.061,y===2.022?0xd6ac6c:0x7d8383)
   }
 }

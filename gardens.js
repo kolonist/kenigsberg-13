@@ -90,9 +90,9 @@ function gardens(ctx,nearby,safe){
    const draw=fn=>job(x,z,fn,false,a)
    const seed=floor(r()*1e6)
    additions.push([x,z,type,pad,a])
-   if(ctx.landscaped(x,z)&&(type==='garden'||type==='rest')){
+   if(ctx.landscaped(x,z)){
      // Preserve the shrub seed for the next street.
-     if(type==='garden'||pad>2)r()
+     if(type==='garden'||type==='rest'&&pad>2)r()
      return
    }
    if(type==='garden'){
@@ -257,7 +257,7 @@ function gardens(ctx,nearby,safe){
  // Keep a wide open route from the unrailed side to the footpath.
  for(const [x,z,type,pad,a] of additions.slice()){
    const at=(u,v)=>[x+cos(a)*u+sin(a)*v,z-sin(a)*u+cos(a)*v]
-   if(type==='play'){
+   if(type==='play'&&!ctx.landscaped(x,z)){
      for(const side of [-1,1]){
        for(const [u,v] of [[4.8,-5.7],[6.93,2.6],[8.93,-2.61]]){
         const [i,j]=at(side*u,v)

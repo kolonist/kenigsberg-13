@@ -60,8 +60,42 @@ const relief=(()=>{
  // Clip by the grid and its diagonals before lifting. Interpolating height only
  // at a street's ends would bury paint or leave a road floating above a hill.
  const coord=(p,k)=>k===0?p[0]:k===1?p[2]:p[0]+p[2]
+ // Excavate the covered car park and the lower platform before draping
+ // streets. The retained faces keep the original UVs and grade triangles.
+ const drive=Math.atan2(33.59,-27.47)
+ const cuts=[
+   [-472.9+20*sin(drive)-4.87*cos(drive),-710.76+20*cos(drive)+4.87*sin(drive),drive,1.63,9.43],
+   [-507.14,-820.69,Math.atan2(15.5,-30.32),2.02,16.98]
+ ]
+ function excavate(poly,emit){
+   const x=poly[0][0],z=poly[0][2]
+   if(x< -535||x> -430||z< -853||z> -696)return emit(poly)
+   for(const [u,v,a,w,d] of cuts){
+     if(abs(x-u)>d+14||abs(z-v)>d+14)continue
+     const c=cos(a),s=sin(a)
+     for(const [dx,dz,b] of [[c,-s,w],[-c,s,w],[s,c,d],[-s,-c,d]]){
+       const inside=[],outside=[],side=p=>(p[0]-u)*dx+(p[2]-v)*dz-b
+       let q=poly.at(-1),l=side(q)
+       for(const p of poly){
+         const r=side(p)
+         if(r*l<0){
+           const f=l/(l-r),t=p.map((n,k)=>mix(q[k],n,f))
+           inside.push(t);outside.push(t)
+         }
+         if(r>=0)outside.push(p)
+         if(r<=0)inside.push(p)
+         q=p;l=r
+       }
+       if(outside.length>2)emit(outside)
+       if(inside.length<3)return
+       poly=inside
+     }
+     return
+   }
+   emit(poly)
+ }
  function tile(poly,axis,emit){
-   if(axis===3){emit(poly);return}
+   if(axis===3){excavate(poly,emit);return}
    let lo=Infinity,hi=-Infinity
    for(const p of poly){let n=coord(p,axis);lo=min(lo,n);hi=max(hi,n)}
    const a=floor((lo+.00001)/step),b=floor((hi-.00001)/step)
@@ -118,5 +152,5 @@ const relief=(()=>{
   surface(job,district.land,false)
   surface(job,district.quayPaving,true)
  }
- return {grade,landscape,drape}
+ return {grade,landscape,drape,cuts}
 })()

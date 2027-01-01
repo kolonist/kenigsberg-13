@@ -354,6 +354,7 @@ function createGame(){
  let pivotPose=null,idle=null
  let strideSpeed=0,climbing=0,boom=1,angleZone=null
  let flight=null,stepMotion=0,pace=null
+ let rotorStart=null
  let signalTime=0,time=0,timer=0,phase=0,speed=0,turn=0,crouch=0,door=0,camA=0,pan=0,pitch=0,viewT=0,manualT=0,cam=null,look=null
  let titleT=0,lineT=0,tutorial=0,lastPlace='',stick=null,drag=null,mx=0,my=0,phone=null,dropped=new Set(),phoneOK=false,quality=1
  const adaptive=adaptiveQuality()
@@ -3296,11 +3297,18 @@ function createGame(){
      m.offsetX=-92;m.offsetZ=-73;drawGate(m,timer);m.offsetX=m.offsetZ=0
      lights.unshift([-131,2,-138,11*shot.fire,0xff4815],[-132,.44,-135,5*shot.fire,0xff6a23])
     }
+    const [mallX,mallZ]=district.doors.mall,mallRange=dist(mallX,mallZ)
+    if(mallRange>7)rotorStart=null
+    if(mallRange<45){
+      if(mallRange<4.8&&rotorStart===null)rotorStart=time
+      const turn=rotorStart===null?0:smooth((time-rotorStart)/3.2)
+      europaRotor(m,turn*2*PI/3)
+    }
     for(let tel of city.phones){
      let [x,z,id]=tel
      if(dist(x,z)<55){
-      if(tel===phone)streetPhone(m.at(x,z,0,city.grade(x,z)),timer)
-      else cached(id+dropped.has(id),mesh=>streetPhone(mesh.at(x,z,0,city.grade(x,z)),dropped.has(id)?4.5:-1))
+      if(tel===phone)streetPhone(m.at(x,z,0,city.surface(x,z)),timer)
+      else cached(id+dropped.has(id),mesh=>streetPhone(mesh.at(x,z,0,city.surface(x,z)),dropped.has(id)?4.5:-1))
      }
     }
    }
@@ -3315,7 +3323,7 @@ function createGame(){
      lights.unshift([cam[0],cam[1]+.51,cam[2],1.46,0xf6d8b8])
    }else if(!gallery){
    let y=room?P.y+.026:scene==="intro"?P.y+.045:max(P.y+.023,city.locate(P.x,P.z,P.y)[2])
-   if(phone)y=mix(city.grade(phone[0],phone[1])+.026,y,smooth((timer-2.55)/1.39))
+   if(phone)y=mix(city.surface(phone[0],phone[1])+.026,y,smooth((timer-2.55)/1.39))
    if(room)castFootprint(m,y,lights)
    m.at(P.x,P.z,-P.a,y)
    m.shadow(0,.013,.08,1.21,.97)

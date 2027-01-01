@@ -15,7 +15,7 @@ function roadIndex(roads){
 // Fit each set of stripes and stop bars to a finite, non-elevated
 // carriageway. Local +Z runs down the road, local X across it.
 const zebraHalf=1.265
-function pedestrianWalks(roads,tracks){
+function pedestrianWalks(roads,tracks,drive){
  const walks=[],near=roadIndex(roads),traffic=roadIndex(roads.concat(tracks))
  // The survey stores each carriageway separately. Follow the normal to
  // the opposite one only at a parallel, same-name section with room for
@@ -74,6 +74,14 @@ function pedestrianWalks(roads,tracks){
  // Clear the side street at the south end of the Honey Bridge junction.
  const junctions=[[39.04,11.74],[67,54],[26,-127],[-162,-145],[-316,-498],[-478,-684],[105,51]]
  junctions.forEach(([x,z],i)=>place(x,z,true,i*11))
+ // Two walks across the one-way drive. Keep the vehicle signals at
+ // the City Hall end clear of the parking entrance and the main junction.
+ if(drive){
+   const [x,z,u,v]=drive,w=3.06,a=Math.atan2(u-x,v-z)
+   for(const [d,lit] of [[6.2,true],[34,false]])walks.push({
+     x:x+sin(a)*d,z:z+cos(a)*d,a,w,segment:drive,ends:[-1,1],lit,cycle:lit?{offset:77,walk:12}:undefined
+   })
+ }
  for(const [x,z] of district.cross)place(x,z,false)
  return walks
 }

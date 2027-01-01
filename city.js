@@ -201,9 +201,9 @@ function buildCity(){
    }
  }
  const facesAt=(x,z)=>solids.get(cell(x,z))||empty
- let building=false
+ let building=false,civic=false
  function job(x,z,fn,detail=false,a=0,h=grade(x,z)){
-   let indexed=false,facade=building
+   let indexed=false,facade=building,office=civic
    function contact(X,Z,c,s,y,w,d,top,guard){
      if(guard){
        const du=(w>d?c:s)*abs(w-d)*.5,dv=(w>d?-s:c)*abs(w-d)*.5
@@ -215,6 +215,7 @@ function buildCity(){
    const chunk=absolute(x,z,m=>{
     const i=m.v.length
     m.streetLevel=h
+    m.office=office
     if(facade&&!indexed)m.walkable=new Set()
     if(!indexed)m.contact=(u,v,w,d,top,guard)=>{
       const X=m.x+u*m.c+v*m.s,Z=m.z-u*m.s+v*m.c
@@ -224,6 +225,7 @@ function buildCity(){
     fn(m)
     if(h)for(let j=i+1;j<m.v.length;j+=9)m.v[j]+=h
     if(m.walkable)facadeEdges(m.v,i,m.walkable,m.record)
+    m.office=false
     m.walkable=m.streetLevel=m.contact=null
     if(!m.record)indexed=true
    },detail,a)
@@ -288,15 +290,32 @@ function buildCity(){
    strip(x,z,u,v,(m,L)=>m.box(0,-.43,0,L+.03,.9,.16,0x4e5153,23))
   },true)
  })
- const marked=[]
+ const marked=[],baranovaRoads=[]
+ let drive
  for(let [t,id,w,p,quay] of district.roads)corners(p,(x,z,u,v)=>{
+   // The one-way sett carriageway between City Hall and Clover follows
+   // the original service graph. Six metres at the district scale.
+   const baranova=t===4&&((x===-478.76&&z===-706.03)||(x===-472.9&&z===-710.76)||(x===-439.31&&z===-738.23))
    const name=district.labels[id],side=t>4
+   const width=baranova?3.06:w
    if(viaduct.road(x,z,u,v))return
    roads.push([x,z,u,v,name,t,w])
+   if(baranova){
+    baranovaRoads.push(roads.at(-1))
+    if(x===-472.9)drive=roads.at(-1)
+   }
    if(quay)return // Clipped and tiled with the terrain, including the bridge approach.
    if(t<=2)marked.push(roads.at(-1))
    strip(x,z,u,v,(m,L)=>{
      let y=.014+(7-t)*.002
+     if(baranova){
+       m.flat(0,.028,0,L+.29,width,0x645e5b,2,1.34)
+       for(const s of [-1,1]){
+         m.flat(0,.032,s*(width/2+.1),L+.1,.2,0xcac1b2,21)
+         m.flat(0,.031,s*(width/2-.132),L,.211,0x383435,1)
+       }
+       return
+     }
      if(!side&&t<4){
        // Lower than any road or footpath, so the paving ends at junctions.
        m.flat(0,.011,0,L+.43,w+3.46,0xaba9a4,291,1.14)
@@ -446,7 +465,7 @@ function buildCity(){
   const d=(x-u)*sin(a)+(z-v)*cos(a)
   return d>0&&d<9&&abs((x-u)*cos(a)-(z-v)*sin(a))<4.2
  }
- const landscaped=(x,z)=>exchange.plaza(x,z)||planning&&(islandGarden(x,z)||memorialGarden(x,z)||bisonGarden(x,z)||parisStairs(x,z))
+ const landscaped=(x,z)=>exchange.plaza(x,z)||planning&&(islandGarden(x,z)||memorialGarden(x,z)||bisonGarden(x,z)||parisStairs(x,z)||squareGround(x,z))
  const placeholders=new Set()
  function tree(x,z,size=1){
   if(!plant(x,z,.21*size))return
@@ -627,7 +646,7 @@ function buildCity(){
   }
  }
  const courtWindows=[]
- const walks=pedestrianWalks(roads,tracks)
+ const walks=pedestrianWalks(roads,tracks,drive)
  roadMarkings(marked,walks,railsAt,projected)
  const ctx={walks,stair,job,projected,wall,spots,roads,tracks,solid:(...box)=>{walls.push(box);return box},spot,light,tree,bench,lineWall,corners,courtWindows,plant,paths}
  wharf.build(ctx)
@@ -646,6 +665,7 @@ function buildCity(){
  }
  building=true
  for(let [osm,k,n,p,t] of district.blocks){
+  civic=osm===88259319||osm===1292672725||k==='savior'||k==='mall'
   if(exchange(ctx,osm,k,n,p,t)||leninsky(ctx,osm,k,n,p,t)||october(ctx,osm,k,n,p,t))continue
   if(north(ctx,osm,k,n,p,t)||fish(ctx,osm,k,n,p,t)||port(ctx,osm,k,n,p,t)||centre(ctx,osm,k,n,p,t)||pond(ctx,osm,k,n,p,t)||south(ctx,osm,k,n,p,t)||uptown(ctx,osm,k,n,p,t)||island(ctx,osm,k,n,p,t))continue
   if(east(ctx,osm,k,n,p,t)||square(ctx,osm,k,n,p,t))continue
@@ -653,6 +673,10 @@ function buildCity(){
   if(k=='column')continue
   if(k in models){
     let [x,z,a,w,d,model]=models[k];job(x,z,model,false,a);footprint(x,z,a,w,d,16)
+    if(k==='savior'){
+     for(const s of [-1,1])for(const [d,h] of [[16.1,5.19],[20.656,3.6],[24.492,2.04]])
+      light(x+s*11.82*cos(a)+d*sin(a),h,z-s*11.82*sin(a)+d*cos(a),6.8,0xffdb9e)
+    }
     if(k=='church'){
      spots.push({x:-33,z:-11.63,kind:'enter',id:k,a:0,portal:'south'})
      spots.push({x:-69.41,z:-20.4,kind:'enter',id:k,a:-PI/2,portal:'west'})
@@ -671,12 +695,13 @@ function buildCity(){
     if(k=='synagogue'){spot(x+sin(a)*7.94,z+cos(a)*7.94,'locked',null,a);light(45,2,1,7)}
    }else urbanBlock(ctx,osm,k,n,p,t,district.doors[k])
  }
- building=false
+ building=civic=false
  openVisits(ctx)
  if(typeof kantIsland=="function")kantIsland(ctx)
  houseOfSoviets(ctx);maritimeWalk(ctx);littleCitizens(ctx)
  museumCourt(ctx)
- victorySquare(ctx)
+ const afterPlanting=[]
+ victorySquare({...ctx,afterPlanting})
  // Rounded seating follows the south-eastern corner of the island.
  for(let i=0;i<9;i++){
    let a=i*.21
@@ -700,6 +725,7 @@ function buildCity(){
   spot(x,z+.17,'paper',id);wall(x,z,1.01,.31,1.72)
   if(id==='boat')light(x,2.12,z-.63,4.35,0xfbc88d)
   job(x,z,m=>{
+   m.y=(victoryLevel(x,z)??grade(x,z))-grade(x,z)
    m.box(0,.91,0,.94,1.82,.22,0x574738,8)
   for(let s of [-1,1])m.quad([-.4*s,.58,s*.12],[.4*s,.58,s*.12],[.4*s,1.74,s*.12],[-.4*s,1.74,s*.12],0xfbe9d2,atlas.paper?atlas.paper(id):13)
    m.box(0,1.87,0,1.24,.15,.43,ice,3);m.glow(0,1.24,.22,.6,0xe7be96)
@@ -844,7 +870,10 @@ function buildCity(){
  for(const list of [planted,additions])for(let i=list.length-1;i>=0;i--)
    if(landscaped(list[i][0],list[i][1]))list.splice(i,1)
  for(let i=walls.length-1;i>=0;i--)if(placeholders.has(walls[i]))walls.splice(i,1)
+ // Keep the original survey widths during seeded planting.
+ for(const seg of baranovaRoads)seg[6]=3.06
  planning=false
+ for(const fit of afterPlanting)fit()
  fightingBison(ctx)
  const memorialHeight=motherRussia(ctx)
  exchange.square(ctx)
@@ -859,19 +888,19 @@ function buildCity(){
  // Shoe contacts use the actual horizontal tops. Keep the existing
  // collision heights for movement, overhead clearance and routing.
  function treadAt(x,z,y){
-  const h=viaduct.tread(x,z,y)??stairsAt(x,z)??exchange.level(x,z,true)
+  const h=viaduct.tread(x,z,y)??stairsAt(x,z)??victoryLevel(x,z)??exchange.level(x,z,true)
   if(h!==null)return h
   const b=bunkerLevel(x,z,true)
   return b?grade(x,z)+b:null
  }
  function surface(x,z,y=0){
   const upper=viaduct.height(x,z,y)
-  return upper??stairsAt(x,z)??memorialHeight(x,z)??exchange.level?.(x,z)??wharf.level(x,z)??(grade(x,z)+bunkerLevel(x,z))
+  return upper??stairsAt(x,z)??victoryLevel(x,z)??memorialHeight(x,z)??exchange.level?.(x,z)??wharf.level(x,z)??(grade(x,z)+bunkerLevel(x,z))
  }
  function locate(x,z,y=0){
   const upper=viaduct.height(x,z,y)
   if(upper!==null)return ['Эстакадный мост',2,upper+.01]
-  const step=stairsAt(x,z)??memorialHeight(x,z)
+  const step=stairsAt(x,z)??victoryLevel(x,z)??memorialHeight(x,z)
   if(step!==null)return ['',2,step+.024]
   const bourse=exchange.level?.(x,z)
   if(bourse!=null)return ['Биржа',2,bourse+.024]

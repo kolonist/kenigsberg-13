@@ -589,6 +589,8 @@ class Mesh{
  }
  tri(a,b,c,k,t=0){this.point(a,k,t,0,1);this.point(b,k,t,1,1);this.point(c,k,t,.5,0)}
  quad(a,b,c,d,k,t=0,u=1,v=1){
+   // Institutional glazing reflects the street without a residential plate.
+   if(this.office&&(t===12||t===16||t===17||t>=29&&t<=32))t=27
    if(this.streetLevel!=null&&(t===12||t===16||t===17||t>=29&&t<=32)&&
       abs(c[1]-a[1])>.72&&abs(b[0]-a[0])+abs(b[2]-a[2])>.44){
      const key=Math.imul(floor(19*(this.x+a[0])+37*(this.z+a[2])+91*a[1]),2654435761)>>>0

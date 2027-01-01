@@ -1102,8 +1102,56 @@ const westend=(()=>{
   return true
  })
  plans[1292672725]=wings(5,0xb75c41,7,0x8c7c69,{0:9,3:7,5:2,7:2,12:4,14:10,17:5,22:5,23:8},[
-  [0,6.121,1.64,0x464e4f,1.832],[14,7.294,1.966,0x454a52,2.776],[3,12.242,2.241,0x515354,3.12]
+  [8,7.36,2.267,0x495654,2.19],[0,6.121,1.64,0x464e4f,1.832],[14,7.294,1.966,0x454a52,2.776],[3,12.242,2.241,0x515354,3.12]
  ],(m,f,h,step,N)=>{
+  if(f.i===8){
+   // Gendelya return. A gridded arch between two projecting brick bays,
+   // with a continuous turned stone balustrade above the keystone.
+   const sand=0xd6c6a9,slate=0x485754
+   arch(m,0,.667,.126,3.234,2.305,sand,0x48545a)
+   for(let j=-4;j<=4;j++){
+    const x=j*.337
+    panel(m,x,.689,.215,.052,2.26+Math.sqrt(2.58-x*x),ivory)
+   }
+   for(let j=1;j<=6;j++){
+    const y=.694+j*.531
+    panel(m,0,y,.229,2*Math.sqrt(2.58-max(0,y-2.971)**2),.045,ivory)
+   }
+   cap(m,0,5.195,1.123,4.535,.219,sand)
+   cap(m,0,4.983,.847,4.271,.164,stone)
+   for(let i=-9;i<=9;i++){
+    const x=i*.209
+    m.cone(x,5.183,.966,.083,.045,.208,ivory,6)
+    m.cone(x,5.391,.966,.045,.082,.281,sand,6)
+    m.cone(x,5.672,.966,.082,.051,.222,ivory,6)
+   }
+   m.box(0,5.952,.97,4.437,.164,.252,ivory)
+   for(const s of [-1,1]){
+    const x=s*3.114
+    m.box(s*2.091,5.569,.933,.307,.817,.303,sand)
+    m.box(s*2.091,5.933,.511,.241,.179,1.032,ivory)
+    m.box(x,6.561,.261,1.921,13.314,.633,0xb05a42,7)
+    for(let j=0;j<5;j++){
+     windowBay(m,x,.765+j*step,1.122,1.794,27,.599,ivory,true)
+     panel(m,x,1.78+j*step,.703,1.146,.053,ivory)
+    }
+    for(const y of [.611,5.18,10.162,13.31])cap(m,x,y,.828,2.032,.129,sand)
+    m.cone(x,13.3,-.239,1.407,.465,1.584,slate,8)
+    m.cone(x,14.863,-.239,.463,.041,.396,slate,8)
+    for(const j of [0,1]){
+     m.beam([s*(1.569+.341*j),4.271,.068],[s*(1.569+.341*j),4.966,.951],.218,sand)
+     windowBay(m,s*.873,5.211+j*2.77,1.208,2.113,27,.104,ivory,true)
+    }
+    m.box(s*2.023,2.772,.511,.186,.513,.18,0xffdba0,-1)
+    m.box(s*2.023,3.063,.504,.263,.083,.284,iron)
+    m.tri([0,h,.024],[s*2.315,h,.024],[0,h+1.57,.024],0xae513c,7)
+    m.beam([s*2.262,h,.1],[0,h+1.614,.1],.192,sand)
+   }
+   for(let j=-1;j<=1;j++)windowBay(m,j*1.231,10.692,.871,1.69,27,.071,ivory,true)
+   cap(m,0,h,.387,4.476,.165,sand)
+   oculus(m,0,h+.525,.132,.344,sand)
+   return true
+  }
   if(![3,5,7,14].includes(f.i))return
   const w=f.L
   for(let q=0;q<N;q++)for(let j=0;j<5;j++){
