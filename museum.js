@@ -61,6 +61,7 @@ function museumHall(m){
  }
  function window(z){
   const x=-W,y=2.193,r=1.221
+  wall(x+.21,z,.479,2.976,.78)
   const p=(j,d)=>[x+.114,y+sin(j*pi/12)*d,z+cos(j*pi/12)*d]
   side(x+.106,.781,z,r*2,1.416,0x98b1c6,-1)
   for(let j=0;j<12;j++){
@@ -176,6 +177,7 @@ function museumHall(m){
  // of a millimetre. The varnish, gilt frame and relief all take torchlight.
  function panel(x,z,id){
   const flood=id==='flood',y=1.872,w=2.98,h=1.68
+  wall(x,z,w+.41,.18,2.92)
   let seed=flood?614:13
   const rand=()=>((seed=seed*16807%2147483647)/2147483647)
   b(x,y,z-.105,w+.41,h+.414,.183,walnut,8)
@@ -373,6 +375,7 @@ function museumHall(m){
   panel(s*(A+2.03),N+.264,s<0?'lions':'flood')
  }
  for(let z of [N,S])wall(0,z,2*W,.239,4.21)
+ wall(0,S-.21,2.42,.25,2.48)
  b(0,2.122,S,W*2,4.29,.168,teal,6)
  b(0,1.298,S-.102,2.341,2.598,.187,walnut,8)
  for(let i of [-1,1]){
