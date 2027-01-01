@@ -1,5 +1,15 @@
 "use strict";
+// Bake the four fixed street placements under the loading fade. Keep
+// their glints, the lens sparkle and pickup checks live and in order.
+const restingRelics=new Map()
 function extras(city){
+ if(!restingRelics.size&&typeof placeModel==='function'){
+   const mesh=new FrameMesh()
+   for(const [id,x,z] of relics){
+     placeModel(mesh.reset(),id,x,.379+relief.grade(x,z),z,.314,0,0,0,0,'fixed')
+     restingRelics.set(id,mesh.v.slice())
+   }
+ }
  city.spots.push({x:71.45,z:85.16,a:0,kind:'glass',id:'mirror',pos:[71.45,1.17,85.16]})
  for(let [id,x,z] of relics)city.spots.push({x,z,id,kind:'relic'})
  // A path made by two children, now burned into the pavement.
@@ -36,7 +46,11 @@ function drawRelics(m,P,time,found){
    m.box(0,.305,0,.431,.048,.314,0x2a292c)
    if(sky)m.cone(0,.334,0,.115,.1,.036,0xe2e1d9,14)
    else m.box(0,.36,0,.24,.062,.1,0xc3ac91,6)
-   if(typeof placeModel=='function')placeModel(m,id,x,.379+ground,z,.314,time,0)
+   const fixed=restingRelics.get(id)
+   if(fixed&&m instanceof FrameMesh){
+     m.reserve(fixed.length);m.data.set(fixed,m.used);m.used+=fixed.length
+     if(id==='lens')placeModel(m,id,x,.379+ground,z,.314,time,0,0,0,'motion')
+   }else if(typeof placeModel=='function')placeModel(m,id,x,.379+ground,z,.314,time,0)
    m.at(x,z,0,ground).glint(0,.39+.314*propHeight(id),0)
  }
 }

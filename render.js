@@ -1567,14 +1567,23 @@ function streetCache(gl,program){
    if(col<0||row<0||col>=6||row>=8)return
    const id=col+row*6,slot=col%3+(row%3)*3
    if(slots[slot]?.id===id)return
+   slots[slot]?.image?.close?.()
    const ticket=slots[slot]={id}
-   graphics.then(files=>{
-     if(slots[slot]!==ticket)return
-     const image=new Image()
-     image.onload=()=>{
-       if(slots[slot]===ticket&&image.width===770&&image.height===706)ticket.image=image
+   graphics.then(async files=>{
+     if(slots[slot]!==ticket||!files.dusk?.[id])return
+     const url=files.dusk[id]
+     let image
+     try{
+       const source=await fetch(url)
+       if(!source.ok||slots[slot]!==ticket)return
+       image=await createImageBitmap(await source.blob(),{premultiplyAlpha:'none'})
+     }catch{
+       image=new Image()
+       image.src=url
+       try{await image.decode()}catch{return}
      }
-     if(files.dusk?.[id])image.src=files.dusk[id]
+     if(slots[slot]===ticket&&image.width===770&&image.height===706)ticket.image=image
+     else image.close?.()
    })
  }
  return (x,z)=>{
@@ -1591,6 +1600,7 @@ function streetCache(gl,program){
      gl.activeTexture(gl.TEXTURE14)
      gl.texSubImage3D(target,0,0,0,i,770,706,1,gl.RGBA,gl.UNSIGNED_BYTE,slot.image)
      gl.activeTexture(gl.TEXTURE0)
+     slot.image.close?.()
      slot.image=null;index[i]=slot.id;changed=true
      break
    }

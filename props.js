@@ -790,13 +790,14 @@ var {propModel,propHeight}=(()=>{
     cache.set(id,item);
     return item;
   }
-  function propModel(m,id,t=0,print){
+  function propModel(m,id,t=0,print,part){
     const item=make(id);
     if(!item)return;
-    for(const [a,b,c,d,k,f] of item.faces){
+    if(part!=='motion')for(const [a,b,c,d,k,f] of item.faces){
       if(d)m.quad(a,b,c,d,k,f);
       else m.tri(a,b,c,k,f);
     }
+    if(part==='fixed')return;
     if(id==='film'&&print){
       const [x,y,z]=item.offset,k=item.scale
       print(m,(u,v)=>[((u-.5)*.892-x)*k,(.023-y)*k,((v-.5)*.596-.035-z)*k])

@@ -245,14 +245,22 @@ function streetLife(city){
 
  // The clock has gone for its morning walk. Two crank-driven brass legs
  // support a pendulum case. The planted boot stays in world space.
- function clock(m,t,lights,P,cue){
-   const lap=floor(max(0,t)/7.72),at=max(0,t)-7.72*lap
-   const walk=clamp((at-.36)/6.64),steps=walk*16
-   const x=-38+10*(lap%2?1-walk:walk),z=-8.55,h=city.grade(x,z)+.07
-   const bob=.071*abs(sin(steps*PI)),y=.997+bob
-   for(let j=0;j<16;j++)cue(lap*7.72+.36+j*.415,'winder',j%2?.54:.39)
-   const brass=0xc58a44,blue=0x203446
-   m.at(x,z,PI*(lap+smooth((at-7)/.72)),h)
+ // Record the neutral legs and the rigid dial once. Keep the original
+ // local coordinates and unencoded normals for the live turn toward P.
+ function casting(build){
+   const model=new Mesh(),vertices=[]
+   model.point=(p,k,t,u,v)=>vertices.push({p,k,t,u,v})
+   model.smooth=(p,n,k,t)=>vertices.push({p,k,t,n})
+   build(model)
+   return m=>{
+     for(const v of vertices){
+       if(v.n)m.smooth(v.p,v.n,v.k,v.t)
+       else m.point(v.p,v.k,v.t,v.u,v.v)
+     }
+   }
+ }
+ const brass=0xc58a44,blue=0x203446
+ function legs(m,steps,y){
    m.shadow(0,.01,0,1.66,.72)
    for(let side of [-1,1]){
      const lift=(steps+(side>0?0:1))%2
@@ -271,8 +279,9 @@ function streetLife(city){
        m.beam([x,h,z-.061],[x+.013,h,z+.061],.008,0x997149)
      }
    }
-   // The face turns on its spindle as the walker passes the cathedral door.
-   m.at(x,z,Math.atan2(P.x-x,P.z-z),h+y)
+ }
+ const restingLegs=casting(m=>legs(m,0,.997))
+ const dial=casting(m=>{
    carving(m).egg(0,0,0,.476,.476,.137,brass,32)
    disc(m,0,0,.141,.434,blue,0,36)
    disc(m,0,0,.173,.386,0xbb9254,10,64)
@@ -286,7 +295,22 @@ function streetLife(city){
      m.beam(tick(i%3?.284:.24),tick(.334),i%3?.017:.034,ivory,-1)
    }
    const hand=(a,r,w)=>m.beam([0,0,.216],[sin(a)*r,cos(a)*r,.216],w,ivory,-1)
-   hand(3.256,.19,.035);hand(1.361,.267,.023);hand(-steps*PI*.5,.31,.012)
+   hand(3.256,.19,.035);hand(1.361,.267,.023);
+ })
+ function clock(m,t,lights,P,cue){
+   const lap=floor(max(0,t)/7.72),at=max(0,t)-7.72*lap
+   const walk=clamp((at-.36)/6.64),steps=walk*16
+   const x=-38+10*(lap%2?1-walk:walk),z=-8.55,h=city.grade(x,z)+.07
+   const bob=.071*abs(sin(steps*PI)),y=.997+bob
+   for(let j=0;j<16;j++)cue(lap*7.72+.36+j*.415,'winder',j%2?.54:.39)
+   m.at(x,z,PI*(lap+smooth((at-7)/.72)),h)
+   if(steps===0)restingLegs(m)
+   else legs(m,steps,y)
+   // The face turns on its spindle as the walker passes the cathedral door.
+   m.at(x,z,Math.atan2(P.x-x,P.z-z),h+y)
+   dial(m)
+   const hand=(a,r,w)=>m.beam([0,0,.216],[sin(a)*r,cos(a)*r,.216],w,ivory,-1)
+   hand(-steps*PI*.5,.31,.012)
    disc(m,0,0,.235,.034,0xe56134,-1)
    m.cone(0,.415,0,.059,.074,.133,brass,10)
    for(let i=0;i<18;i++){

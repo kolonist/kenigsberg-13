@@ -72,9 +72,9 @@ function pockets(){
  memory.pocket??=memory.found.filter(id=>relics.some(r=>r[0]===id))
 }
 function remaining(){pockets();return [...memory.items.filter(id=>!memory.slots.some(r=>sockets[r]?.[2]===id)),...memory.pocket]}
-function placeModel(m,id,x,y,z,scale,t,angle=0,tilt=0,yaw=0){
+function placeModel(m,id,x,y,z,scale,t,angle=0,tilt=0,yaw=0,part){
  const start=m.v.length
- propModel(m.at(),id,t,id==='film'?negatives.paper:null)
+ propModel(m.at(),id,t,id==='film'?negatives.paper:null,part)
  const v=m.v,h=tilt?propHeight(id)/2:0
  for(let i=start;i<v.length;i+=9){
   let X=v[i],Y=v[i+1]-h,Z=v[i+2]
