@@ -27,7 +27,10 @@ const mechanisms=(()=>{
    lecture:[4.05,[.32,'swing'],[1.13,'paper'],[1.89,'lidStop'],[2.62,'rustle'],[3.01,'unfold']],
    trains:[4.35,[.81,'key'],[1.4,'winder'],[2.03,'click'],[2.47,'ticket'],[3.01,'swing']],
    etude:[4.29,[.51,'winder'],[1.21,'rustle'],[2.02,'paper'],[2.69,'smallstep',-.5],[2.98,'smallstep'],[3.25,'smallstep',.5]],
-   claimCheck:[4.35,[.12,'click'],[.32,'click'],[.52,'click'],[.72,'relay13'],[.91,'winder'],[1.52,'ticket'],[2.62,'rustle'],[3.43,'shutter',0,.35]],
+   claimCheck:[16.4,[.12,'click'],[.32,'click'],[.52,'click'],[.72,'relay13'],[.91,'winder'],[1.52,'ticket'],[2.62,'rustle'],[3.43,'shutter',0,.35],
+     [4.9,'squall',-.14,.51],[6.32,'hinge',.16],[7.89,'lidStop',.1,.37],[8.18,'hum',0,.5],
+     [10.5,'click',-.46,.61],[10.86,'click',.46,.61],[11.22,'lamp',-.73,.7],[11.58,'lamp',.73,.7],
+     [11.77,'breath'],[13.1,'snapRib',0,.95],[13.17,'interference',0,.46],[14.62,'shutter'],[14.81,'rustle']],
    loft:[4.8,[.34,'click'],[.67,'lamp'],[1.1,'lamp'],[1.49,'lamp'],[2.03,'tram'],[3.57,'bell']]
  }
  // Keep the longer hold for reading the notes and watching the print develop.
@@ -175,9 +178,17 @@ const mechanisms=(()=>{
    const lights=[]
    m.at()
    if(kind==='claimCheck'){
-     const pull=ease(2.62,3.54),feed=.46*ease(.91,1.44)+.54*ease(1.52,2.22)
-     eye=[.06-.065*u,.11-.12*u,.83-.16*u]
-     aim=[0,.058-.12*ease(.9,2.2)+.066*pull,.03+.18*pull]
+     const lift=ease(2.62,3.54),feed=.46*ease(.91,1.44)+.54*ease(1.52,2.22)
+     const study=ease(3.92,6.42)-ease(14.63,15.46)
+     const recoil=ease(13.1,13.23)-ease(13.23,13.97)
+     const tremor=(.0011+.003*recoil)*study
+     const start=clamp(t/4.35)
+     // Keep the lens normal to the tilted sheet. After the shutter closes,
+     // the hand recoils and the ordinary, unexposed receipt is visible again.
+     eye=[mix(.06-.065*start,0,study),mix(.11-.12*start,.013,study),mix(.83-.16*start,.49,study)]
+     aim=[0,mix(.058-.12*ease(.9,2.2)+.066*lift,-.027,study),mix(.03+.18*lift,.283,study)]
+     // First leave the number in shot. Close in as the mirror turns.
+     fov=1.96+(.48+.83*ease(6.32,8.48))*study
      box(0,0,-.17,3,2,.22,0x1d2829,317)
      panel(0,.02,0,.81,.94,0x29544b,317)
      const route=returnTrip.route()
@@ -196,10 +207,23 @@ const mechanisms=(()=>{
      if(feed>0){
        // Feed the lower edge first, revealing the same print that goes in the bag.
        const layer=atlas.paper('claimCheck'),w=.201,h=w*1.5
-       const top=-.043-.036*sin(PI*pull)+.188*pull,z=.051+.195*pull
+       const drop=ease(14.63,14.89)-ease(14.89,15.82)
+       const top=-.043-.036*sin(PI*lift)+.188*lift-.012*recoil-.059*drop+tremor*cos(8*t)
+       const z=.051+.195*lift-.013*recoil-.061*drop
+       const x=tremor*(sin(t*12)+.44*sin(t*33))+.014*drop
        for(const [a,b] of [[0,0],[0,1],[1,1],[0,0],[1,1],[1,0]])
-         m.point([(a-.5)*w,top-b*h*feed,z+b*.064*feed],0xfff5df,layer,a,1-feed+b*feed)
-       grip(w*.47,top-h*feed+.048,z+.059,ease(2.15,2.62),1,.59)
+         m.point([x+(a-.5)*w,top-b*h*feed,z+b*.064*feed],0xfff5df,layer,a,1-feed+b*feed)
+       grip(x+w*.47,top-h*feed+.048,z+.059,ease(2.15,2.62),1,.59)
+       if(t>=3.65&&t<15.65){
+         // Same pin, rotation and crop as the paper master. Offset the
+         // emulsion half a millimetre towards the lens to avoid z fighting.
+         const corner=(u,v)=>{
+           const a=-.046,U=(212+u*cos(a)-v*sin(a))/420,V=(369+u*sin(a)+v*cos(a))/630
+           return [x+(U-.5)*w,top-V*h,z+V*.064+.0005]
+         }
+         const index=t<4.9||t>=14.76?0:floor(t*24)
+         return {...view(),exposure:{index,corners:[...corner(-166,-118),...corner(166,-118),...corner(-166,104)]}}
+       }
      }
      return view()
    }

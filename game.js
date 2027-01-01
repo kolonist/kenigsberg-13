@@ -1635,6 +1635,7 @@ function createGame(){
      }
      const miss=returnTrip.route().findIndex((n,i)=>tripKeys[i]!==n)
      if(miss<0){
+       memory.exposure32=true
        const saved=record('claimCheck')
        insert('claimCheck',{},()=>readItem('claimCheck','world',saved))
        return
@@ -2474,7 +2475,16 @@ function createGame(){
    if(id==='lastLine'){answerBelow();return}
    if(id==='plazaUp'||id==='plazaDown'||id==='plazaFob'){plazaScene(id);return}
    if(id==='claimPanel'){
-     if(memory.found.includes('claimCheck')){readItem('claimCheck','world');return}
+     if(memory.found.includes('claimCheck')){
+       const read=()=>readItem('claimCheck','world')
+       if(memory.exposure32){read();return}
+       // Older walks already own the receipt. Start with it in hand,
+       // without printing a duplicate or playing the collection cue.
+       memory.exposure32=true;write(saveKey,memory)
+       insert('claimCheck',{},read)
+       take.t=3.54
+       return
+     }
      if(!memory.tripStarted){memory.tripStarted=true;write(saveKey,memory)}
      tripPanel();return
    }
@@ -3091,7 +3101,7 @@ function createGame(){
       if(r<range){door=id;range=r}
       active=hasFinds(id)
     }else if(s.kind==='inspect'){
-      active=!!(s.id==='claimPanel'&&!memory.found.includes('claimCheck')||room==='mall'&&s.mark&&!memory.europa?.includes(s.mark)||
+      active=!!(s.id==='claimPanel'&&!memory.exposure32||room==='mall'&&s.mark&&!memory.europa?.includes(s.mark)||
         s.id==='cinemaSeat'||s.id==='lastLine'&&!memory.deadLine||s.id==='plazaFob'&&!memory.plazaThirteen||s.loose||keepsakes[s.souvenir]||s.id==='valves'&&!memory.water?.full&&!collected('floatKey')||
         s.id==='basin'||s.id==='tackle')
     }else if(s.kind==='story'&&id==='loft')active=!memory.modelLit
@@ -3204,7 +3214,7 @@ function createGame(){
     if(target.label)label=target.label
     if(target.id==='lastLine'&&memory.deadLine)label='Проверить трубку'
     if(target.id==='plazaFob'&&memory.plazaThirteen)label='Проверить брелок'
-    if(target.id==='claimPanel'&&memory.found.includes('claimCheck'))label='Перечитать квитанцию'
+    if(target.id==='claimPanel'&&memory.found.includes('claimCheck'))label=memory.exposure32?'Перечитать квитанцию':'Рассмотреть снимок № 32'
     if(target.id==='cinemaSeat')label=chairLabel()
     if(target.id==='basin'||target.id==='tackle')label=waterworks.label(target.id)
     if(keepsakes[target.souvenir]&&collected(target.souvenir))label='Вспомнить историю'
@@ -4436,7 +4446,7 @@ function createGame(){
      dynamic=gpu.upload(m,dynamic)
      const aspect=w/h,fov=view.fov*min(1,aspect/1.49)/min(1,aspect*1.08)
      gpu.draw([dynamic],view.eye,view.aim,{x:0,z:.6,a:0,lamp:false},time,true,view.lights,
-       {fov,contact:view.contact,macro:!view.distant,post,radio:0,snow:0,snowTime:0,interiorRange:view.distant?110:29})
+       {fov,exposure:view.exposure,contact:view.contact,macro:!view.distant,post,radio:0,snow:0,snowTime:0,interiorRange:view.distant?110:29})
      return
    }
    function cached(key,build){

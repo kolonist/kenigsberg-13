@@ -3527,6 +3527,7 @@ function renderer(canvas){
    batch(mesh,mesh.n,0)
    gl.uniform1f(city.u.visibility,opts.fog)
   }
+  if(opts.exposure){gl.bindVertexArray(null);drawExposure(opts.exposure,use)}
   if(opts.contact){gl.bindVertexArray(null);drawFilm(opts.contact,use)}
   if(sights.size)testSights(use,cam,look,time)
   // The sky triangle is at far depth. Shade only uncovered pixels.
@@ -3549,6 +3550,48 @@ function renderer(canvas){
    gl.drawArrays(gl.TRIANGLES,0,3)
    gl.activeTexture(gl.TEXTURE0)
   }
+ }
+ // A small depth-tested print on the moving receipt. Keep it separate from
+ // the 256px sign atlas and the static copy used by the inventory.
+ let exposure
+ function drawExposure(frame,use){
+   if(!exposure){
+     const shader=program(project+`
+       uniform vec3 corners[3];
+       out vec2 uv;
+       void main(){
+         const vec2 p[6]=vec2[](vec2(0,0),vec2(0,1),vec2(1,1),vec2(0,0),vec2(1,1),vec2(1,0));
+         uv=p[gl_VertexID];
+         gl_Position=project(corners[0]+uv.x*(corners[1]-corners[0])+uv.y*(corners[2]-corners[0]));
+       }`,`
+       uniform highp sampler2D negative;
+       in vec2 uv;out vec4 colour;
+       void main(){
+         vec3 ink=texture(negative,uv).rgb;
+         float grain=hash(floor(uv*vec2(602.,404.)))-.5;
+         colour=vec4(ink*vec3(1.,.98,.94)+grain*.073,1.);
+       }`)
+     const canvas=document.createElement('canvas')
+     canvas.width=664;canvas.height=444
+     const ctx=canvas.getContext('2d',{alpha:false,willReadFrequently:true})
+     ctx.setTransform(2,0,0,2,332,236)
+     const tex=gl.createTexture()
+     gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,tex)
+     gl.texStorage2D(gl.TEXTURE_2D,1,gl.RGBA8,canvas.width,canvas.height)
+     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR)
+     for(const axis of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,axis,gl.CLAMP_TO_EDGE)
+     exposure={shader,tex,ctx,corners:gl.getUniformLocation(shader.p,'corners'),image:gl.getUniformLocation(shader.p,'negative')}
+   }
+   const {shader,tex,ctx,corners,image}=exposure
+   gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,tex)
+   if(exposure.index!==frame.index){
+     bridgeExposure(ctx,frame.index/24)
+     gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,gl.RGBA,gl.UNSIGNED_BYTE,ctx.canvas)
+     exposure.index=frame.index
+   }
+   gl.activeTexture(gl.TEXTURE0)
+   use(shader);gl.uniform1i(image,1);gl.uniform3fv(corners,frame.corners)
+   gl.drawArrays(gl.TRIANGLES,0,6)
  }
  const drawFilm=negatives.renderer(gl,program,project)
  const develop=createDarkroom(gl,program)

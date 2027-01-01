@@ -110,36 +110,9 @@ function paperArt(id,canvas) {
       stamp('ВЫДАНО',295,574,-.09,162,28,'#9b3930');
       at(212,369,-.046,()=>{
         rect(-173,-125,354,276,'#30281a6a');rect(-177,-129,354,276,W);
-        c.save();c.beginPath();c.rect(-166,-118,332,222);c.clip();
-        rect(-166,-118,332,222,grad(-103,72,'#37505e','#c3caca'));
-        // A winter print from behind the front seats. Both railings converge
-        // on the dark opening at the other end of the bridge.
-        path('M-166 20V-19H-127V-36H-85V-20H-51V-34L-28 -49L4 -34V-23H37V-67L47 -99L57 -67V-25H110V-39H166V20Z','#4a5a62');
-        path('M-166 0L-19 -16H25L166 8V77H-166Z','#a7b3b8');
-        path('M-136 72L-19 -16H27L136 72Z','#677980');
-        for(const s of [-1,1]){
-          ln(W,2,22*s,-16,144*s,78);
-          ln(K,4,23*s,-21,156*s,12);
-          ln(W,2,23*s,-24,156*s,9);
-          for(let i=0;i<8;i++){
-            const t=2.1*i*i;
-            ln(K,2,(23+t)*s,-21+t*.24,(23+t)*s,-15+t*.67);
-          }
-          for(const x of [48,97]){
-            const a=x*s,y=10-x*.85;
-            ln(K,2,a,y,a,-13+(x-21)*.51);
-            disc(a,y,5,W);disc(a,y,11,'#fffbea44');
-          }
-        }
-        for(let i=0;i<218;i++)disc(rand()*330-165,rand()*172-83,rand()*1.7,'#ffffffaa');
-        path('M-166 -118H166V-60Q0 -96 -166 -60Z M-166 104V28Q0 8 166 32V104Z','#1d252c');
-        ln(K,5,0,-94,0,-68);rect(-32,-70,64,18,K);rect(-29,-67,58,11,'#819097');
-        path('M-166 104V-39Q-166 -57 -149 -57H-103Q-83 -56 -83 -37V0Q-84 16 -113 16V35Q-38 37 -42 104Z M166 104V-43Q166 -58 148 -58H105Q80 -56 80 -37V0Q80 13 113 13V34Q43 38 40 104Z','#10161c');
-        ln('#7a8382',2,80,-28,80,3,86,10,106,13);
-        rect(-28,37,56,30,'#384651');text('06:13',52,14,W,'m',43,0);
-        c.restore();
+        bridgeExposure(c);
         text('Медовый мост',126,18,D,'i',183,-61);text('№ 32',125,24,R,'m',97,117);
-        ln('#7c796f',4,-124,-139,-124,-98,-115,-93,-110,-98,-110,-120);
+        ln('#7c796f',4,-124,-139,-124,-118);
       });
       break;
     }
@@ -1019,9 +992,178 @@ function paperView(id,foot='',atSource=false) {
       if(id==='console')tapeTransport(canvas)
     }
   },0);
-  const exhibit=id==='police'?'<button type="button" class="recorder" data-act="recorder" aria-label="Запись с моста. Пауза или продолжение"><video src="exhibit.mp4?v=210dcbd7acc12fad" muted autoplay playsinline loop></video><span>Ⅱ　·　R</span></button>':'';
+  const exhibit=id==='police'?'<button type="button" class="recorder" data-act="recorder" aria-label="Запись с моста. Пауза или продолжение"><video src="exhibit.mp4?v=56ea5afb508ec925" muted autoplay playsinline loop></video><span>Ⅱ　·　R</span></button>':'';
   const tape=id==='console'?'<button type="button" class="tapeReplay" data-act="recorder" aria-label="Перемотать и воспроизвести с начала">↺　·　R</button>':''
   return '<article class="paperArt '+mode+'"><div class="paperImage"><canvas width="720" height="1080" data-paper="'+id+'" aria-label="'+type+' — '+title+'"></canvas>'+exhibit+tape+'</div>'+
     '<div class="paperWords"><div class="paperMeta"><strong>'+type+'</strong><span>'+place+'</span></div><h3>'+title+'</h3>'+
     lines+reverse+foot+(id==='boat'?'<button class="reversePaper" data-act="reverse-paper">Перевернуть афишу　·　R</button>':'')+'</div></article>';
+}
+
+// The same exposure is printed on the receipt and played inside its white
+// border. The shutter only changes the emulsion, never the whole viewport.
+function bridgeExposure(c,t=0){
+  const PI=Math.PI,sin=Math.sin,cos=Math.cos
+  const ease=(a,b)=>{const u=Math.max(0,Math.min(1,(t-a)/(b-a)));return u*u*(3-2*u)}
+  const seed=n=>()=>((n=(Math.imul(n,1664525)+1013904223)>>>0)/4294967296)
+  const rect=(x,y,w,h,k)=>{c.fillStyle=k;c.fillRect(x,y,w,h)}
+  function line(k,w,...p){
+    c.beginPath();for(let i=0;i<p.length;i+=2)c.lineTo(p[i],p[i+1])
+    c.strokeStyle=k;c.lineWidth=w;c.stroke()
+  }
+  function shape(k,d,w=0){
+    const path=new Path2D(d)
+    if(w){c.lineWidth=w;c.strokeStyle=k;c.stroke(path)}
+    else{c.fillStyle=k;c.fill(path)}
+  }
+  function disc(x,y,r,k){
+    c.fillStyle=k;c.beginPath();c.arc(x,y,r,0,PI*2);c.fill()
+  }
+  function wash(y,h,...colors){
+    const g=c.createLinearGradient(0,y,0,y+h)
+    colors.forEach((v,i)=>g.addColorStop(i/(colors.length-1),v))
+    return g
+  }
+  function halo(x,y,r,k){
+    const g=c.createRadialGradient(x,y,0,x,y,r)
+    g.addColorStop(0,k);g.addColorStop(1,k.slice(0,7)+'00')
+    rect(x-r,y-r,r*2,r*2,g)
+  }
+  // Eyelids occlude a turning iris. The catchlights stay on the cornea
+  // as the pupil searches across the back seat and settles on the lens.
+  function eye(x,y,scale,opening,look,dilation){
+    const grain=seed(813)
+    c.save();c.translate(x,y);c.scale(scale,scale)
+    rect(-250,-120,500,240,wash(-54,99,'#05090b','#584e48','#a99c89','#352f2d','#11141b'))
+    const upper=22-75*opening
+    const lid='M-101 6 Q-21 '+upper+' 39 '+(upper*.66)+' Q79 '+(upper*.38)+' 102 3'
+    const slit=lid+' Q45 37 -31 26 Q-72 21 -101 6Z'
+    c.save();c.clip(new Path2D(slit))
+    rect(-110,-60,220,116,wash(-39,74,'#31201f','#82756a','#e4dfca','#ab9280','#463131'))
+    for(let i=0;i<42;i++){
+      const s=i%2?1:-1,h=grain()*46-22
+      line('#66222163',.3+grain(),s*101,h,s*70,h*.7,s*62,h*.75+grain()*8,s*(37+grain()*23),h*.91)
+    }
+    const a=look*34,b=-5+Math.abs(look)*3
+    c.save();c.translate(a,b);c.scale(1-Math.abs(look)*.19,1)
+    disc(0,0,42,'#171819');disc(0,0,38,'#4e615c')
+    for(let i=0;i<360;i++){
+      const u=i*.0174533,d=grain()*9+12,r=grain()*7+32
+      line(['#eac38c80','#101e2599','#94a6a87b','#1a1111a8'][i%4],.4+grain()*1.25,
+        d*cos(u),d*sin(u),26*cos(u+.029),26*sin(u+.029),r*cos(u),r*sin(u))
+    }
+    disc(0,0,17+dilation*14,'#030507')
+    c.restore()
+    rect(-105,-58,211,57,wash(-43,44,'#040404ff','#13090600'))
+    halo(-13,-12,21,'#b4ddef63')
+    for(const s of [-1,1]){
+      line('#d6e5e3a9',1.2,-6+4*s,-9,-6+19*s,-4)
+      disc(-6+s*10,-12,2.4,'#fff5d8')
+      disc(-6+s*6,-12,1.1,'#eeddbf')
+    }
+    c.restore()
+    shape('#220f0e',slit,2)
+    shape('#161516',lid,5)
+    c.translate(0,-9)
+    shape('#21131299',lid,2)
+    c.translate(0,9)
+    for(let i=0;i<62;i++){
+      const u=i/62,x=-96+u*191,h=5+(upper*.76-4)*Math.sin(PI*u)
+      line('#181311cd',.5+grain()*1.2,x,h,x+5*(u-.5),h-2-grain()*6)
+    }
+    shape('#e3d3bd96','M-71 17Q7 42 79 15',1.4)
+    shape('#1d1211ab','M-88 17Q-20 62 77 25',2.4)
+    c.restore()
+  }
+
+  c.save()
+  c.lineJoin=c.lineCap='round'
+  c.beginPath();c.rect(-166,-118,332,222);c.clip()
+  const rnd=seed(613),moving=Math.max(0,t-4.9),turn=ease(6.32,7.88)
+  const blackout=ease(10.48,11.86),near=t>=13.1&&t<14.76
+  rect(-166,-118,332,222,wash(-99,117,'#172e40','#66818b','#b9cbc6'))
+  for(let i=0;i<21;i++){
+    const x=i*17-178,y=-26-rnd()*19
+    rect(x,y,19,49,'#556971')
+    for(let j=0;j<4;j++)if(rnd()>.46)rect(x+4*j,y+5,2,4,'#dcd5a5')
+  }
+  shape('#384951','M-166 20V-19H-127V-36H-85V-20H-51V-34L-28 -49L4 -34V-23H37V-56L47 -99L57 -56V-25H110V-39H166V20Z')
+  rect(-166,-17,332,89,wash(-17,65,'#c7cecb','#71848c'))
+  shape('#576a75','M-136 72L-19 -16H27L136 72Z')
+  for(const s of [-1,1]){
+    line('#d8e3e1',2,22*s,-16,144*s,78)
+    for(let i=0;i<10;i++){
+      const d=1.6*i*i,X=(23+d)*s
+      line('#24343b',.7+d*.018,X,-21+d*.19,X,-15+d*.67)
+      const n=1.6*(i+1)**2
+      line('#33454d',.5+d*.009,X,-21+d*.19,(23+n)*s,-15+n*.67)
+    }
+    line('#20282b',3,23*s,-21,156*s,4)
+    line('#e1e9e9',1,23*s,-23,156*s,2)
+    for(const x of [44,89]){
+      const a=x*s,y=8-x*.83
+      line('#1a2227',x*.024,a,y,a,-13+(x-21)*.51)
+      if(t<10.5+(x===89?.72:0)+(s===1?.36:0)){
+        halo(a,y,x*.31,'#ffb35ed9');disc(a,y,x*.044,'#fff7da')
+        line('#f1cb9977',.9,a-9,y,a+9,y)
+      }
+    }
+  }
+  rect(-166,-118,332,222,'rgba(4,9,15,'+blackout*.987+')')
+  if(near){
+    eye(0,-12,1.22+.16*ease(13.1,13.3),ease(13.1,13.24),.32*(1-ease(13.31,13.46)),ease(13.4,14.55))
+  }
+  // Snow moves only within the windscreen. The last flakes drift upwards.
+  const drift=moving-2*Math.max(0,t-8.8)
+  for(let i=0;i<255;i++){
+    const depth=rnd(),x=(rnd()*332+drift*depth*9+332)%332-166
+    const y=(rnd()*174+drift*(12+depth*36)+174)%174-97
+    disc(x,y,depth**3*1.6+.23,near?'#c6ebff45':'#f1f5f4ae')
+  }
+  shape('#141d25','M-166 -118H166V-60Q0 -96 -166 -60Z M-166 104V28Q0 8 166 32V104Z')
+  // Two worn wipers remain stationary, unlike the flakes behind them.
+  line('#11171b',2.8,-90,26,-76,18,-16,13)
+  line('#11171b',2.8,14,24,27,17,85,11)
+  line('#69757a',.6,-77,17,-16,12)
+  line('#69757a',.6,27,16,85,10)
+  const mirror=-61+turn*13
+  line('#111619',5,0,-94,0,mirror)
+  c.save();c.translate(0,mirror);c.rotate(-.05+.078*turn)
+  c.scale(1,.66+.34*turn)
+  rect(-50,-18,100,36,'#0c1012')
+  c.beginPath();c.rect(-47,-15,94,30);c.clip()
+  rect(-47,-15,94,30,wash(-15,30,'#415861','#b3c1bf','#364850'))
+  if(turn>0){
+    const open=ease(7.84,8.35)-ease(11.98,12.24)
+    const glance=-.68+1.31*ease(8.82,8.98)-.63*ease(10.03,10.15)
+    eye(0,3+56*(1-turn),.46,open,glance,ease(10.5,11.88))
+  }
+  if(t>=12.24)rect(-47,-15,94,30,'#090d10')
+  c.restore()
+  shape('#0b1117','M-166 104V-39Q-166 -57 -149 -57H-103Q-83 -56 -83 -37V0Q-84 16 -113 16V35Q-38 37 -42 104Z M166 104V-43Q166 -58 148 -58H105Q80 -56 80 -37V0Q80 13 113 13V34Q43 38 40 104Z')
+  shape('#637178','M-104 -55Q-83 -56 -83 -37V0Q-84 16 -113 16M105 -58Q80 -56 80 -37V0Q80 13 113 13',1.3)
+  for(const s of [-1,1]){
+    for(let i=0;i<2;i++)line('#4a5154',3,s*(102+18*i),12,s*(102+18*i),38)
+    for(let i=0;i<8;i++){
+      const y=-35+6*i
+      line('#1c242c',.85,165*s,y,127*s,y+1,91*s,y)
+    }
+    for(let i=0;i<5;i++)line('#2a3237',1,34*s,39+i*4,51*s,39+i*4)
+  }
+  rect(-28,37,56,30,'#233038')
+  c.font='bold 14px monospace';c.textAlign='center';c.textBaseline='middle'
+  c.fillStyle=near?'#fb7955':'#e9dfc6';c.fillText('06:13',0,52)
+  const shade=c.createRadialGradient(0,-7,42,0,-7,192)
+  shade.addColorStop(0,'#00000000');shade.addColorStop(1,'#000105bc')
+  rect(-166,-118,332,222,shade)
+  if(t>=14.62&&t<14.76){
+    c.globalCompositeOperation='difference';rect(-166,-118,332,222,'#ded9c8')
+    c.globalCompositeOperation='source-over'
+  }
+  // Pin and fold stay on top even during the negative exposure.
+  line('#ddd6c931',2,-166,-78,-78,-82,166,-80)
+  line('#211b1549',1,-166,-76,-78,-80,166,-78)
+  line('#090a0d',5,-123,-119,-123,-97,-114,-92,-109,-97,-109,-120)
+  line('#938370',3,-124,-119,-124,-98,-115,-93,-110,-98,-110,-120)
+  line('#f2ebd5',.8,-125,-119,-125,-98,-116,-93,-111,-98)
+  c.restore()
 }

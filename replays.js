@@ -13,7 +13,7 @@ function replayCatalogue(city){
   church:'Собор · ключ и спуск в крипту',bunker:'Бункер · включение света',lab:'Лаборатория · катушка',
   cellar:'Тайник в склепе',hospital:'Поликлиника · архив',
   lace:'Семь стежков',wire:'Пока кипит чайник',ships:'Вахта в бутылке',
-  kite:'Выше проводов',film:'Между поездами',line:'Таксофон · Ночная смена',claimCheck:'Европа · Обратный билет',loft:'Чердак · оживший макет'
+  kite:'Выше проводов',film:'Между поездами',line:'Таксофон · Ночная смена',claimCheck:'Европа · Обратный билет и снимок № 32',loft:'Чердак · оживший макет'
  }
  const tenants=section('Ночная смена'),stories=section('Городские истории')
  for(const kind of Object.keys(mechanisms.scenes)){
