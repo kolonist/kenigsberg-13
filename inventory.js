@@ -85,12 +85,96 @@ function placeModel(m,id,x,y,z,scale,t,angle=0,tilt=0,yaw=0){
   v[i+2]=z+(depth*cos(yaw)-a*sin(yaw))*scale
  }
 }
+// A spot, its live geometry, its interaction and the receiver all
+// consult the same save flags. Never persist a second inventory of papers.
+function removed(s,room){
+ if(s.kind==='pickup')return collected(s.id)
+ if(s.kind==='relic')return memory.pocket?.includes(s.id)
+ if(s.kind==='glass')return memory.found.includes('mirror')
+ if(s.kind==='battery')return memory.winch||memory.winchBattery
+ if(s.kind==='note')return memory.found.includes(room)
+ if(s.kind==='cloak')return memory.cloakNote
+ if(s.kind==='cabinet')return memory.found.includes(cabinets[s.id].page)
+ if(s.kind==='notice'||s.kind==='paper'||s.kind==='locker'||s.kind==='story'||s.kind==='slip')
+   return bagPaper(s.id)&&memory.found.includes(s.id)&&(s.id!=='car'||memory.chart)
+ if(s.kind!=='inspect')return false
+ if(s.forward)return memory.directions?.includes(s.forward)
+ if(s.tenant)return memory.tenants?.[s.tenant]?.letter
+ if(s.id==='plumber')return memory.water?.plumber
+ if(s.id==='tackle')return memory.water?.open
+ if(s.id==='basin')return collected('floatKey')
+ if(keepsakes[s.souvenir])return collected(s.souvenir)
+ return false
+}
+// Only rooms with something still to take advertise their entrance.
+// Include nested rooms reached through the same street entrance.
+function hasFinds(site){
+ if(singleFlats[site])return false
+ const missing=id=>bagPaper(id)&&!memory.found.includes(id)
+ if(missing(site)||missing(site+'+')||extraSlips.some(s=>s.room===site&&missing(s.id)))return true
+ if(things.some(s=>s.site===site&&!collected(s.id)))return true
+ if(cabinets[site]&&missing(cabinets[site].page))return true
+ if(site==='mall'&&missing('locker')||site==='school'&&!memory.cloakNote)return true
+ if(site==='postbox'&&(!memory.water?.plumber||!memory.water?.open||!collected('floatKey')))return true
+ for(const [id,k] of Object.entries(apartmentKeys)){
+   if(k.site===site&&!collected(id))return true
+   if(k.home!==site)continue
+   for(const [item,t] of Object.entries(keepsakes))
+     if(t.key===id&&(!collected(item)||!memory.tenants?.[item]?.letter))return true
+ }
+ if(site==='church'&&hasFinds('cellar')||site==='bunker'&&hasFinds('lab'))return true
+ return Object.entries(visits).some(([id,v])=>v[1]===null&&v[2]===site&&hasFinds(id))
+}
+function drawStreetPapers(m,P,city){
+ const near=(id,x,z)=>!memory.found.includes(id)&&hypot(x-P.x,z-P.z)<95
+ if(near('letter',-62,-140)){
+   m.at(-62,-140,PI,city.grade(-62,-140))
+   for(const side of [-1,1]){
+     const q=(u,v)=>[(.315+u*1.017-v*.172)*side,1.343+v+u*.173,.167*side]
+     m.quad(q(-.229,-.34),q(.229,-.34),q(.229,.34),q(-.229,.34),0xfff2d5,atlas.paper('letter'))
+     m.box(.341*side,1.702,.172*side,.182,.06,.021,0xcaad7f,21)
+     m.glint(.315*side,1.343,.177*side)
+   }
+ }
+ if(near('tram',35.05,-10)){
+   m.at(35.05,-10,.251,city.grade(35.05,-10))
+   m.quad([-.67,1.693,8.348],[-.17,1.693,8.348],[-.17,1.788,8.511],[-.67,1.788,8.511],0xe8c39b,356)
+   m.glint(-.42,1.753,8.44)
+ }
+ for(const [id,x,z] of [['twice',-488,-700],['coastTrip',-184,-379]])if(near(id,x,z)){
+   m.at(x,z,0,city.grade(x,z))
+   streetFlyer(m,id)
+   for(const side of [-1,1])m.glint(0,1.48,.071*side)
+ }
+ m.at()
+}
+function drawPapers(m,inside,room){
+ for(const s of inside.spots){
+   if(!(s.loose||s.kind==='slip')||removed(s,room))continue
+   if(s.loose){
+     if(m.reserve){m.reserve(s.loose.length);m.data.set(s.loose,m.used);m.used+=s.loose.length}
+     else m.v.push(...s.loose)
+     m.at().glint(...s.anchor)
+   }else{
+     const [x,y,z]=s.pos
+     m.at(x,z,s.yaw,y)
+     m.box(0,0,.005,.21,.29,.004,0xf5ebca,14)
+     m.box(0,.134,.009,.071,.016,.004,0xb7af8b)
+     for(let j=0;j<6;j++)m.box(-.011+.008*cos(j),.075-j*.024,.008,.13+.02*sin(j*13),.005,.001,0x434447)
+     m.glint(.023,.011,.012)
+   }
+ }
+ m.at()
+}
 function putThings(area,site){
  crossedDoor(area,site)
+ if(site&&typeof extraSlips!=='undefined')for(const {room,id,x,y,z,yaw} of extraSlips)if(room===site)
+   area.spots.push({kind:'slip',id,x:x+.22*sin(yaw),z:z+.22*cos(yaw),y:0,pos:[x,y,z],yaw,label:'Взять записку'})
  for(const a of things)if(a.site===site)area.spots.push({...a,kind:'pickup'})
  if(site==='cellar')area.walls.push([2.44,-1.873,1.07,.72,1.025])
 }
 function animateThings(m,P,time,room,inside,closeup=false){
+ if(inside)drawPapers(m,inside,room)
  for(const {x,z,y,yaw,variant} of inside?.screens||[]){
    if(Math.abs((P.y||0)-y)>.6||hypot(P.x-x,P.z-z)>7)continue
    m.at(x,z,yaw,y)
@@ -100,10 +184,10 @@ function animateThings(m,P,time,room,inside,closeup=false){
  for(const a of inside?.lostKeys||[]){
    if(collected(a.id))continue
    placeModel(m,a.id,...a.pos,.41,time,-.19)
-   m.at().glow(a.x,1.176,a.z,.24+.075*sin(time*2.7),0xffcf80)
+   m.at().glint(a.pos[0],a.pos[1]+.41*propHeight(a.id)+.01,a.pos[2])
  }
  for(const a of things){
-   if(a.site!==room||hypot(P.x-a.x,P.z-a.z)>26)continue
+   if(a.site!==room||hypot(P.x-a.x,P.z-a.z)>95)continue
    let [x,y,z]=a.pos
    const ground=room?0:relief.grade(x,z);y+=ground
    if(a.id==='fuse'){
@@ -119,8 +203,7 @@ function animateThings(m,P,time,room,inside,closeup=false){
    }
    if(collected(a.id))continue
    placeModel(m,a.id,x,y,z,a.scale,time,-.22)
-   const flare=(a.id==='sprat'?.48:1)*(.34+.17*sin(time*2.7))
-   m.at().glow(x,y+.066,z+.044,flare,0xffd18c)
+   m.at().glint(x,y+propHeight(a.id)*a.scale+.008,z)
  }
  if(!inside||!memory.slots.includes(room))return
  const s=inside.spots.find(s=>s.kind==='down'||s.kind==='final')
@@ -130,7 +213,7 @@ function animateThings(m,P,time,room,inside,closeup=false){
    else if(room==='bunker')placeModel(m,'fuse',x,y,z+.017,.21,time,PI/2,PI/2)
    else return // The key turns with the bolt in the cathedral.
    m.at()
-   if(!closeup)m.glow(x+.128,y+.095,z+.156,.254,0x58ffbc)
+
  }
 }
 function evidence(gpu){
@@ -247,8 +330,38 @@ function evidence(gpu){
      hold=Infinity
    },zoom(){zoom=zoom>1?1:1.39;panel.querySelector('[data-act=zoom]').textContent=zoom>1?'Отдалить':'Приблизить'}}
 }
+// Documents keep their own progress flags. Reading a copy never calls the
+// street trigger, awards a second item or changes the order of paired relics.
+let bagFocus='',bagObserver
+function slipButton(act,title,sub){
+ return button(act,'<b class="slipPrint" aria-hidden="true">'+sub+'</b><span>'+title+'</span>')
+}
+function addressSlips(){
+ const notes=new Map()
+ for(const id of memory.directions||[])if(singleFlats[id]){
+   const [,address,,,kind]=singleFlats[id]
+   notes.set('forward-'+id,[address,'Переезд','«Почту пересылать по новому адресу. '+address+', кв. '+flatNumbers[kind]+'».'])
+ }
+ for(const id of memory.triedLocks||[]){
+   const k=apartmentKeys[id]
+   if(k)notes.set('lock-'+id,[addresses[k.home]+', кв. '+k.number,'У двери',k.hint])
+ }
+ return notes
+}
+function filesInBag(){
+ const notes=[]
+ if(memory.cloakNote)notes.push(slipButton('cloak-slip','Листок из гардероба','Школа'))
+ if(memory.water?.plumber)notes.push(slipButton('water-slip','Записка слесаря','Подвал'))
+ if(waterworks.hasEntry()&&(memory.water.open||!memory.water.plumber||memory.water.lock||memory.water.basin||memory.water.full))
+   notes.push(slipButton('water-note',memory.water.open?'Письмо из ящика':'Обратное течение','Кв. 13'))
+ notes.push(...nightShift.entries())
+ for(const [act,[title,kind]] of addressSlips())notes.push(slipButton(act,title,kind))
+ const papers=memory.found.filter(id=>archive[id]&&bagPaper(id)&&!memory.pocket.includes(id)).reverse().map(id=>
+   button('inspect-'+id,'<canvas data-copy="'+id+'" width="120" height="180" aria-hidden="true"></canvas><span>'+archive[id][0]+'</span>'))
+ return {papers,notes}
+}
 function bag(){
- const list=['mobile',...remaining()]
+ const list=['mobile',...remaining()],{papers,notes}=filesInBag()
  const kind=relicPair(memory.pocket)
  const signal=memory.pocket.length>1?({
   lost:'Вещи в сумке постукивают. Надо их сопоставить.',
@@ -259,12 +372,30 @@ function bag(){
    const n=bagPrints.indexOf(id),x=n%bagColumns,y=Math.floor(n/bagColumns)
    return button('inspect-'+id,'<i aria-hidden="true" style="--x:'+(-100*x)+'%;--y:'+(-100*y)+'%"></i><span>'+objectName(id)+'</span>')
  }).join('')
+ const tabs=papers.length||notes.length?button('things','Вещи · '+list.length)+
+   (papers.length?button('files','Бумаги · '+papers.length):'')+
+   (notes.length?button('slips','Записки · '+notes.length):''):'<b>06·13</b>'
  if(page!=='inspect'&&page!=='pair')sound.fx('satchel')
  overlay('bag','<article class="satchel"><h2>Сумка</h2><div class="leather"><div class="strap" aria-hidden="true"></div>'+
-   '<div class="flap" aria-hidden="true"><i></i><b>06·13</b><i></i></div>'+
-   '<nav aria-label="Содержимое сумки" style="--sheet-width:'+bagColumns*100+'%;--sheet-height:'+bagRows*100+'%">'+things+'</nav>'+
+   '<div class="flap"><i></i>'+tabs+'<i></i></div>'+
+   '<nav aria-label="Содержимое сумки" style="--sheet-width:'+bagColumns*100+'%;--sheet-height:'+bagRows*100+'%">'+things+papers.join('')+notes.join('')+'</nav>'+
    '<div class="welt" aria-hidden="true"><i></i><i></i></div></div>'+
    (signal?'<p>'+signal+'</p>':'')+'<div class="foot">'+back+'</div></article>')
+ const grid=panel.querySelector('.satchel nav')
+ if(bagFocus&&page==='bag'){
+   const n=[...grid.querySelectorAll('button')].findIndex(b=>b.dataset.act===bagFocus)
+   if(n>=0)selectIndex(n)
+   bagFocus=''
+ }
+ // Render only visible copies from the original printed artwork.
+ bagObserver?.disconnect()
+ if(!papers.length||typeof IntersectionObserver==='undefined')return
+ bagObserver=new IntersectionObserver((entries,observer)=>{
+   for(const {target,isIntersecting} of entries)if(isIntersecting&&target.isConnected){
+     observer.unobserve(target);paperArt(target.dataset.copy,target)
+   }
+ },{root:grid,rootMargin:'90px'})
+ for(const canvas of grid.querySelectorAll('canvas[data-copy]'))bagObserver.observe(canvas)
 }
 function tryLock(room){
  const [title,text]=sockets[room]

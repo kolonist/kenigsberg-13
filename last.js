@@ -27,8 +27,8 @@ function extras(city){
 }
 function drawRelics(m,P,time,found){
  for(let [id,x,z] of relics){
-   if(hypot(P.x-x,P.z-z)>26||found.includes(id))continue
-   let sky=id=='lens'||id=='orbit',c=sky?0x87c9e7:0xff9d68
+   if(hypot(P.x-x,P.z-z)>95||found.includes(id))continue
+   let sky=id=='lens'||id=='orbit'
    const ground=relief.grade(x,z)
    m.at(x,z,0,ground)
    m.box(0,.115,0,.54,.23,.37,0x513f38,8)
@@ -37,10 +37,6 @@ function drawRelics(m,P,time,found){
    if(sky)m.cone(0,.334,0,.115,.1,.036,0xe2e1d9,14)
    else m.box(0,.36,0,.24,.062,.1,0xc3ac91,6)
    if(typeof placeModel=='function')placeModel(m,id,x,.379+ground,z,.314,time,0)
-   m.at(x,z,0,ground);m.glow(0,.42,0,.19+.23*(1+sin(time*2)),c)
-   for(let i=0;i<4;i++){
-    let a=i*1.57+time,y=(time*.27+i*.25)%1
-    m.glow(.074*sin(a),.38+.81*y,.084*cos(a),.045,c)
-   }
+   m.at(x,z,0,ground).glint(0,.39+.314*propHeight(id),0)
  }
 }

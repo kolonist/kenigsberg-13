@@ -158,7 +158,6 @@ function streetDetails({job,wall,plant,light,spot,walks}){
         m.box(0,1.564,8.373,1.75,.123,1.074,0x262625,10)
         m.cushion(.456,1.638,8.389,.567,.039,.517,0x49453d,.016)
         m.box(-.38,1.646,8.461,.604,.097,.463,0x232925)
-        m.quad([-.67,1.693,8.348],[-.17,1.693,8.348],[-.17,1.788,8.511],[-.67,1.788,8.511],0xe8c39b,356)
         for(let j=0;j<6;j++)panel(m,.37+j*.054,2.422,7.69,.041,.086,j===2?0xe9c07d:0x84775f)
         for(let i=0;i<3;i++)panel(m,-.478,2.276-i*.045,7.66,.342,.023,0xd3c198)
         for(let s of [-1,1])m.beam([.369+s*.269,1.662,8.752],[.369+s*.269,1.677,8.883],.021,metal)
@@ -410,10 +409,6 @@ function streetDetails({job,wall,plant,light,spot,walks}){
         }
         m.label(0,2.238,s*.146,1.265,.28,'С НОВЫМ ГОДОМ!','#f9e5be','#913f35',yaw);
         m.label(0,.623,s*.147,1.168,.181,'КАЛИНИНГРАД','#f8eaca','#243d45',yaw);
-        // A separate photograph wedged under the glass on the moon poster.
-        const q=(u,v)=>face(.315+u*1.017-v*.172,1.343+v+u*.173,.167);
-        m.quad(q(-.229,-.34),q(.229,-.34),q(.229,.34),q(-.229,.34),0xfff2d5,atlas.paper?.('letter')??13)
-        m.box(.341*s,1.702,.172*s,.182,.06,.021,0xcaad7f,21)
       }
     },false,a,victoryLevel(x,z)??relief.grade(x,z));
   }

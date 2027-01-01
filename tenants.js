@@ -51,37 +51,37 @@ const nightShift=(()=>{
  const number=()=>ids.map(id=>keepsakes[id].digit).join('')
  const marks=()=>ids.map(id=>memory.tenants?.[id]?.stamp?keepsakes[id].digit:'·').join(' ')
  const line='Ночная смена'
- let current='',fromBook=false,digits='',failed=false
- const entry=(id,title,sub)=>button('tenant-'+id,`<span>${title}</span><small>${sub}</small>`)
+ let current='',fromBag=false,digits='',failed=false
+ const entry=(id,title,sub)=>slipButton('tenant-'+id,title,sub)
  function entries(){
-   const notes=ids.filter(id=>memory.tenants?.[id]||done(id)).map(id=>
-     entry(id,stories[id].title,(done(id)?'Находка':stories[id].place)+' · '+address(id)))
-   if(full())notes.unshift(entry('line',line,memory.nightReply?'Таксофон · Ответ получен':'Таксофон · Пять отметок'))
+   const notes=ids.filter(id=>memory.tenants?.[id]?.letter||done(id)).map(id=>
+     entry(id,stories[id].title,'Кв. '+apartmentKeys[keepsakes[id].key].number))
+   if(full())notes.unshift(entry('line',line,'АТС'))
    return notes
  }
  function stamp(id){
    if(!done(id)||!keepsakes[id])return
    if(!state(id).stamp){state(id).stamp=true;write(saveKey,memory)}
-   $('pairNote').textContent=`На обороте две цифры. Мелкая — ${ids.indexOf(id)+1}, крупная — ${keepsakes[id].digit}. В блокноте проступает номер  ${marks()}`
+   $('pairNote').textContent=`На обороте две цифры. Мелкая — ${ids.indexOf(id)+1}, крупная — ${keepsakes[id].digit}. На листке в сумке проступает номер  ${marks()}`
  }
  const body=text=>text.split('\n\n').map(s=>`<p>${s}</p>`).join('')
  function sheet(heading,title,text,controls){
    overlay('tenant',`<article class="shift letter"><header>${heading}</header><h2>${title}</h2>${body(text)}<nav>${controls}</nav></article>`)
  }
- function read(id,book=false,byWindow=false){
-   current=id;fromBook=book
+ function read(id,inBag=false,byWindow=false){
+   current=id;fromBag=inBag
    if(id==='line'){exchange(false);return}
-   const t=stories[id],s=state(id)
-   if(!book&&!byWindow){s.letter=true;write(saveKey,memory)}
+   const t=stories[id],s=inBag?(memory.tenants?.[id]||{}):state(id)
+   if(!inBag&&!byWindow){s.letter=true;write(saveKey,memory)}
    sound.fx('paper')
    let text=s.letter?t.letter:'В прихожей у двери что-то приколото к стене.'
    if(done(id))text+='\n\n'+t.finish+'\n\nВ сумке — '+keepsakes[id].title.toLowerCase()+'.'
    else text+='\n\n'+(s.letter?t.hint+' ':'')+`В дальней комнате у окна — ${t.place.toLowerCase()}.`
    if(s.stamp)text+='\n\nОтметки на обороте   '+marks()
-   sheet(address(id)+'  /  '+t.paper,t.title,text,button('back',book?'В блокнот':byWindow?'Отойти':'Сложить листок'))
+   sheet(address(id)+'  /  '+t.paper,t.title,text,button('back',inBag?'В сумку':byWindow?'Отойти':'Сложить листок'))
  }
  function station(id){
-   current=id;fromBook=false
+   current=id;fromBag=false
    if(done(id)){read(id,false,true);return}
    const s=state(id)
    s.work??=puzzles[id].start()
@@ -100,8 +100,8 @@ const nightShift=(()=>{
    })
  }
  function reward(t,ok){
-   const extra=full()?'\n\nВсе пять вещей у меня. В блокноте появилась запись «Ночная смена». Надо найти таксофон.':''
-   sheet(`${address(current)}  /  ${count()} из 5  ·  ${ok?'В блокноте':'До перезагрузки'}`,t.title,t.finish+extra,
+   const extra=full()?'\n\nВсе пять вещей у меня. В сумке лежит записка «Ночная смена». Надо найти таксофон.':''
+   sheet(`${address(current)}  /  ${count()} из 5  ·  ${ok?'В сумке':'До перезагрузки'}`,t.title,t.finish+extra,
      button('tenant-see','Осмотреть · '+instruments[current][0])+button('back','Отойти'))
  }
  const connection='— Алло. Сколько у вас сейчас светится окон?\\n\\nЩёлкают ножницы. Свистит чайник. Гудит пароход. Кто-то переворачивает страницу. Совсем близко щёлкает затвор.\\n\\n— По ведомости пять. А у меня на щите шестое зажглось. Слышите меня?'
@@ -110,15 +110,15 @@ const nightShift=(()=>{
   tap:'Стучу два раза. Из трубки отвечают дважды. Подношу её к уху и слышу, как на том конце набирают мой номер.'
  }
  function exchange(dial){
-   current='line';fromBook=!dial
+   current='line';fromBag=!dial
    if(memory.nightReply){
-     sheet('Городская АТС  /  '+number(),line,(dial?'':connection+'\n\n')+replies[memory.nightReply]+'\n\nЗа стеклом гаснут окна. Одно остаётся гореть. На занавеске проступает тень телефонной будки.',button('back',dial?'Положить трубку':'В блокнот'))
+     sheet('Городская АТС  /  '+number(),line,(dial?'':connection+'\n\n')+replies[memory.nightReply]+'\n\nЗа стеклом гаснут окна. Одно остаётся гореть. На занавеске проступает тень телефонной будки.',button('back',dial?'Положить трубку':'В сумку'))
    }else if(!dial){
-     sheet('Пять квартир  /  Таксофон',line,'На всех пяти вещах крошечные латунные пластинки. Мелкая цифра задаёт место в номере. Надо перевернуть каждую вещь в сумке и набрать крупные цифры у любого таксофона.\n\nВырисовывается номер   '+marks(),button('back','В блокнот'))
+     sheet('Пять квартир  /  Таксофон',line,'На всех пяти вещах крошечные латунные пластинки. Мелкая цифра задаёт место в номере. Надо перевернуть каждую вещь в сумке и набрать крупные цифры у любого таксофона.\n\nВырисовывается номер   '+marks(),button('back','В сумку'))
    }else if(digits===number()){
      sheet('Соединение установлено  /  06:13',line,connection,button('tenant-speak','«Я здесь»')+button('tenant-tap','Постучать по трубке'))
    }else{
-     sheet('Городская АТС  /  Внутренняя связь',line,(failed?'Короткие гудки. Попробую ещё раз.':'Номер с обратной стороны пяти находок.')+'\n\nВ блокноте   '+marks()+'\n\nНабрано   '+digits.padEnd(5,'_').split('').join(' '),
+     sheet('Городская АТС  /  Внутренняя связь',line,(failed?'Короткие гудки. Попробую ещё раз.':'Номер с обратной стороны пяти находок.')+'\n\nНа листке   '+marks()+'\n\nНабрано   '+digits.padEnd(5,'_').split('').join(' '),
        Array.from('1234567890',n=>button('tenant-'+n,n)).join('')+button('tenant-erase','Стереть')+button('back','Отбой'))
      panel.querySelector('nav').classList.add('digits')
    }
@@ -127,17 +127,17 @@ const nightShift=(()=>{
    digits='';failed=false;sound.fx('phone');exchange(true)
  }
  function close(){
-   if(fromBook)game.book()
+   if(fromBag)bag()
    else resume()
  }
  function command(a,insert){
    const op=a.slice(7)
-   if(page==='book'){
-     if((ids.includes(op)&&memory.tenants?.[op])||(op==='line'&&full()))read(op,true)
+   if(page==='bag'){
+     if((ids.includes(op)&&(memory.tenants?.[op]||done(op)))||(op==='line'&&full()))read(op,true)
      return
    }
    if(page==='directory'&&op==='call'&&full()){call();return}
-   if(page!=='tenant'||fromBook)return
+   if(page!=='tenant'||fromBag)return
    if(current==='line'){
      if(digits===number()&&replies[op]){
        memory.nightReply=op;write(saveKey,memory);sound.fx(op==='tap'?'knock':'breath');exchange(true)
@@ -355,7 +355,7 @@ const waterworks=(()=>{
  const names=['Ввод','Слив','Верх','Низ','Стояк']
  const note='«Коля, на нижней ветке опять разошёлся шов. В тринадцатой к празднику просят воду на кухню. Только не гони воздух в стояк, как в прошлый раз. Я сперва жду, пока из слива пойдёт ровная струя. Смотри, подвал не залей.\n\nШтифт от ввода здесь же, под изолентой».'
  // Pen strokes on a baseline in a dispatcher's hand. Width includes the
- // connection to the next letter. Keep the notebook and the ink in sync.
+ // connection to the next letter. Keep the saved letter and the ink in sync.
  const linesOfInk=['Дворник,','когда потеряешься в тумане,','стучи по трубе. Два раза коротко,',
    'потом один длинный.','Я услышу с чердака.','Диспетчер']
  function stationery(){
@@ -531,11 +531,11 @@ const waterworks=(()=>{
    resume()
    start(s,i,running(),pressure())
  }
- function read(book,slip=false,fresh=false){
-   returnPage=book?'book':'world'
+ function read(inBag,slip=false,fresh=false){
+   returnPage=inBag?'bag':'world'
    const w=memory.water
    const lines=[]
-   if(w.plumber)lines.push(note)
+   if(w.plumber&&(slip||!inBag&&!w.open))lines.push(note)
    if(slip){
      if(fresh)lines.push('Снимаю с листка полоску синей изоленты. Под ней стальной штифт. Кладу его в карман.')
    }else if(w.open)lines.push(...letter.split('\n\n'))
@@ -546,7 +546,7 @@ const waterworks=(()=>{
      else if(running())lines.push('Вода дошла до кухни в квартире № 13.')
      else if(w.basin)lines.push('На кухне в тринадцатой сухой кран.')
    }
-   overlay('waterNote',`<article class="shift letter"><header>Эпроновская, 33　/　${slip?'Первый этаж':'Кв. 13'}</header><h2>${slip?'Записка слесаря':'Обратное течение'}</h2>${lines.map(l=>'<p>'+l+'</p>').join('')}<nav>${button('back',book?'В блокнот':'Отойти')}</nav></article>`)
+   overlay('waterNote',`<article class="shift letter"><header>Эпроновская, 33　/　${slip?'Первый этаж':'Кв. 13'}</header><h2>${slip?'Записка слесаря':'Обратное течение'}</h2>${lines.map(l=>'<p>'+l+'</p>').join('')}<nav>${button('back',inBag?'В сумку':'Отойти')}</nav></article>`)
  }
  function label(id){
    if(id==='tackle')return memory.water?.open?'Перечитать письмо':collected('floatKey')?'Отпереть ящик № 13':'Осмотреть ящик № 13'
@@ -853,7 +853,7 @@ const waterworks=(()=>{
      if(motion?.key){
        const [u,h,v]=motion.key
        closeKey(m,x+u,h,z+v,motion.twist)
-     }else if(!motion&&!memory.water?.open)m.at().glow(x,y,z+.462,.099+.017*sin(time*3),0xffcf80)
+     }
      m.at();return
    }
    const q=take?.id==='basin'?take:null
@@ -861,7 +861,7 @@ const waterworks=(()=>{
    grip(m,x-.19,1.289,z-.083,.38)
    grip(m,x+.19,1.289,z-.083,a+.18)
    const t=q?.wet?q.t-.76:memory.water?.full?6:0
-   if(t<.31){if(!q)m.glow(x,1.36,z+.046,.048+.012*sin(time*3),0xc0eaff);return}
+   if(t<.31)return
    const h=.992+.136*clamp((t-.32)/2.64)
    const flow=clamp((t-.31)*9)*clamp((3.03-t)*8)
    if(flow){
@@ -889,7 +889,7 @@ const waterworks=(()=>{
    if(t>2.21&&!collected('floatKey')){
      const rise=clamp((t-2.21)/1.07)
      placeModel(m,'floatKey',x-.037*rise,h-.086*(1-rise)+.003*sin(4*time),z+.033*rise,.315,time,-.28+.07*sin(2*time),0,(rise-1)*1.21)
-     if(!q)m.glow(x+.063,h+.04,z,.045*rise,0xffd393)
+     if(!q)m.glint(x-.037,h+.08,z+.033)
    }
  }
  return {hasEntry,label,use,read,turn,draw,valves,motion,valvePose,unlock,lidPose,stationery,letterMotion}

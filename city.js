@@ -5,6 +5,7 @@ const addresses={museum:'Ленинский проспект, 83',market:'Сол
 // An inner address uses the parent building's return stack and map position.
 // One accessible flat behind each of these street doors. The last field
 // selects the original apartment plan and its object, independent of address.
+const flatNumbers={train:18,hive:7,bulbs:8,chess:17,stage:8,weave:10,clocks:7,scope:7,cases:5,paint:9,fish:9,boats:16,shells:6,pots:10,preserves:11}
 const singleFlats={
  hometrain:['Дом у площади','Угол Ленинского и Черняховского',-437.70,-680.01,'train'],
  homehive:['Дом с пасекой','Черняховского, 32',-201.87,-767.60,'hive'],
@@ -770,7 +771,7 @@ function buildCity(){
    m.y=(victoryLevel(x,z)??grade(x,z))-grade(x,z)
    m.box(0,.91,0,.94,1.82,.22,0x574738,8)
   for(let s of [-1,1])m.quad([-.4*s,.58,s*.12],[.4*s,.58,s*.12],[.4*s,1.74,s*.12],[-.4*s,1.74,s*.12],0xfbe9d2,atlas.paper?atlas.paper(id):13)
-   m.box(0,1.87,0,1.24,.15,.43,ice,3);m.glow(0,1.24,.22,.6,0xe7be96)
+   m.box(0,1.87,0,1.24,.15,.43,ice,3)
    if(id==='boat'){
      // Shell of a ticket kiosk, carrying the two last posters. The
      // closed hatch faces the gangway, the poster faces both paths.
@@ -811,7 +812,7 @@ function buildCity(){
   if(flyer){
     spot(x,z,'notice',flyer)
     wall(x,z,.43,.14,2.1)
-    job(x,z,m=>streetFlyer(m,flyer))
+    if(!['twice','coastTrip'].includes(flyer))job(x,z,m=>streetFlyer(m,flyer))
   }
  }
  // Expose basement masonry wherever an outline crosses a fracture. Its

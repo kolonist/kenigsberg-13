@@ -443,7 +443,7 @@ function bridgePower(m,t,source,open){
    b(u+s*.112,h+.405,v,.026,.13,.025,0x272423)
   }
   b(u,h+.464,v,.249,.039,.037,0x272423)
-  if(!open&&!source)m.glow(u,h+.378,v-.06,.43+.12*sin(t*3),0xffbd49)
+  if(!open&&!source)m.glint(u,h+.489,v)
  }
  m.at()
 }

@@ -218,7 +218,7 @@ async function cityMap(city,player,roomId,memory,jump,newIds=[]) {
       done=(relic?bag:found).includes(id);
       // A glint at a distance must not give away the contents of a cache.
       title=done&&typeof archive!=='undefined'&&archive[id]?archive[id][0]:relic?'Тайник':'Находка';
-      info=done?(relic?'В сумке':'В блокноте'):'Осмотреть';
+      info=done?(relic||bagPaper(id)?'В сумке':posted(id)?'В блокноте':'Осмотрено'):'Осмотреть';
       word=id==='car'?'машина':done?'':notice?'ост.':relic?'тайник':'?';rank=notice?1:done?2:4;ink=relic?violet:green;
       if(notice&&!done&&flyers.includes(id)){
         title='Листок на столбе';word='листок';info='Прочесть'

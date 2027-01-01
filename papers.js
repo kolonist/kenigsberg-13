@@ -456,7 +456,7 @@ function paperArt(id,canvas) {
       page('#c2b49b');rect(0,0,420,108,'#714034');text('МАГНИТНАЯ ЛЕНТА',43,32,C);text('Ф О Н О Т Е К А    •    К Р И П Т А',84,14,C,'m');
       for(let i=0;i<5;i++)rect(0,157+i*69,420,27,'#7f6d5e');
       reel(210,308,156,K,'#acaa99');disc(210,308,49,W);text('13',305,51,R);
-      stamp('МАЯК',119,497,.16,122,25);stamp('УНИВЕРСИТЕТСКАЯ, 2А',242,562,-.1,284,22);break;
+      stamp('МАЯК',119,497,.16,122,25);stamp('ОКТЯБРЬСКАЯ, 2А',242,562,-.1,248,22);break;
     case 'tower':
       page('#244955');frame(C);frame(C,1,24);text('КНИГА',76,59,W);text('СИГНАЛОВ',134,46,W);
       disc(210,329,139,'#b7bca9',1);rays(210,329,186,72,'#e1c892');
@@ -743,6 +743,40 @@ function paperArt(id,canvas) {
       ln(K,4,210,217,129,367,291,367,210,217)
       for(let j=0;j<13;j++)at(210,315,j*2*Math.PI/13,()=>rect(-2,-131,4,15,K))
       text(archive[id][0],514,26,D,'g');text('06  ·  13',576,19,K,'m');break
+    case 'cableSlip':case 'reelSlip':case 'clinicSlip':case 'boneSlip':
+    case 'channelSlip':case 'ownerSlip':case 'frequencySlip':case 'lensSlip':{
+      const [title,,type,body]=archive[id],hand=type==='Записка'
+      page(hand?W:'#e7d5ad')
+      if(hand){
+        rules(59,18,30,'#3460944d',0,420);rect(41,0,1.3,630,'#b52f3066')
+        disc(205,27,6,'#675638');disc(206,26,3,K)
+      }else{
+        frame(D);frame(D,1,24);text(type.toUpperCase(),66,34,D,'h')
+        ln(D,1.5,35,102,385,102);perforate(493,D)
+      }
+      const ink=hand?'#283c72':K,font=hand?'i':'m',size=hand?23:19
+      text(title,hand?107:138,hand?30:24,ink,hand?'i':'h',322)
+      const words=body.split('\n')[0].split(' ')
+      c.font=face[font].replace('@',size)
+      let y=hand?168:196,line=''
+      function row(){
+        lineText(hand?57:43,y,line,size,ink,font,321)
+        y+=30;line=''
+      }
+      for(const word of words){
+        if(line&&c.measureText(line+' '+word).width>321)row()
+        line+=(line?' ':'')+word
+      }
+      row()
+      if(id==='clinicSlip')for(let i=0;i<13;i++)disc(49+i*26.7,469,4.2,K)
+      if(id==='cableSlip')for(let i=0;i<3;i++)for(let j=0;j<4;j++)box(217+j*33+(i%2)*16,387+i*17,31,15,'#974d3166',2)
+      if(!hand)stamp(id==='clinicSlip'?'ОДИН ПРОЕЗД':id==='ownerSlip'?'ЗАКАЗ  № 39':'ПРОБА  № 13',219,550,-.12,216,25)
+      else if(id==='reelSlip')reel(295,469,62,ink,C)
+      else if(id==='lensSlip'||id==='channelSlip')lighthouse(278,533,.59,ink,C)
+      else if(id==='frequencySlip')for(let i=0;i<92;i++)rect(83+i*3,472-22*Math.sin(i*.27)*Math.cos(i*.12),2.3,3,ink)
+      else for(let i=0;i<80;i++)disc(140+rand()*173,442+rand()*87,rand()*3,'#51311d8c')
+      break
+    }
     default:
       if(typeof neighbourhood!=='undefined'&&neighbourhood[id.replace(/\+$/,'')]){
         const [title,place,type]=archive[id],view=id.replace(/\+$/,'');
@@ -856,7 +890,7 @@ function tapeTransport(canvas){
 function paperView(id,foot='',atSource=false) {
   const [title,place,type,body]=archive[id];
   const mode=['lab','market','car','medic','bunker'].includes(id)?'type':type==='Тайник'?'relic':'prose';
-  const current=id==='cellar'&&memory.items?.includes('reel')
+  const current=id==='reelSlip'&&memory.items?.includes('reel')
     ?body.replace('За первой дверью справа от входа под арки осталась бобина.',memory.slots?.includes('lab')?'Я узнал бобину из нижнего зала.':'Я забрал бобину из соседней комнаты.')
     :body;
   const glass=mirrorNotes[id]
@@ -870,7 +904,7 @@ function paperView(id,foot='',atSource=false) {
       if(id==='console')tapeTransport(canvas)
     }
   },0);
-  const exhibit=id==='police'?'<button type="button" class="recorder" data-act="recorder" aria-label="Запись с моста. Пауза или продолжение"><video src="exhibit.mp4?v=c414b646f32ced88" muted autoplay playsinline loop></video><span>Ⅱ　·　R</span></button>':'';
+  const exhibit=id==='police'?'<button type="button" class="recorder" data-act="recorder" aria-label="Запись с моста. Пауза или продолжение"><video src="exhibit.mp4?v=9308ffa56ba4f9bd" muted autoplay playsinline loop></video><span>Ⅱ　·　R</span></button>':'';
   const tape=id==='console'?'<button type="button" class="tapeReplay" data-act="recorder" aria-label="Перемотать и воспроизвести с начала">↺　·　R</button>':''
   return '<article class="paperArt '+mode+'"><div class="paperImage"><canvas width="720" height="1080" data-paper="'+id+'" aria-label="'+type+' — '+title+'"></canvas>'+exhibit+tape+'</div>'+
     '<div class="paperWords"><div class="paperMeta"><strong>'+type+'</strong><span>'+place+'</span></div><h3>'+title+'</h3>'+

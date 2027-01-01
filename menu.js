@@ -117,7 +117,7 @@ function goBack(){
  if(page=='home')return
  if(page==='receiver'){bag();return}
  if(page==='replays'){game.command('tools');return}
- if(page==='waterNote'&&returnPage==='book'){game.book();return}
+ if(page==='bagSlip'||(page==='waterNote'||page==='read')&&returnPage==='bag'){bag();return}
  if(page==='valves'||page==='waterNote'){resume();return}
  if(page==='tenant'){nightShift.close();return}
  if(page==='slip'){game.command('close-slip');return}
@@ -136,7 +136,7 @@ function row(k,v){return '<div class="row"><span>'+k+'</span><span>'+v+'</span><
 function controls(){
  simple('controls','Управление',row('Шаг · назад','W / S  или  ↑ / ↓')+row('Поворот','A / D  или  ← / →')+row('Бег · разворот','Shift  /  X')+
  row('Действие · фонарь','E  /  F')+row('Карта · блокнот','M  /  J')+row('Сумка','I')+row('Камера за спину','C')+row('Пауза · назад','Esc')+
- '<p>Зажмите кнопку мыши или проведите по экрану, чтобы осмотреться. На телефоне двигайтесь левым стиком. Помехи укажут на входы и находки. Ищите янтарные лампы над дверями. Снимите трубку таксофона, чтобы сохранить позицию.</p>'+back)
+ '<p>Зажмите кнопку мыши или проведите по экрану, чтобы осмотреться. На телефоне двигайтесь левым стиком. Светлая точка отмечает вещь, которую можно забрать. Помехи укажут на находки, входы с ними, плакаты и загадки. Снимите трубку таксофона, чтобы сохранить позицию.</p>'+back)
 }
 function settings(){
  function range(k,title){return '<label class="row">'+title+'<input type="range" min="0" max="1" step=".01" data-set="'+k+'" value="'+pref[k]+'"></label>'}
@@ -144,7 +144,7 @@ function settings(){
  simple('settings','Настройки',range('volume','Общий звук')+
  range('music','Музыка')+'<label class="row">Графика<select data-set="quality">'+levels.map(([k,v])=>'<option value="'+k+'" '+(pref.quality===k?'selected':'')+'>'+v+'</option>').join('')+'</select></label>'+
  '<label class="row fps-switch">Счётчик FPS<input type="checkbox" role="switch" data-set="fps" '+(pref.fps?'checked':'')+'></label>'+
- '<p>В блокнот автоматически попадают все найденные материалы. Сохранения хранятся в этом браузере.</p>'+back)
+ '<p>В блокноте остаются прочитанные объявления. Записки можно перечитать в сумке. Сохранения хранятся в этом браузере.</p>'+back)
 }
 // RAF timestamps can be older than the callback. Measure the actual
 // intervals at the start of the loop, before the simulation clamps dt.
@@ -257,7 +257,7 @@ function action(act){
   }
   break
  case 'new':
-  if(hasProgress()||scene=='play')simple('reset','Новая прогулка','<p>Позиция у таксофона и все записи в блокноте будут удалены. Начать с первой сцены?</p><nav>'+navigation([['back','Отмена'],['fresh','Начать заново']])+'</nav>')
+  if(hasProgress()||scene=='play')simple('reset','Новая прогулка','<p>Сохранение у таксофона, находки и записи в блокноте будут удалены. Начать с первой сцены?</p><nav>'+navigation([['back','Отмена'],['fresh','Начать заново']])+'</nav>')
   else start(true)
   break
  case 'fresh':start(true);break
@@ -268,7 +268,7 @@ function action(act){
  case 'resume':resume();break
  case 'back':goBack();break
  case 'home':mainMenu();break
- case 'quit':simple('quit','Выйти в меню?','<p>Записи останутся в блокноте. Продолжить можно будет только с последнего звонка из таксофона.</p><nav>'+navigation([['resume','Остаться'],['home','Выйти в меню']])+'</nav>');break
+ case 'quit':simple('quit','Выйти в меню?','<p>Находки и записи сохранятся. Продолжить можно будет только с последнего звонка из таксофона.</p><nav>'+navigation([['resume','Остаться'],['home','Выйти в меню']])+'</nav>');break
  case 'full':
   if(document.fullscreenElement)document.exitFullscreen()
   else if(document.documentElement.requestFullscreen)document.documentElement.requestFullscreen().catch(()=>{})
@@ -312,6 +312,16 @@ document.addEventListener('keydown',e=>{
   if(page==='piano'&&k==='KeyJ'){e.preventDefault();game.command('peek-score');return}
   if(page==='piano'&&/^(Digit|Numpad)[1-5]$/.test(k)){
    e.preventDefault();game.command('tone-'+k.slice(-1));return
+  }
+  if(page==='read'&&returnPage==='book'&&k.startsWith('Arrow')){
+    e.preventDefault()
+    if(k==='ArrowLeft'||k==='ArrowRight')panel.querySelector('[data-turn="'+(k==='ArrowLeft'?'left':'right')+'"]')?.click()
+    else{
+      const spread=panel.querySelector('.spread')
+      const scroll=spread.clientHeight?spread:panel.querySelector('.transcript')
+      scroll.scrollBy(0,(k==='ArrowUp'?-1:1)*scroll.clientHeight*.75)
+    }
+    return
   }
   if(k==='KeyR'&&page==='read'){game?.command('reverse-paper');return}
   if(scene==='play'&&(page==='book'&&k==='KeyM'||page==='map'&&k==='KeyJ')){

@@ -1180,6 +1180,14 @@ function makeRoom(m,id,items={},saved={}){
       q(a,b,[b[0],y-.131,b[2]],[a[0],y-.131,a[2]],tint(c,.73),5)
     }
   }
+  // Removable sheets are drawn with the live props. Preserve the same
+  // static mesh (and therefore the same lightmap) for every save.
+  function looseSheet(start,spot,anchor){
+    spot.loose=m.v.slice(start)
+    if(Array.isArray(m.v))m.v.length=start
+    else m.used=start
+    spot.anchor=anchor
+  }
   function note(x,z,c=oak,h=.84){
     const table=['school','hall','church','tower','police'].includes(id);
     const journal=['church','tower','school','bunker'].includes(id);
@@ -1194,7 +1202,7 @@ function makeRoom(m,id,items={},saved={}){
       b(x,h-.124,z+.516,2.13,.052,.04,pale?0x8cadac:0x9a6532,10);
       if(id==='mall')sign(x,h*.47,z+.53,1.73,.34,'ИНФОРМАЦИЯ','#e1bf8e','#39222a');
     }
-    const y=h+.016;
+    const y=h+.016,start=m.v.length;
     if(journal){
       b(x,y,z+.145,.634,.032,.448,id==='school'?0x567b68:0x653329,8);
       b(x,y+.031,z+.145,.596,.027,.41,bone);
@@ -1211,6 +1219,8 @@ function makeRoom(m,id,items={},saved={}){
       flat(x,y+.012,z+.187,.31,.4,0xfff9d1,media.note,1,1,-.12);
       b(x-.25,y+.009,z+.18,.016,.018,.23,brass,10);
     }
+    const page=spot('note',x,z+.21,[x+(journal?.144:0),y+(journal?.056:.026),z+.174])
+    looseSheet(start,page,page.pos)
     if(id==='cellar'){
       b(x-.638,y+.156,z,.562,.32,.31,iron,23);
       for(const a of [-1,1]){
@@ -1274,7 +1284,7 @@ function makeRoom(m,id,items={},saved={}){
       stationery(x+.812,h+.003,z-.305,id==='school'?rust:green);
       spectacles(x+.51,h+.005,z+.263);
     }
-    spot('note',x,z+.21,[x+(journal?.144:0),y+(journal?.056:.026),z+.174]);
+
   }
   function flag(x,z){
     wall(x+.277,z,.826,.334,2.86);
@@ -1508,25 +1518,25 @@ function makeRoom(m,id,items={},saved={}){
     // The sign of the plan puts the entrance on the left or right.
     const flats={
       lace:[15,6.27,1,null,null,0x945454,'Рассмотреть кружево','Вместо узора вышита карта острова. На месте Медового моста застряла иголка.'],
-      boats:[16,10.17,-2,'sleep',null,0x557886,'Пустить кораблик','Извещение сложено в кораблик. «Груз прибыл. Вручить капитану у Высокого моста».'],
-      chess:[17,10.31,-2,'books',null,0xac783f,'Сделать ход','На дне коробки шахмат карандашом выведено «Партия до первого трамвая». Чёрные играют янтарём.'],
-      train:[18,13.34,3,'sleep','child',0x627b58,'Завести паровоз','Из-под колёс вылетел билет. Северный вокзал — Зеленоградск. Детский. В один конец.','winder'],
-      fish:[9,10.47,-2,'sleep',null,0x506075,'Покормить рыбок','Рыбок нет. Сухие хлопья уплывают против течения к крохотной трубе.','splash'],
-      pots:[10,7.09,1,null,null,0x855140,'Приподнять крышку','В кастрюле целая гора клопсов. Под крышкой записка «Каперсы у тёти Нины на Эпроновской, 15».'],
-      preserves:[11,10.22,2,'sleep',null,0x977347,'Проверить банки','Огурцы, каперсы, облепиха. На баночке поменьше — «Море, июль».','ceramic'],
+      boats:[flatNumbers.boats,10.17,-2,'sleep',null,0x557886,'Пустить кораблик','Извещение сложено в кораблик. «Груз прибыл. Вручить капитану у Высокого моста».'],
+      chess:[flatNumbers.chess,10.31,-2,'books',null,0xac783f,'Сделать ход','На дне коробки шахмат карандашом выведено «Партия до первого трамвая». Чёрные играют янтарём.'],
+      train:[flatNumbers.train,13.34,3,'sleep','child',0x627b58,'Завести паровоз','Из-под колёс вылетел билет. Северный вокзал — Зеленоградск. Детский. В один конец.','winder'],
+      fish:[flatNumbers.fish,10.47,-2,'sleep',null,0x506075,'Покормить рыбок','Рыбок нет. Сухие хлопья уплывают против течения к крохотной трубе.','splash'],
+      pots:[flatNumbers.pots,7.09,1,null,null,0x855140,'Приподнять крышку','В кастрюле целая гора клопсов. Под крышкой записка «Каперсы у тёти Нины на Эпроновской, 15».'],
+      preserves:[flatNumbers.preserves,10.22,2,'sleep',null,0x977347,'Проверить банки','Огурцы, каперсы, облепиха. На баночке поменьше — «Море, июль».','ceramic'],
       wire:[12,7.22,-1,null,null,0x486868,'Поднести наушники','В наушниках старая запись. Между позывными — названия мостов. На Медовом закладывает оба уха.','interference'],
       ships:[4,6.38,1,null,null,0x78628b,'Заглянуть в бутылку','У «Витязя» внутри бутылки горят каюты. На корме у оловянного матроса поднята рука.'],
-      cases:[5,7.12,1,null,null,0x6e7352,'Отстегнуть ремешок','На бирках — Калининград, Клайпеда, Киль. Вещи завёрнуты во вчерашнюю «Калининградку».','satchel'],
-      shells:[6,13.37,-3,'sleep','nautical',0x8f4932,'Прислушаться к раковине','Звенит посуда. Упала вилка. Отнимаю раковину от уха — снова тихо.','ceramic'],
-      scope:[7,10.22,-2,'radio',null,0x455b70,'Посмотреть в окуляр','В окне напротив такая же труба. Моргаю. В том окне на миг гаснет свет.','winder'],
-      hive:[7,10.31,-2,'garden',null,0x6f5842,'Приподнять рамку','Соты полны тёплого мёда. За стеной, в стороне Ботанического сада, что-то загудело.','hum'],
-      bulbs:[8,13.47,3,'sleep','garden',0x557368,'Прочитать этикетку','«Луковицы из старого сада на Каштановой аллее. Высаживать, когда пройдёт последний трамвай».'],
+      cases:[flatNumbers.cases,7.12,1,null,null,0x6e7352,'Отстегнуть ремешок','На бирках — Калининград, Клайпеда, Киль. Вещи завёрнуты во вчерашнюю «Калининградку».','satchel'],
+      shells:[flatNumbers.shells,13.37,-3,'sleep','nautical',0x8f4932,'Прислушаться к раковине','Звенит посуда. Упала вилка. Отнимаю раковину от уха — снова тихо.','ceramic'],
+      scope:[flatNumbers.scope,10.22,-2,'radio',null,0x455b70,'Посмотреть в окуляр','В окне напротив такая же труба. Моргаю. В том окне на миг гаснет свет.','winder'],
+      hive:[flatNumbers.hive,10.31,-2,'garden',null,0x6f5842,'Приподнять рамку','Соты полны тёплого мёда. За стеной, в стороне Ботанического сада, что-то загудело.','hum'],
+      bulbs:[flatNumbers.bulbs,13.47,3,'sleep','garden',0x557368,'Прочитать этикетку','«Луковицы из старого сада на Каштановой аллее. Высаживать, когда пройдёт последний трамвай».'],
       kite:[9,6.4,1,null,null,0x966948,'Размотать бечёвку','На хвосте змея повязан детский шарф. Конец лески зажат рамой снаружи.'],
-      weave:[10,10.52,-2,'sew',null,0x805a6b,'Тронуть нить','Шерсть колючая и сырая. Изнанка коврика в точности повторяет рисунок ледяных трещин на Верхнем озере.'],
+      weave:[flatNumbers.weave,10.52,-2,'sew',null,0x805a6b,'Тронуть нить','Шерсть колючая и сырая. Изнанка коврика в точности повторяет рисунок ледяных трещин на Верхнем озере.'],
       film:[6,6.96,1,null,null,0x88473f,'Поднести плёнку к свету','На плёнке фотограф снимает пару у Южного вокзала. От кадра к кадру человек на заднем плане подходит всё ближе.'],
-      clocks:[7,6.54,-1,null,null,0x58796e,'Сверить время','Шесть тринадцать. С шестерёнки капает масло. Каждую каплю часы отсчитывают как минуту.','winder'],
-      stage:[8,13.64,3,'sleep','child',0x52718b,'Заглянуть за кулисы','Кукольный театр из обувной коробки. Бумажный кот Мурр держит в лапах афишу с сегодняшней датой.'],
-      paint:[9,10.55,-2,'sleep',null,0x9b723f,'Присмотреться к этюду','Королевские ворота. У третьей фигуры моё лицо. Краска ещё липнет к пальцу.']
+      clocks:[flatNumbers.clocks,6.54,-1,null,null,0x58796e,'Сверить время','Шесть тринадцать. С шестерёнки капает масло. Каждую каплю часы отсчитывают как минуту.','winder'],
+      stage:[flatNumbers.stage,13.64,3,'sleep','child',0x52718b,'Заглянуть за кулисы','Кукольный театр из обувной коробки. Бумажный кот Мурр держит в лапах афишу с сегодняшней датой.'],
+      paint:[flatNumbers.paint,10.55,-2,'sleep',null,0x9b723f,'Присмотреться к этюду','Королевские ворота. У третьей фигуры моё лицо. Краска ещё липнет к пальцу.']
     };
     // Two furnishings in the main hall, three on the far side of the passage.
     const halls={
@@ -1568,6 +1578,23 @@ function makeRoom(m,id,items={},saved={}){
       const p=spot('story',x,z);
       Object.assign(p,{id:key,focus:[x,second?1.06:1.45,z-(second?.05:.18)],label:label||(second&&errands[id]?.[1])||'Рассмотреть находку'});
       light(x,1.34,z,1.72,0xffcf82,0);
+      if(!second)return p
+      // Loose finds have their own surface. Puzzle rewards stay hidden
+      // until their mechanism has played, and mounted displays stay put.
+      const sheet={
+        skipper:[0,.658,N+.92],stacks:[-.45,.85,N+1.31],
+        bureau:[-.61,.85,N+1.44],loft:[4.83,.85,N+1.41],
+        pantry:[0,1.07,z-.101,true],beacon:[0,.58,N+1.415,true]
+      }[id]
+      if(sheet){
+        const [u,h,v,pinned]=sheet,start=m.v.length
+        if(pinned){
+          face(u,h,v,.247,.304,cream,14)
+          face(u,h+.144,v+.003,.062,.025,0xb9975a)
+        }else flat(u,h,v,.267,.33,cream,14,1,1,.09)
+        looseSheet(start,p,[u,base+h+.011,v+(pinned?.01:0)])
+      }
+      return p
     }
     function runner(x,z,w,d){
       flat(x,.018,z,w,d,0xffffff,263);
@@ -2814,9 +2841,13 @@ function makeRoom(m,id,items={},saved={}){
         else tea(x-.469,.85,Z);
         stationery(x+.824,.846,Z-.153,tone);
         spectacles(x+.699,.848,Z+.216);
+        const start=m.v.length
         flat(x+.378,.846,Z+.048,.34,.26,cream,14,1,1,.21);
         if(id==='redroom')inspect(x+.31,Z+.48,'На столе засвеченные полоски. В боковой комнате горит красный фонарь.').study=[x+.31,.89,Z,1.03,.86];
-        else find(x+.31,Z+.48,true);
+        else{
+          const sheet=find(x+.31,Z+.48,true)
+          if(id==='postbox'||id==='shiphome')looseSheet(start,sheet,[x+.378,base+.856,Z+.048])
+        }
       }
       if(kind!=='clocks'&&kind!=='film')radiatorWindow(x,N,Math.min(w-1.06,2.113));
       daybed(sofa,couch,-side,tone);
@@ -2914,11 +2945,13 @@ function makeRoom(m,id,items={},saved={}){
         b(X+side*.093,1.614,Z,.17,.642,.494,oak,8);
         b(X,1.614,Z,.059,.785,.624,walnut,8);
         b(X-side*.036,1.614,Z,.027,.716,.569,oak,8);
+        const start=m.v.length
         b(X-side*.061,1.598,Z,.016,.545,.421,cream,14);
         b(X-side*.089,1.84,Z,.047,.061,.061,rust);
         for(let j=0;j<5;j++)b(X-side*.072,1.73-j*.068,Z,.006,.014,j===4?.156:.314,iron);
         const slip=spot('inspect',X-side*.26,Z);
         Object.assign(slip,{focus:[X-side*.106,1.614,Z],yaw:-side*pi/2,tenant:kind,mark:X-side*.106,label:'Прочитать записку на стене'});
+        looseSheet(start,slip,[X-side*.082,1.6+base,Z])
         light(X-side*.42,2.1,Z,2.72,warm,0);
       }
       return entry;
@@ -2962,8 +2995,10 @@ function makeRoom(m,id,items={},saved={}){
             const x=(l+r)/2;
             entries.push(x);
             const seal=door(x,'inspect','КВ. '+(first+i),false,2,1.36);
+            const start=m.v.length
             face(x,1.5,2.283,.38,.26,cream,14);
             const [forward,[,address]]=Object.entries(singleFlats).find(([,v])=>v[4]===kind);
+            looseSheet(start,seal,[x,base+1.5,2.292])
             Object.assign(seal,{forward,label:'Прочитать записку',line:'«Почту пересылать по новому адресу. '+address+', кв. '+flats[kind][0]+'».',effect:'paper'});
           }
           tone=home[1];
@@ -2984,13 +3019,19 @@ function makeRoom(m,id,items={},saved={}){
       wall(x,z,2.18,.37,1.93);
       b(x,1.344,z,2.193,1.23,.329,0x293d3d,10);
       for(const a of [-1,1])b(x+a*.863,1.344,z-.223,.094,1.1,.194,iron);
+      let mail
       for(let j=0;j<4;j++)for(let i=0;i<5;i++){
         const X=x+(i-2)*.428,Y=1.79-j*.302,number=5*j+i+1;
         b(X,Y,z+.177,.416,.291,.037,number===home[0]?0x93a090:tint(0x687d7a,rand()*.32+.82),10);
         face(X,Y+.079,z+.198,.324,.035,0x151b1c);
         disc(X+.149,Y-.048,z+.206,.024,brass,0,9);
         if(number===home[0]||rand()<.16){
+          const start=m.v.length
           q([X-.128,Y+.084,z+.199],[X+.126,Y+.084,z+.199],[X+.11,Y-.043,z+.285],[X-.132,Y-.032,z+.285],bone,14);
+          if(number===home[0]&&!single){
+            mail={}
+            looseSheet(start,mail,[X,Y+.03,z+.251])
+          }
         }
         m.label(X-.061,Y-.052,z+.201,.105,.068,String(number),'#24282c','#cdc6ad',0,'enamel');
       }
@@ -3017,7 +3058,10 @@ function makeRoom(m,id,items={},saved={}){
         };
         inspect(x,z+.39,traces[single],'paper','Заглянуть в ящик № '+home[0]).study=[x+((home[0]-1)%5-2)*.428,1.79-Math.floor((home[0]-1)/5)*.302,z+.199,.72,.07,.14];
       }
-      else find(x,z+.39,false,'Заглянуть в почтовые ящики');
+      else {
+        find(x,z+.39,false,'Заглянуть в почтовые ящики')
+        if(mail)Object.assign(spots.at(-1),mail,{focus:mail.anchor})
+      }
     }
     if(id==='loft'){
       cameraZone(-W,W,-4.64,S);
@@ -3192,10 +3236,12 @@ function makeRoom(m,id,items={},saved={}){
       if(id==='postbox'){
         sign(3.76,1.46,2.092,2.05,.306,'ПОДВАЛ ↓   ЧЕРДАК ↑','#321f19','#e6c997',0,'directions');
         const x=2.34;
+        const start=m.v.length
         face(x,1.51,2.098,.39,.5,0xffefc6);
         for(let i=0;i<6;i++)face(x-.026,1.63-i*.048,2.102,i===5?.13:.256,.009,0x44434a);
         disc(x,1.73,2.108,.019,rust);
         Object.assign(spot('inspect',x,2.24,[x,1.51,2.11]),{id:'plumber',label:'Прочитать записку слесаря'});
+        looseSheet(start,spots.at(-1),[x,1.51,2.113])
       }
       door(-5.11,'inspect','КВ. '+(home[0]+1),false,2,1.21);
       Object.assign(spots.at(-1),{line:'За дверью звякнуло. В глазке погас свет.',effect:'doorTap',label:'Постучать'});
@@ -4269,8 +4315,10 @@ function makeRoom(m,id,items={},saved={}){
           b(x-.25,y,z+.061,.043,.517,.072,0xadb3ae,10)
           face(x-.012,y-.176,z+.03,.378,.122,0xa9a096,5);
           wall(x-.094,z+.082,.286,.173,y);
+          const start=m.v.length
           b(x-.094,y-.121,z+.082,.286,.026,.173,bone,5);
           spot('locker',x,z+.342,[x-.09,y-.108,z+.137]).id='locker'
+          looseSheet(start,spots.at(-1),[x-.09,y-.1,z+.137])
         }else{
           b(x,y,z-.003*s,.526,.532,.042,(j+row)%3?0x5a7977:0x54716e,10);
           face(x-.145*s,y,z+.028*s,.051,.097,0xdac99a,10);

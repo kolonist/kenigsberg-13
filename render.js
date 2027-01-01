@@ -694,6 +694,11 @@ class Mesh{
    for(const [a,b] of [[0,0],[0,1],[1,1],[0,0],[1,1],[1,0]])
      this.point([x+(a-.5)*w*(back?-1:1),y+(.5-b)*h,z],0xffffff,plate?289:290,u+(.02+a*.96)/4,v+(.04+b*.92)/rows)
  }
+ // One warm catchlight, anchored on the visible surface. Its depth
+ // stays at the attachment point, even when a wall is very thin.
+ glint(x,y,z){
+   for(const [u,v] of [[-1,-1],[1,-1],[1,1],[-1,-1],[1,1],[-1,1]])this.point([x,y,z],0xffda96,-2.36,u,v)
+ }
  glow(x,y,z,r,c){for(let [u,v] of [[-1,-1],[1,-1],[1,1],[-1,-1],[1,1],[-1,1]])this.point([x,y,z],c,-2-.01*r,u*r,v*r)}
  shadow(x,y,z,w,d){this.quad([x-w/2,y,z+d/2],[x+w/2,y,z+d/2],[x+w/2,y,z-d/2],[x-w/2,y,z-d/2],0x141519,-3)}
 }
@@ -1383,7 +1388,10 @@ function renderer(canvas){
        c*=radius;tex.z=-2.0016;
      }
    }
-   v+=(uvw.x*rightV+uvw.y*upV)*radius-front*.11;
+   if(uvw.z< -2.35){
+     float pixel=max(.00001,dot(v-eye,front)*2./(size.y*fov));
+     v+=(uvw.x*rightV+uvw.y*upV)*clamp(.092,3.8*pixel,9.*pixel);
+   }else v+=(uvw.x*rightV+uvw.y*upV)*radius-front*.11;
  }
  if(round(uvw.z)==310.){
    vec3 tangent=uvw-vec3(0.,0.,310.);
@@ -1513,6 +1521,11 @@ function renderer(canvas){
   if(visibility>180.)fog=mix(fog,1.,smoothstep(180.,228.,visibility)*smoothstep(102.,140.,dist)*(1.-smoothstep(.1,10.8,v.y)));
   fog=mix(fog,smoothstep(.57,1.,dist/visibility),day);
   if(m== -2.){
+    if(tex.z< -2.35){
+      float d=length(tex.xy);
+      outColor=vec4(c*(.56*(1.-smoothstep(.085,.31,d))+.22*exp(-4.*d*d))*(1.-fog),1.);
+      return;
+    }
     if(dark&&!emergency)discard;
     float z=length(tex.xy);
     float falloff=1.-smoothstep(.19,1.,z/max(.01,abs(tex.z+2.)*100.));
