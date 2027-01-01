@@ -2,8 +2,8 @@
 const sound = (() => {
   let ac, main, score, field, props, reflections, scoreFilter, noise, windL, windR, vent, receiver;
   let panting, breathIndex=0, lastBreath=-10;
-  let steel, lastSteel=-1;
-  const steelSteps=[];
+  const steel = {count:8, remaining:[], last:-1, rate:[.88,.94], level:.265};
+  const mallTile = {count:12, remaining:[], last:-1, rate:[.94,1], level:.24};
   let cabin, scream, water, duet, punchUntil=0, duckUntil=0;
   let scene = 'menu', volume = .85, music = .8, muted = false, hidden = false;
   let elapsed = 0, tick = 0, far = 12, foot = 1, sleepTimer, reverb, phoneReady = 0;
@@ -432,7 +432,8 @@ const sound = (() => {
       windR = bed(378, 1.32, .74);
       vent = bed(115, 3.8, -.19);
       receiver = makeRadio();
-      recordingBuffer('steel').then(buf=>steel=buf).catch(()=>console.warn('Запись шагов по металлу недоступна'));
+      recordingBuffer('tile').then(buf=>mallTile.buffer=buf).catch(()=>console.warn('Запись шагов по плитке недоступна'));
+      recordingBuffer('steel').then(buf=>steel.buffer=buf).catch(()=>console.warn('Запись шагов по металлу недоступна'));
       if(url.protocol!=='file:')fetch(recording('panting.mp3'))
         .then(res=>res.arrayBuffer()).then(buf=>ac.decodeAudioData(buf))
         .then(buf=>panting=buf).catch(()=>console.warn('Запись дыхания недоступна'));
@@ -491,17 +492,20 @@ const sound = (() => {
     linoleum:[107,  701, 1720, .15, .16],
     steel:   [108,  650, 1140, .17, .17]
   };
-  // Eight isolated contacts in 480 ms slots. Keep the room's live reverb.
-  function steelStep(side, force) {
-    if (!steelSteps.length) steelSteps.push(0,1,2,3,4,5,6,7);
-    let i = Math.floor(Math.random() * steelSteps.length);
-    if (steelSteps[i] === lastSteel) i = (i + 1) % steelSteps.length;
-    lastSteel = steelSteps.splice(i, 1)[0];
+  // Each surface shuffles its own 480 ms contacts, including across landings.
+  function recordedStep(bank, side, force) {
+    const {remaining, count, buffer, rate, level} = bank;
+    if (!remaining.length) {
+      for (let n = 0; n < count; n++) remaining.push(n);
+    }
+    let i = Math.floor(Math.random() * remaining.length);
+    if (remaining[i] === bank.last) i = (i + 1) % remaining.length;
+    bank.last = remaining.splice(i, 1)[0];
     const boot = ac.createBufferSource();
-    boot.buffer = steel;
-    boot.playbackRate.value = rnd(.88, .94);
-    boot.connect(gain(pan(props, side), .265 * force));
-    boot.start(ac.currentTime + .004, lastSteel * .48, .47);
+    boot.buffer = buffer;
+    boot.playbackRate.value = rnd(...rate);
+    boot.connect(gain(pan(props, side), level * force));
+    boot.start(ac.currentTime + .004, bank.last * .48, .47);
   }
   function step(surface, run, room, weight=1) {
     if (!ac || hidden || muted) return;
@@ -509,7 +513,9 @@ const sound = (() => {
     const side = .13 * foot, k = rnd(.9, 1.1) + foot * .035;
     const [thud, heel, grit, drag, level] = soles[surface] || soles.asphalt;
     const force = weight*(ac.currentTime<punchUntil?.28:1)*(run ? 1.19 : .9) * rnd(.88, 1.06)*(surface==='rug'?.54:surface==='mat'?.73:1);
-    if (surface === 'steel' && steel) return steelStep(side, force);
+    if (surface === 'steel' && steel.buffer) return recordedStep(steel, side, force);
+    if (surface === 'tile' && (room === 'mall' || room === 'plaza') && mallTile.buffer)
+      return recordedStep(mallTile, side, force);
     const toe = run ? .045 : rnd(.068, .089);
     hit(thud * k, 49, .19, .092 * force, side, .007);
     hit(heel * k, 361, .115, level * force, side, .005, 0, .81);
