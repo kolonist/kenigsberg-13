@@ -1,9 +1,9 @@
 // Recorded and procedural effects share the same mix.
 const sound = (() => {
-  let ac, main, score, field, props, reflections, scoreFilter, noise, windL, windR, vent, receiver, filePlayer;
+  let ac, main, score, field, props, reflections, scoreFilter, noise, windL, windR, vent, receiver;
   let panting, breathIndex=0, lastBreath=-10;
-  let cabin, passenger, scream, water, duet, punchUntil=0, duckUntil=0;
-  let scene = 'menu', volume = .85, music = .8, muted = false, hidden = false, film;
+  let cabin, scream, water, duet, punchUntil=0, duckUntil=0;
+  let scene = 'menu', volume = .85, music = .8, muted = false, hidden = false;
   let elapsed = 0, tick = 0, far = 12, foot = 1, sleepTimer, reverb, phoneReady = 0;
   const source = new URL(document.currentScript?.src || location.href);
   const recording = name => new URL(name + source.search, source);
@@ -31,7 +31,6 @@ const sound = (() => {
     hall:     [.53, .21, .53, 225,  5700],
     bunker:   [.31, .03, .57, 153,  1900],
     lab:      [.29, .02, .44, 103,  1350],
-    end:      [  1, .35, .63,   0, 18000],
     lock:     [.30, .015,.41, 74, 3200],
     study:    [.39, .03,.31, 0, 4600],
     pause:    [.32,   0,   0,   0,   900]
@@ -242,6 +241,20 @@ const sound = (() => {
     }
     const inside={church:'nave',hall:'nave',tower:'glass',museum:'glass',market:'glass',
       school:'ward',mall:'ward',police:'ward',hospital:'ward',bunker:'vault',cellar:'vault',lab:'vault'};
+    // A soft attack answers the action on the next quarter pulse. The bowed
+    // tail and the room impulse are shared with the continuously playing duet.
+    let lastFind=-100
+    function find(count){
+      const now=ac.currentTime
+      if(now-lastFind<2.1||hidden||muted||!music)return
+      lastFind=now
+      const at=clock+Math.ceil((now+.025-clock)*4/beat)*beat/4
+      const [a,b,c]=[[69,74,76],[74,69,65],[62,69,72],[76,77,69]][count%4]
+      note(at,a,beat*3,.062,-.25,false)
+      note(at+beat*.5,b,beat*3.8,.047,.31,false)
+      note(at,50,beat*5,.051,-.13,true)
+      if(count%3===0)note(at+beat*1.5,c,beat*3,.029,.14,false)
+    }
     function cue(name,duration=7) {
       if(name==='glass'&&ac.currentTime<until&&['lock','open','vault'].includes(accent))return;
       cueAt=ac.currentTime;
@@ -249,10 +262,10 @@ const sound = (() => {
     }
     function advance() {
       const now=ac.currentTime;
-      if(scene!=='pause'&&scene!=='study'&&scene!=='lock'&&scene!=='end')location=scene;
+      if(scene!=='pause'&&scene!=='study'&&scene!=='lock')location=scene;
       if(scene==='menu'){accent='';until=0;phrase='';return}
       if(scene==='pause')return;
-      const name=film?.kind || (now<until?accent:null) ||
+      const name=(now<until?accent:null) ||
         (scene==='lock'?'lock':location==='intro'?'intro':inside[location]||
           (pressure>=2?'crossing':pressure>=1?'ash':pressure>=.5?'bank':'frost'));
       if(phrase!==name){
@@ -264,7 +277,7 @@ const sound = (() => {
       if(now+.22<next)return;
       const score=parts[name]||parts.frost;
       const urgent=['ward','vault','lock','hell'].includes(name);
-      const j=step%8, pace=film||name==='intro'||name==='open'||name==='lock'?1:urgent?1.5:name==='frost'?4:name==='bank'?3:2;
+      const j=step%8, pace=name==='intro'||name==='open'||name==='lock'?1:urgent?1.5:name==='frost'?4:name==='bank'?3:2;
       if(next<=now)next=clock+Math.ceil((now+.03-clock)*4/beat)*beat*.25;
       lastAttack=next;
       if(name==='crossing'){walkHome(next);return}
@@ -283,31 +296,30 @@ const sound = (() => {
     }
     return {
       sync(time,seconds){clock=time;beat=seconds/64},
-      cue,advance,
+      cue,advance,find,
       story(level,d,kind){
         if(level<2)crossingStep=0
         pressure=level;distance=d??999;answer=kind
       },
       mix(){
-        const amount=scene==='menu'?0:scene==='pause'?.13:scene==='study'?.71:film?Math.min(1,film.song*2.5):1;
+        const amount=scene==='menu'?0:scene==='pause'?.13:scene==='study'?.71:1;
         target(bus.gain,music*amount,.46);
       }
     }
   }
+  // Every recording has the same 86 s master length. Only decode a new
+  // room after the player stays there. Never restart the street's clock.
+  const beds=new Map(), pending=new Set(), unavailable=new Set()
+  let origin=0, period=82.8, wanted='waves', active='waves', readyAt=0
   async function loadScore() {
-    // The local preview may use file://. Hosted playback uses the sample-accurate loop.
-    if (url.protocol === 'file:') {
-      // file:// documents have opaque origins. Routing local audio through
-      // MediaElementAudioSourceNode can silence it under CORS rules.
-      filePlayer = new Audio(url.href);
-      filePlayer.loop = true;
-      mix();
-      await filePlayer.play();
-      return;
-    }
-    const result = await fetch(url);
-    if (!result.ok) throw Error(result.statusText);
-    const buffer = await ac.decodeAudioData(await result.arrayBuffer());
+    await layer('waves')
+  }
+  async function layer(key){
+    const src=url.protocol==='file:'?(await graphics)[key]:recording(key+'.mp3')
+    if(!src)throw Error(key)
+    const result=await fetch(src)
+    if(!result.ok)throw Error(result.statusText)
+    const buffer=await ac.decodeAudioData(await result.arrayBuffer())
     // Blend the opening into the last three seconds. Looping then skips the
     // already-heard head, so the join happens between adjacent audio samples.
     const fade = Math.min(buffer.length >> 2, Math.floor(3.2 * buffer.sampleRate));
@@ -324,24 +336,59 @@ const sound = (() => {
     track.loopEnd = buffer.duration;
     track.loop = true;
     const start = gain(scoreFilter);
-    target(start.gain, 1, .28);
-    track.connect(start);
-    const time=ac.currentTime;
-    duet.sync(time,track.loopEnd-track.loopStart);
-    track.start(time);
+    track.connect(start)
+    const time=ac.currentTime+.04
+    if(key==='waves'){
+      period=track.loopEnd-track.loopStart
+      origin=time
+      duet.sync(origin,period)
+      target(start.gain,1,.28)
+    }
+    const offset=time-origin
+    track.start(time,offset<buffer.duration?offset:track.loopStart+(offset-track.loopStart)%period)
+    beds.set(key,{track,level:start.gain})
+  }
+  function scoreRoom(id){
+    const key=['cellar','lab','bunker','gilding','redroom','church'].includes(id)?'arches':
+      /^(home|flat)/.test(id)||['school','etude','hall','lecture','stacks','seam','postbox','plants','shiphome','loft'].includes(id)?'windows':'waves'
+    if(unavailable.has(key)){wanted='waves';return}
+    if(wanted===key)return
+    wanted=key
+    readyAt=ac.currentTime+(key==='waves'?.18:.85)
+  }
+  function blend(){
+    if(wanted===active||ac.currentTime<readyAt||!beds.has('waves'))return
+    if(!beds.has(wanted)){
+      if(pending.has(wanted))return
+      const key=wanted
+      pending.add(key)
+      layer(key).catch(()=>{
+        // A missing recording should never leave the old interior playing.
+        if(wanted===key){wanted='waves';readyAt=0}
+        unavailable.add(key)
+        console.warn('Недоступен фон помещения',key)
+      }).finally(()=>pending.delete(key))
+      return
+    }
+    const pulse=period/64,now=ac.currentTime
+    const at=origin+Math.ceil((now+.055-origin)/pulse)*pulse
+    for(const [key,{level}] of beds){
+      // A new destination can arrive mid-fade. Start from the interpolated
+      // value on the audio thread, without a discontinuity or overlapping curves.
+      if(level.cancelAndHoldAtTime)level.cancelAndHoldAtTime(at)
+      else level.cancelScheduledValues(at)
+      level.setTargetAtTime(key===wanted?1:0,at,key===wanted?.86:1.55)
+    }
+    active=wanted
   }
   function mix() {
     if (!ac) return;
     target(main.gain, hidden || muted ? 0 : volume, .028);
     const [base, , wet, , cutoff] = spaces[scene] || spaces.street;
-    const level = film ? film.song : base;
-    if (filePlayer) {
-      filePlayer.muted = hidden || muted;
-      filePlayer.volume = volume * level * music;
-    }
+    const level = base;
     duet.mix();
-    target(score.gain, level * music, film ? .135 : .42);
-    target(scoreFilter.frequency, film ? film.cutoff : cutoff, .35);
+    target(score.gain, level * music, .42);
+    target(scoreFilter.frequency, cutoff, .35);
     target(reflections.gain, wet, .18);
     target(field.gain, scene === 'pause' ? .06 : 1, .16);
   }
@@ -391,8 +438,6 @@ const sound = (() => {
         .then(buf=>cabin=buf).catch(()=>console.warn('Запись из машины недоступна'));
       mix();
       loadScore().catch(err => console.warn('Музыка недоступна', err.message));
-    } else if (filePlayer?.paused && !hidden && !muted) {
-      filePlayer.play().catch(err => console.warn('Музыка недоступна', err.message));
     }
     if (!hidden && ac.state !== 'running') ac.resume().catch(() => {});
   }
@@ -520,7 +565,7 @@ const sound = (() => {
   }
   function playTape(){
     eject()
-    if(!ac||hidden||muted||!cabin)return
+    if(!ac||hidden||muted)return
     const start=ac.currentTime+.033,bus=gain(props,.96),nodes=[]
     tape={start,bus,nodes}
     const add=(node,out,at,length,offset=0)=>{
@@ -538,13 +583,17 @@ const sound = (() => {
       click.gain.setTargetAtTime(0,start+t,.0039)
       add(tick,click,t,.067,.053*i)
     }
-    // Both fragments are taken from the car recording. Separate them
-    // with an empty stretch of oxide and let the last word ring out.
-    for(const [delay,offset,len,rate,v,x] of [[3.71,0,2.38,.83,1.21,-.37],[11.82,2.223,1.124,1,1.64,.18],[12.211,2.223,1.1,.94,.46,-.49]]){
-      const source=ac.createBufferSource(),voice=filter('lowpass',3080,.76)
-      source.buffer=cabin;source.playbackRate.value=rate
-      voice.connect(gain(pan(bus,x),v))
-      add(source,voice,delay,len,offset)
+    // A spill of coins on a saucer in second thirteen. The tape bus owns
+    // every partial so rewinding also cuts the metallic tail.
+    for(const [t,hz,level,x] of [[12.03,2270,.087,-.18],[12.15,2860,.082,.14],[12.22,1954,.093,.26],[12.28,2482,.084,-.09],[12.42,2931,.069,.19],[12.61,2280,.044,.11],[12.87,2292,.033,.08],[13.02,2278,.025,.04]]){
+      for(const ratio of [1,1.42,2.38]){
+        const partial=ac.createOscillator(),env=gain(pan(bus,x))
+        partial.frequency.value=hz*ratio
+        env.gain.setValueAtTime(0,start+t)
+        env.gain.linearRampToValueAtTime(level/ratio,start+t+.0018)
+        env.gain.exponentialRampToValueAtTime(.00001,start+t+.32/ratio)
+        add(partial,env,t,.36)
+      }
     }
     duet.cue('vault',13.5)
   }
@@ -554,10 +603,10 @@ const sound = (() => {
   let joinedAt=-100
   function fx(name, side = 0, strength = 1, tone = 'first') {
     if (!ac || hidden || muted) return;
-    if(name==='sms'||name==='lift')duet.cue('lock',name==='sms'?12:8);
+    if(name==='lift')duet.cue('lock',8);
     if(name==='crash')duet.cue('intro',8.4);
     if(name==='door'&&scene!=='intro')duet.cue('glass',1.45);
-    if(['paper','key','door','locked','knock','passenger','splash','reel','signal'].includes(name))
+    if(['paper','key','door','locked','knock','splash','reel','signal'].includes(name))
       duckUntil=Math.max(duckUntil,ac.currentTime+(name==='splash'||name==='reel'?3.7:1.55));
     switch (name) {
       case 'relay':
@@ -811,7 +860,7 @@ const sound = (() => {
           s.buffer=cabin;s.playbackRate.value=r;s.connect(voice)
           voice.connect(gain(pan(props,p),voices?1.13:1.52))
           if(reverb)voice.connect(gain(reverb,.63))
-          s.start(ac.currentTime+d,voices?1.946:0,voices?1.31:1.94)
+          s.start(ac.currentTime+d,voices?.27:0,voices?1.49:1.94)
         }
         break
       }
@@ -932,15 +981,6 @@ const sound = (() => {
         hit(172,88,.13,.083*strength,side,.007);
         hit(rnd(1950,2470),782,.13,.122*strength,side,.019,0,1.2);
         hit(912,501,.143,.06*strength,side,.024,.062,1.15);
-        break;
-      case 'passenger':
-        if (!cabin) break;
-        passenger?.stop(ac.currentTime);
-        passenger=ac.createBufferSource();
-        passenger.buffer=cabin;
-        passenger.connect(gain(pan(props,.37),1.46));
-        if(reverb)passenger.connect(gain(reverb,.31));
-        passenger.start(ac.currentTime);
         break;
       case 'glass':
         // A damp palm hitting the glass. The second slides down it.
@@ -1283,149 +1323,6 @@ const sound = (() => {
         break;
     }
   }
-  // The cutscene clock controls both the camera and these sounds. Continuous
-  // sources follow it even if rendering slows down. Hits fire only on crossings.
-  function stopFilm() {
-    if (!film) return;
-    const { bus, beds } = film;
-    target(bus.gain, 0, .025);
-    for (const bed of beds.values()) bed.source.stop(ac.currentTime + .13);
-    setTimeout(() => bus.disconnect(), 160);
-    film = null;
-    mix();
-  }
-  function finale(kind, t) {
-    if (!kind || scene !== 'end') return stopFilm();
-    if (!ac || hidden || ac.state !== 'running' || !Number.isFinite(t)) return;
-    if (!film || film.kind !== kind || t < film.last - .05) {
-      stopFilm();
-      film = {kind, bus: gain(props, .86), beds: new Map(), last: -.01, next: 0,
-              song: .45, cutoff: 5100};
-      mix();
-    }
-    const {bus, beds, last} = film;
-    const pulse = (at, from, to, dur, level, side=0, attack=.006, q=0) => {
-      if (last < at && t >= at && t-at < .28) hit(from,to,dur,level,side,attack,0,q,bus);
-    };
-    const ramp = (start,end) => sat((t-start)/(end-start));
-    const span = (start,up,down,end) => ramp(start,up)*(1-ramp(down,end));
-    const wave = Math.sin;
-    const refresh = t >= film.next;
-    function layer(id, hz, amplitude, side, q=0) {
-      if (!refresh) return;
-      let v = beds.get(id);
-      if (amplitude <= .00001) {
-        if (v) {
-          target(v.level,0,.033);
-          v.source.stop(ac.currentTime+.19);
-          beds.delete(id);
-        }
-        return;
-      }
-      if (!v) {
-        const source = q ? noiseSource() : ac.createOscillator();
-        const resonator = q ? filter('bandpass',hz,q) : source;
-        const space = ac.createStereoPanner ? ac.createStereoPanner() : gain(bus,1);
-        if (space.pan) {space.connect(bus); space.pan.value = side;}
-        const amp = gain(space);
-        if (q) source.connect(resonator);
-        resonator.connect(amp);
-        resonator.frequency.value = hz;
-        if (q) source.start(0, Math.random()*noise.duration);
-        else source.start();
-        v = {source, freq:resonator.frequency, level:amp.gain, pan:space.pan};
-        beds.set(id,v);
-      }
-      target(v.freq,hz,.041);
-      target(v.level,Math.max(0,amplitude),.045);
-      if (v.pan) target(v.pan,side,.046);
-    }
-    if (kind === 'lost') {
-      film.song = .65 * (1-ramp(11,15.55));
-      film.cutoff = 8600-7300*ramp(6,15);
-      // Jacket pulling tight, two knees striking a fraction apart.
-      pulse(3.21, 790,2470,.83,.145,-.13,.37,1.22);
-      pulse(3.51, 1940,373,.66,.148,.26,.23,.95);
-      for (const [at,side] of [[3.8,-.14],[3.91,.15]]) {
-        pulse(at, 128,47,.41,.109,side,.012);
-        pulse(at, 953,180,.38,.31,side,.012,.82);
-        pulse(at+.052, 1750,531,.46,.115,side,.026,1.4);
-      }
-      pulse(4.22, 1610,326,1.01,.147,.05,.22,.85);
-      const air=span(-1,9.8,11.8,15.72), gust=.91+.09*wave(2.4*t);
-      layer('wind',95+60*gust,.57*air*gust,-.53,.81);
-      layer('fly',164+348*ramp(4,12),.194*air,.71,1.36);
-      layer('whistle',712+108*wave(.69*t),.148*air*air,.44*wave(.59*t),6.21);
-    } else if (kind === 'sky') {
-      film.song = .41-.25*span(5.2,6.45,8.2,10.6)+.19*ramp(8.9,12.76);
-      film.cutoff = 2900+13900*ramp(7.7,8.62);
-      const rise=ramp(5.98,7.88), drone=span(0,2.4,6.46,7.94);
-      const turn=wave(9*t+rise*19), sweep=rise*rise;
-      const rpm=66+3.1*turn+8*ramp(0,5.9)+249*sweep;
-      layer('craft',rpm,.049*drone,.29*turn);
-      layer('hull',rpm*1.042,.029*drone,-.37*turn);
-      layer('air',260+67*turn+1480*sweep,.265*drone,.24,2.16);
-      layer('whine',625+23*turn+2010*sweep,.011*drone,-.35);
-      pulse(5.97, 178,2510,1.93,.27,.15,.86,1.38);
-      pulse(6.36, 112,37,1.6,.084,-.13,.11);
-      pulse(7.47, 2700,340,.72,.126,-.28,.19,1.01);
-      // Daylight. Distant road noise and individual cars with passing tyres.
-      const city=span(8,9.26,18.16,19.1);
-      layer('traffic',156+8*wave(t),.262*city,-.34,.73);
-      layer('square',672+71*wave(1.37*t),.081*city,.49,1.35);
-      for(const [when,side,len] of [[8.17,-1,4.7],[11.3,1,5.18],[15,-1,4.1]]) {
-        const p=ramp(when,when+len), pan=side*(p*1.84-.92), close=wave(Math.PI*p)**2;
-        const pass=close*city, shift=1-.23*ramp(when+len*.39,when+len*.64);
-        layer('engine'+when,117*shift,.022*pass,pan);
-        layer('tyres'+when,1110*shift,.121*pass,pan,1.02);
-        layer('exhaust'+when,267*shift,.206*pass,pan,.83);
-      }
-      for(let j=0;j<14;j++) {
-        const at=9.74+j*.514+(j%2)*.034, side=.7-.09*j;
-        pulse(at, 1160,337,.153,.102,side,.005,1.17);
-        pulse(at+.073, 1820,720,.16,.054,side,.013,.88);
-      }
-    } else if (kind === 'hell') {
-      film.song = (.36-.22*span(1.33,2.8,8.8,10))*(1-ramp(10,14.55));
-      film.cutoff = 1180;
-      // The fissure opens, then the fire is muffled on impact.
-      const open=span(1.45,2.98,9.87,14.71), muffled=1-.9*span(6.93,7.05,8.45,10.62);
-      const heat=open*muffled, flicker=.8+.12*wave(5.27*t)+.08*wave(11.13*t);
-      layer('pit',67+16*flicker,.49*heat,-.24,.69);
-      layer('roar',300+196*flicker,.235*heat*flicker,.29,.88);
-      layer('flames',1370+540*flicker,.089*heat*flicker,-.49,1.24);
-      layer('mass',49+4*wave(t*2.7),.048*span(2.86,5.6,6.84,7.12),0);
-      pulse(1.5, 689,69,2.47,.38,-.16,.83,1.3);
-      pulse(2.4, 179,48,1.58,.072,.15,.4);
-      for (let j=0;j<39;j++) {
-        const at=2.3+.221*j+.08*wave(j*19);
-        if (at<7||at>8.78) pulse(at,2930,452,.145,.041+.022*wave(j*41),.75*wave(j*5),.004,1.48);
-      }
-      for (const [j,at] of [3.19,4.25,5.27,6.24].entries()) {
-        const side=j%2?.18:-.19;
-        pulse(at, 105,37,.99,.071+j*.019,side,.018);
-        pulse(at, 477,78,.75,.22+j*.039,side,.017,.89);
-        pulse(at+.121, 1040,381,.78,.112,side,.081,2.63);
-      }
-      pulse(6.56, 254,2090,.592,.31,-.39,.347,.89);
-      pulse(7, 152,38,1.01,.197,.09,.009);
-      pulse(7, 880,112,.58,.47,.02,.012,.77);
-      pulse(7.015, 2210,649,.212,.142,.19,.012,1.29);
-      pulse(7.055, 1810,1440,3.83,.012,-.08,.114);
-      pulse(7.79, 1560,476,.73,.182,-.22,.42,1.12);
-      pulse(8.3, 104,42,.61,.151,-.11,.014);
-      pulse(8.3, 727,137,.6,.363,.16,.012,.88);
-      pulse(8.412, 488,198,.513,.217,-.27,.015,1.13);
-      pulse(8.54, 1990,484,.68,.092,.23,.03,.87);
-    }
-    if (refresh) {
-      film.next=t+.04;
-      mix();
-    }
-    film.last=t;
-  }
-  // Only wind swells in the unattended mix. Bells, knocks and footsteps
-  // have to originate in a scene, never on a background timer.
   function distant() {
     const side = (Math.random() < .5 ? -1 : 1) * rnd(.54, .93);
     const outdoor = ['street','quayside','exposed','gallery','tower','arch'].includes(scene);
@@ -1437,10 +1334,9 @@ const sound = (() => {
       hit(258*pitch,131*pitch,3.9,.104,side,.95,0,2.1,field);
     }
   }
-  function update(dt, next, radio) {
+  function update(dt, next, radio, room) {
     if (scene !== next) {
       scene = next;
-      if (scene !== 'end') stopFilm();
       far = rnd(7, 17);
       tick = 0;
       mix();
@@ -1450,18 +1346,20 @@ const sound = (() => {
     elapsed += dt;
     far -= dt;
     tick -= dt;
+    if(room!==undefined||scene==='menu')scoreRoom(room||'')
+    blend()
     duet.advance();
     if (tick > 0) return;
     tick = .065;
     const [, exposure, , hum] = spaces[scene] || spaces.street;
-    const air = film ? 0 : exposure;
+    const air = exposure;
     const gust = .46 + .25 * Math.sin(elapsed * .34) + .21 * Math.sin(elapsed * .79);
     target(windL.level, air * (.13 + .21 * gust), .31);
     target(windR.level, air * (.057 + .084 * gust), .24);
     target(windR.freq, 196 + 226 * gust, .39);
     target(vent.level, hum ? (.39 + .061 * Math.sin(elapsed * 1.37)) * Math.sqrt(136 / hum) : 0, .48);
     target(vent.freq, hum || 145, .33);
-    const quiet = ['menu', 'pause', 'study', 'lock', 'end', 'intro'].includes(scene);
+    const quiet = ['menu', 'pause', 'study', 'lock', 'intro'].includes(scene);
     const signal = quiet ? 0 : sat(radio);
     receiver(signal,.07+.93*sat((ac.currentTime-duckUntil)*1.3+1));
     if (!quiet && far <= 0) {
@@ -1469,6 +1367,5 @@ const sound = (() => {
       far = air > .5 ? rnd(18, 38) : rnd(10, 23);
     }
   }
-  function leaveCabin(){passenger?.stop(ac.currentTime);passenger=null}
-  return { cue:(...args)=>duet?.cue(...args), story:(stage,d,k)=>duet?.story(stage,d,k), leaveCabin, enabled, unlock, settings, update, step, fx, muteForTab, finale,playTape,eject,tapeTime };
+  return { found:n=>duet?.find(n), cue:(...args)=>duet?.cue(...args), story:(stage,d,k)=>duet?.story(stage,d,k), enabled, unlock, settings, update, step, fx, muteForTab, playTape,eject,tapeTime };
 })();

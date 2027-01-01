@@ -466,7 +466,7 @@ function createGame(){
   if(k=='KeyC'){manualT=4;pan=pitch=0;if(!inside)cam=null;camA=P.a}
  }
  function begin(fresh,spawn){
-  clearDisplay();checked=-1
+  clearDisplay();checked=-1;heardCount=collection.totals(memory).count
   freshInk=[]
   if(page==='home')preview=null
   street.reset();courts.reset();traceAtArch=null
@@ -502,7 +502,6 @@ function createGame(){
   stream(true)
  }
  function skipIntro(){
-  sound.leaveCabin()
   scene='play';$('cinema').hidden=true;$('hud').hidden=false;door=crouch=0
   setPose(...bridgeCrash.exit);tutorial=13;say('Карта из бардачка у меня. Где же я?  ·  M',3.1)
   // Skip can run between frames. The first map or E input is already live.
@@ -1137,7 +1136,7 @@ function createGame(){
  }
  // A pager update is delivered only after the current interaction (and any map
  // animation) has closed. Counts come from the save, never from button presses.
- let checked=-1
+ let checked=-1,heardCount=0
  const specialLines={
   message:'Пейджер?.. Мне надо что-то найти? Что это за числа?',
   increment:'Первое число выросло. А когда они сравняются?',
@@ -1202,6 +1201,8 @@ function createGame(){
    if(checked!==saveRevision){
      checked=saveRevision
      const {count,max}=collection.totals(memory)
+     if(count>heardCount)sound.found(count)
+     heardCount=count
      const first=memory.found.includes('car')||memory.found.includes('medic')
      const p=memory.pager
      if(!p&&first){
@@ -1760,7 +1761,6 @@ function createGame(){
  }
  function endPreview(){
   if(!preview)return
-  if(scene==='intro')sound.leaveCabin()
   clearDisplay()
   waitingForShot=''
   $('cinema').classList.remove('surveillance','finale')
@@ -3613,7 +3613,7 @@ function createGame(){
    time+=dt
    if((lineT-=dt)<0&&caption.textContent)caption.textContent=''
    if((titleT-=dt)<0)where.style.opacity=0
-   if(take){directFrame(dt);sound.update(dt,inside?.acoustics||room||weatherZone,0);paint(dt);return}
+   if(take){directFrame(dt);sound.update(dt,inside?.acoustics||room||weatherZone,0,room);paint(dt);return}
    else if(scene=='intro')intro(dt)
    else if(scene=='call')telephone(dt)
    else if(scene==='monitor'){
@@ -3689,7 +3689,7 @@ function createGame(){
     if(waitingForShot){
       hauntings(dt)
       if(take||time>2)waitingForShot=''
-      sound.update(dt,'street',0);paint(dt);return
+      sound.update(dt,'street',0,'');paint(dt);return
     }
     if(preview)return
     if(delivery()){if(!cam)camera(0);paint(dt);return}
@@ -3728,7 +3728,7 @@ function createGame(){
    }
    $('hud').classList.toggle('sequence',!!(pulling||extending))
    sound.story(memory.passages.length*.5)
-   sound.update(dt,scene=='intro'?'intro':gallery?.deck?'exposed':gallery?'gallery':inside?.acoustics||room||weatherZone,scene=='play'?signal:0)
+   sound.update(dt,scene=='intro'?'intro':gallery?.deck?'exposed':gallery?'gallery':inside?.acoustics||room||weatherZone,scene=='play'?signal:0,room)
    paint(dt)
  }
  return {begin,frame,command,book,stop,key,examine}
