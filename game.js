@@ -56,6 +56,31 @@ function roomFrames(room,id){
    zone.angles.push(c);frames.push(zone)
    return c
  }
+ // Frame both ends of a short walk. Use the tight framing and
+ // occlusion checks, with the other lenses available behind obstacles.
+ function compose(X,h,Z,x,z,fov,w,d,y=0){
+   const c=wide(X,h,Z,x,z,fov,y)
+   Object.assign(c.zone,{w,d})
+   c.main=false;c.composed=true
+   return c
+ }
+ if(['redroom','homehive','homebulbs','homestage','homepaint'].includes(id)){
+   // Shoot across the sofa, with the entrance and the table at
+   // opposite edges. The photographer's table is upstairs.
+   const {x,y,z}=room.spots.find(s=>s.souvenir)
+   const mirrored=id==='homehive'||id==='homepaint'
+   compose(x+(mirrored?1.72:-1.72),2.64,-3.7,x,(z-2)/2,.84,1.55,1.34,y)
+   if(mirrored)compose(-2,2.7,1.66,-2,-1,.94,2.44,1.2)
+   else if(id!=='redroom')compose(3.18,2.58,1.66,1.16,-1,1.12,3.5,1.2)
+ }else if(id==='sweet'){
+   // The striped counter and the notice share a wall.
+   compose(-5.64,2.76,6.93,-3.55,3.15,1,1.45,1.9)
+ }else if(id==='police'){
+   // The notice needs its own view on narrow screens.
+   compose(-2.56,2.71,7.19,-3.22,3.5,1.12,1.29,1.85)
+   // Select the desk view in the entrance aisle, before reaching the counter.
+   compose(3.96,2.73,7.2,2.69,3.41,1.02,2.35,.55).zone.z=4.48
+ }
  if(id==='church'){
    wide(3.42,5.25,7.1,0,2.4,1.48)
    wide(-.58,4.35,-.67,1,-7.85,1.43)
@@ -305,7 +330,8 @@ function fixedView(room,{x,y,z},aspect,previous,interest,travelX=0,travelZ=0,id,
    // A good held shot wins ties. Reconsider distant views and shots
    // through a doorway even while Ilya is still inside the old frame.
    let cost=abs(d-4.8)*.26+abs(dx*az-dz*ax)/(r*d)
-   if(c.main)cost-=c.track?6:3
+   if(c.composed)cost-=6
+   else if(c.main)cost-=c.track?6:3
    else if(c.overview&&!prop)cost-=2.55
    if(!c.track)cost+=small*1.6
    if(remote)cost+=14
