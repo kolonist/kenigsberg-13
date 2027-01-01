@@ -108,7 +108,8 @@ function apartmentDoors(){
 // Each interior lives in its own local space. The exit and spawn face one another.
 function makeRoom(m,id,items={},saved={}){
   m.interior=id;
-  const roomsWithFlats=new Set(['postbox','redroom','shiphome','flatsea','plants']);
+  const single=singleFlats[id]?.[4];
+  const multi=Object.values(apartmentKeys).some(key=>key.home===id);
   const media={note:14,detail:13,...items};
   const {sin,cos,hypot}=Math;
   const shots=[]; // priority camera volumes in world coordinates
@@ -135,7 +136,7 @@ function makeRoom(m,id,items={},saved={}){
     warm=0xffc28a,blue=0xabdcff;
   let W,N,H,seed=1321;
   const lowest=id==='postbox'?-1:0;
-  const storey=3.5,levels=[],residential=roomsWithFlats.has(id);
+  const storey=3.5,levels=[],residential=multi||!!single;
   const doors=residential?apartmentDoors():null,lostKeys=[];
   let gallery=null,base=0,occluders=[],overhead=[];
   const frames=[],passages=[];
@@ -747,7 +748,7 @@ function makeRoom(m,id,items={},saved={}){
     for(const s of [-1,1]){
       const x=s*W,Z=s<0?N:S;
       wall(0,Z+s*.15,W*2,.3,H);
-      const east=(wing||residential)&&s>0;
+      const east=(wing||multi)&&s>0;
       if(residential&&east)partition(W+.1,(N+jamb)/2,.2,jamb-N,top,lower,wt,skirt);
       else if(east)divider(W+.1,N,S,wing[1],true);
       else {
@@ -1448,11 +1449,35 @@ function makeRoom(m,id,items={},saved={}){
   // with separate work rooms and, in some buildings, an internal loop.
   function neighbourhoodPlan(){
     const homes={
-      postbox:[13,0x598478,'cook','living','sleep','child'],
-      flatsea:[7,0x567389,'radio','cook','sleep','nautical'],
-      shiphome:[2,0x855840,'living','nautical','cook','sleep'],
-      plants:[5,0x587549,'cook','garden','garden','living'],
-      redroom:[4,0x8c5045,'living','sleep','photo','books']
+      postbox:[13,0x598478,'cook','living','sleep','child',-.48,['lace','boats','chess','train']],
+      flatsea:[7,0x567389,'radio','cook','sleep','nautical',.47,['fish','pots','preserves','wire']],
+      shiphome:[2,0x855840,'living','nautical','cook','sleep',-.37,['ships','cases','shells','scope']],
+      plants:[5,0x587549,'cook','garden','garden','living',.35,['hive','bulbs','kite','weave']],
+      redroom:[4,0x8c5045,'living','sleep','photo','books',.21,['film','clocks','stage','paint']]
+    };
+    // Original door number, bay width, signed plan, furnishings and keepsake.
+    // The sign of the plan puts the entrance on the left or right.
+    const flats={
+      lace:[15,6.27,1,'sew','sleep',0x945454,'Рассмотреть кружево','Вместо узора вышита карта острова. На месте Медового моста застряла иголка.'],
+      boats:[16,7.23,-3,'living','nautical',0x557886,'Пустить кораблик','Извещение сложено в кораблик. «Груз прибыл. Вручить капитану у Высокого моста».'],
+      chess:[17,7.23,-2,'cook','books',0xac783f,'Сделать ход','На дне коробки шахмат карандашом выведено «Партия до первого трамвая». Чёрные играют янтарём.'],
+      train:[18,6.27,4,'child','garden',0x627b58,'Завести паровоз','Из-под колёс вылетел билет. Северный вокзал — Зеленоградск. Детский. В один конец.','winder'],
+      fish:[9,7.22,-4,'nautical','living',0x506075,'Покормить рыбок','Рыбок нет. Сухие хлопья уплывают против течения к крохотной трубе.','splash'],
+      pots:[10,6.28,2,'books','cook',0x855140,'Приподнять крышку','В кастрюле целая гора клопсов. Под крышкой записка «Каперсы у тёти Нины на Эпроновской, 15».'],
+      preserves:[11,6.28,3,'living','sew',0x977347,'Проверить банки','Огурцы, каперсы, облепиха. На баночке поменьше — «Море, июль».','ceramic'],
+      wire:[12,7.22,-1,'radio','sleep',0x486868,'Поднести наушники','В наушниках старая запись. Между позывными — названия мостов. На Медовом закладывает оба уха.','interference'],
+      ships:[4,6.38,2,'sleep','cook',0x78628b,'Заглянуть в бутылку','У «Витязя» внутри бутылки горят каюты. На корме у оловянного матроса поднята рука.'],
+      cases:[5,7.12,1,'bags','living',0x6e7352,'Отстегнуть ремешок','На бирках — Калининград, Клайпеда, Киль. Вещи завёрнуты во вчерашнюю «Калининградку».','satchel'],
+      shells:[6,7.12,-4,'garden','books',0x8f4932,'Прислушаться к раковине','Звенит посуда. Упала вилка. Отнимаю раковину от уха — снова тихо.','ceramic'],
+      scope:[7,6.38,-3,'cook','radio',0x455b70,'Посмотреть в окуляр','В окне напротив такая же труба. Моргаю. В том окне на миг гаснет свет.','winder'],
+      hive:[7,7.1,-3,'garden','sleep',0x6f5842,'Приподнять рамку','Соты полны тёплого мёда. За стеной, в стороне Ботанического сада, что-то загудело.','hum'],
+      bulbs:[8,6.4,4,'living','cook',0x557368,'Прочитать этикетку','«Луковицы из старого сада на Каштановой аллее. Высаживать, когда пройдёт последний трамвай».'],
+      kite:[9,6.4,1,'books','child',0x966948,'Размотать бечёвку','На хвосте змея повязан детский шарф. Конец лески зажат рамой снаружи.'],
+      weave:[10,7.1,-2,'sew','garden',0x805a6b,'Тронуть нить','Шерсть колючая и сырая. Изнанка коврика в точности повторяет рисунок ледяных трещин на Верхнем озере.'],
+      film:[6,6.96,3,'photo','sleep',0x88473f,'Поднести плёнку к свету','На плёнке фотограф снимает пару у Южного вокзала. От кадра к кадру человек на заднем плане подходит всё ближе.'],
+      clocks:[7,6.54,-1,'cook','clock',0x58796e,'Сверить время','Шесть тринадцать. С шестерёнки капает масло. Каждую каплю часы отсчитывают как минуту.','winder'],
+      stage:[8,6.54,2,'child','living',0x52718b,'Заглянуть за кулисы','Кукольный театр из обувной коробки. Бумажный кот Мурр держит в лапах афишу с сегодняшней датой.'],
+      paint:[9,6.96,-4,'books','photo',0x9b723f,'Присмотреться к этюду','Королевские ворота. У третьей фигуры моё лицо. Краска ещё липнет к пальцу.']
     };
     // Two furnishings in the main hall, three on the far side of the passage.
     const halls={
@@ -1472,11 +1497,11 @@ function makeRoom(m,id,items={},saved={}){
       loft:[0x684a36],
       beacon:[0x496b77,'nautical','radio','books','lens','nautical']
     };
-    const home=homes[id],plan=halls[id];
+    const home=single?[flats[single][0],flats[single][5]]:homes[id],plan=halls[id];
     let tone=home?home[1]:plan[0];
     const station=id==='trains'||id==='berth',hotel=id==='keysdesk'||id==='skipper';
     const old=id==='gilding'||id==='beacon'||id==='loft',long=hotel||station||id==='lecture';
-    const half=home?6.75:old?7.2:long?10.3:8.55;
+    const half=single?flats[single][1]/2:home?6.75:old?7.2:long?10.3:8.55;
     const north=home?-13.72:long?-12.45:old?-8.73:-10.28;
     const high=home?3.29:station?5.83:old?4.8:3.85;
     seed+=Object.keys(visits).indexOf(id)*3037;
@@ -1803,7 +1828,7 @@ function makeRoom(m,id,items={},saved={}){
     function furnish(kind,x,n,s,width,primary=false,windowX){
       const z=n+.72,mid=(n+s)/2,d=s-n,w=Math.min(width-1.11,3.06);
       if(kind==='sleep'){
-        const shift=home&&!base&&x>0?.94:0,X=x-.62+shift;
+        const shift=multi&&!base&&x>0?.94:0,X=x-.62+shift;
         wall(X,n+1.61,1.86,2.46,1.02);
         pad(X,.36,n+1.61,1.84,.439,2.41,walnut,.05);
         pad(X,.67,n+.45,1.93,1.29,.168,oak,.059);
@@ -2473,42 +2498,96 @@ function makeRoom(m,id,items={},saved={}){
       wallPaint(4.13,1.88,'←  К ЛЕСТНИЦЕ',.229,0xffedc3,true);
       for(let z of [5.66,1.63,-3.04,-6.33])tube(0,z,false,H-.26);
     }
-    // Signed plan numbers choose a side passage, short vestibule, suite
-    // or open kitchen, and the side on which the apartment is entered.
+    function apartment(kind,l,r,first){
+      const [number,,plan,front,rear,colour,...details]=flats[kind];
+      const side=Math.sign(plan),entry=side<0?l+1.23:r-1.23;
+      divide(2,l,r,[[entry,1.76,'КВ. '+number,side]]);
+      flat(entry,.024,2.77,1.38,.69,walnut,5);
+      b(entry,3.027,2.16,.38,.093,.28,brass);
+      pad(entry,2.994,2.324,.286,.094,.1,cream,.033);
+      light(entry,2.96,2.46,3.54,warm,.21);
+      const w=r-l,shape=abs(plan),edge=entry-side*1.04;
+      const left=side>0?l:edge,right=side>0?edge:r,u=(left+right)/2;
+      const split=-2.83-.27*(number%4),end=-8.46+.33*((first+shape)%3);
+      cameraZone(left,right,split,2);
+      cameraZone(left,right,end,split);
+      cameraZone(entry-1,entry+1,end,2,[entry,2.16,1.63],[entry,2.16,end+.38]);
+      cameraZone(l,r,N,end,[(l+r)/2+side*2.18,2.62,end-.47]);
+      tone=colour;
+      flat((l+r)/2,.009,(N+2)/2,w,2-N,shape%2?0xfff0da:0xbd956d,shape%2?261:8,w/2.42,5.9);
+      // The hall can end at the first arch, run to the window room,
+      // or dissolve into an enfilade along one side of the furniture.
+      if(shape<3){
+        // Swing clear of the kitchen chairs and the toy table.
+        const narrow=front==='cook'||front==='child';
+        const openings=[[split/2+1.6,narrow?1.41:1.72,'',narrow?-1:1,-side]];
+        if(shape===1)openings.unshift([split-1.49,1.69,'',1,-side]);
+        divide(edge,shape===1?end:split,2,openings,true);
+      }
+      if(shape!==4)divide(split,left,right,shape===2?[[u,2.23]]:[]);
+      else{
+        b(u,H-.16,split,right-left,.31,.225,walnut,8);
+        for(const a of [left+.16,right-.16])block(a,split,.213,H,.218,oak,8);
+      }
+      if(shape===3)divide(split,Math.min(edge,entry+side*1.23),Math.max(edge,entry+side*1.23),[[entry,1.68,'',side]]);
+      divide(end,l,r,[[entry,shape===1?2.04:1.75,'',side]]);
+      // Different wall finishes and light temperatures in each flat.
+      for(const x of [l+.104,r-.104]){
+        b(x,1.65,(N+2)/2,.018,3.27,2-N,tint(tone,1.56),shape===4?8:258,2.3);
+        b(x,.081,(N+2)/2,.058,.157,2-N,walnut,8);
+      }
+      furnish(front,u,split,2,right-left);
+      furnish(rear,u,end,split,right-left);
+      // Keep the blind pocket between the table and cupboard closed.
+      if(kind==='pots')chair(u,split-.44,0x765143,-1);
+      if(shape<3)runner(entry,0,1.34,3.31);
+      else lamp(entry,-.8,shape===3?soft:blue);
+      const win=(l+r)/2+side*1.38,Y=(l+r)/2-side*1.64;
+      radiatorWindow(win,N,2.03);
+      // The resident's letter hangs on the inside wall, past the
+      // door swing. Keep the centre of the passage and its view clear.
+      if(keepsakes[kind]){
+        const X=entry+side*1.04,Z=-1.87;
+        b(X+side*.093,1.614,Z,.17,.642,.494,oak,8);
+        b(X,1.614,Z,.059,.785,.624,walnut,8);
+        b(X-side*.036,1.614,Z,.027,.716,.569,oak,8);
+        b(X-side*.061,1.598,Z,.016,.545,.421,cream,14);
+        b(X-side*.089,1.84,Z,.047,.061,.061,rust);
+        for(let j=0;j<5;j++)b(X-side*.072,1.73-j*.068,Z,.006,.014,j===4?.156:.314,iron);
+        const slip=spot('inspect',X-side*.26,Z);
+        Object.assign(slip,{tenant:kind,mark:X-side*.106,label:'Прочитать записку на стене'});
+        light(X-side*.42,2.1,Z,2.72,warm,0);
+      }
+      souvenir(Y,N+1.21,kind,...details);
+      if(shape===2||shape===4)runner((l+r)/2,end-1.47,3.34,1.96);
+      else{
+        floorLamp(Y-side*1.069,end-1.06);
+        chair(Y,end-1.41,tone);
+      }
+      ivy(win+side*1.12,.03,N+1.24,.75+rand()*.79);
+      if(keepsakes[kind])bulb(Y,N+2.42,3.08,kind==='film'?0xae5136:0xdbac79,3.76);
+      else lamp(Y,N+2.42,shape===3?0xffa773:soft);
+      return entry;
+    }
+    function vestibule(){
+      const side=Math.sign(flats[single][2]);
+      cameraZone(-W,W,2,S,[-side*(W-.38),2.52,7.16],[side*(W-.38),2.52,7.16]);
+      flat(0,.01,4.87,2*W,5.43,0xe3dbc1,257,2.25,1.84);
+      letterRack(-side*(W-1.58),2.394);
+      lamp(-side*.65,4.17);
+      if(home[0]%2)bench(-side*(W-1.39),6.94,1.82,oak,-1);
+      else ivy(-side*(W-.57),.03,6.83,1.63);
+      for(let j=0;j<3;j++)b(side*(W-.19-j*.106),1.64,6.46,.071,3.27,.094,j?iron:rust,10);
+      apartment(single,-W,W,home[0]);
+    }
     function neighbours(){
-      const tenants={
-        postbox:[
-          [1,'sew','sleep',0x945454,'lace','Рассмотреть кружево','Вместо узора вышита карта острова. На месте Медового моста застряла иголка.'],
-          [-3,'living','nautical',0x557886,'boats','Пустить кораблик','Извещение сложено в кораблик. «Груз прибыл. Вручить капитану у Высокого моста».'],
-          [-2,'cook','books',0xac783f,'chess','Сделать ход','На дне коробки шахмат карандашом выведено «Партия до первого трамвая». Чёрные играют янтарём.'],
-          [4,'child','garden',0x627b58,'train','Завести паровоз','Из-под колёс вылетел билет. Северный вокзал — Зеленоградск. Детский. В один конец.','winder']],
-        flatsea:[
-          [-4,'nautical','living',0x506075,'fish','Покормить рыбок','Рыбок нет. Сухие хлопья уплывают против течения к крохотной трубе.','splash'],
-          [2,'books','cook',0x855140,'pots','Приподнять крышку','В кастрюле целая гора клопсов. Под крышкой записка «Каперсы у тёти Нины, этажом выше».'],
-          [3,'living','sew',0x977347,'preserves','Проверить банки','Огурцы, каперсы, облепиха. На баночке поменьше — «Море, июль».','ceramic'],
-          [-1,'radio','sleep',0x486868,'wire','Поднести наушники','В наушниках старая запись. Между позывными — названия мостов. На Медовом закладывает оба уха.','interference']],
-        shiphome:[
-          [2,'sleep','cook',0x78628b,'ships','Заглянуть в бутылку','У «Витязя» внутри бутылки горят каюты. На корме у оловянного матроса поднята рука.'],
-          [1,'bags','living',0x6e7352,'cases','Отстегнуть ремешок','На бирках — Калининград, Клайпеда, Киль. Вещи завёрнуты во вчерашнюю «Калининградку».','satchel'],
-          [-4,'garden','books',0x8f4932,'shells','Прислушаться к раковине','Звенит посуда. Упала вилка. Отнимаю раковину от уха — снова тихо.','ceramic'],
-          [-3,'cook','radio',0x455b70,'scope','Посмотреть в окуляр','В окне напротив такая же труба. Моргаю. В том окне на миг гаснет свет.','winder']],
-        plants:[
-          [-3,'garden','sleep',0x6f5842,'hive','Приподнять рамку','Соты полны тёплого мёда. За стеной, в стороне Ботанического сада, что-то загудело.','hum'],
-          [4,'living','cook',0x557368,'bulbs','Прочитать этикетку','«Луковицы из старого сада на Каштановой аллее. Высаживать, когда пройдёт последний трамвай».'],
-          [1,'books','child',0x966948,'kite','Размотать бечёвку','На хвосте змея повязан детский шарф. Конец лески зажат рамой снаружи.'],
-          [-2,'sew','garden',0x805a6b,'weave','Тронуть нить','Шерсть колючая и сырая. Изнанка коврика в точности повторяет рисунок ледяных трещин на Верхнем озере.']],
-        redroom:[
-          [3,'photo','sleep',0x88473f,'film','Поднести плёнку к свету','На плёнке фотограф снимает пару у Южного вокзала. От кадра к кадру человек на заднем плане подходит всё ближе.'],
-          [-1,'cook','clock',0x58796e,'clocks','Сверить время','Шесть тринадцать. С шестерёнки капает масло. Каждую каплю часы отсчитывают как минуту.','winder'],
-          [2,'child','living',0x52718b,'stage','Заглянуть за кулисы','Кукольный театр из обувной коробки. Бумажный кот Мурр держит в лапах афишу с сегодняшней датой.'],
-          [-4,'books','photo',0x9b723f,'paint','Присмотреться к этюду','Королевские ворота. У третьей фигуры моё лицо. Краска ещё липнет к пальцу.']]
-      }[id];
+      const offset=home[6],former=home[7];
       stairwell(0);
       if(lowest<0)basement();
       for(let f=1;f<=2;f++){
         level(f);
-        const first=home[0]+2*f,mid=[-.48,.47,-.37,.35,.21][Object.keys(homes).indexOf(id)]*(f===1?1:-1);
-        const row=tenants.slice(2*f-2,2*f),D=S-N;
+        const first=home[0]+2*f,mid=offset*(f===1?1:-1);
+        const D=S-N;
         tone=home[1];
         flat(0,0,(N+S)/2,W*2,D,bone,262,4.6,7.3);
         flat(0,H,(N+S)/2,W*2,D,0xaea694,6,6,9);
@@ -2518,87 +2597,26 @@ function makeRoom(m,id,items={},saved={}){
         partition(W+.1,(N+jamb)/2,.2,jamb-N,cream,0,258);
         partition(mid,(N+2)/2,.18,2-N,cream,0,258);
         stairwell(f);
-        const bays=row.map(([plan],i)=>{
-          const l=i?mid:-W,r=i?W:mid,side=Math.sign(plan);
-          return {l,r,side,entry:side<0?l+1.23:r-1.23};
-        });
-        divide(2,-W,W,bays.map(({entry,side},i)=>[entry,1.76,'КВ. '+(first+i),side]));
-        for(const {entry} of bays){
-          flat(entry,.024,2.77,1.38,.69,walnut,5);
-          b(entry,3.027,2.16,.38,.093,.28,brass);
-          pad(entry,2.994,2.324,.286,.094,.1,cream,.033);
-          light(entry,2.96,2.46,3.54,warm,.21);
+        const entries=[];
+        for(let i=0;i<2;i++){
+          const l=i?mid:-W,r=i?W:mid,kind=former[2*f-2+i];
+          if(keepsakes[kind])entries.push(apartment(kind,l,r,first));
+          else{
+            // Old flatDoors entries cannot open a vacated flat.
+            partition((l+r)/2,2,r-l,.17,cream,tone,258,6);
+            const x=(l+r)/2;
+            entries.push(x);
+            const seal=door(x,'inspect','КВ. '+(first+i),false,2,1.36);
+            face(x,1.5,2.283,.38,.26,cream,14);
+            const [,address]=Object.values(singleFlats).find(v=>v[4]===kind);
+            Object.assign(seal,{label:'Прочитать записку',line:'«Почту пересылать по новому адресу. '+address+', кв. '+flats[kind][0]+'».',effect:'paper'});
+          }
+          tone=home[1];
         }
-        // Where the neighbouring family leaves things outside the door.
-        const X=(bays[0].entry+bays[1].entry)/2;
+        const X=(entries[0]+entries[1])/2;
         if(id==='plants'||f===1&&id==='postbox')for(let j=-1;j<2;j++)ivy(X+j*.68,.03,2.66,1.47-.43*abs(j));
         else if(id==='shiphome'||id==='flatsea')bench(X,2.6,1.62,oak);
         else picture(X,1.89,2.18,f);
-        for(let i=0;i<2;i++){
-          const [plan,front,rear,colour,...memory]=row[i],{l,r,side,entry}=bays[i];
-          const w=r-l,shape=abs(plan),edge=entry-side*1.04;
-          const left=side>0?l:edge,right=side>0?edge:r,u=(left+right)/2;
-          const split=-2.83-.27*((first+i)%4),end=-8.46+.33*((first+shape)%3);
-          cameraZone(left,right,split,2);
-          cameraZone(left,right,end,split);
-          cameraZone(entry-1,entry+1,end,2,[entry,2.16,1.63],[entry,2.16,end+.38]);
-          cameraZone(l,r,N,end,[(l+r)/2+side*2.18,2.62,end-.47]);
-          tone=colour;
-          flat((l+r)/2,.009,(N+2)/2,w,2-N,shape%2?0xfff0da:0xbd956d,shape%2?261:8,w/2.42,5.9);
-          // The hall can end at the first arch, run to the window room,
-          // or dissolve into an enfilade along one side of the furniture.
-          if(shape<3){
-            // Swing clear of the kitchen chairs and the toy table.
-            const narrow=front==='cook'||front==='child';
-            const openings=[[split/2+1.6,narrow?1.41:1.72,'',narrow?-1:1,-side]];
-            if(shape===1)openings.unshift([split-1.49,1.69,'',1,-side]);
-            divide(edge,shape===1?end:split,2,openings,true);
-          }
-          if(shape!==4)divide(split,left,right,shape===2?[[u,2.23]]:[]);
-          else{
-            b(u,H-.16,split,right-left,.31,.225,walnut,8);
-            for(const a of [left+.16,right-.16])block(a,split,.213,H,.218,oak,8);
-          }
-          if(shape===3)divide(split,Math.min(edge,entry+side*1.23),Math.max(edge,entry+side*1.23),[[entry,1.68,'',side]]);
-          divide(end,l,r,[[entry,shape===1?2.04:1.75,'',side]]);
-          // Different wall finishes and light temperatures in each flat.
-          for(const x of [l+.104,r-.104]){
-            b(x,1.65,(N+2)/2,.018,3.27,2-N,tint(tone,1.56),shape===4?8:258,2.3);
-            b(x,.081,(N+2)/2,.058,.157,2-N,walnut,8);
-          }
-          furnish(front,u,split,2,right-left);
-          furnish(rear,u,end,split,right-left);
-          // Keep the blind pocket between the table and cupboard closed.
-          if(id==='flatsea'&&f===1&&i===1)chair(u,split-.44,0x765143,-1);
-          if(shape<3)runner(entry,0,1.34,3.31);
-          else lamp(entry,-.8,shape===3?soft:blue);
-          const win=(l+r)/2+side*1.38,Y=(l+r)/2-side*1.64;
-          radiatorWindow(win,N,2.03);
-          // The resident's letter hangs on the inside wall, past the
-          // door swing. Keep the centre of the passage and its view clear.
-          if(keepsakes[memory[0]]){
-            const X=entry+side*1.04,Z=-1.87;
-            b(X+side*.093,1.614,Z,.17,.642,.494,oak,8);
-            b(X,1.614,Z,.059,.785,.624,walnut,8);
-            b(X-side*.036,1.614,Z,.027,.716,.569,oak,8);
-            b(X-side*.061,1.598,Z,.016,.545,.421,cream,14);
-            b(X-side*.089,1.84,Z,.047,.061,.061,rust);
-            for(let j=0;j<5;j++)b(X-side*.072,1.73-j*.068,Z,.006,.014,j===4?.156:.314,iron);
-            const slip=spot('inspect',X-side*.26,Z);
-            Object.assign(slip,{tenant:memory[0],mark:X-side*.106,label:'Прочитать записку на стене'});
-            light(X-side*.42,2.1,Z,2.72,warm,0);
-          }
-          souvenir(Y,N+1.21,...memory);
-          if(shape===2||shape===4)runner((l+r)/2,end-1.47,3.34,1.96);
-          else{
-            floorLamp(Y-side*1.069,end-1.06);
-            chair(Y,end-1.41,tone);
-          }
-          ivy(win+side*1.12,.03,N+1.24,.75+rand()*.79);
-          if(keepsakes[memory[0]])bulb(Y,N+2.42,3.08,memory[0]==='film'?0xae5136:0xdbac79,3.76);
-          else lamp(Y,N+2.42,shape===3?0xffa773:soft);
-        }
-        tone=home[1];
         lamp(-3.56,4.13);tube(3.66,4.21);
         bench(-4.83,6.99,2.41,oak,-1);
         for(let j=0;j<3;j++)b(-W+.23+j*.127,1.63,3.65,.076,3.26,.092,j?iron:rust,10);
@@ -2623,7 +2641,27 @@ function makeRoom(m,id,items={},saved={}){
       wiring([[x-1.11,H,z],[x-1.11,2.32,z],[x-.73,1.92,z],[x,1.92,z]],.022,black);
       counterLight(x, z+.28,1.4,.60);
       paper(x,z+.69,.022,6,.391);
-      find(x,z+.39,false,'Заглянуть в почтовые ящики');
+      if(single){
+        const traces={
+          train:'Прокомпостированный билет. Две дырочки как раз на месте глаз у контролёра на фотографии.',
+          hive:'На конверте вместо сургуча пчелиный воск. От него ещё пахнет июлем.',
+          bulbs:'Между рекламными листками проклюнулся зелёный росток.',
+          chess:'На обороте квитанции доигрывали партию. Белые сдались за минуту до полуночи.',
+          stage:'Два билета в партер. Оба вместе поместились бы под ногтём.',
+          weave:'Из щели свисает мокрая шерстяная нитка. На конце узелок со льдом внутри.',
+          clocks:'В конверте тикает. Переворачиваю — перестаёт.',
+          scope:'На фотографии этот же ящик. Из щели торчит уголок фотографии.',
+          cases:'Открытка из Киля. Из всех слов на ней уцелело одно. «Дома».',
+          paint:'На пожелтевшей газете свежий отпечаток пальца в синей краске.',
+          fish:'На донышке блестит серебряная чешуйка. Пахнет речной водой.',
+          boats:'У извещения о посылке загнуты уголки. Если потянуть, получится парус.',
+          shells:'В квитанции за телефон мелкий белый песок.',
+          pots:'Рецепт на обороте телеграммы. Последнюю строчку кто-то слизнул.',
+          preserves:'Под резинкой пачка круглых этикеток. На каждой — своё время года.'
+        };
+        inspect(x,z+.39,traces[single],'paper','Заглянуть в ящик № '+home[0]);
+      }
+      else find(x,z+.39,false,'Заглянуть в почтовые ящики');
     }
     if(id==='loft'){
       cameraZone(-W,W,-4.64,S);
@@ -2785,7 +2823,8 @@ function makeRoom(m,id,items={},saved={}){
       inspect(1.53,1.46,'Здесь на месте моего дома — крошечный картонный дом. Внутри тоже горит окно.','hum','Заглянуть в окно');
       return;
     }
-    if(home){
+    if(single)vestibule();
+    else if(home){
       const hall=1.56,split=id==='plants'?-3.58:id==='flatsea'?-3.11:-3.24;
       const back=-8.28;
       cameraZone(-hall,hall,back,2,[.57,2.23,1.58],[-.57,2.23,back+.42]);
@@ -5637,7 +5676,7 @@ function makeRoom(m,id,items={},saved={}){
     }
     function clear(c,limit=2.24){
       const dx=c[0]-x,dz=c[2]-z,dy=c[1]-1.12;
-      if(dx*dx+dz*dz<limit*limit||c[0]<-W+.21||c[0]>(residential?stairEast:wing?.[0]||W)-.21||c[2]<N+.27||c[2]>S-.24)return false;
+      if(dx*dx+dz*dz<limit*limit||c[0]<-W+.21||c[0]>(multi?stairEast:wing?.[0]||W)-.21||c[2]<N+.27||c[2]>S-.24)return false;
       if(residential&&(!stairView(x,z,y,c)||doors.blocked(x,z,y,dx,dz)))return false;
       for(const set of [occluders,overhead]){
         for(const [l,r,n,s,h] of set){
@@ -5683,7 +5722,7 @@ function makeRoom(m,id,items={},saved={}){
     if(residential&&(x>W||y<0))return "stone";
     if(residential&&y>1)return z>2?"tile":"wood";
     if(visits[id]){
-      if(roomsWithFlats.has(id))return z>2?'tile':abs(x)<.84&&z>-7.65?'rug':'wood';
+      if(residential)return z>2?'tile':abs(x)<.84&&z>-7.65?'rug':'wood';
       return ['keysdesk','skipper','seam','etude','stacks','loft'].includes(id)?'wood':['gilding','beacon'].includes(id)?'stone':'tile';
     }
     if(!['cellar','lab','bunker'].includes(id)&&abs(z-S+.881)<.49&&
@@ -5724,8 +5763,8 @@ function makeRoom(m,id,items={},saved={}){
     const dist=a=>((a[0]-lx)**2+(a[2]-lz)**2+1+(residential||gallery?3*(a[1]-ly-1.82)**2:0))/(a[3]*a[3]);
     return latest=lights.slice().sort((a,b)=>dist(a)-dist(b)).slice(0,8);
   }
-  const acoustics=visits[id]?(roomsWithFlats.has(id)?'study':id==='berth'||id==='trains'?'hall':id==='beacon'?'tower':id==='gilding'?'cellar':'school'):id;
-  return {walls,mirrors,powerRow,passages,sight:roomSight(m.v),frames:frames.concat(featured,shots),acoustics,doors,lostKeys,...(residential?{surface,onStairs,stairView,storey,lowest}:gallery||{}),sources:lights,lights:lightsAt({x:0,z:5}),lightsAt,spots,camera,lensSpace,tread,visible};
+  const acoustics=visits[id]?(residential?'study':id==='berth'||id==='trains'?'hall':id==='beacon'?'tower':id==='gilding'?'cellar':'school'):id;
+  return {walls,mirrors,powerRow,passages,sight:roomSight(m.v),frames:frames.concat(featured,shots),acoustics,doors,lostKeys,...(multi?{surface,onStairs,stairView,storey,lowest}:gallery||{}),sources:lights,lights:lightsAt({x:0,z:5}),lightsAt,spots,camera,lensSpace,tread,visible};
 }
 
 

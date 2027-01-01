@@ -97,6 +97,8 @@ function roomFrames(room,id){
      wide(.15,2.38,7.23,0,2.75,1.38,y)
      wide(10.92,2.46,6.87,5.1,5.93,1.38,y)
    }
+ }
+ if(room.doors){
    for(const {views,y} of room.frames){
      if(!views||views.length!==2||views[0][1]!==2.16)continue
      const x=views[0][0]
@@ -1294,6 +1296,10 @@ function createGame(){
      take.height=city.grade(x,z)+y;take.yaw=yaw;take.who=who
      return
    }
+   if(target.souvenir&&singleFlats[room]&&!memory.flatsSeen?.includes(room)){
+     (memory.flatsSeen??=[]).push(room)
+     write(saveKey,memory)
+   }
    if(kind==='inspect'){say(target.line,4.4);sound.fx(target.effect||'paper',.14,.53);return}
    if(kind==='story'){
      if(id==='loft'&&!memory.modelLit&&Object.keys(errands).every(k=>memory.found.includes(k+'+'))){
@@ -1760,7 +1766,7 @@ function createGame(){
     }
     if(s.kind==='enter'){
       if(r<range){door=id;range=r}
-      active=id==='museum'?['lions','flood'].some(k=>!memory.found.includes(k)):
+      active=singleFlats[id]?!memory.flatsSeen?.includes(id):id==='museum'?['lions','flood'].some(k=>!memory.found.includes(k)):
        active||!memory.found.includes(id+'+')||
        id==='church'&&!memory.passages.includes('cellar')||
        id==='hospital'&&!memory.passages.includes('hospital')||
@@ -3005,6 +3011,8 @@ function createGame(){
       for(const s of inside.spots){
         if((s.id==='basin'||s.id==='tackle')&&dist(s.x,s.z)<10&&abs(P.y-(s.y||0))<.32)
           waterworks.draw(m,s,time,take,cam)
+        if(s.souvenir&&singleFlats[room]&&!memory.flatsSeen?.includes(room)&&inside.visible(P,s))
+          m.glow(s.x,1.19,s.z,.13+.033*sin(time*2.7),0xffd68c)
         const note=s.tenant,station=keepsakes[s.souvenir]
         if((note&&!memory.tenants?.[note]?.letter||station&&!collected(s.souvenir))&&inside.visible(P,s)){
           const d=note?.079:.177

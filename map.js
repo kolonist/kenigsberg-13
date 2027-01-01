@@ -147,10 +147,11 @@ async function cityMap(city,player,roomId,memory,jump) {
     let {kind,id}=p,word='',title='',info='',ink=blue,rank=0,done=false;
     const saved=kind==='phone'&&memory.phone===id;
     if(kind==='enter'){
-      title=names[id]||id;word=shortName[id]||title;
-      done=id==='museum'?found.includes('lions')&&found.includes('flood'):found.includes(id)&&found.includes(id+'+');rank=5;ink=burgundy;
+      const flat=typeof singleFlats!=='undefined'&&singleFlats[id];
+      title=names[id]||id;word=flat?'подъезд':shortName[id]||title;
+      done=flat?!!memory.flatsSeen?.includes(id):id==='museum'?found.includes('lions')&&found.includes('flood'):found.includes(id)&&found.includes(id+'+');rank=5;ink=burgundy;
       const street=typeof addresses==='undefined'?'':addresses[id];
-      info=[street,done?'Мои записи':found.includes(id)||found.includes(id+'+')?'Есть запись':''].filter(Boolean).join(' · ');
+      info=[street,flat?(done?'Осмотрено':''):done?'Мои записи':found.includes(id)||found.includes(id+'+')?'Есть запись':''].filter(Boolean).join(' · ');
     }else if(kind==='return'){
       title=id==='cellar'?'Ход в крипту':'Служебный вход'
       info=id==='cellar'?'Под Преголей к собору':'Во двор через рентген'

@@ -3,6 +3,25 @@ const names={museum:'Музей изобразительных искусств'
 const addresses={museum:'Ленинский проспект, 83',market:'Солнечный бульвар, 1',school:'Эпроновская, 31',mall:'Театральная, 30',hall:'Площадь Победы, 1',police:'Михаила Галковского, 2',church:'Канта, 1',tower:'Октябрьская, 2А',hospital:'Университетская, 1А',bunker:'Университетская, 2А'}
 // Centimetre-rounded centres of existing door triggers (not building centroids).
 // An inner address uses the parent building's return stack and map position.
+// One accessible flat behind each of these street doors. The last field
+// selects the original apartment plan and its object, independent of address.
+const singleFlats={
+ hometrain:['Дом у площади','Угол Ленинского и Черняховского',-437.70,-680.01,'train'],
+ homehive:['Дом с пасекой','Черняховского, 32',-201.87,-767.60,'hive'],
+ homebulbs:['Дом садовода','Генерала Галицкого, 1/3',-521.11,-518.37,'bulbs'],
+ homechess:['Дом шахматиста','Ленинский проспект, 6',-391.28,-509.20,'chess'],
+ homestage:['Дом кукольника','Профессора Севастьянова, 21',-227.32,-518.58,'stage'],
+ homeweave:['Дом ткачихи','Генерала Соммера, 32–44',-136.85,-550.44,'weave'],
+ homeclocks:['Дом часовщика','Больничная, 6',-366.89,-399.18,'clocks'],
+ homescope:['Дом наблюдателя','Пролетарская, 5А',-93.41,-335.42,'scope'],
+ homecases:['Дом с чемоданами','Московский проспект, 35',-287.13,-222.27,'cases'],
+ homepaint:['Дом художника','Московский проспект, 68',192.82,-141.00,'paint'],
+ homefish:['Дом с аквариумом','Набережная Генерала Карбышева, 8',195.33,43.08,'fish'],
+ homeboats:['Дом у реки','Старопрегольская набережная, 8А',-93.35,126.12,'boats'],
+ homeshells:['Дом моряка','Ленинский проспект, 34',-255.81,139.78,'shells'],
+ homepots:['Дом с кухней','Октябрьская, 53',157.00,231.51,'pots'],
+ homepreserves:['Дом с кладовой','Эпроновская, 15',-8.93,259.55,'preserves']
+}
 const visits={
  postbox:['Подъезд на Эпроновской','Эпроновская, 33',-16.38,146.99],
  flatsea:['Квартира радиста','Октябрьская, 27',128.02,163.6],
@@ -23,7 +42,8 @@ const visits={
  pantry:['Склад и пекарня',null,'market'],
  bureau:['Приёмная',null,'hall'],
  gilding:['Реставрация',null,'cellar'],
- loft:['Чердак макетчика',null,'postbox']
+ loft:['Чердак макетчика',null,'postbox'],
+ ...singleFlats
 }
 const annexes={}
 for(const [id,[title,address,at]] of Object.entries(visits)){
