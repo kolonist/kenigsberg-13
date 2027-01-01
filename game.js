@@ -1475,9 +1475,328 @@ function createGame(){
      }
    }
  }
+ // A negative kept in the lining of the raincoat. The lock and the
+ // session are independent saves so the player can walk away between them.
+ let tumblers
+ function chairLabel(){
+   if(!memory.found.includes('seatStrip'))return 'Проверить карман плаща'
+   return memory.seatOpen?'Сесть · ряд 6, место 13':'Осмотреть замок кресла'
+ }
+ function chair(){
+   if(!memory.found.includes('seatStrip')){
+     readItem('seatStrip','world')
+     return
+   }
+   if(!memory.found.includes('plaza+')){
+     say('Кресло стянуто тросом. Нужен билет… Проверю кассы у входа в кинотеатр.',5)
+     sound.fx('locked');return
+   }
+   if(!memory.seatOpen){
+     tumblers=[0,0,0]
+     const rows=hallPhoto.bare.map((bare,j)=>{
+       const seats=Array.from({length:13},(_,k)=>'<i class="'+(j===5&&k===12?'coat':bare.includes(k+1)?'dry':'')+'"></i>').join('')
+       return '<div class="'+(hallPhoto.rows.includes(j+1)?'marked':'')+'"><b>'+(j+1)+'</b>'+seats+'</div>'
+     }).join('')
+     const wheels=tumblers.map((_,j)=>'<button data-act="wheelSeat-'+j+'" aria-label="Разряд '+(j+1)+'"><span>0</span></button>').join('')
+     overlay('errand','<section class="panel seatCode"><small>КАРО　 /　 ЗАЛ 6　 ·　 МЕСТО 13</small>'+
+       '<h2>Замок на тросе</h2><div class="seatPrint"><small>Э К Р А Н</small>'+rows+'</div>'+
+       '<div class="rowFilm">Ⅱ　 /　 Ⅳ　 /　 Ⅶ</div><p>«Считай спинки без снега. Начни от экрана».</p>'+
+       '<nav class="wheels">'+wheels+'</nav><output>Нажимайте на цифры, чтобы повернуть колёсики.</output>'+
+       '<nav class="release">'+button('openSeat','Снять трос')+button('back','Отойти')+'</nav></section>')
+     return
+   }
+   if(memory.screened)return
+   direct('lastShow',23.992,-4.67,'',17.75)
+   if(!take)return
+   take.lamp=P.lamp;P.lamp=false
+   thought=null;reaction=null
+   memory.screened=true
+   if(!preview)write(saveKey,memory)
+   $('cinema').hidden=false;$('hud').hidden=true
+   showFrame(take,0,()=>false)
+ }
+ function turnSeat(a){
+   if(a!=='openSeat'){
+     const i=+a.slice(-1)
+     tumblers[i]=(tumblers[i]+1)%10
+     const key=panel.querySelector('[data-act="'+a+'"]')
+     key.querySelector('span').textContent=tumblers[i]
+     key.setAttribute('aria-label','Разряд '+(i+1)+' · '+tumblers[i])
+     sound.fx('click',.3*(i-1),.6)
+   }else if(!hallPhoto.rows.every((row,i)=>hallPhoto.bare[row-1].length===tumblers[i])){
+     sound.fx('locked')
+     panel.querySelector('output').textContent='Трос натянут. Каждому кадру нужна одна цифра. Считай тёмные кресла в этом ряду.'
+   }else{
+     releaseSeat()
+   }
+ }
+ function releaseSeat(){
+   memory.seatOpen=true
+   if(!preview)write(saveKey,memory)
+   resume()
+   direct('seatCable',24.37,-4.45,'',1.68)
+   take.lamp=P.lamp;P.lamp=false
+   thought=null;reaction=null
+   sound.fx('key')
+   $('cinema').hidden=false;$('hud').hidden=true
+   cableFrame(0,()=>false)
+ }
+ function cableFrame(t,cue){
+   const follow=smooth((t-.36)/.54)
+   cam=[25.07+.24*follow,9.66-.57*follow,-4.16]
+   look=[24.36+.2*follow,9.385-.62*follow,-4.49]
+   shot={detail:true,fov:2.38,macro:true}
+   if(cue(.31))sound.fx('click',.3)
+   if(cue(.79))sound.fx('key',.22,.78)
+   if(t>=take.duration){leaveShow();say('Трос упал. На сиденье сухо.',2.6)}
+ }
+ function cable(m,t){
+   // The brass lock slides clear of the armrest, falls, then bounces.
+   const slide=smooth((t-.17)/.29),fall=max(0,t-.425)
+   const bounce=clamp((fall-.354)/.17)
+   const y=max(.11,.724-4.9*fall*fall)+.043*sin(PI*bounce)
+   const x=.366+.144*slide+.083*smooth(fall/.59)
+   m.at(23.992,-4.67,0,8.64)
+   const drop=smooth((t-.35)/.48)
+   for(let s of [-1,1]){
+     let a=[x,y+.072,.218+s*.068]
+     for(let j=1;j<=10;j++){
+       const u=j/10
+       const b=[mix(x,mix(s*.31,.53,drop),u)+.09*drop*sin(8*u+s),
+         mix(y+.072,mix(1.34,.031,drop),u),mix(.218+s*.068,-.29-.55*drop,u)]
+       m.beam(a,b,.024,0x92857a,10);a=b
+     }
+   }
+   m.box(x,y,.218,.131,.216,.288,0xa8753c,10)
+   for(let i=-1;i<=1;i++){
+     m.box(x+.07,y,.218+i*.083,.028,.137,.064,0x272429,10)
+     for(let j of [-1,0,1])m.box(x+.086,y+j*.039,.218+i*.083,.009,.009,.054,0x998e6e)
+   }
+   m.at()
+ }
+ function leaveShow(){
+   P.lamp=take.lamp
+   shot=take=reaction=null;scene='play';stop();camA=P.a;cam=null
+   $('cinema').hidden=true;$('hud').hidden=false
+   camera(0);nearest();say('')
+ }
+ function showFrame(q,t,cue){
+   // Cut on contact with the cushion. There is no path through the seat
+   // collision box. Only the actor rig moves, leaving the aisle pose intact.
+   const film=t-1.92
+   if(cue(.38))sound.fx('hooks',.4,.51)
+   if(cue(1.92))sound.fx('relay',-.28)
+   if(cue(2.23)||cue(4.36)||cue(6.52)||cue(8.61))sound.fx('hum',-.26,.68)
+   if(film>0&&t<10.36&&floor(film*9)!==q.tooth){
+     q.tooth=floor(film*9);sound.fx('winder',-.2,q.tooth%2?.24:.42)
+   }
+   if(cue(4.5))say('Это же Медовый мост…',2.4)
+   if(cue(7.32))sound.fx('glass',-.12)
+   if(cue(9.73))sound.fx('snapRib',.12,.86)
+   if(cue(10.02))sound.fx('crash')
+   if(cue(11.57))sound.fx('breath',.43,.57)
+   if(cue(12.21))sound.fx('shutter',-.4)
+   if(cue(13.13))say('Это же я. Сейчас.',2.2)
+   if(cue(15.07))sound.fx('relay')
+   const cut=(eye,aim,fov,macro=false)=>{
+     cam=eye;look=aim;shot={fov,macro,detail:true,radio:0}
+   }
+   if(t<1.92){
+     const u=smooth(t/1.92)
+     cut([25.48-.34*u,10.45-.48*u,-3.09],[24,9.76-.24*u,-4.48],1.62)
+   }else if(t<3.54){
+     cut([19.47-.43*smooth(film/1.62),11.14,-13.02],[18.48,11.59,-15.74],2.65)
+   }else if(t<4.2){
+     cut([24.34,10.84,-5.85],[23.99,10.005,-4.57],3.08)
+   }else if(t<6.18){
+     const u=smooth((t-3.54)/2.64)
+     cut([24.62-.63*u,10.85-.43*u,-6.68+u*.48],[21.4,10.36,1.52],1.53)
+   }else if(t<10.36){
+     const u=smooth((t-6.18)/4.18),hit=clamp(1-(t-10.02)*3)*Number(t>10.02)
+     cut([18.48+.064*sin(59*t)*hit,10.98-.18*u,1.1+2.25*u],[18.5,10.86+.087*hit*cos(74*t),7.12],1.67)
+   }else if(t<12.21){
+     const u=smooth((t-10.36)/2.57)
+     cut([23.55+.33*u,10.03,-3.54-.37*u],[23.99,10.03,-4.52],2.23,true)
+   }else if(t<15.07){
+     const u=smooth((t-12.21)/2.86)
+     cut([18.48,10.91,1.56+2.17*u],[18.5,10.86,7.12],1.68)
+   }else cut([21.8,11.7,-8.07],[23.64,9.87,-4.54],1.67)
+   if(t>=q.duration)leaveShow()
+ }
+ function showHall(m,lights,q){
+   if(q||P.y>8&&dist(24,-4.67)<15)cable(m,q?.id==='seatCable'?q.t:memory.seatOpen?2:0)
+   if(q?.id==='seatCable')lights.unshift([24.84,9.46,-4.25,1.53,0xdec596])
+   if(!q||q.id!=='lastShow')return
+   const t=q.t,f=t-1.92,on=f>=0&&t<10.36||t>=12.21&&t<15.07
+   if(on){
+     const frame=floor(f*18)
+     if(frame!==q.frame){
+       q.image=atlas.projectFrame(ctx=>printReel(ctx,frame,q.still))
+       q.frame=frame
+     }
+     // The film is part of the world mesh. Seats, curtains and the
+     // actor occlude it with exactly the same depth as the blank cloth.
+     m.at(0,0,0,8.64)
+     m.quad([24.17,.63,7.106],[12.83,.63,7.106],[12.83,3.81,7.106],[24.17,3.81,7.106],0xffffff,400+q.image)
+     // Concentric rings on the objective, dust and an amber pilot light.
+     for(let i=0;i<24;i++){
+       const pt=(j,r,z)=>[18.48+r*cos(j*PI/12),2.95+r*sin(j*PI/12),z]
+       for(let [r,d,z,color] of [[.244,.202,-15.64,0x776659],[.202,.146,-15.61,0x161b22],[.146,.115,-15.58,0xb7af97]])
+         m.quad(pt(i,r,z),pt(i+1,r,z),pt(i+1,d,z+.03),pt(i,d,z+.03),color,10)
+       m.tri(pt(i,.115,-15.55),pt(i+1,.115,-15.55),pt(0,0,-15.51),0xfff1d0,-1)
+     }
+     m.box(18.98,3.09,-15.742,.073,.043,.039,0xf53712,-1)
+     for(let k=0;k<6;k++)m.box(17.97,2.8+k*.053,-15.742,.23,.024,.044,0x100f10)
+     m.glow(18.48,2.95,-15.48,1.8,0xffe6b7)
+     const dust=rng(613)
+     for(let j=0;j<147;j++){
+       const u=dust(),x=18.48+(dust()-.5)*8*u
+       m.box(x,2.95-u*.73+(dust()-.5)*2.1*u+.092*sin(t+j),-15.31+u*21,.011,.014,.011,0xdac99b,-1)
+     }
+     lights.unshift([18.48,11.59,-15.4,4.52,0xffe1ad],[18.46,10.84,6.1,10.32,0xc0e5fd])
+   }
+   const settle=smooth((t-.37)/1.55),rise=smooth((t-16.35)/1.24),sit=settle-rise
+   const brace=sin(sit*PI),shock=smooth((t-9.87)/.54)*(1-smooth((t-10.51)/1.65))
+   const turn=smooth((t-11.56)/.89)*(1-smooth((t-14.9)/.88))
+   const rig={seat:sit,x:-2,active:1,y:.936-.271*sit,lean:-.07-.38*brace+.112*sit-.27*shock,balance:0,
+     nod:-.17*brace+.063*sit-.38*shock,glance:-.18*sit+.98*turn,shoulders:.34*turn,
+     foot:[-1,1].map(s=>({p:[s*.147,.104,s*.052-.382*sit],yaw:-s*.13})),
+     hand:[-1,1].map(s=>({weight:sit,wrist:[s*.215,.806,-.257],pole:[s*.58,.64,.26],
+       target:[s*.172,.768,-.389],back:[0,1,0]}))}
+   if(t>=3.54&&t<4.2)lights.unshift([24.17,10.42,-5.33,1.87,0xb5c6e8])
+   lights.unshift([23.72,10.48,-3.61,on?3.12:1.75,on?0x819fb4:0x5d4741])
+   m.at(23.992,-4.18-.382*sit,PI,8.66)
+   drawActor(m,0,0,time,0,rig,-1,null,null,hypot(cam[0]-24,cam[2]+4.6))
+   m.at()
+ }
+ // Original 18 fps film. Perspective is from inside the stranded car.
+ // Keep the print and cracks fixed to the glass while the rail rushes past.
+ function printReel(c,n,still){
+   const f=n/18,grain=rng(n+19),fixed=rng(613)
+   c.setTransform(.5,0,0,256/144,0,0)
+   const fill=(color,x=0,y=0,w=512,h=144)=>{c.fillStyle=color;c.fillRect(x,y,w,h)}
+   function stroke(color,width,...p){
+     c.strokeStyle=color;c.lineWidth=width;c.beginPath()
+     for(let j=0;j<p.length;j+=2)c.lineTo(p[j],p[j+1])
+     c.stroke()
+   }
+   function ink(str,x,y,size,color){
+     c.fillStyle=color;c.textAlign='center';c.textBaseline='middle'
+     c.font='bold '+size+'px monospace';c.fillText(str,x,y)
+   }
+   function glow(x,y,r,color){
+     const g=c.createRadialGradient(x,y,0,x,y,r)
+     g.addColorStop(0,color);g.addColorStop(1,'#eed3a100')
+     fill(g,x-r,y-r,r*2,r*2)
+   }
+   fill('#dcd8bd')
+   if(f>10&&still){
+     // The last frame of the reel is the back of this very spectator.
+     // Project it at the centre of the wider screen, preserving its aspect.
+     const push=smooth((f-10.29)/2.83),width=285+122*push
+     fill('#0f1414')
+     c.save()
+     c.filter='grayscale(50%) contrast(123%) brightness(128%)'
+     c.drawImage(still,256-width/2,72-width*.32,width,width*.64)
+     c.restore()
+     ink('06:13:00',256,122,10,'#f3e7d0')
+   }else if(f<1.53){
+     const u=f/.51
+     c.strokeStyle='#31332e';c.lineWidth=2
+     for(const r of [47,54]){
+       c.beginPath();c.arc(256,72,r,0,PI*2);c.stroke()
+     }
+     stroke('#353633',1,256,0,256,144);stroke('#353633',1,0,72,512,72)
+     stroke('#4f463a',3,256,72,256+78*sin(2*PI*u),72-78*cos(2*PI*u))
+     ink(String(3-floor(u)),256,76,68,'#181917')
+   }else{
+     const drive=clamp((f-1.53)/6.58),turn=smooth((f-5.73)/2.36),centre=256-turn*198
+     const sky=c.createLinearGradient(0,0,0,144)
+     for(const [a,v] of [[0,'#1d3035'],[.46,'#bac8bd'],[.5,'#8a9187'],[1,'#253339']])sky.addColorStop(a,v)
+     fill(sky)
+     c.save()
+     c.translate(centre,71);c.rotate(-turn*.15)
+     for(let j=-13;j<=21;j++){
+       const h=fixed()*13+4
+       fill('#394345',j*22,-h,22,h)
+       for(let k=0;k<4;k++)if(fixed()<.38)fill('#dcc591',j*22+5*k,-h+2,2,2)
+     }
+     // Pitched roof, spire and clock seen through snow.
+     const spire=-68-drive*20
+     fill('#293336',spire,-31,17,34)
+     stroke('#293336',3,spire+8,-63,spire+8,-29)
+     for(let y=0;y<27;y++)fill('#293336',spire+8-y*.33,y-58,1+y*.66,1.3)
+     glow(spire+8,-23,10,'#e1cda8');fill('#ece7d4',spire+6,-25,4,4)
+     for(let s of [-1,1]){
+       stroke('#e2e4da',3,0,0,420*s,86)
+       for(let j=54;j>=0;j--){
+         const z=(j+1-(drive*16%1)),x=280*s/z,y=61/z
+         stroke('#1f2c32',max(1,7/z),x,y,x,y-86/z)
+         if(j%6===floor(drive*16)%6){
+           stroke('#222929',max(1,9/z),x,y,x,y-234/z,x-26*s/z,y-234/z)
+           glow(x-26*s/z,y-234/z,136/z,'#ffb96a')
+           fill('#fff2c9',x-33*s/z,y-238/z,14/z,8/z)
+         }
+       }
+       stroke('#22282d',4,0,0,465*s,-41)
+       stroke('#e6f4f2',1,0,-1,465*s,-43)
+       stroke('#273135',2,0,0,465*s,32)
+     }
+     c.restore()
+     for(let j=0;j<390;j++){
+       const d=(fixed()+drive*1.6)%1,x=256+(fixed()-.5)*760*d,y=72+(fixed()-.5)*240*d
+       stroke('#f0efdcaf',.3+d*1.4,x,y,x+(x-256)*.026*d,y+(y-72)*.04*d)
+     }
+     const blade=sin(f*3.1)*.92
+     stroke('#1c2429',5,163,148,177+sin(blade)*143,143-124*cos(blade))
+     stroke('#121c20',14,0,148,145,131,356,135,512,144)
+     fill('#122028',203,0,103,21);fill('#617170',206,2,97,16)
+     for(const [x,y,a,start,flip] of [[217,88,-.36,5.52,1],[310,86,.33,6.12,-1]]){
+       if(f<start)continue
+       const v=smooth((f-start)/.19)
+       c.save();c.translate(x,y+6*(f-start));c.rotate(a);c.scale(flip*v,v)
+       c.fillStyle='#280f10ed'
+       function stain(x,y,w,h,a){
+         c.beginPath();c.ellipse(x,y,w,h,a,0,PI*2);c.fill()
+       }
+       stain(0,-2,18,18,-.2);stain(-11,6,9,18,-.6);stain(7,10,9,12,.27)
+       for(const [u,j,h] of [[-1.4,-9,21],[-.7,-23,34],[-.2,-26,40],[.38,-23,36],[.9,-17,27]]){
+         const x=u*18
+         stain(x+u*5,j-h/2,4.1,h*.54,u*.26)
+         stain(x+u*10,j-h,4.1,5,u*.26)
+         stroke('#43161696',2,x,j,x-u*4,j+53+12*(f-start))
+       }
+       const grit=rng(413)
+       for(let j=0;j<320;j++){
+         const x=grit()*36-18,y=grit()*36-17
+         if(x*x+y*y<319)fill('#a4b4ac55',x,y,1.2,.7)
+       }
+       for(let j=0;j<9;j++)stroke('#4b151678',grit()*2.2,-17+grit()*32,3,-15+grit()*32,23+grit()*18)
+       c.restore()
+     }
+     if(f>=7.81){
+       const cracks=rng(72)
+       for(let j=0;j<24;j++){
+         let x=260,y=74,a=j*.262
+         for(let k=0;k<10;k++){
+           const X=x+cos(a)*22,Y=y+sin(a)*14
+           stroke('#e0e9e9d9',.8,x,y,X,Y);x=X;y=Y;a+=(cracks()-.5)*.81
+         }
+       }
+     }
+     ink(f<8.1?'06:12:'+String(51+floor(f)):'06:13:00',256,124,10,'#f3e7d0')
+   }
+   for(let j=0;j<460;j++)fill(grain()<.5?'#15171364':'#ffffff53',512*grain(),144*grain(),grain()*2.2,grain()*1.5)
+   for(let j=0;j<5;j++)fill('#ffffff46',512*grain(),0,.55,144)
+   for(let d of [4,493])for(let j=0;j<7;j++)fill('#101618',d,22*j+(n%3),15,11)
+   if(f<.25)fill('rgba(10,12,15,'+(1-f*4)+')')
+   if(f>8.11&&f<10)fill('#130f10')
+ }
  function directFrame(dt){
    const q=take,t=q.t+=dt,before=t-dt
    const cue=n=>before<n&&t>=n
+   if(q.id==='seatCable'){cableFrame(t,cue);return}
+   if(q.id==='lastShow'){showFrame(q,t,cue);return}
    if(q.special){specialFrame(q,t,cue);return}
    if(q.id==='mechanism'){
      for(const [at,...fx] of q.cues)if(cue(at))sound.fx(...fx)
@@ -1903,6 +2222,7 @@ function createGame(){
    }
    if(target.tenant){nightShift.read(target.tenant);return}
    if(keepsakes[target.souvenir]){nightShift.station(target.souvenir);return}
+   if(id==='cinemaSeat'){chair();return}
    if(kind==='inspect'&&id==='rupp'){
      direct('rupp',rupp.x,rupp.z,'Юлиус Рупп… На камне иней, а бронза тёплая.',4.39)
      return
@@ -2160,6 +2480,7 @@ function createGame(){
    busy=false
    if(clip.special){camera(0);special(clip.special,clip.script)}
    else if(clip.kind)insert(clip.kind,clip.data)
+   else if(clip.event==='seatCable')releaseSeat()
    else if(clip.valve!=null)waterworks.turn(clip.valve,inside.spots.find(s=>s.id==='valves'),startWater)
    else if(clip.fixture)waterworks.use(inside.spots.find(s=>s.id===clip.fixture),startWater,say,examine)
    else if(clip.call)call(clip.call,clip.to)
@@ -2245,6 +2566,11 @@ function createGame(){
     }else readItem(clueId,'world')
     return
   }
+  if(take?.id==='lastShow'||take?.id==='seatCable'){
+    if(a==='skip')leaveShow()
+    return
+  }
+  if(page==='errand'&&(a==='openSeat'||/^wheelSeat-[0-2]$/.test(a))){turnSeat(a);return}
   if(take?.id==='mechanism'){
     if(a==='skip'&&take.t>.15)finishInsert()
     return
@@ -2489,7 +2815,7 @@ function createGame(){
       if(r<range){door=id;range=r}
       active=hasFinds(id)
     }else if(s.kind==='inspect'){
-      active=!!(s.loose||keepsakes[s.souvenir]||s.id==='valves'&&!memory.water?.full&&!collected('floatKey')||
+      active=!!(s.id==='cinemaSeat'||s.loose||keepsakes[s.souvenir]||s.id==='valves'&&!memory.water?.full&&!collected('floatKey')||
         s.id==='basin'||s.id==='tackle')
     }else if(s.kind==='story'&&id==='loft')active=!memory.modelLit
     else if(s.kind==='lineTest'||s.kind==='piano')active=!memory.resonance
@@ -2597,6 +2923,7 @@ function createGame(){
       label=action+(d.number?' · кв. '+d.number:' дверь')
     }
     if(target.label)label=target.label
+    if(target.id==='cinemaSeat')label=chairLabel()
     if(target.id==='basin'||target.id==='tackle')label=waterworks.label(target.id)
     if(keepsakes[target.souvenir]&&collected(target.souvenir))label='Вспомнить историю'
     if(target.id==='loft'&&target.kind==='story'){
@@ -3981,7 +4308,13 @@ function createGame(){
      lights=[[x-.49,1.43,z+.96,2.24,0xffdbac],[x+.37,1.87,z-.18,1.86,0xaac7e6],...lights.slice(0,6)]
    }
    if(room==='lab')labSpeaker(m,take?.id==='lab'?take.t-2.12:0)
-   if(shot?.detail)closeDetails(m,take)
+   if(room==='plaza'){
+     const inHall=take?.id==='lastShow'||take?.id==='seatCable'
+     // lightsAt caches the nearest lamps across frames. Keep the projector local.
+     if(inHall)lights=lights.slice(0,4)
+     showHall(m,lights,inHall?take:null)
+   }
+   if(shot?.detail&&take?.id!=='lastShow'&&take?.id!=='seatCable')closeDetails(m,take)
    if(shot?.reading){
      instrument(m,shot.reading.detail)
      const [x,y,z]=cam
@@ -4041,7 +4374,17 @@ function createGame(){
    time+=dt
    if((lineT-=dt)<0&&caption.textContent)caption.textContent=''
    if((titleT-=dt)<0)where.style.opacity=0
-   if(take){directFrame(dt);sound.update(dt,inside?.acoustics||room||weatherZone,0,room);paint(dt);return}
+   if(take){
+     directFrame(dt);sound.update(dt,inside?.acoustics||room||weatherZone,0,room);paint(dt)
+     if(take?.id==='lastShow'&&!take.still&&take.t>=3.88&&take.t<4.2){
+       // Read only our own rendered canvas, before WebGL discards the frame.
+       const still=take.still=document.createElement('canvas')
+       still.width=400;still.height=256
+       const w=min(stage.width,stage.height*1.5625),h=w/1.5625
+       still.getContext('2d').drawImage(stage,(stage.width-w)/2,(stage.height-h)/2,w,h,0,0,400,256)
+     }
+     return
+   }
    else if(scene=='intro')intro(dt)
    else if(scene=='call')telephone(dt)
    else if(scene==='monitor'){

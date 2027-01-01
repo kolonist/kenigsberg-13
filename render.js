@@ -357,6 +357,13 @@ function textures(gl){
     if(docs.has(id))return docs.get(id)
     ct.save();paint(ct,S);ct.restore()
     const n=push();docs.set(id,n);return n
+ },projectFrame(paint){
+    // Reuse a single layer for the physical screen at the film's frame rate.
+    const key='plaza-film'
+    if(!docs.has(key))return this.art(key,paint)
+    ct.save();paint(ct,S);ct.restore()
+    uploadSlice(docs.get(key))
+    return docs.get(key)
  },label:sign}
 }
 // Same strokes and text metrics on the page and in the city worker.
@@ -1545,6 +1552,10 @@ function renderer(canvas){
     float z=length(tex.xy);
     float falloff=1.-smoothstep(.19,1.,z/max(.01,abs(tex.z+2.)*100.));
     outColor=vec4(c*(.39*exp(-z*3.1)+.72*exp(-z*11.))*(1.-fog)*falloff,1.);return;
+  }
+  if(m>=400.&&m<656.){
+    outColor=vec4(texture(tiles,vec3(clamp(tex.xy,.003,.997),m-400.)).rgb,1.);
+    return;
   }
   if(m==335.){
     // Unsynchronised monochrome CRTs. A line slips at the head of the

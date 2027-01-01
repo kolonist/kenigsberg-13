@@ -3759,23 +3759,8 @@ function makeRoom(m,id,items={},saved={}){
       band(18.5,7.36,12.76,.49);
       b(18.5,2.1,7.36,12.76,4.07,.31,black);
       b(18.5,2.22,7.18,11.46,3.29,.061,0xbacbce,6);
-      // A stalled leader fills the screen. The lens faces +Z, so screen
-      // right is decreasing X. Draw the four digits in projector light.
-      const ice=0xcde3e7;
+      // Light reaches the blank cloth only once the seat drops.
       b(18.5,2.22,7.135,11.38,3.21,.021,0x354854,10);
-      for(let j=0;j<4;j++){
-        const X=18.5+[1.33,.58,-.58,-1.33][j];
-        const segments=['abcdef','acdefg','bc','abcdg'][j];
-        for(let i=0;i<7;i++){
-          if(!segments.includes('abcdefg'[i]))continue;
-          const across=i===0||i===3||i===6;
-          b(X+[0,-.262,-.262,0,.262,.262,0][i],2.22+[.56,.28,-.28,-.56,-.28,.28,0][i],7.118,across?.466:.074,across?.074:.484,.019,ice,-1);
-        }
-      }
-      for(let d of [-1,1]){
-        b(18.5,2.22+d*.23,7.118,.084,.084,.019,ice,-1);
-        for(let j=0;j<25;j++)b(13.13+.4475*j,2.22+d*1.41,7.118,.181,.104,.019,0x899aa4);
-      }
       for(const x of [11.25,25.75]){
         band(x,-1.34,.46,17.4);
         for(let j=0;j<20;j++)b(x,1.91,-9.6+j*.86,.31,3.82,.48,0x7a2330,5);
@@ -3792,8 +3777,8 @@ function makeRoom(m,id,items={},saved={}){
           b(x,.23,z,.41,.46,.5,black,10);
           b(x,.504,z,.67,.155,.67,c,5);
           b(x,.856,z-.273,.67,.93,.204,c,5);
-          b(x,.664,z,.75,.115,.61,rail);
-          b(x,1.335,z-.273,.66,.077,.212,coat?rail:0xdfedea);
+          for(let side of [-1,1])b(x+side*.344,.664,z,.064,.115,.61,rail);
+          b(x,1.335,z-.273,.66,.077,.212,hallPhoto.bare[j].includes(k+1)?rail:0xdfedea);
           if(coat){
             // Wet lapels and a belt draped over the back of seat 13.
             for(let s of [-1,1]){
@@ -3817,8 +3802,8 @@ function makeRoom(m,id,items={},saved={}){
       light(18.4,3.3,-4.42,8.48,0x7187b3,0);
       for(let x of [14,18.48,23])b(x,2.95,-15.86,1.51,.64,.19,black);
       light(18.52,2.73,-15.42,7.95,0x98b7cf,0);
-      b(18.48,2.95,-15.72,.31,.29,.12,0xdaeeff,-1);
-      action('inspect',24.99,-4.67,[24.29,1.22,-4.78],pi/2,{label:'Осмотреть плащ',line:'Плащ ещё мокрый. Под ним кресло тёплое.'});
+      b(18.48,2.95,-15.72,.31,.29,.12,0x354350,10);
+      action('inspect',24.99,-4.67,[24.29,1.22,-4.78],pi/2,{id:'cinemaSeat',label:'Проверить карман плаща'});
     }
     function parking(){
       floor(-1);

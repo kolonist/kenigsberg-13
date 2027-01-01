@@ -100,6 +100,7 @@ function removed(s,room){
  if(s.kind!=='inspect')return false
  if(s.forward)return memory.directions?.includes(s.forward)
  if(s.tenant)return memory.tenants?.[s.tenant]?.letter
+ if(s.id==='cinemaSeat')return !!memory.screened
  if(s.id==='plumber')return memory.water?.plumber
  if(s.id==='tackle')return memory.water?.open
  if(s.id==='basin')return collected('floatKey')
@@ -110,7 +111,7 @@ function removed(s,room){
 // Include nested rooms reached through the same street entrance.
 function hasFinds(site){
  if(singleFlats[site])return false
- if(site==='plaza'&&!memory.found.includes(site))return true
+ if(site==='plaza'&&(!memory.found.includes(site)||!memory.found.includes('seatStrip')||!memory.screened))return true
  const missing=id=>bagPaper(id)&&!memory.found.includes(id)
  if(missing(site)||missing(site+'+')||extraSlips.some(s=>s.room===site&&missing(s.id)))return true
  if(things.some(s=>s.site===site&&!collected(s.id)))return true
