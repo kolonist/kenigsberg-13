@@ -2773,7 +2773,7 @@ function createGame(){
    return actionVisible(inside,P,q,...cam,look[0]-cam[0],look[1]-cam[1],look[2]-cam[2],cam.fov,innerWidth/innerHeight)
  }
  function nearest(){
-   let near=2.06,door=null,range=6,noteRank=Infinity
+   let near=2.06,door=null,range=6,noteRank=Infinity,sideDoor=null
    const previousTarget=target
    target=null;signal=0
    for(let s of (inside||city).spots){
@@ -2782,6 +2782,16 @@ function createGame(){
     if(r<5.3&&inside?.visible&&!inside.visible(P,s))continue
     if(s.kind==='leaf'){
       const facing=((s.x-P.x)*sin(P.a)-(s.z-P.z)*cos(P.a))/max(.05,r)
+      // These short halls end the approach shoulder-on to the sitting room.
+      // Consider only its doorway, from the hall, in the existing shot.
+      if(r<=1.05&&facing>=-.16&&cam&&!cam.cueDelay&&!s.leaf.vertical&&
+         P.z>s.z&&s.z<0&&abs(P.x-s.x)<.45&&
+         (room==='homehive'||room==='homechess'||room==='homestage')&&
+         inside.spots.some(t=>t.souvenir&&abs(t.x-s.x)<.001&&t.z<s.z)){
+        const q=doorAction(s,P)
+        if(q.nx*sin(P.a)-q.nz*cos(P.a)<=.12&&reachable(inside,P,q)&&inCamera(q))
+          sideDoor=s
+      }
       if(r>1.8||facing<.22)continue
       // Face the handle to select it in a hall with several nearby doors.
       const rank=r+.32-.69*facing+1.14*abs(sin(P.a+s.leaf.start))
@@ -2878,6 +2888,8 @@ function createGame(){
        }else target=null
      }
    }
+   // Never displace a normal action or trigger a camera retry for a side door.
+   if(!target&&sideDoor)target=sideDoor
    if(door!==approaching){
      approaching=door
      if(door){
