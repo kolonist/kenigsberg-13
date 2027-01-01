@@ -1588,6 +1588,13 @@ const midway=(()=>{
    edges.push({x:X,z:Z,a,w,at:(d,h=0)=>[X+cos(a)*d+sin(a)*h,Z-sin(a)*d+cos(a)*h]})
   },true)
   const length=max(...edges.map(e=>e.w)),f=edges[face]
+  if(style==='eaves'){
+    // At Moskovsky 39 the glass and brick piers stand proud of the OSM
+    // footprint. Sweep the lens against the same entrance as the walker.
+    ctx.lineWall(...f.at(-.99,.52),...f.at(.99,.52),.204,H)
+    for(const side of [-1,1])
+      ctx.lineWall(...f.at(side*1.09,.06),...f.at(side*1.09,.84),.212,H)
+  }
   const clinicDoor=district.doors.hospital
   const origin=style==='clinic'?relief.grade(...clinicDoor):relief.grade(f.x,f.z)
   const g=['stucco','panels','blue'].includes(style)?facadeDatum(p,origin,.534):origin

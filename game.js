@@ -1087,10 +1087,10 @@ function createGame(){
     flashPlace(names[id])
    }else{
     setPose(outside.x,outside.z,outside.a);inside=null;stream(true);lastPlace=''
-    if(from==='tower'&&!via){
-     // The door is recessed into a round tower with a projecting canopy.
-     // Start just past its lip, and turn the lens back toward the river.
-     const d=city.spots.find(s=>s.kind==='enter'&&s.id==='tower')
+    if((from==='tower'||from==='stacks')&&!via){
+     // Clear the projecting canopy and look back at the threshold before
+     // swinging behind the driver as he walks away.
+     const d=city.spots.find(s=>s.kind==='enter'&&s.id===from)
      setPose(d.x+1.48*sin(d.a),d.z+1.48*cos(d.a),PI-d.a)
      arrival={x:P.x,z:P.z,a:P.a,side:-1,t:0,walk:0}
      pan=-2.39;pitch=.246
