@@ -442,7 +442,7 @@ function houseOfSoviets({job,wall,projected,spots,light}){
   for(let u of [-1,1])bank(x+u*10.367,z+s*10.846,s>0?0:PI,false)
   for(let u of [-1,1])bank(x+s*14.622,z+u*6.66,s*PI/2,true)
   light(x,3.11,z+s*12,6,0xc0dcee)
-  spots.push({x,z:z+s*12.4,kind:'inspect',line:'На стекле объявление. «В связи со сносом здания вход временно перенесён на восемнадцатый этаж».'})
+  spots.push({x,z:z+s*12.4,kind:'inspect',facade:[x+1.69,1.82,z+s*11.921,1.56,.04,s>0?-.19:PI+.19],line:'На стекле объявление. «В связи со сносом здания вход временно перенесён на восемнадцатый этаж».'})
  }
 }
 

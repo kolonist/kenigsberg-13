@@ -895,7 +895,7 @@ function buildCity(){
    if(donor)donorHood(m,shape,color)
   },false,a)
  }
- streetLife({...ctx,roads})
+ streetFurniture({...ctx,roads},true)
  // Index active collision segments instead of scanning the city every frame.
  const table=new Map()
  function indexWall(b){

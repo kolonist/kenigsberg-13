@@ -494,7 +494,7 @@ function createGame(){
  }
  function say(s,d=3.35){lineT=d;caption.textContent=s}
  function setPose(x,z,a,y=0){
-  arrival=null
+  endReading();arrival=null
   Object.assign(P,{x,z,a,y:room?y:city.surface(x,z,city.grade(x,z))+(memory.gangway?rescue.height(x,z):0)});stop();climbing=0;boom=1;angleZone=null;camA=a;phase=pan=pitch=viewT=manualT=0;cam=look=null
  }
  function key(k,down){
@@ -513,7 +513,7 @@ function createGame(){
   if(k=='KeyC'){manualT=4;pan=pitch=0;if(!inside)cam=null;camA=P.a}
  }
  function begin(fresh,spawn){
-  clearDisplay();checked=-1;heardCount=collection.totals(memory).count
+  endReading();clearDisplay();checked=-1;heardCount=collection.totals(memory).count
   freshInk=[]
   if(page==='home')preview=null
   street.reset();courts.reset();traceAtArch=null
@@ -1589,7 +1589,98 @@ function createGame(){
    direct('catfish',...wharf.at(-13,12.5),line,feed?10.35:6.68)
    take.feed=feed
  }
+ // A reading view borrows the renderer for the duration of a subtitle.
+ // Keep the walk camera (and its room / sight tests) intact underneath.
+ let reading=null
+ function endReading(){
+   if(!reading)return
+   if(caption.textContent===reading.text)say('',0)
+   reading=null;caption.classList.remove('reading')
+ }
+ function study(s,text,seconds){
+   say(text,seconds)
+   reading={spot:s,text,x:P.x,z:P.z,a:P.a,room}
+   caption.classList.add('reading')
+   buttonHint.hidden=true
+ }
+ function readingView(s){
+   // Centre relative to the floor, horizontal setback, rise, azimuth, detail.
+   const {x,z,id}=s
+   let view=s.study
+   if(!inside){
+     if(s.kind==='timetable'){
+       const a=s.a
+       view=[x-.14*sin(a),1.37,z-.14*cos(a),2.02,.09,a-.07]
+     }else if(id==='Котельная')view=[x,1.96,-450.75,.95,.1,-.16]
+     else if(id==='Шкаф на причале')view=[74.035,1.39,84.036,1.11,.29,-.13]
+     else if(id==='Проезд без номера')view=[x,.397,passageZ-3.35,.86,.27,.12]
+     else if(id==='Качели'){
+       const q=courts.places.find(p=>p.kind==='scarf')
+       const t=q.time===null?0:min(time-q.time,q.period)
+       const a=.397*smooth(t/.65)*(1-smooth((t-7)/4))*sin(t*2.08)
+       view=[x+.064,2.71-2.207*cos(a),165.43+2.207*sin(a),1.12,.28,-.38]
+     }else if(s.facade){
+       view=s.facade
+     }else view=[x,.04,z,1.42,1.84,.63]
+   }else if(!view){
+     const [u,h,v]=s.focus||s.pos
+     if(s.read&&room!=='market')view=[u,h,v,3.54,.06,0,'board']
+     else if(s.effect==='ceramic')view=[u,h,v,.55,.63,-.25]
+     else if(s.effect==='doorTap')view=[x,1.46,v,1.32,.08,.11]
+     else view=[u,h,v,room==='market'?1.06:1.42,.19,(s.yaw||0)+.125]
+   }
+   const [u,h,v,d,rise,a=0,detail]=view
+   const y=h+(inside?s.y||0:city.grade(u,v))
+   const ratio=innerWidth/innerHeight
+   const fov=detail==='board'?min(2.23,1.27*ratio)/min(1,ratio*1.08):1.99
+   return {aim:[u,y-.069*d,v],eye:[u+d*sin(a),y+rise,v+d*cos(a)],fov,detail}
+ }
+ function instrument(m,detail){
+   if(detail!=='meter'&&detail!=='tuner')return
+   const [x,y,z]=look
+   // Geometric numerals keep the scale registered with the ticks and
+   // avoid allocating an atlas slot for each reading.
+   function digits(value,u,v,w,size,colour){
+     const str=String(value)
+     for(let j=0;j<str.length;j++){
+       const mask=[63,6,91,79,102,109,125,7,127,111][+str[j]]
+       const cx=u+size*1.63*(j-(str.length-1)/2)
+       for(let i=0;i<7;i++)if(mask&(1<<i)){
+         const h=i===0||i===3||i===6
+         const X=h?0:i<3?.5:-.5,Y=[1,.5,-.5,-1,-.5,.5,0][i]
+         m.box(cx+X*size,v+Y*size,w,(h?1:.18)*size,(h?.18:1)*size,.001,colour)
+       }
+     }
+   }
+   if(detail==='tuner'){
+     m.at(x,0,0,1.231)
+     for(let i=-30;i<=30;i++)m.box(i*.0099,.026,z,.003,i%5?.022:.046,.003,0x413323)
+     m.box(.099,0,z+.003,.007,.109,.004,0x932621)
+     for(let j=0;j<=6;j++)digits(84+j*4,(j-3)*.099,-.023,z+.001,.016,0x211c14)
+   }else if(detail==='meter'){
+     m.at(x,z,0,y+.061)
+     m.cushion(0,0,0,.523,.69,.15,0x353934,.047)
+     m.cushion(0,.034,.077,.433,.497,.034,0xb6ab8f,.015)
+     m.box(0,.178,.096,.337,.108,.009,0x232622)
+     digits('00613',0,.178,.103,.034,0xe9e3be)
+     for(let i=-6;i<=6;i++)m.box(i*.019,.054,.099,.009,.025,.005,0x443c2e)
+     m.box(0,-.063,.1,.369,.111,.011,0x15191a)
+     m.cone(0,-.085,.102,.164,.164,.039,0xb2b1aa,48)
+     for(let i=0;i<36;i++){
+       const a=2*PI*i/36-time*.92
+       m.box(.164*sin(a),-.065,.102+.164*cos(a),i%9?.002:.014,.032,.003,i%9?0x3e3b36:0x9e1912)
+     }
+     m.box(0,-.137,.134,.009,.041,.016,0x89251c)
+     for(const a of [-1,1])m.box(.19*a,-.261,.073,.03,.03,.016,0x938063)
+   }
+   m.at()
+ }
  function interact(){
+   if(reading){
+     const same=target===reading.spot
+     endReading()
+     if(same)return
+   }
    if(gallery?.deck||target?.kind==='overlook'){
     stop();sound.fx('click')
     if(gallery){
@@ -1657,7 +1748,7 @@ function createGame(){
      write(saveKey,memory)
    }
    if(kind==='inspect'){
-     say(target.line,4.4);sound.fx(target.effect||'paper',.14,.53)
+     study(target,target.line,4.4);sound.fx(target.effect||'paper',.14,.53)
      if(target.forward)pinAddress(target.forward)
      showInk();return
    }
@@ -1716,7 +1807,7 @@ function createGame(){
    if(kind==='yard'&&!memory.yards.includes(id)){
      memory.yards.push(id);write(saveKey,memory)
    }
-   if(kind==='timetable')say(stopMessage(id),5.2)
+   if(kind==='timetable')study(target,stopMessage(id),5.2)
    else if(kind==='jack'){
     if(memory.gangway||extending)return
     stop();extending=.001;reaction=arrival=null;sound.fx('winch',-.24)
@@ -1761,11 +1852,11 @@ function createGame(){
      pinAddress('school')
      if(time-scarfAt>12){
        scarfAt=time;scarfTick=-1;sound.fx('hinge')
-       say('На бирке штамп школы искусств. Эпроновская, 31.',3.1)
-     }else say('На бирке ещё видно «Эпроновская, 31».',3.3)
+       study(target,'На бирке штамп школы искусств. Эпроновская, 31.',3.1)
+     }else study(target,'На бирке ещё видно «Эпроновская, 31».',3.3)
      showInk()
    }
-   else if(kind=='yard')say(({'Шкаф на причале':'Мокрая полка. Пахнет речной тиной.','Котельная':'Стрелка зашкалила. А труба холодная.','Проезд без номера':'На бирке номер станции. Последние цифры потёрты.'})[id],4)
+   else if(kind=='yard')study(target,({'Шкаф на причале':'Мокрая полка. Пахнет речной тиной.','Котельная':'Стрелка зашкалила. А труба холодная.','Проезд без номера':'На бирке номер станции. Последние цифры потёрты.'})[id],4)
    else if(kind==='blocked'&&id==='river'&&target.x<0){
      sound.fx('smallstep',cos(P.a)*.73)
      say('Детские следы между автобусом и перилами. Я пролезу.',3.5)
@@ -3382,6 +3473,12 @@ function createGame(){
    }
  }
  function paint(dt){
+   if(!reading||scene!=='play')return renderWalk(dt)
+   const saved=[cam,look,shot],v=readingView(reading.spot)
+   cam=v.eye;look=v.aim;shot={fov:v.fov,reading:v}
+   try{renderWalk(dt)}finally{[cam,look,shot]=saved}
+ }
+ function renderWalk(dt){
    if(!cam&&scene!=='lift'&&take?.id!=='mechanism')return
    const factor=resolution(),post=factor>.78
    // Scale the pixel-density ceiling too. A fixed 1.5x made several steps
@@ -3694,7 +3791,7 @@ function createGame(){
    animateThings(m,P,time,room,inside,take?.location)
    // A dim pulse on the selected object ties the verb to this particular
    // prop. Like the pickup glints it uses the ordinary scene depth.
-   if(inside&&target?.action&&target.kind!=='pickup'&&scene==='play'&&!take){
+   if(!reading&&inside&&target?.action&&target.kind!=='pickup'&&scene==='play'&&!take){
      const {x,y,z}=target.action
      const f=.07/max(.1,hypot(cam[0]-x,cam[1]-y,cam[2]-z))
      m.at().glow(mix(x,cam[0],f),mix(y,cam[1],f),mix(z,cam[2],f),.138+.05*sin(time*3),0xffd287)
@@ -3705,7 +3802,20 @@ function createGame(){
    }
    if(room==='lab')labSpeaker(m,take?.id==='lab'?take.t-2.12:0)
    if(shot?.detail)closeDetails(m,take)
-   if(shot?.detail||take?.location||take?.id==='basin'&&take.t>=1.38||take?.id==='creation'&&take.t>1.59){
+   if(shot?.reading){
+     instrument(m,shot.reading.detail)
+     const [x,y,z]=cam
+     const distance=hypot(x-look[0],y-look[1],z-look[2])
+     if(inside&&P.y<blackoutHeight()){
+       // A single bounce off the object. Keep the rest of the room dark.
+       shot.blackout=100
+       lights=[[x-.09,y+.09,z,distance*2.9,0xcac1ae]]
+     }else if(!inside){
+       // The shelter's own strip is just over the map, and would bleach
+       // the paper at this distance. Keep the baked street pools.
+       lights=[[x-.19,y+.14,z,distance*1.72,0x8c867e]]
+     }else lights=[[x-.13,y+.22,z,1.39*distance,0xc4b49f],...lights.slice(0,7)]
+   }else if(shot?.detail||take?.location||take?.id==='basin'&&take.t>=1.38||take?.id==='creation'&&take.t>1.59){
      // Leave the foreground clear for inserts and first-person shots.
    }else if(take?.id==='rupp'||take?.id==='homlin'&&take.t>=1.13){
      lights.unshift([cam[0],cam[1]+.51,cam[2],1.46,0xf6d8b8])
@@ -3830,6 +3940,16 @@ function createGame(){
       sound.update(dt,'street',0,'');paint(dt);return
     }
     if(preview)return
+    if(reading){
+      if(lineT<=0||caption.textContent!==reading.text||room!==reading.room||
+        hypot(P.x-reading.x,P.z-reading.z)>.22||abs(P.a-reading.a)>.1||drag||
+        abs(mx)+abs(my)>.12||['KeyW','KeyS','KeyA','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].some(k=>keys.has(k)))endReading()
+      else{
+        buttonHint.hidden=true
+        sound.update(dt,inside?.acoustics||room||weatherZone,signal,room)
+        paint(dt);return
+      }
+    }
     if(delivery()){if(!cam)camera(0);paint(dt);return}
     const oldX=P.x,oldZ=P.z
     walk(dt);camera(dt);nearest()

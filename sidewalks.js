@@ -1,6 +1,6 @@
 'use strict'
 // All models share the street atlas and the streaming cells used by buildCity.
-function streetLife({job,wall,light,roads,spot}){
+function streetFurniture({job,wall,light,roads,spot},sheltersOnly=false){
  const iron=0x323841,rubber=0x17181c,steel=0x969da0,snow=0xe0e4e6,blue=0x295a91,ivory=0xdedbc8
  function panel(m,x,y,z,w,h,k,t=0){
   m.quad([x-w/2,y-h/2,z],[x+w/2,y-h/2,z],[x+w/2,y+h/2,z],[x-w/2,y+h/2,z],k,t)
@@ -354,11 +354,12 @@ function streetLife({job,wall,light,roads,spot}){
   if(!stop)continue
   const [x,z,name]=stop,[X,Z,a,r]=project(x,z),s=sin(a),c=cos(a),d=max(0,r+1.079-hypot(X-x,Z-z))
   shelter(x-s*d,z-c*d,a,name)
-  if(variant!==undefined){
+  if(!sheltersOnly&&variant!==undefined){
    const offset=[1.49,2.19,1.76][variant],lane=r-1.53
    bus(X-s*lane-c*offset,Z-c*lane+s*offset,a+[.015,-.046,.026][variant],variant)
   }
  }
+ if(sheltersOnly)return
  // The wires are fixed to the roof ridges, clear of the pedestrian path.
  job(-32.5,2.1,m=>{
    let last
