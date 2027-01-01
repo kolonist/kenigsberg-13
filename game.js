@@ -133,9 +133,41 @@ function roomFrames(room,id){
        zone.angles.push(eye)
      }
      for(const v of views)offer(...v)
+     const start=zone.angles.length
+     // Retain the existing lenses along the tracks, the nave, Europa's
+     // escalators, bunker corridors, stairs and the hallway of larger flats.
+     // A short lens at the souvenir table would cause a cut on approach.
+     // The listed entrance halls have multiple bays or foreground props
+     // which interrupt a diagonal across the entrance.
+     const preserve=id==='bunker'||id==='church'||id==='museum'||id==='cellar'||id==='mall'||
+       room.storey&&n>=2||room.domesticViews?.length&&s===2&&r-l>9||
+       room.spots.some(p=>p.souvenir&&p.y===y&&p.x>=l&&p.x<=r&&p.z>=n&&p.z<=s)||
+       s>7&&['seam','service','trains','berth','sweet','keysdesk','police','hall','tower'].includes(id)
+     const inset=preserve?.48:.27
      for(const a of [-1,1])for(const b of [1,-1]){
-       offer(x+a*(w/2-.48),2.58,z+b*(d/2-.48))
+       offer(x+a*(w/2-inset),preserve?2.58:2.66,z+b*(d/2-inset))
      }
+     // Prefer a single diagonal across the usable floor. The opposite
+     // corners remain available when furniture hides the driver.
+     let best,score=-Infinity
+     if(!preserve)for(const c of zone.angles.slice(start)){
+       const [X,H,Z]=c
+       c.fov=clamp(.62+.058*hypot(w,d),.87,1.18)
+       c.frame[1]=.86
+       let value=Z>z?.3:0
+       for(const spot of room.spots){
+         if((spot.y||0)!==y||abs(spot.x-x)>w/2+.1||abs(spot.z-z)>d/2+.1)continue
+         const [u,h,v]=spot.focus||spot.pos||[spot.x,1.45,spot.z]
+         if(framedPoint(u-X,h-H,v-Z,x-X,.86-H,z-Z,c.fov,1.5)&&
+            !room.sight(X,H+y,Z,u,h+y,v))value+=spot.leaf||spot.kind==='exit'?1.5:2
+       }
+       for(const i of [-.68,0,.68])for(const j of [-.68,0,.68]){
+         const u=x+i*w/2,v=z+j*d/2
+         if(!room.sight(X,H+y,Z,u,1.41+y,v)&&!room.doors?.blocked(u,v,y,X-u,Z-v))value++
+       }
+       if(value>score){best=c;score=value}
+     }
+     if(best)best.overview=true
      if(d>4)for(const b of [1,-1])offer(x,2.38,z+b*(d/2-.4))
      if(w>4)for(const a of [-1,1])offer(x+a*(w/2-.4),2.38,z)
    }
@@ -272,6 +304,7 @@ function fixedView(room,{x,y,z},aspect,previous,interest,travelX=0,travelZ=0,id,
    // through a doorway even while Ilya is still inside the old frame.
    let cost=abs(d-4.8)*.26+abs(dx*az-dz*ax)/(r*d)
    if(c.main)cost-=c.track?6:3
+   else if(c.overview&&!prop)cost-=2.55
    if(!c.track)cost+=small*1.6
    if(remote)cost+=14
    if(blocked)cost+=24
