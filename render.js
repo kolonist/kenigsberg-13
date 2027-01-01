@@ -1162,7 +1162,7 @@ function streetMaterials(gl,program){
  gl.uniform1i(gl.getUniformLocation(program,'detailMap'),5)
  gl.activeTexture(gl.TEXTURE5)
  gl.bindTexture(target,gl.createTexture())
- gl.texStorage3D(target,11,gl.RGBA8,W,H,13)
+ gl.texStorage3D(target,11,gl.RGBA8,W,H,14)
  gl.texParameteri(target,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE)
  const rect=(k,x=0,y=0,w=W,h=H)=>{g.fillStyle=k;g.fillRect(x,y,w,h)}
  const stroke=(k,w,...p)=>{
@@ -2139,6 +2139,7 @@ function renderer(canvas){
       if(band<.039)albedo*=vec3(.39,.46,.54)+.73*step(.41,cos(379.*band));
     }
   }
+  if(m==275.)albedo=texture(detailMap,vec3(tex.xy,13.),-.5).rgb*vec3(.86,.76,.71);
   if(m==272.)albedo=c*texture(detailMap,vec3(tex.xy,11.),-.5).rgb*1.22;
   if(m==273.){
     // Suspended ceiling panels and their narrow metal seams, in world metres.
@@ -2943,12 +2944,36 @@ function renderer(canvas){
      }
    }
  }
+ // Rotate the tall pane into a landscape detail layer on first entry.
+ let freezer
+ plates.freezer={
+   load(){
+     if(freezer===true)return
+     freezer??=decodePlate(files=>files.freezer)
+     return freezer.ready
+   },
+   upload(){
+     if(freezer?.failed)freezer=null
+     if(!freezer?.decoded)return
+     const c=document.createElement('canvas')
+     c.width=1024;c.height=512
+     const g=c.getContext('2d')
+     g.translate(1024,0);g.rotate(Math.PI/2)
+     g.drawImage(freezer.image,0,0,512,1024)
+     gl.activeTexture(gl.TEXTURE5)
+     gl.texSubImage3D(gl.TEXTURE_2D_ARRAY,0,0,0,13,1024,512,1,gl.RGBA,gl.UNSIGNED_BYTE,c)
+     gl.generateMipmap(gl.TEXTURE_2D_ARRAY)
+     gl.activeTexture(gl.TEXTURE0)
+     freezer=true
+   }
+ }
  let preparing
  function prepareRoom(id){
    preparePlate(id)
    if(preparing?.light===roomPlate)return preparing
    const materials=[plates.finishes]
    if(id==='market'||id==='pantry'||id==='sweet'||id==='plaza')materials.push(plates.pantry)
+   if(id==='plaza')materials.push(plates.freezer)
    const set=preparing={light:roomPlate,materials}
    set.ready=Promise.all([set.light.ready,...materials.map(m=>m.load())]).then(()=>{set.done=true})
    return set
