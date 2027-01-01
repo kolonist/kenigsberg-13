@@ -122,7 +122,7 @@ function buildCity(){
   box.ground=grade(x,z)
   walls.push(box)
  }
- const spot=(x,z,kind,id,a=0)=>spots.push({x,z,kind,id,a})
+ const spot=(x,z,kind,id,a=0,portal)=>spots.push({x,z,kind,id,a,...(portal?{portal}:{})})
  const light=(x,y,z,r=8,c=gold)=>lights.push([x,y+grade(x,z),z,r,c])
  function absolute(x,z,fn,detail=false,a=0){
   const u=floor(x/22),v=floor(z/22),key=4*(u+128*v)+Number(detail)
@@ -480,14 +480,15 @@ function buildCity(){
  // Run the seeded layout once. Reserve its footprint while planning, then
  // replace generic planting and furniture only inside hand-built parks.
  let planning=true
- const parisStairs=(x,z)=>{
-  const [u,v,a]=district.doors.mall
-  if(abs(x-u)>12||abs(z-v)>12)return false
-  const d=(x-u)*sin(a)+(z-v)*cos(a)
-  return d>0&&d<9&&abs((x-u)*cos(a)-(z-v)*sin(a))<4.2
+ const europaForecourt=(x,z)=>{
+  if(x< -504||x> -457||z< -682||z> -589)return false
+  return [district.doors.mall,europaSquareDoor()].some(([u,v,a],i)=>{
+    const d=(x-u)*sin(a)+(z-v)*cos(a),side=(x-u)*cos(a)-(z-v)*sin(a)
+    return d>-.5&&d<(i?10:13)&&abs(side)<(i?15:6.4)
+  })
  }
  const grounds=gardens.survey()
- const landscaped=(x,z)=>exchange.plaza(x,z)||planning&&(grounds.reserved(x,z)||islandGarden(x,z)||memorialGarden(x,z)||bisonGarden(x,z)||parisStairs(x,z)||squareGround(x,z))
+ const landscaped=(x,z)=>exchange.plaza(x,z)||planning&&(grounds.reserved(x,z)||islandGarden(x,z)||memorialGarden(x,z)||bisonGarden(x,z)||europaForecourt(x,z)||squareGround(x,z))
  const placeholders=new Set()
  function tree(x,z,size=1){
   if(!plant(x,z,.21*size))return
@@ -858,7 +859,7 @@ function buildCity(){
  for(let [x,z] of district.trees)if(!safe(x,z))tree(x,z,.92+rand()*.82)
  for(let x=-15;x>-77;x-=7)for(let s of [-1,1]){let z=10.4+(x+9)*.261+s*6.92;if(!safe(x,z))tree(x,z,1.51+rand()*.68)}
  // Street lighting, neighbour wires, light pools and silhouettes are resampled at metre intervals.
- const parked=[[114.84,67.8,2.19],[106.4,73.84,-.95],[-187,-165,2.97],[-186.3,-258,-.202],[-185.1,-264,-.202],[-311,-500,.73],[-320,-511,.73],[54,41,.65],[88,90,.32],[106,139,.28],...bridgeCars.map(({x,z,a})=>[x,z,a]),[15,-156,1.62],[-79,-162,1.4],[-88,-147,1.59],[-482,-707,2.74],[-310,-716,1.23],[-474,-659,-.26],[-89,73,-1.58]]
+ const parked=[[114.84,67.8,2.19],[106.4,73.84,-.95],[-187,-165,2.97],[-186.3,-258,-.202],[-185.1,-264,-.202],[-311,-500,.73],[-320,-511,.73],[54,41,.65],[88,90,.32],[106,139,.28],...bridgeCars.map(({x,z,a})=>[x,z,a]),[15,-156,1.62],[-79,-162,1.4],[-88,-147,1.59],[-482,-707,2.74],[-310,-716,1.23],europaParkingBay(),[-89,73,-1.58]]
  let poles=[]
  for(let [x,z,u,v,name,t,w] of roads){
   if(t>3||!name)continue

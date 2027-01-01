@@ -550,7 +550,10 @@ function paintSign(ct,text,fg,bg,type,aspect){
    ct.restore()
 }
 function signCapacity(text,type){
-   // Two short names fit side by side. Keep the larger slots for codes.
+   // Half-width glass fasciae and short storefront names. Keep the larger
+   // slots for registration plates, enamel numbers and clue graphics.
+   if(type==='glass'&&!/\d/.test(text)&&text.length<=12)return 12
+   if(['shop','metal','office'].includes(type)&&!/\d/.test(text)&&text.length<=10)return 10
    if(text.length<=5&&!/\d/.test(text)&&['office','metal','shop','glass','academic'].includes(type))return 8
    if(type==='enamel'||type==='flat'||text.length<4||type==='plate'&&!text.includes('013'))return 8
    return type!=='plate'&&text.length>=6?(type==='way'?4:5):3

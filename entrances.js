@@ -334,29 +334,29 @@ function entranceModel(m,id,portalOnly=false){
     return;
   }
   if(id==='mall'){
-    // Paris atrium. The landing, steps and handles share the entrance frame.
-    const green=0x24433e,granite=0x946c60,landing=1.008;
+    // Two glazed bays. The hotel side has a raised granite landing.
+    const steps=portalOnly,green=0x163c39,granite=0x946c60,landing=1.008;
+    const floor=steps?1.008:0;
     for(const s of [-1,1]){
       box(s*3.79,7.287,.336,.756,15.148,.758,0x724738,7);
       box(s*3.79,14.895,.393,.784,.184,.814,cream);
       box(s*3.79,.511,.373,.783,1.085,.821,granite,21);
     }
-    panel(0,.382,.224,6.87,13.911,0x8cbeca,17,2,1);
-    for(let i=-3;i<=3;i++)box(i*1.137,6.069,.274,.051,10.19,.084,green);
-    for(let i=0;i<10;i++)box(0,3.354+i*.873,.277,6.86,.049,.112,green);
-    box(0,4.676,.327,6.876,.31,.152,0xd1b384,11);
-    box(0,12.941,.283,6.857,3.684,.204,0x523e40,11);
-    m.label(0,13.348,.411,6.526,1.59,'ЕВРОПА','#faf2d8','#342e33',0,'glass');
-    // Three intertwined coloured lines below the wordmark.
-    for(let j=0;j<3;j++)for(let i=-12;i<12;i++){
-      const p=u=>[u*.219,12.164+.17*sin(u*.364+j*2),.432];
-      bar(p(i),p(i+1),.049,[0x57cde4,0xe37298,0xf0c262][j],-1);
+    panel(0,-.18,.224,6.87,11.4,0x62bbc9,17,1,1);
+    for(let i=-3;i<=3;i++)box(i*1.137,5.55,.274,.049,11.12,.084,green);
+    for(let i=0;i<9;i++)box(0,3.37+i*.96,.277,6.86,.049,.112,green);
+    box(0,3.98+floor,.327,6.876,.63,.152,0xd1b384,11);
+    box(0,12.941,.283,6.857,3.684,.204,cream,11);
+    // Seasonal advertising board, inset from the brick end piers.
+    panel(0,11.28,.393,6.48,3.27,steps?0x253749:0xe9eff0);
+    for(let i=0;i<6;i++){
+      const X=-2.24+i*.9,H=1.06+.55*sin(i*1.3);
+      box(X,12.82,.431,.71,H,.056,[0xb23338,0xce9052,0x47787b][i%3]);
+      box(X,12.82,.469,.074,H,.025,gold);
+      for(let j of [-1,1])arc(X+j*.105,12.85+H/2,.462,.076,.114,1,gold,10,tau);
     }
-    for(let j=-2;j<=2;j++){
-      const x=j*1.392;
-      bar([x,11.246,.427],[x,11.209,.847],.037,steel);
-      box(x,11.269,.837,.263,.102,.107,iron);
-    }
+    m.label(0,11.69,.448,6.42,.61,'ЕВРОПА     •     1 ЯНВАРЯ','#faf2d8','#204387',0,'glass');
+    m.y+=floor-landing;
     // A flat steel lattice on tie rods, with three rows of translucent panes.
     for(let i=-4;i<4;i++)for(let j=0;j<3;j++){
       const x=(i+.5)*.844,z=.837+j*.911;
@@ -373,6 +373,27 @@ function entranceModel(m,id,portalOnly=false){
     for(let i=-1;i<=1;i++){
       box(i*1.69,4.185,1.753,.133,.052,.319,0xffedc9,-1);
       m.glow(i*1.69,4.128,1.753,.43,0xffd2a3);
+    }
+    if(!steps){
+      for(const s of [-1,1]){
+        const x=s*1.67;
+        box(x,2.218,.427,3.31,2.461,.225,green);
+        for(const j of [-1,1]){
+          const u=x+j*.58;
+          panel(u,1.04,.55,1.128,2.18,0x60959e,17);
+          box(u,2.077,.567,1.12,.046,.039,cream);
+          box(x+j*.105,2.1,.635,.052,.548,.055,steel);
+          arc(u,2.31,.59,.082,.107,1,gold,16,tau);
+        }
+        for(const j of [-1,1]){
+          const u=x+j*1.413;
+          box(u,2.205,.58,.427,2.36,.218,0x1d4986);
+          for(let k=0;k<4;k++)panel(u,1.2+k*.47,.697,.33,.06,k===1?0xffc767:0x83caff,-1);
+        }
+        m.label(x,3.189,.591,1.33,.207,s<0?'ВЫХОД':'ВХОД','#f6f1db','#34383a');
+      }
+      m.y+=landing;
+      return;
     }
     // The drum and sensor stay in the static street mesh.
     // The outer shell stops short of the opening on the landing.
@@ -430,7 +451,7 @@ function entranceModel(m,id,portalOnly=false){
 // One 120-degree index when the sensor sees an approach. The three
 // identical wings come to rest in the same openings after each visit.
 function europaRotor(m,angle){
-  const [x,z,a]=district.doors.mall
+  const [x,z,a]=europaSquareDoor()
   m.at(x+.449*sin(a),z+.449*cos(a),a+angle,relief.grade(x,z))
   for(let j=0;j<3;j++){
     const b=PI+j*2*PI/3

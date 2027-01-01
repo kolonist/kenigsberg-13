@@ -851,7 +851,7 @@ function createGame(){
  }
  async function crossDoor(s){
   if(busy)return
-  const destination=inside.doors.landing(s,P)
+  const destination=s.destination||inside.doors.landing(s,P)
   busy=true;stop();target=null;buttonHint.hidden=true;signal=0
   $('black').style.opacity=1;sound.fx('door')
   try{
@@ -1769,6 +1769,7 @@ function createGame(){
      memory.chart=true;showChart()
      say('Карта города  ·  M     Билет в сумке  ·  I',4)
    }
+   if(kind==='mallStair')return crossDoor(target)
    if(kind==='leaf'){
      const d=target.leaf
      if(d.key&&memory.flatDoors?.[d.code]===undefined&&!collected(d.key)){
@@ -1979,7 +1980,7 @@ function createGame(){
    '.panel:has(#trial-door) .row{padding:5px 0}.panel:has(#trial-door) p{margin:8px 0}'+
    '.panel:has(#trial-door) nav{gap:2px}.panel:has(#trial-door) nav button{min-height:34px;font-size:16px}}</style>'+
    '<p>Без сохранений · '+place+'</p>'+
-   select('Вход','trial-door',trialDoors().map((d,i)=>[i,names[d.id]+(d.portal==='west'?' · запад':d.portal==='south'?' · юг':'')]))+
+   select('Вход','trial-door',trialDoors().map((d,i)=>[i,names[d.id]+(d.portal==='west'?' · запад':d.portal==='south'?' · юг':d.portal==='paris'?' · Ленинский':d.portal==='moscow'?' · сквер':'')]))+
    '<nav>'+navigation([['map','Перейти по карте · M'],['trial-door','Войти в здание'],['clips','Катсцены'],['resume','Вернуться в игру'],['home','В главное меню'],['disconnect','Скрыть режим и выйти']])+'</nav>')
  }
  let catalogue,group=0,selection=0,preview=null,waitingForShot=''
@@ -3833,7 +3834,7 @@ function createGame(){
        lights.unshift([-197.53,h,-420.648,1.3+2.3*pulse,0xff412a])
      }
     }
-    const [mallX,mallZ]=district.doors.mall,mallRange=dist(mallX,mallZ)
+    const [mallX,mallZ]=europaSquareDoor(),mallRange=dist(mallX,mallZ)
     if(mallRange>7)rotorStart=null
     if(mallRange<45){
       if(mallRange<4.8&&rotorStart===null)rotorStart=time
