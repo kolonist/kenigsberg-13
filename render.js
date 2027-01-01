@@ -839,6 +839,7 @@ class FrameMesh extends Mesh{
  get v(){return this.data.subarray(0,this.used)}
  set v(value){this.data=value;this.used=value.length}
  reset(){
+   this.indexed=false
    this.used=0;this.cars=undefined;this.offsetX=this.offsetZ=0
    return this.at()
  }
@@ -854,18 +855,56 @@ class FrameMesh extends Mesh{
    b[i+3]=(C>>16&255)/255;b[i+4]=(C>>8&255)/255;b[i+5]=(C&255)/255
    b[i+6]=u;b[i+7]=v;b[i+8]=t;this.used=i+9
  }
+ // Only the live driver uses shared vertices. Keep other triangles in
+ // their original order within each pass, even across indexed patches.
+ indexActor(){
+   this.indexed=true
+   this.order??=new Uint32Array(98304)
+   this.shades??=[];this.glows??=[]
+   this.shades.length=this.glows.length=this.count=this.cursor=0
+   return this
+ }
+ reserveOrder(n){
+   if(this.count+n<=this.order.length)return
+   const next=new Uint32Array(max(this.order.length*2,this.count+n))
+   next.set(this.order);this.order=next
+ }
+ plainTriangles(){
+   if(this.cursor===this.used)return
+   this.reserveOrder((this.used-this.cursor)/9)
+   for(let i=this.cursor;i<this.used;i+=27){
+     const t=this.data[i+8],a=i/9
+     if(Math.round(t)===-2)this.glows.push(a,a+1,a+2)
+     else if(t===-3||t===-8||t===-9)this.shades.push(a,a+1,a+2)
+     else{
+       this.order[this.count++]=a;this.order[this.count++]=a+1;this.order[this.count++]=a+2
+     }
+   }
+   this.cursor=this.used
+ }
+ finishOrder(){
+   this.plainTriangles()
+   const n=this.count,ns=this.shades.length,ng=this.glows.length
+   this.reserveOrder(ns+ng)
+   this.order.set(this.shades,n);this.order.set(this.glows,n+ns)
+   return {n,ns,ng}
+ }
  // Each vertex of the coat, limbs and gloves belongs to up to six
  // triangles. Transform it once and reuse the last two rows, keeping
  // the triangle order and normal encoding of the general Mesh path.
  surfaceRows(rows,col,colors,material,open,flip){
    const N=rows[0].length,L=rows.length,stride=N*9
-   this.reserve((L-1)*(N-Number(open))*54)
+   const count=(L-1)*(N-Number(open))*6
+   if(this.indexed){
+     this.plainTriangles();this.reserveOrder(count)
+     this.reserve(L*stride)
+   }else this.reserve(count*9)
    if(!this.strip||this.strip.length<2*stride)this.strip=new Float32Array(max(1024,2*stride))
-   const v=this.strip,d=this.data,c=this.c,s=this.s,x0=this.offsetX+this.x,z0=this.offsetZ+this.z
+   const d=this.data,v=this.indexed?d:this.strip,c=this.c,s=this.s,x0=this.offsetX+this.x,z0=this.offsetZ+this.z
    let out=this.used
    for(let i=0;i<L;i++){
      const row=rows[i],lo=rows[max(0,i-1)],hi=rows[min(L-1,i+1)]
-     const cur=(i&1)*stride,prev=stride-cur
+     const cur=this.indexed?out:(i&1)*stride,prev=stride-cur
      for(let j=0;j<N;j++){
        const a=row[j?j-1:open?0:N-1],b=row[j<N-1?j+1:open?N-1:0],p=row[j]
        const x=b[0]-a[0],y=b[1]-a[1],z=b[2]-a[2]
@@ -876,6 +915,21 @@ class FrameMesh extends Mesh{
        v[h]=x0+c*p[0]+s*p[2];v[h+1]=this.y+p[1];v[h+2]=z0+c*p[2]-s*p[0]
        v[h+3]=(k>>16&255)/255;v[h+4]=(k>>8&255)/255;v[h+5]=(k&255)/255
        v[h+6]=(c*u+s*t)*scale;v[h+7]=w*scale;v[h+8]=material+.4*(c*t-s*u)*scale
+     }
+     if(this.indexed){
+       out+=stride
+       if(i){
+         const base=cur/9,o=this.order
+         let q=this.count
+         for(let j=open?1:0;j<N;j++){
+           const a=base+(j?j-1:N-1),b=base+j
+           o[q++]=a-N;o[q++]=b-N;o[q++]=b
+           o[q++]=a-N;o[q++]=b;o[q++]=a
+         }
+         this.count=q
+       }
+       this.cursor=out
+       continue
      }
      if(!i)continue
      for(let j=open?9:0;j<stride;j+=9){
@@ -893,6 +947,31 @@ class FrameMesh extends Mesh{
  }
  // Fuse joint and actor rotations once for rigid parts (head and boots).
  rigid(points,o,X,Y,Z){
+   if(this.indexed){
+     this.plainTriangles()
+     // Cache once during loading. Match all eight float words, including
+     // normals and material, so seams and hard edges stay distinct.
+     const cache=this.parts??=new WeakMap()
+     let part=cache.get(points)
+     if(!part){
+       const words=new Uint32Array(points.buffer,points.byteOffset,points.length)
+       const ids=new Map(),vertices=[],order=new Uint32Array(points.length/8)
+       for(let i=0;i<points.length;i+=8){
+         const key=words.subarray(i,i+8).join(',')
+         if(!ids.has(key)){
+           ids.set(key,vertices.length/8)
+           for(let j=i;j<i+8;j++)vertices.push(points[j])
+         }
+         order[i/8]=ids.get(key)
+       }
+       part={vertices:new Float32Array(vertices),order};cache.set(points,part)
+     }
+     const base=this.used/9
+     this.reserveOrder(part.order.length)
+     for(let i=0;i<part.order.length;i++)this.order[this.count++]=base+part.order[i]
+     points=part.vertices
+     this.cursor=this.used+points.length/8*9
+   }
    this.reserve(points.length/8*9)
    const c=this.c,s=this.s,d=this.data
    const x0=this.x+this.offsetX+c*o[0]+s*o[2],y0=this.y+o[1],z0=this.z+this.offsetZ+c*o[2]-s*o[0]
@@ -3207,9 +3286,10 @@ function renderer(canvas){
  let scratch=new Float32Array(65536)
  function upload(m,previous){
   let a=m.v,buff=previous||{buf:gl.createBuffer(),vao:gl.createVertexArray()},size=a.length
-  if(!m.packed&&scratch.length<size)scratch=new Float32Array(max(size,scratch.length*2))
-  const data=m.packed?a:scratch
-  Object.assign(buff,m.packed||packMesh(a,data))
+  if(!m.indexed&&!m.packed&&scratch.length<size)scratch=new Float32Array(max(size,scratch.length*2))
+  const data=m.indexed||m.packed?a:scratch
+  buff.indexed=!!m.indexed
+  Object.assign(buff,m.indexed?m.finishOrder():m.packed||packMesh(a,data))
   buff.cars=m.cars;buff.dynamic=m instanceof FrameMesh&&!m.interior||!!previous
   gl.bindBuffer(gl.ARRAY_BUFFER,buff.buf)
   // WebGL interprets a zero length as the remainder of the source buffer.
@@ -3253,7 +3333,19 @@ function renderer(canvas){
    }
    gl.bindVertexArray(null)
   }
+  if(buff.indexed){
+    gl.bindVertexArray(buff.vao)
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,buff.order??=gl.createBuffer())
+    const count=buff.n+buff.ns+buff.ng
+    if(count)gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,m.order,gl.STREAM_DRAW,0,count)
+    gl.bindVertexArray(null)
+  }
   return buff
+ }
+ function triangles(b,start,n){
+   gl.bindVertexArray(b.vao)
+   if(b.indexed)gl.drawElements(gl.TRIANGLES,n,gl.UNSIGNED_INT,start*4)
+   else gl.drawArrays(gl.TRIANGLES,start,n)
  }
  // A moving part has a fixed triangle count and its contact shadow
  // follows its solid faces in the source mesh.
@@ -3327,7 +3419,7 @@ function renderer(canvas){
    gl.uniform3f(glassPass.u.eye,cam[0],cam[1],2*z-cam[2])
    gl.uniform3f(glassPass.u.aim,x,y,z+.004)
    gl.uniform2f(glassPass.u.size,w*.5,h*.5)
-   for(const b of buffers)if(b.n){gl.bindVertexArray(b.vao);gl.drawArrays(gl.TRIANGLES,0,b.n)}
+   for(const b of buffers)if(b.n)triangles(b,0,b.n)
    gl.bindVertexArray(null);gl.bindFramebuffer(gl.FRAMEBUFFER,post?target:null)
  }
  // One reusable colour + depth plate, allocated only for settled fixed
@@ -3512,8 +3604,7 @@ function renderer(canvas){
   }
   function batch(b,n,start){
    if(!n)return
-   gl.bindVertexArray(b.vao)
-   gl.drawArrays(gl.TRIANGLES,start,n)
+   triangles(b,start,n)
   }
   if(post&&probe&&face===6)gl.uniform4f(cubePos,probe[0],probe[1],probe[2],1)
   else gl.uniform4f(cubePos,0,0,0,0)
@@ -3602,5 +3693,5 @@ function renderer(canvas){
  }
  const drawFilm=negatives.renderer(gl,program,project)
  const develop=createDarkroom(gl,program)
- return {develop,inSight,upload,updateParts,draw,bake,prepareRoom,mapRoom,free(b){if(backdrop?.room===b)backdrop.room=null;if(b.live)gl.deleteBuffer(b.live);if(b.uv)gl.deleteBuffer(b.uv);gl.deleteVertexArray(b.vao);gl.deleteBuffer(b.buf)}}
+ return {develop,inSight,upload,updateParts,draw,bake,prepareRoom,mapRoom,free(b){if(backdrop?.room===b)backdrop.room=null;if(b.order)gl.deleteBuffer(b.order);if(b.live)gl.deleteBuffer(b.live);if(b.uv)gl.deleteBuffer(b.uv);gl.deleteVertexArray(b.vao);gl.deleteBuffer(b.buf)}}
 }

@@ -1721,7 +1721,7 @@ function createGame(){
  const frameMesh=new FrameMesh()
  // Build the head, boots and coat patterns for both camera distances
  // under the loading fade, including when the intro is skipped.
- for(const distance of [2,4])drawActor(frameMesh.reset(),0,0,0,0,0,-1,null,null,distance)
+ for(const distance of [2,4])drawActor(frameMesh.reset().indexActor(),0,0,0,0,0,-1,null,null,distance)
  const props=new Map(),footprints=[],events=new Set()
  const courts=courtLife(city),street=streetLife(city),flock=pigeons(city),birds=extras(city),examine=evidence(gpu)
  let lastRing=-100,callbackBell=-100
@@ -5931,6 +5931,7 @@ function createGame(){
      return h===null?0:clamp(h-P.y,-.072,.207)
    }:null
    const listening=take?.id==='lastLine'?take.t:take?.id==='wireDesk'?1.76*smooth((take.t-.586)/1.33)*(1-smooth((take.t-3.18)/1.186)):-1
+   if(scene==='play'&&!reaction?.armsOnly)m.indexActor()
    const head=drawActor(m,phase,scene==="play"||take?strideSpeed:speed,time,turn,crouch,phone?timer:listening,null,scene==='play'||take?reaction:null,hypot(cam[0]-P.x,cam[2]-P.z),support,support?climbing:0,scene==='play'&&!take?pace:null,take?.id==='wireDesk'?deskPose(take.t):undefined,scene==="play"||take?bootPlants:null,scene==="play"&&!take?pivotPose:null,scene==='play'&&!take?idle:null,flight)
    if(scene==='intro')bridgeCrash.drape(m,actorStart)
    if(!room&&scene=='play')frostBreath(m,P,time,head)
