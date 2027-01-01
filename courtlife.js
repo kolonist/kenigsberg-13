@@ -78,7 +78,7 @@ function courtLife(city){
        lights.unshift([x+u*cos(a)+v*sin(a),h+y,z-u*sin(a)+v*cos(a),r,c])
      }
      m.at(x,z,a,h)
-     if(play&&notice&&dot>.88&&d<range&&t>.92&&t<3.7)notice(q.kind,pan)
+     if(play&&notice&&dot>.88&&d<range&&t>.92&&(t<3.7||q.kind==='beacon'&&t<8))notice(q.kind,pan,q)
      q.perform(m,q,t,light,cue,cam)
      q.prev=t
    }

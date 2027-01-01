@@ -9,6 +9,8 @@ const exchange=(()=>{
  const ochre=0xe6c78f,lightStone=0xf5ddb3,cream=0xffedd2,ivory=0xf6ede0,brass=0xcdaa65,ice=0xdddfe2
  const sandstone=0xc8ac83,steel=0x9ca5a7,ash=0xb6aba0,rust=0x805642,dark=0x272323,iron=0x3e4148,black=0x19191c,slate=0x4c5d6a
  const runs=[[C,2.77,1.08,4.85,12],[wing,1.23,.86,3.98,12]]
+ const mainLip=1.008,lionU=-L-runs[0][3]+.605
+ const lions=[-1,1].map(side=>world(lionU,C+side*(runs[0][1]+mainLip/2)))
  function level(x,z,tread=false){
   if(x< -224||x> -214||z<60||z>78)return null
   const [u,v]=loc(x,z),d=-u-L
@@ -359,7 +361,7 @@ const exchange=(()=>{
    for(let i of [-1,1])m.flat((width-.16)*i,y+.005,z,.217+.161*cos(j*2.52),d,ice,3)
   }
   rect(m,0,F-h,landing,2*width,h,ash)
-  const lip=main?1.008:.529
+  const lip=main?mainLip:.529
   for(let i of [-1,1]){
    const x=i*(width+lip*.5)
    m.box(x,.956,end/2,lip,1.912,end,0xd3be96,6,3.38)
@@ -699,14 +701,14 @@ const exchange=(()=>{
   }
   at(0,-8.976,PI,terrace)
   for(const [center,half,landing,end,n] of runs){
-   const main=center===C,lip=main?1.008:.529
+   const main=center===C,lip=main?mainLip:.529
    at(-L,center,-PI/2,m=>steps(m,half,landing,end,n,main))
    for(let i of [-1,1]){
     const v=center+i*(half+lip/2)
     lineWall(...world(-L,v),...world(-L-end,v),lip,2.254)
     if(main){
-     at(-L-end+.605,v,-PI/2,m=>lion(m,i))
-     wall(...world(-L-end+.605,v),.94,1.193,3.68)
+     at(lionU,v,-PI/2,m=>lion(m,i))
+     wall(...world(lionU,v),.94,1.193,3.68)
      bulb(-L-end-.46,v,4.08,4.589,0xd4b68f)
     }
    }
@@ -891,5 +893,5 @@ const exchange=(()=>{
    const [u,v]=loc(x,z)
    return abs(u)<23.8&&v>19.5&&v<56.1
  }
- return Object.assign(model,{level,clear,plaza,square})
+ return Object.assign(model,{level,clear,plaza,square,lions})
 })()

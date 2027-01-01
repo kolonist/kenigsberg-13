@@ -2996,6 +2996,60 @@ function renderer(canvas){
    gl.bindFramebuffer(gl.READ_FRAMEBUFFER,target)
    return true
  }
+ // Test small landmarks against the depth that actually reached the screen,
+ // including streamed facades, props and the actor. Never read pixels or wait
+ // for the GPU. Drop pending results on a cut, resize or lost eligibility.
+ const sights=new Map()
+ const sightShader=program(project+`
+ uniform vec4 samples[12];
+ void main(){
+   vec4 p=samples[gl_VertexID];
+   vec4 clip=project(p.xyz);
+   // Test the near surface, leaving a margin for the edge of the frame.
+   float d=clip.w-p.w;
+   if(d<.15||length(p.xyz-eye)>visibility*.94||any(greaterThan(abs(clip.xy),vec2(.86,.82)*clip.w)))
+     gl_Position=vec4(2.,2.,2.,1.);
+   else gl_Position=project(mix(eye,p.xyz,d/clip.w));
+   gl_PointSize=3.;
+ }`,`out vec4 colour;void main(){colour=vec4(0.);}`)
+ const samples=gl.getUniformLocation(sightShader.p,'samples[0]')
+ function inSight(id,points,cam,look,time){
+   let s=sights.get(id)
+   if(!s){
+     s={query:gl.createQuery(),since:null}
+     sights.set(id,s)
+   }
+   s.points=points
+   if(!s.pending)return false
+   const stable=canvas.width===s.w&&canvas.height===s.h&&time-s.time<.25&&
+     cam.every((v,i)=>abs(v-s.eye[i])<.52&&abs(v-look[i]-s.axis[i])<.43)
+   if(!stable){s.since=null;s.stale=true}
+   if(!gl.getQueryParameter(s.query,gl.QUERY_RESULT_AVAILABLE))return false
+   s.pending=false
+   if(s.stale||!gl.getQueryParameter(s.query,gl.QUERY_RESULT)){s.since=null;return false}
+   s.since??=s.time
+   return time-s.since>=.09
+ }
+ function testSights(use,cam,look,time){
+   let testing=false
+   for(const [id,s] of sights){
+     if(!s.points){gl.deleteQuery(s.query);sights.delete(id);continue}
+     if(!s.pending){
+       if(!testing){
+         testing=true;gl.bindVertexArray(null);use(sightShader)
+         gl.colorMask(false,false,false,false);gl.depthMask(false)
+       }
+       gl.uniform4fv(samples,s.points)
+       gl.beginQuery(gl.ANY_SAMPLES_PASSED,s.query)
+       gl.drawArrays(gl.POINTS,0,s.points.length/4)
+       gl.endQuery(gl.ANY_SAMPLES_PASSED)
+       s.pending=true;s.stale=false;s.time=time;s.eye=cam.slice()
+       s.axis=cam.map((v,i)=>v-look[i]);s.w=canvas.width;s.h=canvas.height
+     }
+     s.points=null
+   }
+   if(testing){gl.colorMask(true,true,true,true);gl.depthMask(true)}
+ }
  function draw(buffers,cam,look,player,time,inside,lights,opts){
   if(opts.room)mapRoom(buffers[0])
   if(opts.room&&baked!==opts.room)bakeRoom(opts.room)
@@ -3108,6 +3162,7 @@ function renderer(canvas){
    gl.uniform1f(city.u.visibility,opts.fog)
   }
   if(opts.contact){gl.bindVertexArray(null);drawFilm(opts.contact,use)}
+  if(sights.size)testSights(use,cam,look,time)
   // The sky triangle is at far depth. Shade only uncovered pixels.
   gl.bindVertexArray(null);use(sky);gl.drawArrays(gl.TRIANGLES,0,3)
   use(city)
@@ -3131,5 +3186,5 @@ function renderer(canvas){
  }
  const drawFilm=negatives.renderer(gl,program,project)
  const develop=createDarkroom(gl,program)
- return {develop,upload,updateParts,draw,bake,prepareRoom,mapRoom,free(b){if(backdrop?.room===b)backdrop.room=null;if(b.live)gl.deleteBuffer(b.live);if(b.uv)gl.deleteBuffer(b.uv);gl.deleteVertexArray(b.vao);gl.deleteBuffer(b.buf)}}
+ return {develop,inSight,upload,updateParts,draw,bake,prepareRoom,mapRoom,free(b){if(backdrop?.room===b)backdrop.room=null;if(b.live)gl.deleteBuffer(b.live);if(b.uv)gl.deleteBuffer(b.uv);gl.deleteVertexArray(b.vao);gl.deleteBuffer(b.buf)}}
 }

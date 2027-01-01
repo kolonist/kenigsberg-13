@@ -1913,31 +1913,83 @@ function createGame(){
    scarf:'Ветра нет. Кто тогда качается?',
    arches:'Погоди. Это же наш дом… И в моём окне свет.',
    flash:'Опять три коротких. Там же за рулём никого…',
-   beacon:'И здесь маяк… Постой. Они что, перемигиваются?',
+   model:'Ух ты, на карусели макет маяка. Даже фонарь горит!',
+   beacon:'Такой же маяк я уже видел в другом дворе… Они что, перемигиваются?',
    amber:'Сам открылся?.. Нет уж, забирай своё добро.',
    gust:'Вот это дунуло…',
    gulls:'Да забирайте вы эту рыбу, только отстаньте!'
  }
- function noticeOddity(id,pan){
+ function noticeOddity(id,pan,q){
    if(!remarks[id]||events.has('odd-'+id)||memory.sms||scene!=='play'||busy||take||
       reaction||thought||arrival||lineT>.01||customer>=0||gallery)return
-   rememberLook('odd-'+id)
+   let mark='odd-'+id
+   if(id==='beacon'){
+     // Use the court coordinates, since the order of generated play areas
+     // may change. The old odd-beacon mark already covers both lines.
+     const here='odd-beacon@'+q.x.toFixed(2)+','+q.z.toFixed(2)
+     const first=memory.firstLooks?.find(k=>k.startsWith('odd-beacon@'))
+     if(first===here)return
+     if(!first){mark=here;id='model'}
+   }
+   if(q){
+     const {x,z,a,h,kind}=q
+     const at=(u,y,v,r)=>[x+u*cos(a)+v*sin(a),h+y,z-u*sin(a)+v*cos(a),r]
+     let points
+     if(kind==='beacon')points=[...at(-1,1.63,0,.24),...at(-1,1.12,0,.22)]
+     if(kind==='scarf')points=[...at(-.82,1,-1.57,.38),...at(-.82,1.79,-1.57,.19)]
+     if(kind==='amber')points=at(0,.84,-.17,.23)
+     if(kind==='arches')points=at(.72,3.13,-3.96,.29)
+     if(kind==='flash')points=[...at(0,.85,1.87,.69),...at(0,.85,-1.87,.69)]
+     if(points&&!inSight(q,points))return
+   }else if(sights[id]&&!inSight(id))return
+   rememberLook(mark)
    reaction={t:0,side:pan<0?-1:1,alarm:id==='keeper'||id==='scope'}
    say(remarks[id],3.45)
  }
+ // Sample the feature the player should notice, not the interaction marker
+ // or the point Ilya walks towards. Heights are relative to local street grade.
+ const sample=(x,z,h,r=.08)=>[x,city.grade(x,z)+h,z,r]
+ const sights={
+   keeper:sample(120.3,69.72,1.45,.64),scope:[-367.4,1.98,28.28,.43],
+   gust:sample(10,11,1.76,.42),gulls:[38,2.4,56.2,.35],
+   bell:[...sample(-38,-8.55,1.13,.34),...sample(-36.5,-8.55,1.04)],
+   tram:[...sample(37.56,-1.48,2.1,.72),...sample(36.76,-1.49,1.38,.8)],
+   tracks:[...sample(7,10.76,.11),...sample(11,11,.11),...sample(15,11.44,.11)],
+   wire:[...sample(-167,-382.51,.13),...sample(-167,-384.5,-.66),...sample(-167,-386,-1.16)],
+   square:[...sample(-467,-753,4.7,3.8),...sample(-467,-753,6.54,3.25)],
+   house:[-1,1].flatMap(i=>[-1,1].flatMap(j=>[
+     ...sample(-51+i*10.36,-221+j*11.4,8,.35),...sample(-51+i*15.1,-221+j*6.66,11,.35)])),
+   exposed:[-334.47,city.grade(-332.54,-689.205)+3.36,-697.93,.44],
+   motor:[...sample(-187,-165,1.46,.24),...sample(-187.36,-162.72,.76,.14),...sample(-186.62,-167.27,.78,.14)],
+   cable:[...sample(29.75,-78.86,1.29,.29),...sample(21.65,-83.04,.81,.65),...sample(27.4,-80.6,1.26,1.67)],
+   retreat:sample(-301.62,-441.156,1.622,.15),
+   coal:[-274.51,city.grade(-269,-447)+10,-453.59,.78,-273.06,city.grade(-269,-447)+7.3,-452.17,.78],
+   ambulance:[...sample(-197.24,-420.4,1.59,.18),...sample(-195.4,-419.4,1.94,.18),...sample(-195.4,-421.4,1.94,.18)]
+ }
+ const lions=exchange.lions.map(([x,z],i)=>({x,z,id:'lion'+i,points:[
+   ...sample(x-.17,z,3.25,.49),...sample(x,z,3.04,.45)]}))
+ function inSight(id,points=sights[id]){
+   return !!preview||!!(cam&&look&&!gallery&&gpu.inSight(id,points,cam,look,time))
+ }
  function haunt(kind,line,duration){
-  if(take||events.has(kind)||memory.sms)return
+  if(take||events.has(kind)||memory.sms||!room&&!inSight(kind))return false
   street.focus(kind,time)
   rememberLook(kind);encounter=kind;echoT=duration
   const focus={bell:[-33,-15],wire:[-167,-386],square:[-480,-744],tram:[37.45,.19],tracks:[11,11],ward:[-2,-4],school:[-4,-10],lab:[0,-6]}[kind]
   if(focus)direct(kind,...focus,line,duration)
   else say(line,3.8)
   sound.fx(kind=='bell'?'bell':'signal')
+  return true
  }
- function humanReaction(id,line,side){
+ function humanReaction(id,line,side,focus){
   if(take||events.has(id)||memory.sms||lineT>.14||reaction)return
+  if(id==='lion'){
+    const lion=lions.find(l=>dist(l.x,l.z)<11&&inSight(l.id,l.points))
+    if(!lion)return
+    focus=[lion.x,lion.z]
+  }else if(!focus&&sights[id]&&!inSight(id))return
   events.add(id)
-  const focus={exposed:[-334,-698],lion:[-216,73],motor:[-187,-165],retreat:[-301.6,-441],cable:[27,-81],coal:[-269,-447],ambulance:[-197.32,-420.4]}[id]
+  focus??={retreat:[-301.6,-441],cable:[27,-81],coal:[-269,-447],ambulance:[-197.32,-420.4]}[id]
   if(focus){
     direct(id,...focus,line,4.35)
     if(take)take.side=side
@@ -1982,6 +2034,11 @@ function createGame(){
      if(deck!==null&&!bridgeOpen()&&abs(P.x+199)<10)inspect(P.x,-115.7,false)
      for(const s of city.spots)if(s.kind==='blocked'&&s.id==='bus')inspect(s.x,s.z,false)
      if(best<8.95&&!reaction&&!memory.sms&&lineT<=.1&&!thought){
+       const [x,z]=edge,y=deck??city.grade(x,z)
+       const a=Math.atan2(x-P.x,P.z-z),u=cos(a)*1.58,v=sin(a)*1.58
+       const h=y+(cliff?.43:1.28)
+       const r=cliff?.23:1.75
+       if(!inSight('break',[x,h,z,r,x+u,h,z+v,r,x-u,h,z-v,r]))return
        memory.sawBreak=true;write(saveKey,memory)
        events.add('crash');events.add('fault')
        direct('break',...edge,'Что за чёрт… Что здесь случилось?',4.73)
@@ -2056,7 +2113,7 @@ function createGame(){
   if(reaction){reaction.t+=dt/2.5;if(reaction.t>=1)reaction=null}
   if(!room){
    const deck=viaduct.height(P.x,P.z,P.y),pier=wharf.level(P.x,P.z)
-   if(!memory.houseSeen&&dist(-51,-221)<49){
+   if(!memory.houseSeen&&dist(-51,-221)<49&&inSight('house')){
      memory.houseSeen=true;write(saveKey,memory);sound.fx('scree',-.3,.5)
      direct('house',-51,-221,'Что за чёрт… Дом Советов? Его же снесли!',5.65)
      return
@@ -2129,21 +2186,26 @@ function createGame(){
      events.add('kerb');sound.fx('smallstep',cos(P.a)*.81)
      say('Следы… Они огибают автобус со стороны собора.',4.31)
    }
-   if(!events.has('camera')&&P.x< -334&&P.z> -701&&dist(-334,-698)<17&&lineT<.1&&!memory.sms){
-     photographed=time;events.add('camera')
-     sound.fx('servo',cos(P.a)*.742)
+   // Recheck throughout the delay. Turning away doesn't spend the reaction
+   // or leave a one-frame timer to fire in an unrelated part of the city.
+   if(!events.has('exposed')&&!memory.sms&&P.x< -334&&P.z> -701&&dist(-334,-698)<17&&inSight('exposed')){
+     if(!events.has('camera')&&lineT<.1){
+       photographed=time;events.add('camera')
+       sound.fx('servo',cos(P.a)*.742)
+     }
+     if(events.has('camera')&&time-photographed>.85)
+       humanReaction('exposed',memory.found.includes('police')?'Ещё один кадр. Теперь я знаю, откуда они.':'Она повернулась за мной. А провод оборван.',1,[-334,-698])
    }
-   if(time-photographed>.85&&time-photographed-dt<=.85){
-     humanReaction('exposed',memory.found.includes('police')?'Ещё один кадр. Теперь я знаю, откуда они.':'Она повернулась за мной. А провод оборван.',1)
+   if(deck===null&&!events.has('motor')&&!memory.sms&&!memory.found.includes('plate')&&
+      dist(-187,-165)<42&&abs(P.z+165)<27&&inSight('motor')){
+     if(!events.has('starter')&&lineT<.13){
+       ignition=time;events.add('starter')
+       const a=Math.atan2(-187-P.x,P.z+165)-Math.atan2(look[0]-cam[0],cam[2]-look[2])
+       sound.fx('starter',sin(a)*.67)
+     }
+     if(events.has('starter')&&time-ignition>1.3)
+       humanReaction('motor','Под мостом завелась машина. Я знаю этот звук.',1,[-187,-165])
    }
-   if(deck===null&&!events.has('starter')&&!memory.sms&&!memory.found.includes('plate')&&
-      dist(-187,-165)<42&&abs(P.z+165)<27&&lineT<.13){
-     ignition=time;events.add('starter')
-     const a=Math.atan2(-187-P.x,P.z+165)-Math.atan2(look[0]-cam[0],cam[2]-look[2])
-     sound.fx('starter',sin(a)*.67)
-   }
-   if(time-ignition>1.3&&time-ignition-dt<=1.3)
-     humanReaction('motor','Под мостом завелась машина. Я знаю этот звук.',1)
    if(!events.has('glass')&&dist(-89,73)<11&&P.x> -89){
      events.add('glass');printTime=time
      sound.fx('glass',-cos(P.a)*.65)
@@ -2160,18 +2222,18 @@ function createGame(){
    if(dist(-167,-386)<9)haunt('wire','Провод под снегом дрожит.',4)
    if(dist(-480,-744)<11)haunt('square','На площади даже эха нет.',4)
    if(dist(37.45,.19)<10&&!events.has('tram')&&!memory.sms){
-     if(!take){
-       tramLight=time;haunt('tram','Что?! Кот-водитель?! Ещё и в фуражке…',4.78);sound.fx('tram')
+     if(haunt('tram','Что?! Кот-водитель?! Ещё и в фуражке…',4.78)){
+       tramLight=time;sound.fx('tram')
      }
    }
    if(memory.found.length>1&&!events.has('tracks')&&!memory.sms&&abs(P.z-11)<4.4&&(abs(P.x-2)<2||abs(P.x-21)<2)&&sin(P.a)*(11-P.x)>3){
-     fromEast=P.x>11;traces=time;haunt('tracks','Слышно две пары шагов…',5.8)
+     if(haunt('tracks','Слышно две пары шагов…',5.8)){fromEast=P.x>11;traces=time}
    }
    if(dist(19,9.42)>7&&dist(19,9.42)<17&&time>4)humanReaction('empty','Ни одной машины на ходу. Куда все делись?',-1)
    if(memory.passages.includes('cellar')&&!memory.winch&&dist(27.12,-80.6)<18)
     humanReaction('cable',P.z< -81?'Под колёсами трос. Конец тянется к жёлтой лебёдке.':'На днище жёлтый пульт. Откуда взялось питание?',-1)
 
-   if(dist(-216,73)<11&&deck===null)humanReaction('lion','Один из львов мокрый. С него капает вода.',-1)
+   if(deck===null&&abs(P.x+221)<12&&lions.some(l=>dist(l.x,l.z)<11))humanReaction('lion','Один из львов мокрый. С него капает вода.',-1)
    if(memory.passages.includes('hospital')&&!memory.gangway&&P.z< -440&&P.z> -460&&P.x< -289&&P.x> -337&&cos(P.a)<-.4)
     humanReaction('retreat','На краю мигает огонёк. Там что-то сложено гармошкой.',-1)
 
