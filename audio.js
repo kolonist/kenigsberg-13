@@ -2,6 +2,8 @@
 const sound = (() => {
   let ac, main, score, field, props, reflections, scoreFilter, noise, windL, windR, vent, receiver;
   let panting, breathIndex=0, lastBreath=-10;
+  let steel, lastSteel=-1;
+  const steelSteps=[];
   let cabin, scream, water, duet, punchUntil=0, duckUntil=0;
   let scene = 'menu', volume = .85, music = .8, muted = false, hidden = false;
   let elapsed = 0, tick = 0, far = 12, foot = 1, sleepTimer, reverb, phoneReady = 0;
@@ -314,12 +316,15 @@ const sound = (() => {
   async function loadScore() {
     await layer('waves')
   }
-  async function layer(key){
+  async function recordingBuffer(key){
     const src=url.protocol==='file:'?(await graphics)[key]:recording(key+'.mp3')
     if(!src)throw Error(key)
     const result=await fetch(src)
     if(!result.ok)throw Error(result.statusText)
-    const buffer=await ac.decodeAudioData(await result.arrayBuffer())
+    return ac.decodeAudioData(await result.arrayBuffer())
+  }
+  async function layer(key){
+    const buffer=await recordingBuffer(key)
     // Blend the opening into the last three seconds. Looping then skips the
     // already-heard head, so the join happens between adjacent audio samples.
     const fade = Math.min(buffer.length >> 2, Math.floor(3.2 * buffer.sampleRate));
@@ -427,6 +432,7 @@ const sound = (() => {
       windR = bed(378, 1.32, .74);
       vent = bed(115, 3.8, -.19);
       receiver = makeRadio();
+      recordingBuffer('steel').then(buf=>steel=buf).catch(()=>console.warn('Запись шагов по металлу недоступна'));
       if(url.protocol!=='file:')fetch(recording('panting.mp3'))
         .then(res=>res.arrayBuffer()).then(buf=>ac.decodeAudioData(buf))
         .then(buf=>panting=buf).catch(()=>console.warn('Запись дыхания недоступна'));
@@ -483,14 +489,27 @@ const sound = (() => {
     mat:     [89,   476,  950, .26, .12],
     rug:     [78,   358,  785, .28, .09],
     linoleum:[107,  701, 1720, .15, .16],
-    steel:   [131, 1472, 2340, .28, .27]
+    steel:   [108,  650, 1140, .17, .17]
   };
+  // Eight isolated contacts in 480 ms slots. Keep the room's live reverb.
+  function steelStep(side, force) {
+    if (!steelSteps.length) steelSteps.push(0,1,2,3,4,5,6,7);
+    let i = Math.floor(Math.random() * steelSteps.length);
+    if (steelSteps[i] === lastSteel) i = (i + 1) % steelSteps.length;
+    lastSteel = steelSteps.splice(i, 1)[0];
+    const boot = ac.createBufferSource();
+    boot.buffer = steel;
+    boot.playbackRate.value = rnd(.88, .94);
+    boot.connect(gain(pan(props, side), .265 * force));
+    boot.start(ac.currentTime + .004, lastSteel * .48, .47);
+  }
   function step(surface, run, room, weight=1) {
     if (!ac || hidden || muted) return;
     foot *= -1;
     const side = .13 * foot, k = rnd(.9, 1.1) + foot * .035;
     const [thud, heel, grit, drag, level] = soles[surface] || soles.asphalt;
     const force = weight*(ac.currentTime<punchUntil?.28:1)*(run ? 1.19 : .9) * rnd(.88, 1.06)*(surface==='rug'?.54:surface==='mat'?.73:1);
+    if (surface === 'steel' && steel) return steelStep(side, force);
     const toe = run ? .045 : rnd(.068, .089);
     hit(thud * k, 49, .19, .092 * force, side, .007);
     hit(heel * k, 361, .115, level * force, side, .005, 0, .81);
@@ -499,10 +518,7 @@ const sound = (() => {
     if (surface === 'snow') {
       for (let i = 0; i < 4; i++) hit(rnd(1950, 4400), 650, .13, .076 * force, side, .009, .026 * i, 1.6);
     } else if (surface === 'wood') hit(286 * k, 156, .26, .029 * force, side, .008, toe);
-    else if(surface==='steel'){
-      hit(449*k,412*k,.54,.046*force,side,.002)
-      hit(1370*k,1160*k,.4,.021*force,side,.004,toe)
-    }else if(surface==='mat'){
+    else if(surface==='mat'){
       for(const d of [.038,.074,.114])hit(1384,556,.071,.104*force,side,.004,d,1.3)
     }else if(surface==='tile'||surface==='linoleum'){
       hit(1990*k,1200,.086,.013*force,side,.002,toe)
