@@ -394,7 +394,7 @@ function makeRoom(m,id,items={},saved={}){
     const elevator=id==='mall'&&!exit;
     const sealed=id==='bunker'||id==='lab';
     const steel=!elevator&&!['hospital','cellar'].includes(id)&&(metal||sealed||id==='police');
-    const shop=exit&&['mall','market','hospital'].includes(id);
+    const shop=exit&&['plaza','mall','market','hospital'].includes(id);
     const ancient=['church','cellar'].includes(id);
     const nautical=id==='tower';
     const single=width<1.6||id==='bunker'||id==='lab';
@@ -3473,7 +3473,273 @@ function makeRoom(m,id,items={},saved={}){
       }
     }
   }
-  if(visits[id])neighbourhoodPlan();
+  // Leninsky 30. From the glass corner (S) the gallery runs south to
+  // Victoria. The food court is above it, Karo above the entrance.
+  function plazaPlan(){
+    W=6.7;N=-14.35;H=4.32;
+    const deck=H,foot=1,steps=24,pitch=.32,landing=foot-steps*pitch,edge=1.79;
+    const pearl=0xefd9bb,bronze=0xad794c,rail=0x272731,ivory=0xffefcf,red=0x922c29;
+    const floors=[
+      [['Sunlight','Miditi','Manas','Марципановый домик'],['zolla','Л’Этуаль','KDmarket','РИГЛА'],'ВИКТОРИЯ'],
+      [['Love Republic','Это ты','Дефиле','ZARINA'],['DNS','Milavitsa','Glenfield','Clasna'],'СНЕЖНАЯ  КОРОЛЕВА'],
+      [['Chantelle','Квик','БУКВОЕД','Багет и Кофе'],['КАРО ФИЛЬМ','Цвет волос','KIDSMAX','Блинница'],'Китайский вкус    •    WOKmania    •    Пышка']
+    ];
+    const extra=new Map(),ground={occluders,overhead};
+    const band=(x,z,w,d,h=deck)=>{walls.push([x,z,w,d,h,base]);if(h>1.08)occluders.push([x-w/2,x+w/2,z-d/2,z+d/2,h])};
+    const action=(kind,x,z,pos,yaw,fields)=>Object.assign(spot(kind,x,z,pos,yaw),{y:base,viewCos:.45},fields);
+    const mid=(S+N)/2,len=S-N;
+    function boutique(x,z,a,w,name,j){
+      m.at(x,z,a,base);
+      const color=[0x94463d,0x3e5b69,0xb47d4c,0x58384b,0x45473c][j%5];
+      b(0,1.94,-.66,w,3.88,.15,0x292831,8);
+      b(0,.134,-.24,w,.268,1,0x4c4141,10);
+      b(0,3.34,-.14,w,.97,.67,pearl,6);
+      sign(0,3.26,.24,w*.88,.57,name,'#fff4d8',name==='DNS'?'#ad4925':'#392f34',0,'glass');
+      b(0,2.81,-.15,w-.19,.041,.19,0xffdb94,-1);
+      for(let k=-2;k<=2;k++)b(k*(w-.08)/4,1.57,.087,.043,2.68,.057,iron);
+      for(let k of [-1,1])b(k*(w/2-.068),2,0,.138,4,.46,pearl,6);
+      if(name==='БУКВОЕД'||name==='DNS'||name==='KDmarket'||name==='РИГЛА'){
+        for(let r=0;r<4;r++){
+          const y=.32+r*.509;
+          b(0,y,-.211,w-.29,.069,.57,oak,8);
+          for(let k=-5;k<=5;k++){
+            const h=.231+rand()*.162;
+            b(k*.37,y+.038+h/2,-.12,.311,h,.236,[red,glass,ivory,bronze,green][(k+r+5)%5]);
+            b(k*.37,y+h*.52,-.001,.25,.041,.006,bone);
+          }
+        }
+      }else if(name==='Sunlight'){
+        for(let k=-2;k<=2;k++){
+          const x=k*.86,y=1.1-.094*Math.abs(k);
+          b(x,y/2,-.18,.812,y,.58,color,8);
+          round(x,y,-.18,.153,.273,.36,ivory,10);
+          round(x,y+.36,-.18,.273,.098,.16,ivory,10);
+          for(let s of [-1,1])line([x+s*.186,y+.46,-.026],[x,y+.193,.049],.026,brass);
+          disc(x,y+.166,.058,.052,brass,0,12);
+        }
+      }else if(name==='Марципановый домик'||name==='Л’Этуаль'||name==='Багет и Кофе'||name==='Блинница'){
+        for(let k=-1;k<=1;k++){
+          b(k*1.35,.49,-.13,1.27,.727,.62,color,8);
+          for(let n=-2;n<=2;n++){
+            round(k*1.35+n*.219,.86,-.1,.078,.073,.22,n%2?brass:glass,8);
+            round(k*1.35+n*.219,1.08,-.1,.04,.04,.071,bone,8);
+          }
+        }
+      }else{
+        // Winter coats on a chrome rail, seen behind closed grilles.
+        line([-2,2.29,-.23],[2,2.29,-.23],.047,steel);
+        for(let x of [-1.97,1.97])b(x,2.55,-.23,.052,.56,.052,steel);
+        for(let k=-3;k<=3;k++){
+          const u=k*.55,h=1.23+.46*rand(),c=k%2?color:k%3?0x9c897a:0xbab5a5;
+          line([u,2.29,-.23],[u,2.11,-.23],.023,brass);
+          b(u,2.09-h/2,-.22,.427,h,.21,c,5);
+          for(let s of [-1,1])line([u,2.12,-.22],[u+s*.224,1.95,-.22],.121,c);
+          b(u,2.09-h/2,-.104,.022,h,.018,brass);
+        }
+      }
+      for(let k=0;k<8;k++)b(0,2.76-k*.07,.106,w,.035,.071,steel,10);
+      m.at(0,0,0,base);
+    }
+    const steel=0x97928c;
+    for(const [i,[left,right,end]] of floors.entries()){
+      base=i*deck;m.at(0,0,0,base);
+      if(i){occluders=[];overhead=[];extra.set(base,{occluders,overhead})}
+      const tile=(x,z,w,d)=>{
+        flat(x,0,z,w,d,0xe6cfb0,268,w/3,d/3);
+        if(i)b(x,-.139,z,w,.27,d,pearl,6);
+      };
+      for(let s of [-1,1]){
+        tile(s*(W+edge)/2,mid,W-edge,len);
+        band(s*W,mid,.52,len+.4);
+        for(let j=0;j<4;j++)boutique(s*W,S-(j+.5)*len/4,-s*pi/2,len/4,(s<0?left:right)[j],j+(s>0?4:0));
+        for(let x of [2.28,5.86])flat(x*s,.009,mid,.172,len,bronze,11,1,9);
+        for(let j=0;j<5;j++){
+          const z=S-1.42-j*4.86;
+          b(s*4.12,deck-.183,z,3.87,.1,.146,i===1?0xd4eafa:0xffe6bc,-1);
+          light(s*4,deck-.35,z,6.84,i===1?0xc2defc:warm,0);
+        }
+        b(s*4.26,deck-.09,mid,4.98,.17,len,pearl,6);
+        b(s*edge,deck-.26,mid,.22,.52,len,ivory);
+      }
+      tile(0,(S+foot)/2,2*edge,S-foot);
+      tile(0,(N+landing)/2,2*edge,landing-N);
+      
+      for(let z of [N,S]){
+        band(0,z,2*W+.24,.21);
+        b(0,deck/2,z,2*W+.21,deck,.2,z===S&&i===2?0x492127:pearl,6);
+      }
+      // Edge barriers are continuous up the two stacked runs. Only
+      // the lowest back and highest front need a transverse rail.
+      for(let x of [-edge,0,edge])band(x,(landing+foot)/2,.135,foot-landing,deck);
+      if(i!==1){
+        const z=i?foot:landing;
+        band(0,z,edge*2,.158,1.06);
+        for(let x=-1.68;x<1.8;x+=.56)b(x,.53,z,.053,1.06,.062,steel);
+        for(let y of [.11,.43,.72,1.04])b(0,y,z,edge*2,.064,.093,rail);
+      }
+      if(i<2){
+        for(let j=0;j<steps;j++){
+          const z=foot-(j+.5)*pitch,y=deck*(j+1)/steps;
+          b(0,y-.098,z,edge*2,.196,pitch,iron,10);
+          flat(0,y+.004,z+pitch/2-.022,2*edge,.043,0xf2bb46);
+          for(let s of [-1,1])for(let k=1;k<=11;k++)
+            flat(s*edge*k/12,y+.002,z,.017,pitch,k===1||k===11?0xe2b945:black);
+        }
+        for(let x of [-edge,0,edge]){
+          for(let [y,w,c] of [[-.16,.35,bronze],[.19,.137,steel],[.98,.113,rail]])
+            line([x,y,foot],[x,y+deck,landing],w,c);
+          for(let j=0;j<=8;j++)b(x,.54+j*deck/8,foot-(foot-landing)*j/8,.054,.91,.057,steel);
+          for(let j of [.28,.87])line([x,j,foot],[x,deck+j,landing],.043,brass);
+        }
+      }
+      for(let s of [-1,1]){
+        for(let z of [foot+1,landing-1]){
+          b(s*2.7,.014,z,1.25,.025,.62,rail);
+          flat(s*2.7,.033,z,.99,.43,0x9a8b76,10);
+        }
+        // Glazing above the entrance, small open shops at the far end.
+        if(i<2)for(let j=0;j<4;j++){
+          const x=s*(1.97+1.25*j);
+          b(x,1.94,S-.123,1.22,3.85,.04,0x48677f,27);
+          b(x-.62,1.94,S-.18,.051,3.87,.074,steel);
+        }
+      }
+      if(i===0){
+        door(0,'exit','ВЫХОД',false,S,2.59);
+        flat(0,.016,6.49,3.39,1.74,0x423e41,5);
+        // Backlit printed running order, facing the entrance.
+        b(-3.92,1.26,2.51,1.63,2.52,.226,iron);
+        band(-3.92,2.51,1.69,.32,2.52);
+        for(const [j,label] of ['КАРО   •   3 ↑','01.01','ПОРТ   00:20','СНЕГ   01:45','ОТЛИВ   03:10','—   06:13'].entries())
+          sign(-3.92,2.21-j*.329,2.683,1.55,.309,label,'#fff0c7',j===0?'#80252b':'#242530',0,'flap');
+        light(-3.92,2.31,2.98,3.48,warm,0);
+        action('story',-3.92,2.83,[-3.92,1.49,2.72],0,{id,viewCos:.78,label:'Прочитать афишу'});
+      }else if(i===1){
+        for(let j=0;j<24;j++)b(0,.074+j*.136,S-.179,3,.126,.069,j%2?steel:iron);
+        sign(0,3.49,S-.244,3.11,.42,'2   •   DNS','#ffffff','#b24c25',pi);
+        // A watch kiosk at the turn. The middle clock points back to the cinema.
+        b(-3.24,.494,-10.65,2.49,.988,.91,oak,8);band(-3.24,-10.65,2.49,.91,1.06);
+        for(let j=-1;j<=1;j++){
+          const x=-3.24+j*.74;
+          b(x,1.32,-10.6,.08,.72,.26,brass);
+          disc(x,1.62,-10.53,.327,brass,10,20);
+          disc(x,1.62,-10.5,.276,bone,0,20);
+          for(let a of [3.23,1.36])line([x,1.62,-10.47],[x+(a>3?.137:.209)*sin(a),1.62+(a>3?.137:.209)*cos(a),-10.47],!j&&a<3?.063:.024,black);
+        }
+        sign(-3.24,.63,-10.169,2.12,.39,'РИТМ ВРЕМЕНИ');
+        action('inspect',-3.24,-10.02,[-3.24,1.62,-10.42],0,{label:'Сверить часы',effect:'winder',line:'Крайние остановились в шесть тринадцать. На средних вместо минутной стрелки — полоска фотоплёнки.'});
+      }else{
+        // Cinema on the north end, bookshop and food court to the south.
+        sign(0,3.22,S-.163,8.36,.86,'КИНО    КАРО ФИЛЬМ    ТЕАТР','#fff0d6','#621c24',pi);
+        flat(0,.017,5.29,11.44,4.52,0x913339,5,4,2);
+        for(let s of [-1,1]){
+          const x=4.56*s;
+          b(x,1.34,S-.22,2.31,2.68,.21,black);
+          for(let k of [-1,1]){
+            b(x+k*.536,1.28,S-.37,1.032,2.51,.091,red,8);
+            b(x+k*.53,1.11,S-.43,.94,.062,.07,brass);
+          }
+          sign(x,2.94,S-.143,1.68,.36,s<0?'ЗАЛ 1':'ЗАЛ 2','#ffefcc','#36181d',pi);
+          band(x,S-.24,2.32,.48,2.68);
+        }
+        for(let j=-12;j<=12;j++)b(j*.39,3.86,S-.202,.084,.085,.202,0xffca70,-1);
+        b(0,.494,6.16,5.62,.988,1.03,red,8);
+        b(0,1.033,6.16,5.74,.09,1.13,brass);
+        band(0,6.16,5.74,1.13,1.075);
+        for(let x of [-1.76,1.76]){
+          b(x,1.26,6.29,.49,.37,.38,iron);
+          b(x,1.51,6.29,.66,.42,.14,black);
+          sign(x,1.51,6.208,.54,.27,'06:13','#ff944e','#151419',pi,'flap');
+        }
+        light(0,2.67,5.76,6.75,0xffac6c,0);
+        const ticket=action('story',0,5.43,[0,1.103,5.763],pi,{id:id+'+',label:'Взять билет из кассы'});
+        const mark=m.v.length;
+        flat(0,1.081,5.763,.371,.186,ivory,14);
+        flat(.105,1.084,5.763,.029,.185,red);
+        looseSheet(mark,ticket,[0,base+1.096,5.763]);
+        for(let x of [-3.63,3.63]){
+          for(let z of [-11.46,-9.21]){
+            b(x,.397,z,.25,.794,.25,iron);
+            round(x,0,z,.34,.34,.083,iron);
+            b(x,.78,z,1.075,.068,.142,iron);
+            round(x,.789,z,.59,.59,.072,oak,18);
+            band(x,z,2.47,1.21,.98);
+            for(let s of [-1,1]){
+              b(x+s*.952,.232,z,.54,.464,.73,red);
+              b(x+s*1.179,.683,z,.112,.522,.73,red);
+            }
+            round(x,.862,z,.079,.102,.21,bone);
+          }
+        }
+      }
+      for(let j=-2;j<=2;j++){
+        const x=j*2.52;
+        b(x,1.37,N+.17,2.43,2.74,.141,iron);
+        if(i<2){
+          for(let k=0;k<17;k++)b(x,.084+k*.153,N+.274,2.39,.14,.08,k%2?0x727370:0x878884,10);
+        }else{
+          // Backlit menu strips, dishes and a stack of takeaway cups.
+          const accent=j%2?0xa64c33:0x29615c;
+          b(x,2.03,N+.3,2.34,1.28,.124,accent);
+          for(let k=0;k<4;k++){
+            const y=2.43-.222*k;
+            b(x-.31,y,N+.369,1.44-.14*(k%3),.065,.017,ivory);
+            b(x+.837,y,N+.369,.284,.065,.017,0xeca458);
+            round(x-.81+k*.326,1.026,N+.79,.089,.147,.084,bone,12);
+            round(x-.81+k*.326,1.11,N+.79,.126,.112,.032,k%2?bronze:red,12);
+            round(x+.863,1.026+.057*k,N+.78,.091,.119,.149,ivory,12);
+          }
+          b(x,.512,N+.627,2.51,1.024,.972,bronze,8);
+        }
+      }
+      band(0,N+.18,2*W,i===2?1.89:.36,2.8);
+      sign(0,3.21,N+.139,10.43,.782,end,'#fff6d8',i===0?'#659529':i===1?'#383347':'#9e432a');
+      b(0,2.41,N+.264,3.04,.397,.146,iron);
+      sign(0,2.41,N+.349,3.01,.36,['1   •   КИНО ↑','2   •   КИНО ↑','3   •   ВЫХОД ↓'][i]);
+      for(const [l,r] of [[-W,-edge],[edge,W]])cameraZone(l,r,landing,foot,[(l+r)/2,2.48,3.37],[(l+r)/2,2.46,-9.41]);
+      for(let [n,s] of [[N,landing],[foot,S]])for(let k of [-1,1])cameraZone(k<0?-W:-1,k<0?1:W,n,s);
+    }
+    // Glazed ridge above the last flight, with exposed triangular trusses.
+    for(let s of [-1,1]){
+      const x=s*edge;
+      q([x,H-.11,N],[0,H+1.14,N],[0,H+1.14,S],[x,H-.11,S],0x6382a2,27,2,9);
+      for(let j=0;j<=12;j++){
+        const z=N+j*len/12;
+        line([x,H-.12,z],[0,H+1.14,z],.086,ivory);
+        line([x,H-.12,z],[0,H+.03,z],.063,steel);
+      }
+      for(let z of [N,S])m.tri([0,H+1.14,z],[x,H-.11,z],[0,H-.11,z],glass,27);
+    }
+    occluders=ground.occluders;overhead=ground.overhead;base=0;m.at();
+    const upper=extra.get(deck);extra.delete(deck);
+    const onStairs=(x,z)=>abs(x)<edge&&z<foot&&z>landing;
+    gallery={deck,upper,extra,onStairs,
+      surface(x,z,y){
+        if(!onStairs(x,z))return deck*Math.round(y/deck);
+        const h=deck*Math.ceil((foot-z)/pitch)/steps;
+        const level=Math.round((y-h)/deck);
+        return level<0||level>1?null:level*deck+h;
+      },
+      stairView(x,z,y,c,fit){
+        const flight=Math.round(y/deck-clamp((foot-z)/(foot-landing)));
+        let lo=-Infinity,hi=Infinity;
+        for(let j=1;j<=15;j++){
+          const t=j/15,u=mix(x,c[0],t),v=mix(z,c[2],t);
+          if(abs(u)>W-.31||v<N+.37||v>S-.31)return false;
+          // Trace over the full flight including its flat landings.
+          const floor=abs(u)<edge&&(onStairs(x,z)||onStairs(u,v))?
+            deck*(flight+clamp((foot-v)/(foot-landing))):deck*Math.round(y/deck);
+          if(floor>=0&&floor<=2*deck){
+            lo=Math.max(lo,1.12+(floor+.14-y-1.12)/t);
+            hi=Math.min(hi,1.12+(floor+deck-.4-y-1.12)/t);
+          }
+        }
+        if(fit)c[1]=Math.max(lo,Math.min(hi,c[1]));
+        return c[1]>=lo&&c[1]<=hi;
+      }};
+  }
+  if(id==='plaza')plazaPlan();
+  else if(visits[id])neighbourhoodPlan();
   else if(id==='church'){
     shell(6.8,-14.5,11,0xb7ac98,21,0xe3dece,null,6,8,3.8);
     // Heavy narthex doors open into a cross-ribbed nave with two side chapels.
@@ -6519,7 +6785,7 @@ function makeRoom(m,id,items={},saved={}){
     }
   }
   // The reading room and workshops retain their original ceiling.
-  if(gallery)H=7.99;
+  if(id==='mall')H=7.99;
   if(wing)buildWing();
 
   // The automatic camera composes still shots from these room bounds.
@@ -6634,6 +6900,7 @@ function makeRoom(m,id,items={},saved={}){
   function tread(x,z,y=0){
     if(residential&&(x>W||y<0))return "stone";
     if(residential&&y>1)return z>2?"tile":"wood";
+    if(id==='plaza')return gallery.onStairs(x,z)?'steel':y===2*gallery.deck&&z>3?'rug':'tile';
     if(visits[id]){
       if(residential)return z>2?'tile':abs(x)<.84&&z>-7.65?'rug':'wood';
       return ['keysdesk','skipper','seam','etude','stacks','loft'].includes(id)?'wood':['gilding','beacon'].includes(id)?'stone':'tile';
@@ -6676,7 +6943,7 @@ function makeRoom(m,id,items={},saved={}){
     const dist=a=>((a[0]-lx)**2+(a[2]-lz)**2+1+(residential||gallery?3*(a[1]-ly-1.82)**2:0))/(a[3]*a[3]);
     return latest=lights.slice().sort((a,b)=>dist(a)-dist(b)).slice(0,8);
   }
-  const acoustics=visits[id]?(residential?'study':id==='berth'||id==='trains'?'hall':id==='beacon'?'tower':id==='gilding'?'cellar':'school'):id;
+  const acoustics=id==='plaza'?'mall':visits[id]?(residential?'study':id==='berth'||id==='trains'?'hall':id==='beacon'?'tower':id==='gilding'?'cellar':'school'):id;
   return {walls,domesticViews,screens,mirrors,powerRow,passages,sight:roomSight(m.v),frames:frames.concat(featured,shots),acoustics,doors:doors.leaves.length?doors:null,lostKeys,...(multi?{surface,onStairs,stairView,storey,lowest}:gallery||{}),sources:lights,lights:lightsAt({x:0,z:5}),lightsAt,spots,camera,lensSpace,tread,visible};
 }
 

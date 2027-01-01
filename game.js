@@ -87,6 +87,18 @@ function roomFrames(room,id){
    wide(1.68,2.18,-7.87,8.5,-7.87,1.6)
    wide(10.6,2.38,-12.19,9.96,-7.4,1.36)
    wide(10.61,3.54,3.41,10.6,-1.2)
+ }else if(id==='plaza'){
+   compose(-1.45,2.38,7.23,-3.92,3.8,1.21,1.68,1.56)
+   compose(-5.71,2.42,-6.84,-3.24,-9.6,1.23,1.72,1.77,room.deck)
+   compose(2.62,2.19,1.71,0,5.25,1.12,2.38,2.1,2*room.deck)
+   const lobby=wide(1.68,1.63,7.26,0,1.92,1.04)
+   lobby.frame[1]=1.57;lobby.zone.w=2.3
+   // One stationary lens per lane and flight, looking up from its foot.
+   for(const y of [0,room.deck])for(const x of [-.89,.89]){
+     const rise=wide(x,1.96,3.46,x,-3.3,1.21,y)
+     rise.frame[1]=3.46
+     Object.assign(rise.zone,{w:.79,d:4.39,flight:true})
+   }
  }else if(id==='mall'){
    // Look through the whole arcade on entry. The second tripod looks
    // along both stopped escalators and stays put over every riser.
@@ -226,7 +238,7 @@ function roomAction(s){
  if(s.action)return s.action
  if(!s.pos||['enter','exit','gallery','leaf','locked'].includes(s.kind))return null
  const [x,h,z]=s.focus||s.pos,a=s.yaw||0
- return s.action={x,y:h+(s.y||0),z,nx:sin(a),nz:cos(a),read:s.read,wide:s.kind==='detail'||s.kind==='exhibit'||s.kind==='story'&&posted(s.id)||s.read,
+ return s.action={x,viewCos:s.viewCos,y:h+(s.y||0),z,nx:sin(a),nz:cos(a),read:s.read,wide:s.kind==='detail'||s.kind==='exhibit'||s.kind==='story'&&posted(s.id)||s.read,
    upright:s.tenant||s.read||s.kind==='story'&&posted(s.id)||['detail','slip','score','exhibit','cloak','locker','monitor','down'].includes(s.kind)}
 }
 // Both sides work. A point above the handle stays visible even when the
@@ -263,6 +275,8 @@ function framedPoint(x,y,z,ax,ay,az,fov,aspect){
 }
 function actionVisible(room,p,q,X,H,Z,ax,ay,az,fov,aspect){
  const x=q.x-X,y=q.y-H,z=q.z-Z
+ // Avoid an edge-on view of an upright display, including from above.
+ if(q.viewCos&&x*q.nx+z*q.nz> -q.viewCos*hypot(x,y,z))return false
  if(q.upright&&x*q.nx+z*q.nz>-.045)return false
  if(!framedPoint(x,y,z,ax,ay,az,fov,aspect))return false
  // The static ray mesh does not contain Ilya or the door panels.
@@ -588,6 +602,19 @@ function createGame(){
   // The artist and puppeteer were marked at adjacent doors in earlier walks.
   const entrances=city.spots.filter(s=>s.kind==='enter'&&visits[s.id])
   for(const mark of memory.marks){
+    // Retain the old Plaza discovery and checkpoint on the new forecourt.
+    if(mark.kind==='phone'&&mark.id==='Ленинский проспект'){
+      const {x,z}=city.spots.find(s=>s.kind==='phone'&&s.id===mark.id)
+      Object.assign(mark,{x,z})
+    }
+    if(mark.kind==='locked'&&hypot(mark.x+186.99,mark.z+277.44)<.02){
+      const {x,z}=entrances.find(s=>s.id==='plaza')
+      Object.assign(mark,{kind:'enter',id:'plaza',x,z})
+    }
+    if(mark.kind==='locked'&&hypot(mark.x+207.51,mark.z+302.69)<.02){
+      const {x,z}=city.spots.find(s=>s.kind==='locked'&&hypot(s.x+213.16,s.z+301.35)<.02)
+      Object.assign(mark,{x,z})
+    }
     const former=mark.kind==='enter'&&(
       mark.id==='homepaint'&&hypot(mark.x-192.82,mark.z+141)<.02||
       mark.id==='homestage'&&hypot(mark.x+227.32,mark.z+518.58)<.02)

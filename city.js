@@ -44,7 +44,8 @@ const visits={
  bureau:['Приёмная',null,'hall'],
  gilding:['Реставрация',null,'cellar'],
  loft:['Чердак макетчика',null,'postbox'],
- ...singleFlats
+ ...singleFlats,
+ plaza:['ТРЦ «Калининград Плаза»','Ленинский проспект, 30',-188.62,-292.73]
 }
 const annexes={}
 for(const [id,[title,address,at]] of Object.entries(visits)){
@@ -59,7 +60,7 @@ function openVisits({spots,job,light}){
    if(!door)throw Error('Нет двери у '+address)
    const {x,z,a}=door
    Object.assign(door,{kind:'enter',id,halfDoor:id==='berth'?.86:.61})
-   if(id==='berth')continue // Twin lanterns already flank the signed doorway.
+   if(id==='berth'||id==='plaza')continue // These entrances carry their own lights.
    job(x,z,m=>{
      m.box(0,2.52,-.23,.56,.11,.68,0x35312d,10)
      m.cushion(0,2.39,.012,.39,.2,.17,0xe29d4c,.055,306)
@@ -736,7 +737,7 @@ function buildCity(){
  for(let j=0;j<20;j++)job(-68+2.25*j,-10.65,m=>{
     m.flat(0,.043,0,2.18,1.22,0x9e9589,21)
  })
- const phones=[[-9,7,'Остров Канта'],[47,36,'Рыбная деревня'],[-178,-137,'Эстакадный мост'],[-180,-379,'Университетская'],[-497,-748,'Площадь Победы'],[30,-117,'Московский проспект'],[6,145,'Эпроновская'],[117.35,61,'Солнечный бульвар'],[-442,-682,'Черняховского'],[-184,-292,'Ленинский проспект'],[-310,-602,'Иванникова']]
+ const phones=[[-9,7,'Остров Канта'],[47,36,'Рыбная деревня'],[-178,-137,'Эстакадный мост'],[-180,-379,'Университетская'],[-497,-748,'Площадь Победы'],[30,-117,'Московский проспект'],[6,145,'Эпроновская'],[117.35,61,'Солнечный бульвар'],[-442,-682,'Черняховского'],[-183.65,-286.5,'Ленинский проспект'],[-310,-602,'Иванникова']]
  for(let [x,z,id] of phones){wall(x,z,1.12,.65,2.27);spot(x,z+.34,'phone',id);light(x,2.08,z+.34,4.6,0xffac7c)}
  if(typeof backyards=='function')backyards(ctx)
  streetDetails(ctx)

@@ -7,7 +7,7 @@ function leninsky(ctx,osm,k,n,p,t){
  const {job,spot,light,lineWall,corners}=ctx
  const steel=0x9ca7ad,frame=0x42484e,black=0x1f252b,ice=0xd9dfe1,ivory=0xe5e2d7
  const warm=0xffd49d,stone=0xbcb8af,glass=0x395069,bronze=0xad8262
- const H=hotel?23.46:17.68
+ const H=hotel?23.46:12.43
  const x0=hotel?-171.4:-201.7,z0=hotel?-327.1:-302.15
  const datum=relief.grade(x0,z0)
  // A single level roof, plinths cut down the slope of the old hill.
@@ -20,7 +20,7 @@ function leninsky(ctx,osm,k,n,p,t){
   for(let u of [l,r])m.quad([u,y,z],[u,y+h,z],[u,y+h,z+d],[u,y,z+d],tint(c,.74))
  }
  const chars={
-  К:'0007 032357 2350',А:'002750 1343',Л:'0010275750',И:'07005750',Н:'0700 0353 5750',
+  Ь:'0700 034352514000',К:'0007 032357 2350',А:'002750 1343',Л:'0010275750',И:'07005750',Н:'0700 0353 5750',
   Г:'000757',Р:'00074756544303',Д:'011727474150 0151 0100 5150',Ш:'07005057 2720',П:'00075750',З:'061747565443235241401001',
   О:'100106174756514010',С:'5647170601104051',Т:'0757 2720',Ц:'07004047 405050',У:'0723 57231000',
   Ф:'131424445556454010010613 2720',Е:'57070050 0343'
@@ -240,327 +240,248 @@ function leninsky(ctx,osm,k,n,p,t){
   }
  }
  function shopping(){
-  // Sloping site. The north door meets the top landing, while two additional
-  // levels of basement become visible by the southern end of the arcade.
-  const metal=0x9ea5a8,carbon=0x30363c,blue=0x45657d,copper=0xbf8d69
-  const sill=3.553,grey=0x9a9b97
-  function grade(pt,d){return relief.grade(...pt(d))-datum}
-  function cylinder(m,x,y,z,r,h,c){
-    const steps=16
-    for(let i=0;i<steps;i++){
-      const point=(k,Y)=>[x+r*sin(tau*k/steps),Y,z+r*cos(tau*k/steps)]
-      m.quad(point(i,y),point(i+1,y),point(i+1,y+h),point(i,y+h),
-        tint(c,.91+.103*cos((i+.4)*tau/steps)+.041*sin(i*1.12)),10,.417,h/3.2)
-      m.tri(point(i,y+h),point(i+1,y+h),[x,y+h,z],ice,3)
+  // Distances run from south to north on edges 5 and 4, east to west on 0.
+  // The hill drops almost six game metres between Wagner and the garage.
+  const cream=0xe1cfaa,slate=0x8a7b73,azure=0x426580,red=0xe43224
+  const at=(i,u,fn,d=0)=>mount(...faces[i].pt(u,d),faces[i].a,fn)
+  const grade=(i,u,d=0)=>relief.grade(...faces[i].pt(u,d))-datum
+  const deck=-1.24,high=17.64
+  function screen(m,x,y,z,w,h,cols,rows,shade=azure){
+    const dx=w/cols,dy=h/rows
+    for(let i=0;i<cols;i++){
+      const u=x-w/2+i*dx
+      pane(m,u+dx/2,y,z,dx,h,tint(shade,.92+.09*sin(i*31+x)),27,1,h/5)
+      m.box(u,y+h/2,z+.025,.051,h,.07,steel,10)
     }
+    for(let j=0;j<=rows;j++)m.box(x,y+j*dy,z+.037,w,.056,.072,steel,10)
+    m.box(x+w/2,y+h/2,z+.025,.051,h,.07,steel,10)
   }
-  const tau=PI*2
-  // Vary mullion reflections gently, leaving a continuous sheet between
-  // the exposed metallic joints instead of drawing domestic windows.
-  function curtain(m,slope,L,first,bays,w,top,seed){
-    let random=rng(seed)
-    const levels=[-6.39,-3.208,-.05,3.535,6.897,10.32,13.787,17.254]
-    const tinting=[0x30414d,0x465b68,0x445861,0x344c61,0x476173,0x658495,0x7d919e]
-    for(let j=0;j<levels.length-1;j++){
-      const y=levels[j],h=levels[j+1]-y
-      if(y+h<slope-.5)continue
-      for(let i=0;i<bays;i++){
-        const x=(i+.5-bays/2)*w,shade=tint(tinting[j],.903+random()*.185)
-        pane(m,x,y,.041,w-.016,h-.025,shade)
-        const f=.24+.69*(.5+.5*sin((first+i)*.37+j*.646))
-        if(f>.4&&j>=3){
-          const l=x-w*.48,r=x+w*.48,dy=min(.38,h*(1-f))
-          m.quad([l,y+f*h-.067,.048],[r,y+f*h+dy,.048],[r,y+h-.061,.048],[l,y+h-.061,.048],tint(shade,1.083))
-        }
-        if(random()<.087&&j>=2){
-          pane(m,x,y+.186,.064,w*.89,h*.53,0x967353,12)
-          pane(m,x,y+.306,.077,w*.65,.042,0xffcf84,-1)
-        }
-      }
-      pane(m,0,y+.142,.069,L,.389,0x283942)
-      pane(m,0,y+.591,.078,L,.066,metal)
-      pane(m,0,y+h*.59,.079,L,.036,0x8c9799)
-      trim(m,0,y-.045,.081,L,.153,.102,carbon)
-    }
-    for(let i=0;i<bays;i++){
-      const x=(i-bays/2)*w
-      trim(m,x,slope-.23,.076,.053,top-slope+.23,.065,frame)
-      pane(m,x+.017,slope,.148,.019,top-slope,metal)
-    }
-    trim(m,0,top-.404,-.06,L,.289,.812,metal,10)
-    trim(m,0,top-.108,-.07,L,.113,.92,ice)
-    trim(m,0,sill-.245,-.04,L,.231,.712,metal,10)
-    trim(m,0,sill-.284,.42,L,.032,.271,0x922e22)
+  function window(m,x,y,w=.62,h=1.38,d=.06){
+    pane(m,x,y,d,w,h,frame)
+    pane(m,x,y+.06,d+.012,w-.086,h-.27,azure,27)
+    for(let j=1;j<=3;j++)pane(m,x,y+h-.05*j,d+.02,w-.06,.017,steel)
+    trim(m,x,y-.06,d,w+.07,.06,.12,stone)
   }
-  for(const [index,{L,a,pt}] of faces.entries()){
-    const front=index===4||index===5||index===0
-    const bays=Math.ceil(L/1.49),w=L/bays
-    for(let first=0;first<bays;first+=10){
-      const size=min(10,bays-first),span=size*w,x=(first+.5*size)*w
-      const slope=min(grade(pt,x-span*.5),grade(pt,x),grade(pt,x+span*.5))-.31
-      mount(...pt(x),a,m=>{
-       pane(m,0,slope-.216,0,span+.007,H-slope+.219,front?carbon:grey,front?0:11,span/4,(H-slope)/4)
-       if(front)curtain(m,slope,span,first,size,w,H,index*91+first)
-       else{
-        trim(m,0,H-.182,-.034,span,.19,.211,ice)
-        if(index!==7&&index!==6)return
-        // Zhytomyrska side. Blank panels, small punched windows and
-        // shuttered loading docks, separate from the public glass arcade.
-        if(index===7){
-         pane(m,0,slope,.024,span,H-.235-slope,0xe5d9bb,11,span/4.2,4.754)
-         trim(m,0,3.864,.022,span,.213,.222,0xb6a98d)
-         for(let j=0;j<4;j++)for(let i=0;i<size;i+=3){
-          const u=(i+.5-size/2)*w,y=4.483+j*3.096
-          if((first+i+j)%5===1)continue
-          pane(m,u,y,.053,.933,1.478,0x5c758a,16)
-          trim(m,u,y-.081,.042,1.034,.077,.131,metal)
-         }
-         if(first===20||first===30){
-          const y=grade(pt,x)
-          trim(m,0,y,.029,span*.777,3.734-y,.217,metal,10)
-          for(const s of [-1,1]){
-           const u=s*span*.168
-           pane(m,u,y+.331,.267,span*.304,2.978-y,carbon)
-           pane(m,u,y+.446,.284,span*.271,2.733-y,0x939391,5)
-           trim(m,u,y+.196,.265,span*.328,.21,.537,0x686967,21)
-           for(let j=1;j<11;j++)pane(m,u,y+.443+j*(2.728-y)/11,.297,span*.266,.023,frame)
-          }
-         }
-         return
+  // Square cladding seams and the darker service plinth turn all the corners.
+  for(const [i,{L}] of faces.entries()){
+    const n=Math.ceil(L/12)
+    for(let k=0;k<n;k++){
+      const w=L/n,x=(k+.5)*w
+      at(i,x,m=>{
+        const plinth=i===0||i===3?3.12:i===7?Math.max(-1,grade(i,x)+3.3):.28
+        pane(m,0,-6.8,0,w+.01,H+6.8,cream,11,w/3,(H+6.8)/3)
+        pane(m,0,-6.8,.019,w+.005,plinth+6.8,slate,11,w/2.5,(plinth+6.8)/2.5)
+        trim(m,0,H-.23,-.05,w,.23,.27,ice)
+        if(i!==7)return
+        for(let l=0;l<2;l++)for(let r=0;r<(x<29?4:3);r++)for(let s of [-1,1])
+          window(m,(l-.5)*w/2+s*.68,plinth+.53+r*2.65,.66,1.3)
+        trim(m,0,plinth-.17,.04,w,.17,x<29?1.32:.29,cream)
+        const y=grade(i,x)
+        if(k===1||k===2||k===4){
+          trim(m,0,y,.06,4.36,3.04,.13,frame)
+          for(let j=0;j<21;j++)pane(m,0,y+.14*j,.21,4.08,.129,0x939296,10)
+          for(let s of [-1,1])m.box(s*2.18,y+.56,.29,.12,1.15,.22,0xeab54b)
         }
-        for(let j=0;j<5;j++){
-          const y=.42+j*3.431
-          pane(m,0,y,.034,span,1.509,blue,27,size*.25,.333)
-          trim(m,0,y-.127,.04,span,.14,.196,steel)
-        }
-        for(let i=0;i<size;i+=3)trim(m,(i-size/2)*w,slope,.071,.207,H-slope,.186,metal,10)
-       }
-       const u=(i,d)=>[(i-size/2)*w,grade(pt,(first+i)*w)+d,.191]
-       for(let i=0;i<size;i++){
-         m.quad(u(i,-.23),u(i+1,-.23),u(i+1,.32),u(i,.32),0x6a6661,21,w/1.9,.26)
-       }
       })
     }
   }
-  // The main entrance straddles the change of direction on Leninsky.
-  const X=-188.93,Z=-277.48,A=PI/2-.022,base=relief.grade(X,Z),top=H+1.55+datum-base
-  const corner=(u,d)=>[X+u*cos(A)+d*sin(A),Z-u*sin(A)+d*cos(A)]
-  const sand=0xceb997,azure=0x20567e
-  lineWall(...corner(-4.46,1.14),...corner(4.46,1.14),.52,top)
-  for(const s of [-1,1])lineWall(...corner(s*4.44,1.19),...corner(s*4.44,-1.37),.19,top)
-  spot(...corner(0,1.94),'locked',undefined,A)
-  mount(X,Z,A,m=>{
-    // A recessed lower curtain wall, with a glazed gallery projecting over
-    // the single round support. The narrow right-hand shaft runs full height.
-    const cap=11.94
-    m.box(0,top*.5-1,-1.16,9.12,top+2,4.52,azure,27)
-    function curtain(left,right,low,high,d,n,rows){
-      const w=(right-left)/n,h=(high-low)/rows
-      for(let j=0;j<n;j++){
-        const x=left+(j+.5)*w
-        pane(m,x,low,d,w,high-low,tint(0x446e88,.88+.14*sin(x*3)),27,.92,1.26)
-        m.box(x-w*.5,(low+high)*.5,d+.036,.055,high-low,.095,steel)
-      }
-      for(let i=0;i<=rows;i++)m.box((left+right)*.5,low+i*h,d+.058,right-left,.049,.107,metal)
+  // Office wing above the parking entrance. Five broad banks of windows
+  // over two rows of vents, with a terrace returning around the end.
+  at(5,10,m=>{
+    m.box(0,(high+.3)/2,-5.27,20,high-.3,10.56,cream,11,5)
+    for(let j=0;j<4;j++)for(let i=0;i<5;i++){
+      const x=-8.49+i*2.91,y=6.7+j*2.67
+      trim(m,x,y,.033,2.52,1.95,.104,frame)
+      screen(m,x,y+.1,.146,2.39,1.69,4,2)
     }
-    curtain(-4.42,3.06,3.92,cap,1.19,6,6)
-    trim(m,-.68,cap,1.08,7.53,top-cap,1.74,0x69757a,10)
-    curtain(-4.43,3.08,cap,top,2.833,6,6)
-    trim(m,3.8,-.4,1.08,1.47,top+.4,1.74,0x52636c,10)
-    curtain(3.08,4.53,.1,top,2.833,2,15)
-    cylinder(m,-3.59,-.34,2.24,.473,cap+.35,0xd1d2c9)
-    m.guard(-3.59,2.24,.94,.94,cap)
-    for(let i=0;i<5;i++)sign(m,'ПЛАЗА'[i],-3.59,10.36-i*1.127,2.803,1.061,.832,0xe51a22,.22)
-    for(let i=0;i<4;i++)m.tread(-.69,.071+i*.07,3.24-i*.378/2,8.05,.142+i*.14,4.16-i*.378,0xb3a38b,21)
-    for(let i=-3;i<=2;i++){
-      const x=.54+i*1.1
-      pane(m,x,.566,1.22,1.09,3.35,abs(x)<1.1?0x524438:0x7094a1,17)
-      m.box(x-.55,2.24,1.293,.061,3.35,.105,steel)
-      for(let j of [.64,2.79,3.85])m.box(x,j,1.31,1.1,.059,.11,steel)
-      for(let q of [-1,1]){
-        m.box(x+q*.17,3.33,1.32,.031,.376,.029,ivory,-1)
-        m.box(x,3.33+q*.17,1.32,.376,.031,.029,ivory,-1)
-      }
-      if(abs(x)<1.1)m.box(x*.23,1.66,1.453,.046,.68,.054,bronze)
+    for(let j=0;j<6;j++)for(let x of [5.06,6.81])window(m,x,1.05+j*2.72)
+    screen(m,8.05,1,.075,1.06,16,2,12)
+    for(let j=0;j<2;j++)for(let i=0;i<11;i++){
+      if(j&&i<4)continue
+      window(m,-9.41+1.31*i+(i%2)*.28,1+j*2.78)
     }
-    for(let q of [-1,1]){
-      const x=-.69+q*3.79
-      for(let v of [3.04,4.06,5.24])m.box(x,.934-max(0,v-4.06)*.217,v,.061,1.04,.061,steel)
-      for(let y of [.91,1.165,1.484]){
-        m.box(x,y,3.55,.059,.059,1.08,steel)
-        m.beam([x,y,4.09],[x,y-.493,5.36],.059,steel)
-      }
-      m.guard(x,4.13,.069,2.52,1.49)
+    for(let j=0;j<2;j++)screen(m,-8.28+j*3,3.64,.081,2.72,1.84,4,1)
+    trim(m,-6.64,3.33,.038,6.77,.54,1.22,cream,11)
+    for(let j=0;j<11;j++)m.box(-9.85+j*.63,4.07,1.19,.035,.43,.035,steel)
+    m.box(-6.64,4.29,1.19,6.76,.04,.04,steel)
+    for(let j=0;j<10;j++)window(m,-9+j*1.86,-1.54,.79,.68)
+    trim(m,9.3,10.2,.04,1.46,7.18,.16,0xba692d)
+    for(const [j,label] of ['DNS','ГИПЕР','2 ЭТАЖ'].entries())m.label(9.3,16.75-j*.81,.214,1.43,.62,label,'#fff5df','#ad5224')
+    for(let j=0;j<3;j++)for(let s of [-1,1])pane(m,9.3+s*.34,11.67+j*.93,.22,.46,.54,ivory)
+    trim(m,0,high-.2,.02,20,.17,.37,ice)
+    // The parking ramp is closed for the night.
+    const bottom=grade(5,4.12)
+    trim(m,-5.88,bottom,.04,4.6,2.47,.16,black)
+    for(let j=0;j<17;j++)pane(m,-5.88,bottom+j*.138,.211,4.31,.126,0x393e43,10)
+    m.address(.19,-5.88,bottom+2.72,.34,4.35,.61,'P   ПАРКИНГ   ↓','#ffffff','#203854')
+    for(let s of [-1,1])for(let i=0;i<6;i++)m.box(-5.88+s*2.17,bottom+.1+i*.2,.27,.15,.2,.17,i%2?black:0xe9b44c)
+  })
+  // Keep the locked service door at the original office address.
+  door(...faces[5].pt(13.43,.194),faces[5].a,2.14,steel,.74)
+  at(6,6.52,m=>{
+    m.box(0,14.95,-3.3,13,5.38,6.62,cream,11)
+    for(let i=0;i<4;i++){
+      const h=6.7+i*2.67
+      screen(m,.82,h,.08,9.48,1.88,12,2)
+      trim(m,4.15,h-.37,.03,4.72,.43,.88,cream)
     }
-    m.box(-.67,4.013,3.129,8.286,.106,4.152,0x546673,27)
-    for(let i=-4;i<=3;i++)m.box(i*1.097,3.933,3.138,.102,.127,4.186,carbon)
-    m.box(-.672,4.037,5.205,8.32,.16,.152,metal)
-    for(let i=-3;i<=2;i++){
-      m.box(i+.23,3.94,3.718,.198,.059,.19,warm,-1)
-      m.glow(i+.23,3.847,3.717,.48,warm)
-    }
-    cylinder(m,-3.59,.52,2.24,.503,3.43,0xae9276)
-    m.label(-.4,top-2.26,2.974,3.187,1.214,'Эйфория','#eb5456','#172337')
-    m.shadow(0,.068,2.1,11,4.5)
-  },false,base)
-  for(let k of [-1,1]){
-    const [u,v]=corner(k*1.93,3.11)
-    light(u,3.12,v,5.8,0xffd49b)
+    trim(m,3.45,3.33,.03,6.17,.54,1.21,cream)
+    for(let j=0;j<6;j++)window(m,-5+j*1.98,1.05)
+  })
+  // Wagner shop units, starting at the crossing.
+  for(const [x,w,name,bg] of [[2.3,4.6,'МегаФон   Yota','#166750'],[7.25,5.3,'МТС','#c3202a'],[15.67,11.4,'ГАЗПРОМБАНК','#224588']]){
+    at(0,x,m=>{
+      screen(m,0,.03,.074,w-.11,2.73,Math.ceil(w/1.26),1)
+      m.address(.093,0,3.07,.26,w-.04,.64,name,'#f9f6ec',bg)
+      for(let j=-1;j<=1;j++)window(m,j*w*.31,4.17)
+      if(x<10)return
+      trim(m,-3.7,6.32,.08,15.2,5.23,.27,frame)
+      m.label(-3.7,8.93,.36,15,5.08,'СНЕЖНАЯ  КОРОЛЕВА','#f6e5c4','#493c4d')
+    })
+    if(x>4)mount(...faces[0].pt(x,.12),faces[0].a,m=>{
+      vestibule(m,2.17,steel,.41)
+      for(let j=0;j<3;j++)m.tread(0,-.196-.07*j,.51+.14*j,3.38,.49-.14*j,1.02+.28*j,stone,21)
+    },false,datum+.49)
   }
-  // The tenant boards face the crossing, turning out towards Leninsky.
-  const B=A-.56,wing=corner(7.655,3.16)
-  mount(...wing,B,m=>{
-    trim(m,0,-1,-1.33,7.43,top+1,1.37,sand,6)
-    for(let j=0;j<7;j++){
-      const x=j-3
-      pane(m,x,.065,.09,.973,3.14,0x697b87,17)
-      m.box(x-.487,1.616,.159,.057,3.158,.085,steel)
-    }
-    m.label(-.38,3.374,.223,5.158,.721,'СВЯЗНОЙ','#faf6e9','#454152')
-    for(let j=0;j<5;j++)m.box(-2.01+j*.811,3.062,.236,.811,.082,.043,[0x45bbdf,0xe95c37,0x90ae37,0xee962a,0x864898][j])
-    for(let pair=0;pair<2;pair++){
-      const tile=atlas.art?.('leninsky-'+pair,c=>{
-       for(let half=0;half<2;half++){
-        const i=pair*2+half
-        c.save();c.translate(0,128*half);c.scale(1,.5)
-        c.fillStyle=['#d18a53','#101e30','#194e8f','#bb242b'][i];c.fillRect(0,0,256,256)
-        c.textAlign='center';c.fillStyle='#fffae7'
-        function title(text,x,y,font,w=239){c.font=font;c.fillText(text,x,y,w)}
-        if(!i){
-          c.fillStyle='#1f2130';c.fillRect(0,0,256,74);c.fillStyle='#fcfbec'
-          title('АВТОШКОЛА',128,57,'bold 55px Arial')
-          c.beginPath();c.moveTo(45,99);c.lineTo(84,202);c.lineTo(6,202);c.closePath()
-          c.fill();c.strokeStyle='#bb3329';c.lineWidth=7;c.stroke();c.fillStyle='#27242c'
-          title('У',45,191,'bold 54px Arial');title('СМИЛОДОН',170,130,'bold 39px Arial',153)
-          title('В   С   Е',170,187,'bold 45px Arial',142);title('Ленинский проспект, 30',128,242,'bold 26px Arial')
-        }else if(i===1){
-          title('КАЛИОТА',128,45,'38px Georgia')
-          for(let j=0;j<3;j++){
-            const x=j*82+6
-            c.fillStyle=['#c36951','#58a9b5','#a47750'][j];c.fillRect(x,64,78,129)
-            c.fillStyle='#f9ddad';c.beginPath();c.arc(x+48,115-j*11,21,0,tau);c.fill()
-            c.fillStyle='#1a3e4c';c.beginPath();c.moveTo(x,193);c.lineTo(x+31,114+j*18);c.lineTo(x+78,193);c.fill()
-          }
-          c.fillStyle='#fff0c7';title('ГАЛЕРЕЯ ЖИВОПИСИ',128,236,'bold 30px Georgia')
-        }else if(i===2){
-          c.fillRect(0,73,256,104);c.fillStyle='#153770';title('ЛЭТУАЛЬ',128,159,'italic 83px Georgia')
-          c.fillStyle='#ffc45d';c.fillRect(0,177,256,9);title('ПАРФЮМЕРИЯ   •   КОСМЕТИКА',128,227,'23px Arial')
-        }else{
-          title('zolla',128,157,'italic bold 165px Arial')
-          title('М О Д А     /     2  Э Т А Ж',128,219,'26px Arial')
-        }
-        c.restore()
-       }
-      })??14
-      for(let half=0;half<2;half++){
-      const i=pair*2+half,h=(top-4.71)/4
-      m.box(0,4.01+(i+.5)*h,.136,6.759,h-.045,.191,frame)
-      for(const [u,v] of [[0,0],[1,0],[1,1],[0,0],[1,1],[0,1]])
-        m.point([(u-.5)*6.57,4.098+i*h+v*(h-.209),.241],0xffffff,tile,u,(half+1-v)*.5+(v?1:-1)*.006)
-      }
-    }
-  },false,base)
-  mount(...corner(10.855,5.12),A+PI/2,m=>{
-    trim(m,3.62,-1,-.375,7.26,top+1,.389,sand,6)
-    for(let j=0;j<4;j++)for(let k=0;k<2;k++)pane(m,1.68+k*3.63,4.6+j*3.43,.032,.64,1.84,glass,27)
-  },false,base)
-  for(let [index,d,w] of [[5,13.43,6.454],[0,9.867,4.75]]){
-   const {pt,a}=faces[index]
-   door(...pt(d,.194),a,w,steel,1.72)
-  }
-  for(const index of [4,5]){
-   const {pt,a,L}=faces[index],len=L-4.33
-   mount(...pt(index===4?L-len/2:len/2),a,m=>{
-     trim(m,0,3.175,.124,len,H-3.446,.252,sand,6)
-     for(let j=0;j<4;j++){
-      const y=4.092+j*3.271
-      for(let i=0;i<floor(len/2.63);i++){
-       const x=index===4?len*.5-.991-i*2.634:-len*.5+1.184+i*2.634
-       trim(m,x,y,.373,index===4?.591:1.814,1.759,.108,0x504e49)
-       pane(m,x,y+.08,.496,index===4?.439:1.661,1.563,glass,27)
-      }
-     }
-     trim(m,0,3.084,.296,len,.231,.491,metal)
-     if(index===5){
-      trim(m,1,9.673,.419,len-2,1.851,.966,0x26466b)
-      sign(m,'КИНО',-8.37,10.153,1.473,4.127,.954,0xf1351f)
-      sign(m,'КАРО',-.242,9.935,1.473,7.36,1.363,ivory)
-      sign(m,'ТЕАТР',8.37,10.153,1.473,5.818,.954,0xf1351f)
-      for(let y of [5.844,8.85,11.55])trim(m,0,y,.453,len,.174,.734,ivory)
-     }
-   })
-  }
-  // Broad overhanging roof with an open strip of steel fins,
-  // and a second roof carried just inside the name board.
-  for(const index of [4,5]){
-   const {L,a,pt}=faces[index]
-   mount(...pt(L/2),a,m=>{
-    trim(m,0,H-1.071,.032,L,.122,1.102,carbon)
-    for(let j=0;j<9;j++){
-      const d=(j+.45)*L/9-L/2
-      m.beam([d,H-1.04,.148],[d,H-.208,.788],.089,metal)
-    }
-    for(let j=0;j<3;j++)m.box(0,H-.984+.146*j,.898-.045*j,L,.038,.053,steel)
-    m.flat(0,H-.931,.615,L,1.133,ice,3)
-   })
-  }
-  const at=(index,x,fn,detail=false)=>mount(...faces[index].pt(x),faces[index].a,fn,detail)
-  for(const [side,x,y,w,h,title,fg,bg] of [
-    [5,12,4.86,7.932,1.32,'БУКВОЕД','#f1e7e4','#732d29'],
-    [0,10.729,6.789,10.72,1.623,'КАЛИНИНГРАД   ПЛАЗА','#f3eee1','#414e5e']
-  ]){
-    at(side,x,m=>{
-      trim(m,0,y,.49,w+.148,h+.118,.155,black)
-      m.label(0,y+h/2+.045,.668,w,h,title,fg,bg)
-      m.flat(0,y+h+.135,.458,w+.13,.53,ice,3)
+  const bank=faces[0]
+  spot(...bank.pt(15.67,.61),'locked',undefined,bank.a)
+  for(let i=1;i<12;i++){
+    const u=i*1.74
+    at(0,u,m=>{
+      m.box(0,grade(0,u,2.23)+.27,2.23,.32,.6,.32,stone,21)
+      m.guard(0,2.23,.32,.32,1.36)
     })
   }
-  // Step the window sills down with the pavement. Recessed display
-  // lighting remains visible from the tram tracks on the opposite side.
-  for(const [side,centres] of [[4,[10.82,13.71,19.311]],[5,[2.64,5.47,8.35,18.09,22.20,25.13,28.27]]]){
-   const {pt,a,L}=faces[side]
-   if(side===5){
-     // Shop pavement, with a stone curb where it meets the parking strip.
-     ctx.projected(...pt(L*.5),m=>{
-       m.flat(0,.031,2.053,L,4.087,0xb0a9a0,291,1.021)
-       m.box(0,.072,4.147,L,.112,.166,0xb2aaa4,21)
-       for(let j=0;j<L;j+=1.02)m.flat(j-L/2,.132,4.147,.018,.167,0x423e3d)
-     },false,a)
-   }
-   lineWall(...pt(1,.376),...pt(L-1,.376),.18,2.74)
-   for(const [i,d] of centres.entries()){
-    if(side===5&&d>27)continue
-    const [x,z]=pt(d),lit=i%3===1
-    mount(x,z,a,m=>{
-     const h=2.69
-     trim(m,0,.105,.174,2.804,h,.135,carbon,10)
-     if(side===5&&d>23){
-       streetKit(m,'atm',0,0,.643,i)
-       streetKit(m,'planter',-.897,0,.651,i)
-     }else{
-       shopDisplay(m,0,.214,.323,2.53,2.053,side===5?'books':'amber',i)
-       m.box(0,.122,.382,2.69,.211,.436,frame,10)
-     }
-     trim(m,0,2.276,.316,2.617,.385,.128,lit?0x782d2b:0x273439)
-     m.box(0,2.172,.449,2.425,.042,.043,lit?0xffd69a:0xb6c4ce,lit?-1:0)
-     if(lit)m.glow(0,2.166,.574,1.472,0xf5ab63)
-    },false,relief.grade(x,z))
-    if(lit){const [u,v]=pt(d,.758);light(u,2.22,v,5.89,0xe89c59)}
-   }
-  }
-  // Backlit cinema frames at the foot of the curtain wall.
-  for(let [side,x] of [[4,6.981],[4,16.49],[5,20.145]]){
-    const h=grade(faces[side].pt,x)
-    at(side,x,m=>{
-      for(let j=0;j<(side===5?1:2);j++){
-        const u=side===5?0:(j-.5)*1.285,y=h+.607
-        trim(m,u,y,.138,1.24,1.962,.085,carbon)
-        pane(m,u,y+.063,.234,1.102,1.819,j===0?0x793329:0x274259)
-        m.decal(u,y+.968,.243,1.103,1.812,6+j)
-        m.box(u,y+1.897,.254,1.077,.036,.088,j===0?0xffcb93:0xbeccde,-1)
+  // Two lengths of the terrace follow the bend. The upper glass band
+  // continues behind the stepped cinema hoarding.
+  for(const [i,l,r] of [[5,20,faces[5].L],[4,0,11.6]]){
+    const w=r-l,c=(r+l)/2
+    at(i,c,m=>{
+      screen(m,0,8.94,.054,w,H-9.16,Math.round(w/1.48),3)
+      screen(m,0,deck,.103,w,3.04,Math.ceil(w/1.23),2,0x72828c)
+      trim(m,0,deck+3.06,.04,w,6.74,.34,cream,11)
+      const n=Math.ceil(w/3.5)
+      for(let j=0;j<n;j++){
+        const x=(j+.5-n/2)*w/n,y=grade(i,x+c,3.36)
+        const steps=Math.max(1,Math.ceil((deck-y)/.16))
+        for(let k=0;k<steps;k++){
+          const h=deck-(deck-y)*k/steps,d=2.1+k*.268
+          m.tread(x,(h+y-.65)/2,d/2,w/n+.003,h-y+.65,d,0xb7a69a,21)
+        }
+        m.label(x,1.54,.41,w/n-.031,.45,(i===4?['БУКВОЕД','ВИКТОРИЯ','Л’ЭТУАЛЬ','585']:['БИЗНЕС ЦЕНТР','SUPPLY','KD market','MIDITI'])[j],'#fff4df','#372d34')
       }
-    },true)
+      if(i===5){
+        for(let x of [-5.62,-3.91])window(m,x,4.12,.66,1.58,.4)
+        m.address(.38,-4.88,8.14,.55,3.8,.89,'DNS  ГИПЕР','#fff3ea','#b64120')
+        for(let j=0;j<9;j++)m.box(-6.75+j*1.17,deck+.48,2.05,.047,.97,.047,steel)
+        for(let j=0;j<3;j++)m.box(-2.06,deck+.47+j*.25,2.05,9.43,.044,.044,steel)
+      }else{
+        m.address(.38,2.32,4.22,.58,5.79,1.87,'ВИКТОРИЯ','#2a532b','#b6c843')
+        m.address(.38,2.32,8.4,.74,5.79,1.08,'РОСГОССТРАХ','#6a2325','#e7dbc8')
+      }
+    })
   }
+  // One continuous billboard across the two slightly different street angles.
+  const [x,z]=faces[5].pt(24.05,1.33),[u,v]=faces[4].pt(5.18,1.33)
+  const w=hypot(u-x,v-z)
+  mount((x+u)/2,(z+v)/2,Math.atan2(z-v,u-x),m=>{
+    trim(m,0,2.96,-1.74,w,6.17,2.38,frame)
+    const tile=atlas.art?.('plaza-films',c=>{
+      c.textAlign='center'
+      for(let i=0;i<5;i++){
+        c.save();c.translate(i*51,0)
+        c.fillStyle=['#a22b24','#514443','#1a2a3c','#d89923','#793140'][i]
+        c.fillRect(0,0,52,256)
+        c.fillStyle=['#efaa6b','#e6ce92','#93b3bd','#b03c32','#f3cda4'][i]
+        c.beginPath();c.ellipse(25,92+i*12,18,53,.13,0,PI*2);c.fill()
+        for(let k=0;k<8;k++){c.fillStyle='#19202c';c.fillRect(k*7,136+25*sin(i+k),6,67)}
+        c.fillStyle='#fff5dc';c.font='bold 18px Arial'
+        c.fillText(['СНЕГ','ПОРТ','ШЕСТЬ','ЯНВАРЬ','ОТЛИВ'][i],25,217,46)
+        c.fillRect(6,231,38,2);c.fillRect(12,239,26,2);c.restore()
+      }
+    })??14
+    pane(m,0,3.04,.662,w-.14,4.26,0xffffff,tile)
+    for(let j=-2;j<=2;j++)m.box(j*w/5,3.02,.7,w/5-.17,.084,.12,steel)
+    trim(m,0,7.34,.66,w,1.75,.28,0x1f3555)
+    sign(m,'КИНО',-5.22,7.86,1.041,3.65,.78,red)
+    sign(m,'КАРО',0,7.99,1.05,5.07,.92,ivory)
+    sign(m,'ФИЛЬМ',.79,7.56,1.05,2.88,.27,ivory)
+    sign(m,'ТЕАТР',5.04,7.86,1.04,4.28,.78,red)
+  })
+  // The door faces the crossing on Wagner. Its canopy, round column and
+  // flights all use this oblique frame, independent of the avenue bend.
+  const [X,Z]=faces[4].pt(14.75,2.24),A=faces[4].a+.54
+  const corner=(u,d)=>[X+u*cos(A)+d*sin(A),Z-u*sin(A)+d*cos(A)]
+  const floorY=-1.2,cap=10.12,top=18.41
+  lineWall(...corner(-4.04,0),...corner(4.09,0),.21,top)
+  lineWall(...corner(-4.04,0),...corner(-4.04,-5),.21,top)
+  spot(...corner(0,.52),'locked',undefined,A)
+  mount(X,Z,A,m=>{
+    trim(m,0,-3.9,-5,8.32,top+3.9,5.01,azure,27)
+    screen(m,0,floorY,.036,8.28,cap-floorY,8,9)
+    trim(m,0,cap,-6.67,8.32,top-cap,8.63,azure,27)
+    screen(m,0,cap,1.98,8.32,top-cap,8,7)
+    trim(m,3.54,-2.61,.045,1.26,cap+2.61,1.91,frame)
+    screen(m,3.54,-2.61,1.98,1.26,cap+2.61,1,11)
+    // Double sliding leaves with transom, warning strip and pull bars.
+    for(const s of [-1,1]){
+      const x=s*.574
+      pane(m,x,floorY,.133,1.14,2.47,0x617382,17)
+      for(let j of [.12,1,2.41])m.box(x,floorY+j,.179,1.147,j===1?.108:.07,.062,j===1?ivory:steel)
+      for(let j of [0,1.13])m.box(s*j,floorY+1.23,.178,.076,2.46,.081,steel)
+      m.box(s*.157,floorY+1.24,.243,.054,.83,.078,bronze)
+    }
+    for(let i=0;i<6;i++){
+      const d=2.61+i*.294,h=floorY-.135*i
+      m.tread(-.53,(h-3.98)/2,d/2,6.83+.24*i,h+3.98,d,0xb09783,21)
+    }
+    for(let s of [-1,1]){
+      const x=s<0?-2.07:2.27
+      for(let d of [1.01,2.55,4.01])m.box(x,floorY+.47-(d>3?.65:0),d,.052,1.04,.052,steel)
+      for(let y of [floorY+.56,floorY+.74,floorY+.98]){
+        m.box(x,y,1.77,.049,.049,1.58,steel)
+        m.beam([x,y,2.55],[x,y-.65,4.03],.054,steel)
+      }
+      m.guard(x,2.52,.06,3.02,1)
+    }
+    m.cone(-3.39,floorY,1.64,.492,.492,cap-floorY,0xb8b7b2,20,10)
+    m.guard(-3.39,1.64,.96,.96,cap)
+    for(let i=0;i<5;i++)sign(m,'ПЛАЗА'[i],-3.39,8.91-i*1.04,2.191,.96,.78,red,.23)
+    m.box(-.55,2.87,1.91,7.99,.076,3.84,0x6b8999,27)
+    for(let i=0;i<8;i++)m.box(-4.48+i*1.12,2.81,1.92,.083,.132,3.89,frame)
+    for(let d of [1.29,2.55,3.82])m.box(-.55,2.83,d,8.04,.14,.103,steel)
+    for(let i=-2;i<=2;i++)m.box(i*.85,2.79,1.13,.048,.045,1.54,0xffddaa,-1)
+    streetKit(m,'planter',3.09,floorY-.21,2.74,2)
+  })
+  for(let s of [-1,1]){
+    const [x,z]=corner(s*1.55,1.37)
+    light(x,3.54,z,4.4,warm)
+  }
+  // The side of the cantilever and both faces of the open roof cage.
+  function crown(m,w,front){
+    for(let i=0;i<=8;i++)m.box((i/8-.5)*w,top+1.49,0,.048,3,.051,steel)
+    for(let j=0;j<=4;j++)m.box(0,top+j*.74,0,w,.045,.045,steel)
+    for(const [x,y,r,c] of [[-w*.37,1.57,.82,0xf5bd26],[w*.394,2.39,.43,0x389dde],[w*.214,.69,.34,red]]){
+      for(let s of [-1,1]){
+        m.box(x+s*r,top+y,.106,.133,r*2,.124,c)
+        m.box(x,top+y+s*r,.106,r*2+.13,.133,.124,c)
+      }
+    }
+    if(front)sign(m,'КАЛИНИНГРАД',.69,top+1.36,.157,w*.63,.69,ivory,.13)
+  }
+  mount(...corner(0,1.86),A,m=>crown(m,8.32,true))
+  mount(...corner(-4.185,-2.35),A-PI/2,m=>{
+    screen(m,0,cap,.023,8.6,top-cap,8,7)
+    screen(m,-.97,deck,.025,6.59,cap-deck,6,9)
+    crown(m,8.58,true)
+  })
+  at(4,20.01,m=>{
+    screen(m,0,-1.7,.12,3.97,3.91,3,1)
+    for(const [j,[name,bg]] of [['DNS','#bf501a'],['KDmarket','#ccd5db'],['Л’ЭТУАЛЬ','#26355a'],['zolla','#c6b8ae'],['SUNLIGHT','#9d2630']].entries()){
+      const y=j?1.63+j*2.35:2
+      m.address(.16,0,y,.31,3.91,j?2.29:.75,name,j%2?'#233852':'#fff2e4',bg)
+    }
+  })
  }
  roof()
  if(hotel)lodging()

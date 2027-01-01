@@ -96,6 +96,50 @@ function paperArt(id,canvas) {
   c.setTransform(w/420,0,0,h/630,0,0);c.lineJoin='round';c.lineCap='round';
   page(C);
   switch(id) {
+    case 'plaza':
+    case 'plaza+': {
+      const ticket=id==='plaza+';
+      page(C);frame(R,2,12);
+      rect(22,22,376,98,R);reel(76,71,35,C,R);
+      text('КАРО ФИЛЬМ',60,40,W,'h',252,247);
+      text('КАЛИНИНГРАД ПЛАЗА',99,18,C,'m',250,247);
+      if(ticket){
+        text('01  ЯНВАРЯ     06:13',163,34,K,'m');
+        for(const [j,label] of ['ЗАЛ','РЯД','МЕСТО'].entries()){
+          const x=94+j*116;
+          box(x-58,195,116,88,R);
+          text(label,216,17,R,'m',100,x);text(['1','6','13'][j],254,37,K,'h',100,x);
+        }
+        rect(36,302,348,172,D);
+        for(let row=0;row<7;row++)for(let n=0;n<14;n++){
+          const x=44+n*24,y=311+row*22+5*Math.sin(n*.24);
+          rect(x,y,20,19,'#713536');
+          rect(x,y,20,6,W);disc(x+5,y+2,4,W);
+          if(row===5&&n===12){
+            path('M328 421L337 417L349 420L353 442L346 438L347 453L331 453L333 438L325 442Z',K);
+            ln(B,2,334,424,339,436,344,424);
+          }
+        }
+        perforate(500,R);barcode(35,524,219,66);
+        text('КОНТРОЛЬ',540,19,R,'h',110,322);text('06:13',575,27,K,'m',110,322);
+        path('M420 493L351 500L420 505Z',K);
+      }else{
+        text('НОВОГОДНИЕ СЕАНСЫ',164,31,R);
+        text('1 ЯНВАРЯ     /     3 ЭТАЖ',205,19,K,'m');
+        for(const [i,s] of ['ПОРТ','СНЕГ','ОТЛИВ','—'].entries()){
+          const y=260+i*59;
+          ln(R,1,39,y-28,381,y-28);
+          lineText(47,y,['00:20','01:45','03:10','06:13'][i],27,R);
+          lineText(194,y,s,26,D,'h');
+        }
+        at(210,523,-.09,()=>{
+          text('На этот сеанс билеты не продавать.',0,22,D,'i',351,0);
+          text('Один уже лежит на кассе.',34,23,D,'i',330,0);
+          ln(D,1.3,-118,51,121,49);
+        });
+      }
+      break
+    }
     case 'stands': {
       const blue='#124e85'
       page('#e0e6dd');frame(blue,4);frame(blue,1,25)
@@ -904,7 +948,7 @@ function paperView(id,foot='',atSource=false) {
       if(id==='console')tapeTransport(canvas)
     }
   },0);
-  const exhibit=id==='police'?'<button type="button" class="recorder" data-act="recorder" aria-label="Запись с моста. Пауза или продолжение"><video src="exhibit.mp4?v=9cae9461de7ed4a3" muted autoplay playsinline loop></video><span>Ⅱ　·　R</span></button>':'';
+  const exhibit=id==='police'?'<button type="button" class="recorder" data-act="recorder" aria-label="Запись с моста. Пауза или продолжение"><video src="exhibit.mp4?v=b5339f4fc4c33f09" muted autoplay playsinline loop></video><span>Ⅱ　·　R</span></button>':'';
   const tape=id==='console'?'<button type="button" class="tapeReplay" data-act="recorder" aria-label="Перемотать и воспроизвести с начала">↺　·　R</button>':''
   return '<article class="paperArt '+mode+'"><div class="paperImage"><canvas width="720" height="1080" data-paper="'+id+'" aria-label="'+type+' — '+title+'"></canvas>'+exhibit+tape+'</div>'+
     '<div class="paperWords"><div class="paperMeta"><strong>'+type+'</strong><span>'+place+'</span></div><h3>'+title+'</h3>'+
