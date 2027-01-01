@@ -322,16 +322,25 @@ function roomFrames(room,id){
        }
      }
      // Sight straight up the next flight, clear of the pendant lamp.
-     if(floor===1||id==='postbox'&&floor===0){
+     if(floor<2){
        const left=compose(7.94,2.1,7.24,7.88,3.83,1.17,.86,1.9,y)
        left.frame[1]=2.03
        left.zone.flight=true
-       // Only acquire this shot on the way up, clear of the hanging lamp.
-       if(floor===0)Object.assign(left.zone,{z:3.98,d:.13})
+       // In portrait, hold the lower flight to the window. In the basement
+       // pick it up at the foot of the inner rail, clear of the descent.
+       if(floor===room.lowest){
+         left.zone.portraitAscent=true
+         if(id==='postbox')Object.assign(left.zone,{x:8.5,z:4.72,w:.14,d:.12})
+         else Object.assign(left.zone,{x:7.94,z:4.14,w:.36,d:.19})
+       }else if(floor===0)Object.assign(left.zone,{z:3.98,d:.13})
      }
      // Look over the driver at the boards on the top floor.
      if(floor===2)compose(11.05,2.91,6.93,8.35,4.75,.84,2.96,1.8,y)
-     else if(floor>room.lowest)compose(11.05,2.68,7.36,8.35,4.75,.92,2.96,1.8,y)
+     else if(floor>=0){
+       const entry=compose(11.05,2.68,7.36,8.35,4.75,.92,2.96,1.8,y)
+       // From the switchboard, frame both the hall and the first step.
+       if(floor===room.lowest)Object.assign(entry.zone,{x:7.55,z:6.17,w:.2,d:.1,portraitEntry:true})
+     }
      wide(7.92,2.88,-.36,7.92,4.32,1.25,y)
      wide(-6.31,2.67,7.22,0,4.56,1.43,y)
      wide(.15,2.38,7.23,0,2.75,1.38,y)
@@ -615,6 +624,9 @@ function fixedView(room,{x,y,z},aspect,previous,interest,travelX=0,travelZ=0,id,
  if(room.exitView&&y===room.exitView.zone.y&&x>10&&z> -60.35&&consider(room.exitView,true))return room.exitView
  if(previous&&!previous.track?.rail&&(!oldLane||nearby)&&consider(previous,true))return previous
  for(const zone of room.plans??=roomFrames(room,id)){
+   // Keep the original view of the meter when returning downstairs.
+   if(zone.portraitAscent&&(aspect>=1||travelZ>=0))continue
+   if(zone.portraitEntry&&(aspect>=1||travelX<=0))continue
    if(zone.y!==y&&!(zone.flight&&room.onStairs(x,z,y)))continue
    if(abs(zone.x-x)>zone.w+.45||abs(zone.z-z)>zone.d+.45)continue
    for(const c of zone.angles)if(c!==previous)consider(c,false)
