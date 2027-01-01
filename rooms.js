@@ -5821,6 +5821,11 @@ function makeRoom(m,id,items={},saved={}){
   }
   else if(id==='mall'){
     W=7.76;N=-13.1;H=4.16;
+    const shutters=[
+      [23.55,-92.05,25.34,-92.7],   // Nomination / Betty Barclay
+      [28.42,-79.08,26.58,-78.5],   // Kanzler / Zubnaya Feya
+      [45.02,-100.66,46.43,-101.01] // Antony Morato / SneakerBox
+    ];
     const deck=4.86,count=27,step=.29,lane=1.72,landing=-10.55,foot=landing+count*step;
     const ivory=0xffefd6,zinc=0x9ca5a6,vinyl=0xe0c7a6,trim=0x6a3829;
     const centres=[[0,-6.64],[-60.66,-53.91],[1.88,-80.5],[68.91,-102.47]];
@@ -5848,7 +5853,14 @@ function makeRoom(m,id,items={},saved={}){
     function edge(x,z,X,Z,y,h=H,d=.17){
       const dx=X-x,dz=Z-z,L=hypot(dx,dz);
       if(L<.001)return;
-      const n=Math.ceil(Math.min(abs(dx),abs(dz))/.43)||1;
+      // A coarse corner can reach beyond the player's walking clearance.
+      // Keep the index tight along the oblique upper London–Berlin arcade.
+      const nearShutter=y===deck&&shutters.some(([l,n,r,s])=>{
+        const cx=(l+r)/2,cz=(n+s)/2;
+        return cx>Math.min(x,X)-5&&cx<Math.max(x,X)+5&&cz>Math.min(z,Z)-5&&cz<Math.max(z,Z)+5;
+      });
+      const pitch=nearShutter ? .065 : .43;
+      const n=Math.ceil(Math.min(abs(dx),abs(dz))/pitch)||1;
       const segment={x,z,dx:dx/L,dz:dz/L,length:L,r:.32+d/2};
       for(let j=0;j<n;j++)
         bound(x+dx*(j+.5)/n,z+dz*(j+.5)/n,abs(dx)/n+d,abs(dz)/n+d,h,y).segment=segment;
@@ -6867,7 +6879,7 @@ function makeRoom(m,id,items={},saved={}){
       }
       return cells.get(k);
     }
-    gallery={deck,upper,extra,nearby,flights,sump,liftLanding:[liftX-1.84,liftZ,-pi/2],
+    gallery={deck,upper,extra,nearby,flights,shutters,sump,liftLanding:[liftX-1.84,liftZ,-pi/2],
       pavilion(x,z,y,pad=0){
         if(y===0&&x>W+.1-pad&&x<wing[0]&&z>N&&z<S)return true;
         for(const shop of shops){
@@ -7418,15 +7430,16 @@ function makeRoom(m,id,items={},saved={}){
           }
         }
       }
-      for(const u of [-.87,.87])b(u,1.53,0,.065,.51,.223,iron,10);
+      // Fit the mounting rails and plaque between the narrow shop jambs.
+      const scale=Math.min(1,(w-.18)/2.38),h=scale<1?2.23:1.53;
+      for(const u of [-.87,.87])b(u*scale,h,0,.065,.51,.223,iron,10);
       for(const s of [-1,1]){
         // Enamel closure plate with white rules and a red prohibition bar.
-        const h=1.53;
-        b(0,h,.138*s,2.38,.73,.081,ivory,10);
-        b(0,h,.181*s,2.315,.67,.018,0x8c211c,10);
-        sign(0,h+.111,.201*s,2.14,.33,title,'#fff9e4','#8c211c',s>0?0:pi,'mall');
-        sign(0,h-.172,.201*s,1.62,.188,'ПРОХОД ЗАКРЫТ','#fff9e4','#8c211c',s>0?0:pi,'mall');
-        for(let k of [-1,1])b(k*1.122,h,.195*s,.035,.038,.023,brass,10);
+        b(0,h,.138*s,2.38*scale,.73*scale,.081,ivory,10);
+        b(0,h,.181*s,2.315*scale,.67*scale,.018,0x8c211c,10);
+        sign(0,h+.111*scale,.201*s,2.14*scale,.33*scale,title,'#fff9e4','#8c211c',s>0?0:pi,'mall');
+        sign(0,h-.172*scale,.201*s,1.62*scale,.188*scale,'ПРОХОД ЗАКРЫТ','#fff9e4','#8c211c',s>0?0:pi,'mall');
+        for(let k of [-1,1])b(k*1.122*scale,h,.195*s,.035,.038,.023,brass,10);
       }
       m.at();
       light((x+X)/2+sin(a),y+2.7,(z+Z)/2+cos(a),4.4,0xffddb4,0);
@@ -7441,6 +7454,9 @@ function makeRoom(m,id,items={},saved={}){
     gate(-13.24,-4.59,-8.29,-14.31,deck,'АТРИУМ «МОСКВА»');
     gate(-8.48,-75.58,-10.36,-86.31,deck,'АТРИУМ «МОСКВА»');
     gate(64.07,-97.02,68.23,-97.02,deck,'ЭТАЖИ  3  И  4');
+    // Close the gaps between the upper shop polygons at the gallery line.
+    // Order the jambs so the solid shutter and its light face the public side.
+    for(const ends of shutters)gate(...ends,deck,'СЛУЖЕБНЫЙ ВХОД',true);
     // No collision gap under the side skirts of the stopped escalator.
     const [ex,ez]=escalators[3];
     bound(ex,ez+(landing+foot)/2,lane*2,foot-landing,deck,deck);

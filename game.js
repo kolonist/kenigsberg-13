@@ -3941,7 +3941,28 @@ function createGame(){
    if(fresh)orbit={room:inside,x,z,a:bearing,d:reach,h:dest[1],floor:y,rate:0,pull:0,rise:0,
      lead:focus[0]-x,lift:focus[1],ahead:focus[2]-z}
    const o=orbit,k=1-Math.exp(-dt*8),vx=dt?(x-o.x)/dt:0,vz=dt?(z-o.z)/dt:0
-   let error=delta(bearing-o.a)
+   // When turning away from a shutter keep the boom on the gallery side.
+   // Widen the available arc as the driver steps away. Retain the same
+   // shoulder across a half-turn, even if the stick wobbles around 180°.
+   let error=delta(bearing-o.a),turnRadius=0
+   if(inside.shutters&&y===inside.deck&&manualT<=0){
+     for(const [l,n,r,s] of inside.shutters){
+       const X=x-(l+r)*.5,Z=z-(n+s)*.5
+       if(abs(X)>5||abs(Z)>5)continue
+       const w=hypot(r-l,s-n),u=(r-l)/w,v=(s-n)/w
+       const gap=Z*u-X*v,along=abs(X*u+Z*v)
+       if(gap<0||gap>=4||along>=4)continue
+       const side=delta(o.a-Math.atan2(v,u))
+       const limit=Math.acos(clamp((1.15-gap)/2.85,-1,1))
+       const aim=delta(side+error)
+       const shoulder=abs(side)>.4&&abs(aim)>2.6?side:aim
+       const target=abs(aim)>limit?Math.sign(shoulder)*limit:aim
+       const weight=1-smooth((along-2.6)/1.4)
+       error=mix(error,target-side,weight)
+       turnRadius=2.85*weight
+       if(fresh){o.a+=error;error=0}
+     }
+   }
    if(abs(error)>2.94&&o.rate*error<0)error-=Math.sign(error)*2*PI
    const speedLimit=min(2.52,9/max(1,o.d))
    const rate=clamp(error*8,-speedLimit,speedLimit)
@@ -3992,7 +4013,9 @@ function createGame(){
      dx=-sin(o.a);dz=cos(o.a)
    }
    let limit=distance(x,z,dx,dz)
-   goal=min(goal,limit)
+   // A predicted stride can run through the shutter. Only actual geometry
+   // may shorten the arm below the turning distance at the storefront.
+   goal=min(max(goal,turnRadius),limit)
    // If a corner still catches the arm, slide along its near face while
    // retracting. Slow this turn instead of snapping to the shorter radius.
    if(!fresh&&limit<o.d-6*dt){
