@@ -130,24 +130,27 @@ function roomFrames(room,id){
  }
  return frames
 }
-function fixedView(room,{x,y,z},aspect,previous,interest,travelX=0,travelZ=0,id,settled=true){
+function fixedView(room,{x,y,z},aspect,previous,interest,travelX=0,travelZ=0,id,cut){
  const {occluders,overhead}=room.lensSpace(y)
  const prop=interest?.pos&&abs((interest.y||0)-y)<.2&&hypot(interest.x-x,interest.z-z)<2.2?interest.pos:null
- // Compare the lens with the player's side of each real doorway. Leave
- // a small overlap so a stop or a single step back won't reverse the cut.
+ // Keep the current side for short steps across a sill. A new shot
+ // must work here as well as a stride ahead, where the tolerance is
+ // smaller so that a straight crossing favours the destination.
+ const overlap=.43
  function throughDoor(X,Z,step){
    if(!room.passages)return false
    const u=x+travelX*step,v=z+travelZ*step
    for(const p of room.passages){
      if(p.y!==y)continue
      const a=p.across?u-p.x:v-p.z,b=p.across?X-p.x:Z-p.z
-     if(abs(a)<.16||a*b>=0)continue
+     if(abs(a)<(step?.16:overlap)||a*b>=0)continue
      const side=p.across?mix(v,Z,a/(a-b))-p.z:mix(u,X,a/(a-b))-p.x
      if(abs(side)<=p.half)return true
    }
    return false
  }
  const moving=travelX||travelZ
+ const nearby=cut&&hypot(x-cut.cutX,z-cut.cutZ)<2*overlap
  let best=null,score=Infinity
  function consider(c,hold){
    const [X,H]=c,Z=shotZ(c,z),h=H+c.zone.y-y,dx=X-x,dz=Z-z,d=hypot(dx,dz)
@@ -192,9 +195,10 @@ function fixedView(room,{x,y,z},aspect,previous,interest,travelX=0,travelZ=0,id,
      return room.sight(X,y+h,Z,u,y+1.4,v)&&room.sight(X,y+h,Z,u,y+1.68,v)
    }
    if(hidden(x,z))return false
-   if(hold&&(!moving||!settled))return true
+   if(hold&&!moving)return true
    const blocked=moving&&hidden(x+travelX*.065,z+travelZ*.065)
-   const remote=!c.track&&throughDoor(X,Z,hold?0:.22)
+   const remote=!c.track&&(throughDoor(X,Z,0)||!hold&&throughDoor(X,Z,.22))
+   if(hold&&nearby&&!remote)return true
    const depth=((-dx*ax-dz*az)+(1.05-h)*ay)/len
    const small=max(0,depth/(c.fov||1.27)-(c.main&&!room.storey?7.4:6.25))
    if(hold&&!blocked&&!remote&&(c.track||!small))return true
@@ -219,6 +223,16 @@ function fixedView(room,{x,y,z},aspect,previous,interest,travelX=0,travelZ=0,id,
      if(t<=min(1,max(a,b),max(f,g))&&mix(.09,h,t)<height){cost+=2;break}
    }
    if(moving){
+     // Favour a secondary angle that also covers a step back. If a
+     // second cut is necessary nearby, check the actual last cut point
+     // for every lens, even after a change of direction.
+     if(!hold&&(nearby||!c.main)&&!(room.storey&&y%room.storey)){
+       function covers(u,v){
+         return framed(u-dx,v-dz,.98)&&clear(x+u,z+v,.07)&&!hidden(x+u,z+v)
+       }
+       if(nearby&&!covers(cut.cutX-x,cut.cutZ-z))cost+=32
+       else if(!covers(-travelX*.28,-travelZ*.28))cost+=12
+     }
      for(const t of [.21,.5,1]){
        const u=travelX*t,v=travelZ*t
        if(!framed(u-dx,v-dz,.94)||!clear(x+u,z+v,.12)||t<.4&&hidden(x+u,z+v))cost+=t<.4?10:4
@@ -2448,8 +2462,7 @@ function createGame(){
    const ahead=2.8/max(.001,hypot(dx,dz))
    // Suppress a second discretionary cut within one stride. Framing and
    // actual obstruction still take precedence, even on the first step.
-   const settled=previous&&hypot(x-cam.cutX,z-cam.cutZ)>.56
-   const plan=fixedView(inside,P,innerWidth/innerHeight,previous,target,dx*ahead,dz*ahead,room,settled)
+   const plan=fixedView(inside,P,innerWidth/innerHeight,previous,target,dx*ahead,dz*ahead,room,previous&&cam)
    const Z=shotZ(plan,z),moving=previous===plan&&cam[2]!==Z
    if(previous!==plan||moving){
      const base=plan.zone.y
