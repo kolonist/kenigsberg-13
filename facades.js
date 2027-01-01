@@ -150,21 +150,22 @@ function urbanBlock(context,osm,style,n,p,top,door){
  if([287846916,117167309,105154972,105154964].includes(osm))style='white'
  if(osm===88700760)style=''
  const modern=['mall','plaza','hotel','white'].includes(style),hanse=style=='hansa',timber=['village2','pier','inn','cafe'].includes(style)
- const brick=material==='brick'||['orphan','school'].includes(style)
+ const registry=osm===90441075,municipal=osm===105730105
+ const brick=registry||material==='brick'||['orphan','school'].includes(style)
  const high=n>=8&&!modern
  const hues={yellow:0xe5c585,gray:0xbab9b6,red:0xbb755b,brown:0x916a58,white:0xe3e1d9,black:0x393834}
  const districtPaint=street.includes('Карбышева')?[0xa5bc99,0xc0cba6,0xcbd6cb]:street.includes('Эпроновск')||/Павлова|Октябрьская/.test(street)&&high?[0xe7d2ab,0xe4c695,0xe6c6a9]:/Университетская|Соммера|Иванникова/.test(street)?[0xddd4bb,0xc4b9a3,0xe2d6c6]:[0xc5c1b6,0xccc6b9,0xc7b99f,0xbab8ac,0xe0d4c4]
  const facade=modern?[0xd1d4d1,0xdddeda,0xcad3d8]:hanse?[0xebc988,0xd78c66,0xa7c3ac,0xe2c194]:brick?[0xc47555,0xb5694e]:timber?[0xeecca5,0xcbb693,0xe4d5ba]:districtPaint
  // Visible end walls and intact shop floors on the Ivannikova,
  // Universitetskaya and General Sommer streets (survey/centre.md).
- const specific={90441090:0x728a75,105154962:0xd9c7b1,105730105:0xd6a18b,105730123:0xceb29e,
-  90441104:0xb1b1a2,95930524:0xa9a89a,90441075:0xcbc8bd,90441061:0xc2bdb2,
-  105154973:0xd4bea1,90441050:0xd3bb9e,90443445:0xc37951,105154980:0xdbc69e,
-  102611477:0xb0b9a2,102611479:0xaeaea3,102611488:0xafb0aa,90443448:0xe5e6d9}
+ const specific={90441090:0x728a75,105154962:0xd9c7b1,105730105:0xdacdb9,105730123:0xceb29e,
+  90441104:0xb1b1a2,95930524:0xa9a89a,90441075:0xaf4b34,90441061:0xc2bdb2,
+  105154973:0xd4bea1,90441050:0xbe735b,90443445:0xdec89e,105154980:0xdbc69e,
+  102611477:0xb0b9a2,102611479:0xaeaea3,102611488:0xb48073,90443448:0xe5e6d9}
  const col=specific[osm]||({school:0xb5775e,hospital:0xc2a182,hall:0xe0dccf,market:0xcacaba,police:0xbab19e})[style]||hues[color]||facade[osm%facade.length]
  const tex=brick?7:modern?11:6,trim=modern?0x9ca6aa:timber?0x54382d:0xf4e8cf
  const hgt=style=='market'?4.12:n==1?3.62:modern?2.89:2.68,h=n*hgt+.34,roof=hues[roofColor]||0x5b5753,iron=0x303439
- const commercial=['office','retail','commercial','kiosk'].includes(use)
+ const commercial=!municipal&&['office','retail','commercial','kiosk'].includes(use)
  const store=name.length<=23&&(commercial||n<=2&&!/теплопункт|гараж|подстанция/i.test(name))?name:''
  let longest=0,edge
  const ax=p.filter((_,i)=>!(i%2)),ay=p.filter((_,i)=>i%2)
@@ -255,6 +256,51 @@ function urbanBlock(context,osm,style,n,p,top,door){
         m.box(0,j*hgt+.17,.116,length,.23,.269,0xd0cec2,21)
        }
      }
+     if(municipal){
+       panel(0,.488,.018,length,2.184,0xd3d0c6,21,length/2,.83)
+       m.box(0,2.704,.071,length,.143,.171,0x92867c,21)
+     }
+     if(registry){
+       // Sommera 27. Tall white casements above a band of basement shutters.
+       panel(0,.007,.023,length,2.142,0x813e32,7,length/2.5,1.04)
+       for(let y of [2.192,2.894,6.574,10.254,13.352])
+         m.box(0,y,.044,length,.161,.209,y<2.3?0x574242:0x854430,7)
+       for(let i=first;i<last;i++){
+         const b=-X+(i-first+.5)*w,porch=side===2&&abs(i-bays/2+.5)<1
+         if(!porch&&abs(b-doorX)>1.94){
+           panel(b,.272,.048,1.076,1.334,0x382d29)
+           for(let k=0;k<8;k++)panel(b,.306+k*.15,.065,.947,.137,0x5d4940)
+         }
+         for(let q=0;q<3;q++){
+           if(!q&&porch)continue
+           const y=3.093+q*3.68
+           panel(b,y-.084,.042,1.585,2.46,0x70382b,7)
+           panel(b,y,.059,1.424,2.245,0xe5e4d8)
+           panel(b,y+.068,.071,1.299,2.095,0xbec5ce,17)
+           for(let dx of [-.222,.222])panel(b+dx,y+.061,.084,.061,2.111,0xe7e3d8)
+           panel(b,y+1.641,.093,1.302,.065,0xe7e3d8)
+           m.box(b,y-.078,.12,1.73,.124,.234,0xdac6a9)
+         }
+         if(porch&&i===floor(bays/2)){
+           const x=b-(bays%2?0:w*.5)
+           m.box(x,2.274,.124,2.724,4.524,.268,0x85341e,7)
+           panel(x,.494,.272,1.952,3.519,0x502f23,23)
+           panel(x,3.237,.283,1.726,.583,0x88939c,17)
+           panel(x,.516,.288,.062,3.312,0x2a201e)
+           courtNumber(m,x+1.655,4.121,.158,'27')
+           for(let k=0;k<4;k++){
+             const top=.117+.132*k,run=k===3?.831:.22
+             m.tread(x,top/2-.012,1.491-k*.22-run/2,3.321,top+.024,run+.002,0xae6d49,21)
+           }
+           for(let d of [-1,1]){
+             m.box(x+1.592*d,2.097,.049,.457,.648,.117,0x9caec2)
+             m.beam([x+d*1.537,1.118,1.372],[x+d*1.537,1.464,.263],.058,0xcacccd)
+             m.box(x+d*1.537,.615,1.372,.043,1.041,.043,0xcacccd)
+           }
+         }
+       }
+       return
+     }
      if(high||hanse){
        for(let i=first;i<last;i+=hanse?3:2){
         const W=min(hanse?3:2,last-i)*w,x=-X+(i-first)*w
@@ -290,6 +336,10 @@ function urbanBlock(context,osm,style,n,p,top,door){
          m.quad([b-span,bottom,.009],[b+span,bottom,.009],[b+span,y-.065,.009],[b-span,y-.065,.009],0x13181e,-3,-1,1)
        }
        let warm=random()<.034,bw=min(w*.79,(j===0&&display)||modern?2.37:1.55)
+       if(municipal&&!j){
+         for(let k=-4;k<=4;k++)panel(b+.155*k,y,.175,.027,windowH,iron)
+         for(let dy of [.289,1.091])panel(b,y+dy,.182,1.495,.039,iron)
+       }
        if(!j&&style=='cafe')bw=w*.91
        const pane=warm?12:j===0&&display?17:random()<.34?16:29+floor(random()*4)
        const retail=!j&&!landmark&&(use==='retail'||style==='cafe'||style==='inn'||style==='market')&&bw>1.3&&w-bw>.1
@@ -320,7 +370,7 @@ function urbanBlock(context,osm,style,n,p,top,door){
       }
      }
     },false,theta)
-    if(bespoke||L<1.9)continue
+    if(registry||bespoke||L<1.9)continue
     job(cx,cz,m=>{
      const random=rng(rseed)
      let end=-X+.17
@@ -798,6 +848,19 @@ function courtElevation(m,{osm,axes,w,h,n,grade,paint,accent,variant=0,service=f
    const y=grade(x)
    pane(x,.514,.054,1.845,h-.734,variant===1?tint(paint,1.075):band,variant===2?7:6)
    landing(x,y,num,j)
+   if(osm===90443445)pane(x,2.632,.058,2.49,h-2.905,0xb7a3a0,6)
+   if(osm===102611488&&num==='6'){
+     const u=x-2.531
+     m.box(u,y+1.315,.096,2.743,2.629,.257,0xe8e5de,21)
+     for(let k=0;k<15;k++)jamb(u,y+.677+k*.102,.235,2.31,.093,0xb8bfc2)
+     for(let f=1;f<n;f++){
+       const v=f*step+.47
+       m.box(u,v,.358,3.291,.159,.782,0x67696b,21)
+       jamb(u,v+.064,.763,3.224,.814,f===1?0x337e72:0x939e9b)
+       for(let d of [-1,1])m.box(u+d*1.576,v+.452,.424,.075,.847,.72,steel)
+       m.box(u,v+.907,.763,3.236,.058,.068,steel)
+     }
+   }
    for(let q=1;q<n;q++){
      const Y=2.851+(q-1)*step
      windowPane(x,Y,variant===1?1.293:.901,variant===2?1.16:1.388,true,osm+q+j*3)

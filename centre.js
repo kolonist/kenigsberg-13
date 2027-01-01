@@ -12,10 +12,10 @@ const centre=(()=>{
   90442351:[136,11.72,[0xd99c68,0xe9c18c,0xeecf9e],'stt',['RUMORS','СТОМАТОЛОГИЯ','АПТЕКА']],
   102611497:[130,9,[linen,rose],'dt',['КОФЕ','ЧАСЫ']],
   102611492:[130,9,[linen,0xd3a477],'td',['САЛОН','ОБУВЬ']],
-  102611490:[150,9,[0xf4ddaf,0xe7be87],'vt',['ОПТИКА','ЯНТАРЬ']],
+  102611490:[150,9,[0xb46246,0xb46246],'dd',['ОПТИКА','ЯНТАРЬ']],
   102611484:[-66,9.5,[moss,0xedc6a4],'ts',['АПТЕКА','ПЕКАРНЯ']],
   102611496:[-64,9.1,[0xecc899,0xeddec2],'dv',['ЧАСЫ','САЛОН']],
-  102611487:[-64,9.28,[0xf1cf6b,0xeee1b9,0xecb762],'ddp',['МУЖСКАЯ ОДЕЖДА','КОМИССИОННЫЙ','ЛОМБАРД']],
+  102611487:[-64,9.28,[0xeabb55,0xebd2b2,0xeabb55],'dsp',['МУЖСКАЯ ОДЕЖДА','КОМИССИОННЫЙ','ЛОМБАРД']],
   102611480:[-50,11.73,[0xd49d81,0xd5a689,0xd19b79],'ddd',['ОПТИКА','САЛОН','БУЛОЧНАЯ']],
   90442540:[-45,13.1,[0xe8982b,0xeab13e],'pd',['КОФЕ','КОРЕЙСКАЯ ЯРМАРКА']],
   90442349:[-44,8.07,[0xcc794a,0xd78148,0xe5d9c6,moss,0xf0d99c,blue,0xebc288,0xd49261,0xe8c783,0xe5c8ac,0xe3bc7d,0xc0c97a],'sdstvdstsdvt',
@@ -111,7 +111,7 @@ const centre=(()=>{
   const [,pitch,palette,forms,stores]=d
   const c=palette[i%palette.length],f=forms[i%forms.length],label=stores[i%stores.length]
   const accent=osm===90442351?red:osm===90442353?0xf9dfbf:chalk
-  const nr=n-1,floorH=(h-3.29)/nr,nb=pitch>11?5:3
+  const paired=osm===102611490,nr=n-1,floorH=(h-3.29)/nr,nb=paired?6:pitch>11?5:3
   const b=w/nb,shopBase=delta+.015,lintel=2.541+min(.3,delta)
   const random=rng(osm+i*3901),B=(...params)=>m.box(...params)
   pane(m,0,2.81,.025,w,h-2.81,c,6,w/4.5,h/4.45)
@@ -127,7 +127,9 @@ const centre=(()=>{
   for(let j=0;j<nr;j++){
    const Y=3.35+floorH*j
    for(let v=0;v<nb;v++){
-    const x=(v-(nb-1)/2)*b,bal=v===(nb-1)/2&&(f!=='s'||j===0)
+    const axis=i?nb-1-v:v,x=(v-(nb-1)/2)*b
+    const bal=paired?axis===0||axis===4:v===(nb-1)/2&&(f!=='s'||j===0)
+    if(paired&&[0,2,4,5].includes(axis))pane(m,x,Y-.071,.036,b*.837,floorH,0xe6cc9f,6)
     const ww=b*(bal?.687:.563),dh=bal?.45:0
     const light=random()<.045
     const y=Y+.461-dh,H=floorH*.576+dh
@@ -147,12 +149,31 @@ const centre=(()=>{
     if(osm===90442353||f==='t')B(x-b*.424,Y+floorH*.437,.088,.097,floorH,.128,accent)
    }
   }
-  if(f!=='p'&&f!=='d')gable(m,w,h,c,f)
+  // The two shop bays at 2–4 share one centred brick gable.
+  if(paired&&!i){
+    const u=w*.5
+    for(const dir of [-1,1]){
+      const pt=(a,y)=>[u+dir*a,h+y,.436]
+      const path=[[2.034,0],[1.968,.47],[1.618,.52],[1.441,1.032],[1.111,1.17],[.951,1.812],[.624,1.879],[.44,2.447],[0,2.714]]
+      for(let j=1;j<path.length;j++){
+        const a=pt(...path[j-1]),b=pt(...path[j])
+        m.quad(pt(path[j-1][0],-.426),a,b,pt(path[j][0],-.426),c,7)
+        m.beam(a,b,.136,linen)
+      }
+      const x=u+dir*.659
+      pane(m,x,h-.329,.452,.797,1.104,linen)
+      pane(m,x,h-.284,.465,.658,.964,0x49606e,16)
+      pane(m,x,h-.281,.479,.054,.966,linen)
+    }
+    disc(m,u,h+1.414,.467,.297,linen)
+    disc(m,u,h+1.414,.476,.201,0x405467)
+    B(u,h+2.863,.43,.064,.561,.069,coal)
+  }else if(f!=='p'&&f!=='d')gable(m,w,h,c,f)
   if(depth>0){
     tileRoof(m,w,h,depth)
     if(f==='p'||f==='d'){
      for(let j of [-1,1]){
-      const x=w*.222*j
+      const x=w*(paired?.19:.222)*j
       m.tri([x-.94,h,.017],[x+.94,h,.017],[x,h+1.26,.017],c,6)
       pane(m,x,h+.065,.033,.82,.649,chalk,16)
       for(let s of [-1,1]){

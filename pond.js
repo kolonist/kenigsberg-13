@@ -135,7 +135,7 @@ function pond(ctx,osm,k,n,p,t){
    trim(m,0,H-.15,-.045,L+.093,.191,courtHouse?.329:.218,steel)
    m.flat(0,H+.051,.081,L+.152,.452,snow,3)
    if(L<2.1)return
-   if(door===e&&!tower&&(!row||site==='nursery'))entry(m,0,.074,station||store||diner?steel:long||wedding?white:0x4c4947,!diner&&!store&&!station)
+   if(door===e&&!tower&&!court&&(!row||site==='nursery'))entry(m,0,.074,station||store||diner?steel:long||wedding?white:0x4c4947,!diner&&!store&&!station)
  }
  // Shallow steps follow the road slope while the canopy keeps a level lintel.
  function vestibule(m,e,x,c,gable=false){
@@ -692,12 +692,23 @@ function pond(ctx,osm,k,n,p,t){
  function street(m,e,r){
    const {i,L}=e
    const retail=shops&&i===1,count=Math.max(2,Math.floor(L/2.484)),d=L/count
+   const pair=court&&e===door
    if(office||shops||court){
      panel(m,0,.041,.046,L,office?1.029:2.808,office?0x6a6865:court?0x995647:0x858280,office?21:6,L/4,.614)
      trim(m,0,H-.482,.041,L,.143,.342,court?ivory:steel)
    }
    for(let j=0;j<count;j++){
      const x=d*(j+.5-count/2)
+     // Two stairs per municipal record. Axes are inferred from the
+     // seven bays. Keep the existing inspection point at the service hatch.
+     const stair=pair&&(j===1||j===count-2)
+     if(stair)vestibule(m,e,x,site==='court17'?0x394b45:0x544341)
+     if(pair&&j===3){
+       const y=floorAt(e,x)
+       trim(m,x,y-.051,.016,1.235,1.752,.139,iron)
+       panel(m,x,y+.094,.166,1.047,1.461,steel,23)
+       trim(m,x+.326,y+.862,.181,.064,.175,.094,bronze)
+     }
      if(office&&i===3&&j>1&&j<5){
        strip(m,x,7.489,.083,d*.857,5.331,ivory,2)
        panel(m,x,10.06,.124,d,.181,white)
@@ -708,11 +719,11 @@ function pond(ctx,osm,k,n,p,t){
      }
      const step=office?2.582:2.643
      for(let l=0;l<(office?5:4);l++){
-       if(!l&&(retail||e===door&&abs(x)<1.618||office&&i===3&&abs(x)<1.615)||office&&i===3&&j>1&&j<5&&l>1)continue
+       if(!l&&(stair||retail||e===door&&abs(x)<1.618||office&&i===3&&abs(x)<1.615)||office&&i===3&&j>1&&j<5&&l>1)continue
        const y=(office?1.148:.69)+l*step
        if(shops&&i===2)panel(m,x,y-.518,.051,d*.62,step,0xc45d33,6)
-       pane(m,x,y,.094,court?.944:1.482,1.468,r)
-       if(!office&&i%2===1&&l&&j%5===1){
+       pane(m,x,stair?y-.482:y,.094,stair?.812:court?.944:1.482,1.468,r)
+       if(!office&&!pair&&i%2===1&&l&&j%5===1){
          trim(m,x,y-.385,.021,d*.983,.143,.675,ash)
          trim(m,x,y-.25,.577,d*.966,.728,.068,l%2?stone:0xb17259,10)
          for(let s of [-1,1])m.beam([x+s*d*.463,y+.447,.611],[x+s*d*.463,y+.447,.041],.053,steel)
