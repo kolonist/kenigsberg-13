@@ -3089,6 +3089,13 @@ function createGame(){
         if(lift!=null)dest[1]=max(dest[1],lift-P.y+1.33)
       }
       if(viaduct.lens)viaduct.lens(P,dest,focus)
+      // Keep the high manual angle under the beams at Ivannikova 1A–1B.
+      if(abs(P.x+321.765)<11&&abs(P.z+563.08)<6){
+        const along=abs((P.x+321.765)*.991-(P.z+563.08)*.1334)
+        const across=abs((P.x+321.765)*.1334+(P.z+563.08)*.991)
+        const limit=smooth((10-along)/1.65)*smooth((4.1-across)/2.36)
+        dest[1]=mix(dest[1],min(3.21,dest[1]),limit)
+      }
       traceLens(dest,dt)
     }
    }

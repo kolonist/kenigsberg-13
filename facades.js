@@ -200,9 +200,12 @@ function urbanBlock(context,osm,style,n,p,top,door){
   if(top.length)for(let i=0;i<top.length;i+=6)f(i,i+2,i+4,top)
   else {f(0,2,4,p);if(p.length>6)f(0,4,6,p)}
  })
- let wallIndex=0,courtDoor=false
+ const drive=osm===105730123
+ if(drive)ivannikovaDrive(context,p,job,h,hf)
+ let wallIndex=0,courtDoor=drive
  corners(p,(x,z,u,v,L,a)=>{
    const side=wallIndex++
+   if(drive&&(side===1||side===6))return
    lineWall(x,z,u,v,.063,h)
    const theta=a+PI,dx=cos(theta),dz=-sin(theta),sx=sin(theta),sz=cos(theta)
    const entries=courtAxes(osm,side)
@@ -899,4 +902,92 @@ function courtElevation(m,{osm,axes,w,h,n,grade,paint,accent,variant=0,service=f
    m.box(0,H,.166,w,.052,.054,0xb1934c)
    for(const [,x] of axes)m.box(x+.914,1.54,.166,.057,2.347,.057,0x9d8041)
  }
+}
+
+// Ivannikova 1A–1B. Centre the opening on the mapped service road. The
+// opposing walls are slightly skewed, so project each portal separately.
+function ivannikovaDrive(ctx,p,job,H,base){
+ const {lineWall}=ctx,peach=0xe0aa8e,stone=0xb38975,ivory=0xe7ded0,coal=0x323640
+ const portals=[],radius=1.49,clearance=3.73
+ for(const [i,X,Z] of [[1,-318.05,-563.58],[6,-325.48,-562.58]]){
+   const x=p[i*2],z=p[i*2+1],u=p[(2*i+2)%p.length],v=p[(2*i+3)%p.length]
+   const L=hypot(u-x,v-z),a=Math.atan2(v-z,x-u),c=cos(a),s=sin(a)
+   const dx=(x+u)/2,dz=(z+v)/2,offset=(X-dx)*c-(Z-dz)*s
+   const pt=t=>[dx+t*c,dz-t*s],l=offset-radius,r=offset+radius
+   const west=i===6
+   portals.push([pt(l),pt(r)])
+   lineWall(u,v,...pt(l),.09,H)
+   lineWall(...pt(r),x,z,.09,H)
+   job(dx,dz,m=>{
+     const face=(t,y,d,w,h,col,tex=0)=>m.quad([t-w/2,y,d],[t+w/2,y,d],[t+w/2,y+h,d],[t-w/2,y+h,d],col,tex,w/3,h/3)
+     const glazing=(t,y,d,w,h)=>{
+       face(t,y,d,w,h,ivory)
+       face(t,y+.056,d+.01,w-.114,h-.112,0xa7b0b3,17)
+       face(t+w*.099,y,d+.02,.044,h,ivory)
+     }
+     face(0,clearance,0,L,H-clearance,peach,6)
+     m.box(0,H-.124,0,L+.01,.215,.349,stone,21)
+     m.flat(0,H-.011,0,L+.02,.36,0xdedee1,3)
+     for(const [A,B,sign] of [[-L/2,l,-1],[r,L/2,1]]){
+       const mid=(A+B)*.5,w=B-A
+       face(mid,-.72,0,w,clearance+.72,peach,6)
+       face(mid,-.227,.019,w,1.067,stone,21)
+       m.box(mid,.836,.04,w,.085,.138,0xd6b296,21)
+       const tower=west?offset+sign*2.9:0
+       if(west){
+         const door=sign>0?0:tower
+         const y=relief.grade(...pt(door))-base
+         face(tower,.35,.052,2.77,H-.54,0xc3a493,21)
+         m.box(door,y+1.069,.107,1.204,2.206,.197,0x523c37,23)
+         face(door-.363,y+.88,.215,.062,.357,0xac9f89)
+         m.box(tower,y+2.251,.44,2.886,.127,1.022,0x7d7772,21)
+         m.flat(tower,y+2.319,.44,2.925,1.067,0xdde2e2,3)
+         m.tread(door,y+.001,.315,1.56,.116,.692,0x89857e,21)
+         courtNumber(m,tower,y+2.607,.13,sign>0?'1А':'1Б')
+         for(let j=0;j<4;j++)glazing(tower,3.015+j*2.7,.091,.82,1.28)
+       }
+       const lo=A+(west&&sign>0?2.894:0),hi=B-(west&&sign<0?2.894:0)
+       const bays=max(2,Math.round((hi-lo)/2.433)),pitch=(hi-lo)/bays
+       for(let j=0;j<bays;j++){
+         const t=lo+(j+.5)*pitch
+         for(let f=0;f<5;f++){
+           const y=.923+f*2.674
+           if(!west&&j===(sign<0?0:bays-1)){
+             m.box(t,y-.191,.168,pitch-.086,.12,.554,0x746e63,21)
+             glazing(t,y-.13,.442,pitch-.11,1.673)
+             face(t-pitch*.249,y-.132,.466,.044,1.675,ivory)
+             face(t,y-.44,.456,pitch-.097,.325,0xb7b5ae,21)
+           }else if(f!==1||abs(t-offset)>2.261)glazing(t,y,.067,min(1.37,pitch*.68),1.346)
+         }
+       }
+     }
+     face(offset,clearance,.026,3.237,.212,0xc88f74,21)
+     for(let j=0;j<3;j++)glazing(offset,6.248+2.674*j,.074,1.562,1.411)
+   },false,a)
+ }
+ const [[a,b],[d,c]]=portals
+ const at=(p,h)=>[p[0],h,p[1]]
+ for(const [u,v] of [[a,c],[d,b]])lineWall(...u,...v,.084,clearance)
+ job(-321.75,-563.08,m=>{
+   m.at()
+   for(const [u,v] of [[a,c],[d,b]]){
+     for(const [y,h,col] of [[-.62,.289,stone],[.289,1.616,0x96948f],[1.616,clearance,0xd7c3ac]]){
+       m.quad(at(u,y),at(v,y),at(v,h),at(u,h),col,21,2.42,.825)
+     }
+   }
+   m.quad(at(a,clearance),at(b,clearance),at(d,clearance),at(c,clearance),0x92877a,21,1,2.4)
+   for(let j=1;j<=3;j++){
+     const side=(u,v)=>[mix(u[0],v[0],j/4),clearance-.068,mix(u[1],v[1],j/4)]
+     m.beam(side(a,c),side(b,d),.128,0x756955)
+   }
+   // The yellow lane separators are a low row along the north wall.
+   for(let j=0;j<7;j++){
+     const x=mix(-318.05,-325.48,(j+.46)/7)-.139,z=mix(-563.58,-562.58,(j+.46)/7)-1.031
+     const y=relief.grade(x,z)-base+.035
+     m.cone(x,y,z,.156,.121,.087,0xd59816,8)
+     m.cone(x,y+.087,z,.121,.019,.054,0xf2bc38,8)
+   }
+   m.box(-321.74,clearance-.164,-563.08,.61,.079,.157,0xffd791,-1)
+ })
+ ctx.light(-321.74,clearance-.32,-563.08,4.76,0xecc096)
 }
