@@ -158,9 +158,30 @@ function east(ctx,osm,k,n,p,t){
  function bankWing(m,e,r){
    const {i,L}=e
    if(L<2.113)return
-   const main=i===3,carved=main||i===1||i===5
+   const main=i===3,carved=main||i===5
    const count=main?9:i===17?11:Math.round(L/(carved?2.36:2.271))
    const step=L/count
+   if(i===1){
+     // The return has its own brick courses, arched window heads and
+     // a circular fanlight on the narrower end bay.
+     panel(m,0,.063,.029,L,H-.314,0xa84d34,7,L/2.63,H/2.1)
+     for(const y of [1.124,4.118,8.398])cornice(m,L,y,0x793822,.168)
+     for(let j=0;j<count;j++){
+       const x=step*(j+.5-count/2)
+       if(j&&j<count-1)panel(m,x-step*.474,4.336,.089,.29,3.719,0xcb9e7b)
+       panel(m,x,.432,.051,.907,.653,0x392d29)
+       for(let k=0;k<4;k++)panel(m,x,.479+k*.133,.073,.861,.035,0x6a483d)
+       for(let f=0;f<3;f++){
+         const y=[1.573,5.124,9.455][f],h=[1.926,2.086,2.067][f]
+         const w=min(1.386,step*.628)
+         panel(m,x,y-.111,.056,w+.224,h+.178,0x7d392b,7)
+         pane(m,x,y,.098,w,h,r,0x784c36,true)
+         arch(m,x,y+h,.155,w,.262,0x803a2c,iron,.131,8)
+         if(!f)for(let k=-2;k<=2;k++)panel(m,x+k*.201,y,.176,.027,h,iron)
+       }
+     }
+     return
+   }
    if(carved){
      cornice(m,L,4.216,pearl,.226)
      cornice(m,L,8.782,pearl)
@@ -251,6 +272,8 @@ function east(ctx,osm,k,n,p,t){
    const count=front?17:max(1,Math.round(L/2.422)),step=L/count
    if(front){
      portico(m)
+     // Two pale string courses continue across the long school elevation.
+     for(let y of [6.671,12.742])raised(m,0,y,.009,L,.088,.132,pearl)
      // The brick front has a deep continuous stone course below the arches.
      for(let side of [-1,1]){
        const w=L/2-1.837,x=side*(1.837+w/2)
@@ -294,6 +317,14 @@ function east(ctx,osm,k,n,p,t){
    if(L<2.113)return
    const bays=max(1,Math.round(L/(annex?2.54:2.315))),d=L/bays
    const tower=college&&(i===6||i===5)
+   if(tower){
+    raised(m,0,H+1.614,-.14,L+.21,.174,.521,0x583c33)
+    raised(m,0,H+.101,-.12,L,.107,.452,plum)
+   }
+   if(annex&&i===5){
+    raised(m,0,.298,.029,L,.394,.174,plum,7)
+    for(let s of [-1,1])foundationShrubs(m,s*L*.341,0,.47,4,.717,1.575)
+   }
    for(let b=0;b<bays;b++){
      const x=d*(b+.5-bays*.5)
      const high=tower&&(i===5?b>=bays-2:b<=1)
@@ -348,6 +379,19 @@ function east(ctx,osm,k,n,p,t){
      return
    }
    const blank=house&&(i===2||i===6||i===0||i===11)
+   if(mos&&(i===9||i===11)){
+     // Seen over the slope from Moskovsky Prospekt.
+     panel(m,0,.154,.032,L,H-.328,0xd1d2c8,11,L/3.2,H/3.5)
+     for(let j=0;j<count;j++){
+       const x=d*(j+.5-count/2)
+       panel(m,x-d*.46,.359,.052,.102,H-.528,0xbcbbb4)
+       for(let f=0;f<5;f++){
+         const y=f*2.673+1.052
+         panel(m,x,y-.084,.056,d*.639,1.682,0xadaea9)
+         if(f>0)panel(m,x,y-.311,.054,d*.637,.116,0xaca8a0)
+       }
+     }
+   }
    if(!blank)for(let f=0;f<5;f++){
      const y=(house?2.955:2.673)*f+1.052
      if(house&&f)cornice(m,L,y-.629,pearl,.133)
@@ -366,6 +410,7 @@ function east(ctx,osm,k,n,p,t){
      }
    }
    if(court&&L>=11){
+     for(let s of [-1,1])foundationShrubs(m,s*L*.325,threshold-ground,.461,4,.724,1.528)
      for(let j=1;j<5;j++)panel(m,0,.411+2.673*j,.051,L,.045,0x897f74)
      if(e===door){
        raised(m,0,2.447,.021,2.28,.116,.847,slate)
@@ -398,6 +443,10 @@ function east(ctx,osm,k,n,p,t){
    const {i,L}=e
    const side=i===1||i===3||i===13||i===17
    const count=side?2:3,d=L/count
+   if(i===4||i===6){
+     for(let s of [-1,1])foundationShrubs(m,s*L*.327,threshold-ground,.423,3,.714,1.226)
+     raised(m,0,3.747,.006,L,.113,.15,pearl)
+   }
    panel(m,0,.277,.034,L,.791,0xb78a70,6,L/2,.686)
    panel(m,0,3.236,.028,L,.598,0xaa9e91,6,L/2,.508)
    for(let b=0;b<count;b++){
@@ -422,7 +471,11 @@ function east(ctx,osm,k,n,p,t){
    const {i,L}=e
    const bays=4,w=L/bays
    panel(m,0,.193,.026,L,2.276,0x80776d,21,L/3,.867)
-   if(i===1||i===3)return
+   if(i===1||i===3){
+    raised(m,0,2.457,.028,L,.123,.179,ash)
+    for(let s of [-1,1])foundationShrubs(m,s*L*.262,threshold-ground,.426,3,.637,1.935)
+    return
+   }
    for(let j=0;j<bays;j++){
      const x=w*(j-1.5)
      raised(m,x-w*.478,.484,.033,.356,H-.543,.255,ash)

@@ -208,26 +208,51 @@ const uptown=(()=>{
   })
  }
  function blueCorner({face,frames,front,roof}){
-  const h=6.848
+  const h=7.799,navy=0x284568,silver=0xc4c6bf
   roof(h)
   for(const [i,f] of frames.entries())face(f,m=>{
-   let w=f.L
-   wall(m,w,h,0xc8d4db,11,0x757675,.463)
-   for(let j=1;j<7;j++)pane(m,0,j*.929,.023,w,j%3===0?.34:.017,j%3===0?ecru:0x78797a)
-   for(let j=0,n=Math.round(w/1.056);j<n;j++)pane(m,w*(j/n-.5),0,.028,.016,h-.134,steel)
-   // Continue the blue curtain wall around the point facing the junction.
-   if(i===1||f===front){
-    const W=i===1?w*.642:w*.475,x=i===1?(W-w)/2:(w-W)/2
-    strip(m,x,.231,-.027,W,h-.369,dark,.124)
-    glazing(m,x,.284,.111,W-.07,h-.629,0x638bbe,Math.round(W/.854))
-    for(let j=0;j<7;j++)pane(m,x,.818+.871*j,.138,W,.048,steel)
-    for(const s of [-1,1])strip(m,x+s*(W/2-.102),.178,-.107,.197,h-.34,fog,.32)
-    if(f===front){
-     steps(m,0,0,2.47)
-     gate(m,0,.153,.158,1.706,0xadb4b5)
-     eave(m,0,2.657,2.582,.878,steel)
+   const w=f.L
+   wall(m,w,h,navy,11,0x535852,.336)
+   // A narrow belt divides the corner shop from the two slanted
+   // panels above. The fold points outwards at the roof.
+   if(i>1){
+    pane(m,0,3.171,.051,w,h-3.231,0x405987,27,3,2)
+    pane(m,0,.227,.053,w,2.351,0x4d6477,27,3,1)
+    pane(m,0,2.53,.091,w,.627,silver)
+    return
+   }
+   const n=Math.max(2,Math.round(w/.821))
+   glazing(m,0,.219,.087,w-.021,2.351,0x50687d,n)
+   strip(m,0,2.53,-.043,w+.043,.627,silver,.301)
+   m.flat(0,3.167,.126,w+.035,.341,fog,3)
+   const tip=1.26
+   const D=(x,y)=>.117+tip*(y-3.171)/(h-3.171)*(1-.73*Math.abs(2*x/w))
+   const at=(x,y,k=0)=>[x,y,D(x,y)+k]
+   for(let j=0;j<n;j++){
+    const l=w*(j/n-.5),r=l+w/n
+    m.quad(at(l,3.171),at(r,3.171),at(r,h),at(l,h),j%2?0x4a6688:0x436080,27)
+    for(let k=0;k<6;k++){
+     const y=3.171+k*.764
+     m.quad(at(l,y,.013),at(r,y,.013),at(r,y+.041,.013),at(l,y+.041,.013),navy)
     }
-   }else for(let j of [-.235,.235])lightwell(m,j*w,3.735,1.526,1.785,31,.025)
+    m.quad(at(l-.024,3.171,.035),at(l+.024,3.171,.035),at(l+.024,h,.035),at(l-.024,h,.035),navy)
+    m.quad(at(l,h),at(r,h),[r,h,-.072],[l,h,-.072],fog,3)
+    m.quad(at(l,h-.099,.035),at(r,h-.099,.035),at(r,h,.035),at(l,h,.035),steel)
+   }
+   for(let s of [-1,1]){
+    const x=s*w*.5
+    m.tri([x,3.171,.117],at(x,h),[x,h,.04],navy)
+   }
+   if(f===front||i===1){
+    const x=f===front?0:-w*.139
+    gate(m,x,.153,.158,1.706,0xb7c9cb)
+    if(f===front)steps(m,0,0,2.47)
+    else{
+     // The clinic entrance is recessed in the short return.
+     pane(m,x,2.384,.215,1.768,.236,0x35475d)
+     for(let q=0;q<7;q++)pane(m,x-.686+q*.196,2.442,.222,.12,.064,0xdedbcf)
+    }
+   }
   })
  }
  function railing(m,x,y,w){
@@ -371,6 +396,7 @@ const uptown=(()=>{
   for(let [i,f] of frames.entries())face(f,m=>{
    let w=f.L,r=!(i%2)
    wall(m,w,h,0xe3e6e1,11,0x554b44,.326)
+   if(i===2)pane(m,0,.332,.014,w,h-.338,0xe7e9e9)
    for(let j=1,n=Math.round(w/.225);j<n;j++)pane(m,w*(j/n-.5),.331,.018,.012,h-.34,0xb7b9b8)
    if(r){
     m.tri([-w/2,h-.02,0],[w/2,h-.02,0],[0,h+1.264,0],ecru,11)
@@ -385,17 +411,29 @@ const uptown=(()=>{
     m.box(x,h*.5,.126,.112,h-.012,.116,c)
    }
    if(i===2){
-    for(let [x,W] of [[-2.741,.945],[-.356,1.703]]){
+    for(let [x,W] of [[-2.278,1.061],[.869,1.214]]){
      pane(m,x,.827,.034,W+.17,1.411,c)
      lightwell(m,x,.931,W,1.184,16,.059)
      for(let q=0;q<4;q++)pane(m,x,1.905+.055*q,.13,W,.055,0xd3cfc5)
     }
-    pane(m,.092,1.017,.148,.552,.752,0xd4cdc0)
-    for(let [W,H] of [[.33,.107],[.104,.355]])pane(m,.092,1.227-H/2+.132,.157,W,H,0x9a2c30)
-    m.label(-.236,2.785,.086,3.519,.504,'МЕДЭКСПЕРТ','#287486','#dde2df',0,'office')
-    for(let [W,H] of [[.477,.121],[.121,.473]])pane(m,-2.323,2.787-H*.5,.079,W,H,0xc45c38)
+    pane(m,.887,1.017,.148,.927,.752,0xd4cdc0)
+    for(let [W,H] of [[.33,.107],[.104,.355]])pane(m,1.126,1.227-H/2+.132,.157,W,H,0x9a2c30)
+    m.label(-.236,2.816,.086,3.291,.513,'МЕДЭКСПЕРТ','#287486','#dde2df',0,'office')
+    const badge=-2.269
+    for(let s of [-1,1]){
+     pane(m,badge+s*.157,2.712,.071,.342,.409,0x258297)
+     pane(m,badge+s*.143,2.756,.081,.064,.287,0xe7643e)
+     pane(m,badge+s*.143,2.994,.081,.103,.096,0xe7643e)
+    }
+    pane(m,badge,2.811,.083,.342,.042,0xe7643e)
     gate(m,2.319,.079,.047,1.349,c)
-    eave(m,2.319,2.58,2.428,.819,c)
+    m.flat(2.319,2.657,.667,2.694,1.311,0x8c959f,27)
+    for(let s of [-1,1]){
+     m.box(2.319+s*1.268,1.296,1.241,.045,2.634,.045,steel)
+     m.box(2.319+s*1.294,2.604,.638,.059,.067,1.332,c)
+     m.beam([2.319+s*1.271,2.421,.058],[2.319+s*1.271,2.633,.645],.046,c)
+    }
+    m.box(2.319,2.614,1.274,2.713,.092,.084,c)
     steps(m,2.319,0,1.734,1)
    }else{
     for(let s of [-1,1]){
@@ -807,6 +845,10 @@ const uptown=(()=>{
    for(let j=0;j<26;j++)pane(m,0,.561+j*.198,.015,w,.011,0xb1a488)
    for(let j=0,N=Math.floor(w/.514);j<N;j++)pane(m,w*(j/N-.5)+.182,h-.514,.035,.23,.234,0xb06342)
    pane(m,0,.533,.023,w,.693,0x8795a4)
+   if(f===front){
+    pane(m,0,-.093,.045,w,.689,0x99473f,7,w/3,.33)
+    foundationShrubs(m,-w*.368,0,.532,5,.849,1.731)
+   }
    for(let j=0;j<n;j++){
     const x=(j-(n-1)*.5)*w/n,b=w/n
     if(f===front&&x>5.991){
@@ -820,7 +862,12 @@ const uptown=(()=>{
    if(f!==front)return
    strip(m,0,.241,.006,6.087,2.294,0x944f42,.069)
    for(let j of [-1,0,1])gate(m,j*1.935,.246,.089,1.527,0x774039)
-   steps(m,0,0,6.32,3)
+   steps(m,0,0,7.22,5)
+   for(let s of [-1,1]){
+    strip(m,s*3.619,-.116,.02,.39,.682,0x914a3d,1.183)
+    for(let d of [.22,1.13])m.box(s*3.62,.837,d,.042,.589,.042,steel)
+    m.beam([s*3.62,1.141,.186],[s*3.62,1.141,1.217],.059,steel)
+   }
    for(let j=-1;j<=1;j++)pane(m,j*1.935,.343,.215,1.58,.075,ecru)
    eave(m,0,2.756,6.396,.959,ecru)
    strip(m,0,2.583,-.016,6.382,.605,ecru,.981)
@@ -1012,7 +1059,8 @@ const uptown=(()=>{
   roof(h)
   for(const [i,f] of frames.entries())face(f,m=>{
    const w=f.L
-   wall(m,w,h,low?0xdbc295:0xe9bcab,low?7:11,low?0x975e49:0x8c665a,.691)
+   if(low&&i===2)for(let s of [-1,1])foundationShrubs(m,s*w*.326,0,.486,3,.684,2.519)
+   wall(m,w,h,low?0xb76f55:0xe9bcab,low?7:11,low?0x975e49:0x8c665a,.691)
    if(w<1.918)return
    const n=Math.max(1,Math.floor(w/2.447))
    for(let j=0;j<n;j++){

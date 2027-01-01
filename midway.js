@@ -296,14 +296,19 @@ const midway=(()=>{
  // A fanlight over the trading arcade fills the middle three floors.
  // The letters follow the curvature of the opening, one UV strip per letter.
  function mercury(m,w,H,y){
-  const red=0xd7653a,shale=0x5d5653,metal=0xa8a399,R=w*.196
+  const red=0xe5754c,shale=0x613326,metal=0xb6b8bd,R=w*.196
   m.box(0,H/2+.24,.126,w-.02,H-.34,.245,metal,11,3.8)
   m.box(0,7.661,.277,w*.699,10.03,.168,red,0)
   shop(m,0,y,.27,w*.755,2.528,5,0x683c31,shale,'',2)
   for(const s of [-1,1]){
     m.box(w*.37*s,7.886,.273,.197,10.471,.453,lead)
     m.box(w*.138*s,4.102,.411,.13,2.034,.14,0x874329)
-    for(let k=0;k<2;k++)windowAt(m,s*w*(.157+.098*k),10.679,.41,.682,.945,1,shale,16)
+    for(let k=0;k<3;k++)windowAt(m,s*w*(.071+.094*k),10.679,.41,.682,.945,1,shale,16)
+    for(let k=0;k<2;k++){
+     const x=s*w*.428,z=.269,v=4.275+k*2.479
+     pane(m,x,v,z,w*.106,2.315,k?0x415e8f:0xd9ac4b)
+     for(let j=0;j<4;j++)pane(m,x,v+.42+j*.32,z+.012,w*(j===1?.074:.051),.084,0xd4dce0)
+    }
     m.label(s*w*.271,2.932,.55,w*.266,.33,s<0?'СОВКОМБАНК':'АПТЕКА','#eeeae2','#773d34')
   }
   pane(m,0,3.254,.386,w*.364,1.966,0x7d91a2,29)
@@ -311,26 +316,29 @@ const midway=(()=>{
   const Y=6.276,P=(i,r,z)=>[sin(i)*r,Y+cos(i)*r,z]
   for(let j=0;j<20;j++){
     const a=PI*(j/20-.5),b=a+PI/20
-    m.tri([0,Y,.415],P(a,R,.415),P(b,R,.415),0x637886)
-    m.quad(P(a,R,.44),P(b,R,.44),P(b,R+.38,.44),P(a,R+.38,.44),0x814739)
-    for(let r of [R*.55,R,R+.376])m.beam(P(a,r,.467),P(b,r,.467),.093,shale)
+    m.tri([0,Y,.415],P(a,R,.415),P(b,R,.415),0x95afb9)
+    m.quad(P(a,R,.44),P(b,R,.44),P(b,R+.38,.44),P(a,R+.38,.44),0xc65a39)
+    for(let r of [R*.55,R,R+.376])m.beam(P(a,r,.467),P(b,r,.467),.093,r===R*.55?shale:0xf5834f)
+    m.quad(P(a,R+.37,.489),P(b,R+.37,.489),P(b,R+.49,.489),P(a,R+.49,.489),0xb8422b)
     if(j%2===0)m.beam([0,Y,.459],P(a,R,.459),.059,lead)
   }
   for(const s of [-1,1]){
-    m.box(s*(R+.13),4.776,.423,.271,3.059,.108,0x883b2e)
+    m.box(s*(R+.13),4.776,.423,.271,3.059,.108,0xb45337)
+    pane(m,s*(R+.332),3.254,.488,.104,3.059,0xe47551)
     m.box(s*R,4.83,.43,.09,3.07,.197,shale)
   }
   cross(m,.413*w,3.346,.585,.471)
   m.box(0,Y,.438,2*R,.136,.143,shale)
   const tile=atlas.label('М Е Р К У Р И Й','#f9d359','#ab512d','glass',7.9)
   const [id,v,V,u,U]=Array.isArray(tile)?tile:[tile,0,1,0,1]
-  const point=(j,k)=>m.point(P((j/20-.5)*2.22,R+.476+k*.946,.461),0xffffff,id,mix(u,U,j/20),k?v:V)
+  const point=(j,k)=>m.point(P((j/20-.5)*2.36,R+.438+k*.994,.534),0xffffff,id,mix(u,U,j/20),k?v:V)
   for(let j=0;j<20;j++){point(j,0);point(j+1,0);point(j+1,1);point(j,0);point(j+1,1);point(j,1)}
   cap(m,0,12.886,.261,w,.657,lead)
   for(let j=-5;j<=5;j++){
     const X=j*w/11
     windowAt(m,X,13.245,.315,.616,1.481,j+6,steel,16)
     m.box(X+w/22,14.18,.366,.133,2.978,.293,shale)
+    m.beam([X+w/22,12.703,.508],[X+w/22,H+.052,.828],.073,metal)
   }
   cap(m,0,H+.152,.196,w+.31,.923,lead)
   m.cone(w*.406,H,-.753,1.014,.983,1.11,steel,8,11)
@@ -448,6 +456,12 @@ const midway=(()=>{
   const L=e.long,step=(H-.392)/N,n=L?nBays:Math.max(1,Math.floor(w/2.87))
   const end=!L&&w>5,brick=style==='brick',tier=style==='panels',slab=style==='slab'
   if(w<2.32)return
+  if(osm===89558764&&i===0){
+   for(let s of [-1,1]){
+    foundationShrubs(m,s*w*.326,y,.544,5,.794,1.34)
+    m.box(s*(w*.5-.132),H*.49,.153,.127,H,.141,steel)
+   }
+  }
   if(shopfront)shop(m,0,y,.113,w-.111,2.454,Math.round(w/1.826),c,lead,text,floor(Math.round(w/1.826)/2))
   if(tier){
     for(let j=1;j<N;j++)pane(m,0,j*step,.018,w,.059,0xe4ddca)
@@ -949,21 +963,27 @@ const midway=(()=>{
      m.box(x,H/2,.112,.084,H,.093,steel)
      m.beam([x,.32,.11],[x,.08,.366],.11,steel)
    }
+   if(!blue&&i===5){
+     foundationShrubs(m,-w*.264,y,.433,4,.639,1.568)
+     foundationShrubs(m,w*.268,y,.433,4,.639,1.173)
+   }
    if(blue&&front){
+     foundationShrubs(m,-w*.317,y,.457,6,.692,1.002)
      // Steel fire escape and landing outside the first-floor door.
-     const x=-w*.329
+     const x=w*.346
      cap(m,x,3.825,.557,1.639,1.122,lead)
-     m.guard(x+2.07,.631,2.79,1.07)
-     for(let j=0;j<11;j++)m.box(x+.771+j*.135,3.677-.194*j,.65,.161,.043,.959,steel)
-     for(const z of [.19,1.11]){
-       m.beam([x+.69,3.681,z],[x+2.176,1.603,z],.086,lead)
-       m.beam([x+.69,4.632,z],[x+2.176,2.554,z],.047,lead)
-       for(let j=0;j<4;j++)m.box(x+.69+j*.45,4.122-.64*j,z,.037,.989,.037,lead)
+     // Both flights and their rails share the same pitch down to the paving.
+     for(let j=0;j<20;j++){
+       const u=x-.774-j*.149,h=3.761-(j+1)*(3.761-y)/20
+       m.box(u,h,.678,.169,.054,.911,steel)
+       if(j%4===0)m.box(u,h+.416,1.12,.041,.832,.042,lead)
      }
-     for(let j=0;j<6;j++)m.box(x+1.23+j*.369,.304,.63,.381,.621,1.112,0x67605b,21)
-     for(let i=0;i<3;i++)m.beam([x+1.156,.68,.229+i*.409],[x+3.312,.74,.273+i*.347],.19,0x8c7765,8)
-     for(const d of [-.733,-.32,.09,.499])m.box(x+d,4.216,1.091,.033,.867,.033,lead)
-     m.box(x,4.623,1.091,1.532,.049,.049,lead)
+     for(const z of [.224,1.12]){
+       m.beam([x-.721,3.712,z],[x-3.661,y-.051,z],.081,lead)
+       m.beam([x-.721,4.583,z],[x-3.661,y+.853,z],.058,steel)
+     }
+     for(let d=-2;d<=2;d++)m.box(x+d*.385,4.216,1.091,.033,.867,.033,lead)
+     m.box(x,4.623,1.091,1.562,.049,.049,lead)
    }
  }
  // Street-facing service details remain shallow, so the shell still follows
@@ -1044,8 +1064,15 @@ const midway=(()=>{
  }
  // Bolnichnaya 4. The central ribbon is interrupted by the stair landings.
  function standards(m,{front,long,w,H,y}){
-   const rose=0xd4898a,dark=0x9d465f
+   const rose=0xc57480,dark=0x8c435d
    pane(m,0,.395,.026,w,2.537,rose,6,w/4,.72)
+   pane(m,0,.086,.031,w,.322,0x80645b,21,w/4,.3)
+   pane(m,0,.414,.034,w,.035,0xf1d1b4)
+   for(const side of [-1,1]){
+     const x=side*(w*.5-.122)
+     pane(m,x,.206,.038,.238,2.716,0xe8c496)
+     pane(m,x,2.861,.063,.269,.132,cream)
+   }
    pane(m,0,2.866,.056,w,.091,cream)
    cap(m,0,H,.073,w+.126,.421,lead)
    const n=long?5:3,step=(w-.827)/n
@@ -1064,6 +1091,11 @@ const midway=(()=>{
    for(let x of [-1.079,1.079])m.box(x,5.58,.193,.126,H-.466,.266,dark,6)
    door(m,0,y,.229,chalk,true,1.367)
    cap(m,0,y+2.701,.578,2.726,1.295,0x344f77)
+   for(const q of [-1,1]){
+     m.beam([q*1.229,y+2.366,.091],[q*1.229,y+2.571,.534],.062,steel)
+     pane(m,q*1.122,y+2.681,.612,.137,.064,0x8ba9bc)
+   }
+   pane(m,0,y+2.717,.593,2.717,.032,0x8aa6bd)
    m.label(1.53,y+1.692,.137,.726,.339,'ЦСМ','#dadde7','#284b7e')
    for(const [x,h] of [[-1.534,4.671],[1.566,3.396],[1.637,5.818],[1.637,7.284],[.752,10.006]])ac(m,x,h,abs(x)<1?.183:.007)
    for(let x of [-3.45,0,3.45]){

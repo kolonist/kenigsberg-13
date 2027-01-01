@@ -127,7 +127,9 @@ const lowbank=(()=>{
     const x=i*w,c=abs(i)<=2,top=c?9.597:7.817
     if(i!==-2&&i!==-1){
      const u=x+.061
-     sash(m,u,.978,.725,1.527,false,.049)
+     sash(m,u,.978,.755,1.527,false,.049)
+     roundhead(m,u,2.496,.077,.788,.124,white)
+     roundhead(m,u,2.457,.093,.666,.104,0x455362)
      roundhead(m,u,.283,.027,.811,.211,stone)
      panel(m,u,.072,.036,.741,.189,iron)
      roundhead(m,u,.253,.039,.741,.195,iron)
@@ -1934,6 +1936,9 @@ const lowbank=(()=>{
    const {i,L,job,level}=e
    job(m=>{
     const hall=i===(val?8:18),N=L>12?5:L>7.35?2:1,w=L/N
+    if(val&&i===11){
+     for(let s of [-1,1])foundationShrubs(m,s*L*.321,level(s*L*.321),.439,4,.648,1.366)
+    }
     if(!val){
      panel(m,0,.355,.021,L,.387,0x8c3934,6)
      for(let v=.749;v<H-.167;v+=.596)panel(m,0,v,.025,L,.019,0xaaa79c)
@@ -2084,7 +2089,9 @@ const lowbank=(()=>{
    }
    if(i===25||i===26||i===18){
     job(m=>{
-     panel(m,0,.373,.063,L,H-.586,0xe3dbbd,6,L/3,H/3)
+     // The brick end wall faces the north approach along Maly Pereulok.
+     panel(m,0,.373,.063,L,H-.586,i===26?0xa35b45:0xe3dbbd,i===26?7:6,L/3,H/3)
+     if(i===26)lip(m,0,.469,.074,L,.151,.184,0x774038)
      for(let q=0;q<4;q++){
       const n=i===26?1:3
       for(let j=0;j<n;j++){
@@ -2182,6 +2189,9 @@ const lowbank=(()=>{
    gable(m,0,2.58,.432,2.713,1.451,brick,0x823829)
    circle(m,0,3.126,.454,.242,cornice)
    circle(m,0,3.126,.472,.147,gold)
+   // Bonded courses between the two spires and a small recessed roundel.
+   for(let y of [4.227,7.321,10.641])panel(m,0,y,.071,w,.095,0xdfb48f)
+   for(let j=-4;j<=4;j++)panel(m,j*.364,H+.926,.059,.212,.211,0x713d31,7)
    for(let s of [-1,1]){
     const x=s*2.016
     m.cone(x,.319,0,.733,.733,13.072,brick,8,7)
@@ -2223,6 +2233,10 @@ const lowbank=(()=>{
      if(j===0||j===N-1||boys&&j%4===0)lip(m,w*.496,1.514,.06,.147,H-1.637,.133,0x8c412e,7)
      for(let q=0;q<n;q++)panel(m,0,1.492+q*2.886,.086,w,.105,0x724537)
      panel(m,0,.423,.047,.676,.598,iron,16)
+     if((boys&&i===3||!boys&&i===0)&&j%3===0){
+       for(let q=0;q<3;q++)panel(m,0,.322+q*.134,.073,.673,.028,0xa39982)
+       lip(m,0,1.029,.041,.819,.098,.159,0x855047)
+     }
      panel(m,0,H-.288,.093,w,.194,0xe4c89e)
     },x)
    }
@@ -2249,6 +2263,7 @@ const lowbank=(()=>{
    job(m=>{
     if(i===9&&west)panel(m,0,3.257,.025,L*.537,H-3.59,0xb36a4e,7,L/5,1.3)
     if(i===3){
+     if(!west)for(let s of [-1,1])foundationShrubs(m,s*L*.318,level(s*L*.318),.52,6,.774,1.417)
      const rise=west?.949:2.156
      hip(m,L,7.407,H,rise,green)
      if(!west)for(let s of [-1,1]){
@@ -2384,13 +2399,18 @@ const lowbank=(()=>{
  }
  function tradeWing({edges,shell,door},main){
   const H=(main?6:4)*2.557+.39
-  shell(H,main?0xccc8b4:0xd9bf82,11,0x786859)
+  shell(H,main?0xd2c7af:0xa94e37,main?11:7,0x786859)
   for(let e of edges){
    const {i,L,job,level}=e
    if(main&&i===0||!main&&i===5)continue
    if(main&&i===7){
     job(m=>{
-     for(let j=0;j<4;j++)for(let r=0;r<6;r++)panel(m,(j-1.5)*L/4,.232+2.547*r,.039,L/4-.031,2.504,[0xdcdbca,0xaf846f,0x848692,0xbbbdbb][(j+3*r)%4],11)
+     for(let j=-1;j<=1;j++)for(let r=0;r<6;r++){
+      const x=j*L/3,y=.677+2.557*r
+      pane(m,x,y,.048,L*.198,1.419,31)
+      panel(m,x,y+1.047,.096,L*.201,.063,white)
+     }
+     lip(m,0,H-.267,.027,L,.231,.284,zinc)
      m.box(0,H+.369,-1.358,2.111,.858,1.723,zinc)
     })
     continue
@@ -2405,13 +2425,18 @@ const lowbank=(()=>{
       if(main)panel(m,0,y,.047,w-.031,1.535,0xbdc7d0,17,2,1)
       if(!main||!(j%2))panel(m,0,y,.073,w*.612,1.535,white,31)
       if(main&&j%3===1)panel(m,0,y-.521,.103,w*.319,2.551,0xd2a452,11)
+      if(!main){
+       panel(m,0,y+1.113,.105,w*.611,.078,ivory)
+       panel(m,0,y,.109,.068,1.529,ivory)
+       lip(m,0,y-.087,.05,w*.675,.112,.157,0x713925,7)
+      }
      }
     },x)
    }
    if(e===door)job(m=>{
     front(m,0,level(0),.104,1.663,iron)
     lip(m,0,2.263,.043,2.587,.193,.631,lead)
-    if(!main)m.label(0,2.696,.184,3.353,.352,'КНИГИ И КНИЖЕЧКИ')
+    if(!main)panel(m,1.304,1.493,.165,.584,.414,0x404c60)
    })
   }
  }
@@ -2874,7 +2899,11 @@ const lowbank=(()=>{
  }
  function clinic({edges,shell,door}){
   const aqua=0x65b3b0,H=3.884
-  shell(H,0xf2eee3,11,0x5f5f61)
+  shell(H,0xf2eee3,6,0x5f5f61)
+  edges[0].job(m=>{
+   panel(m,0,.151,.019,edges[0].L,3.691,0xeeeae4,6,edges[0].L/5,.82)
+   strip(m,3.068,.97,.034,1.446,1.647,2,aqua)
+  })
   for(let e of edges){
    if(e.i===2||e.i===3)continue
    const {L,job,level}=e,N=Math.round(L/2.769),w=L/N
@@ -2892,6 +2921,11 @@ const lowbank=(()=>{
     for(let r=0;r<4;r++)m.tread(0,y+.071+.124*r,.966-.228*r,3.124,.143,.431,lead,21)
     for(let s of [-1,1])m.beam([s*.084,y+1.489,.117],[s*.084,y+.934,1.201],.051,zinc)
     lip(m,0,2.754,.013,3.422,.794,.486,lead,11)
+    for(let s of [-1,1]){
+     foundationShrubs(m,s*4.63,y,.484,2,.66,2.381)
+     m.box(s*1.352,y+.714,.557,.053,1.276,.053,zinc)
+     m.beam([s*1.352,y+1.373,.143],[s*1.352,y+.943,1.207],.059,zinc)
+    }
     m.tri([-4.517,2.418,.063],[-2.814,1.414,.063],[-1.853,2.628,.063],aqua)
     m.label(-3.147,2.119,.083,2.44,.817,'ЭДКАР','#194e8f','#79b6ba')
    })
@@ -3772,7 +3806,15 @@ const lowbank=(()=>{
     for(let s of [-1,1])lip(m,s*(L/2-.133),.139,.083,.237,H-.258,.197,0x656159,11)
     lip(m,0,2.511,.071,L,.147,.378,0x74706b)
     lip(m,0,H-.206,.053,L+.022,.16,.256,slate)
-    if(i===1)m.label(0,3.858,.104,2.996,.499,'МОДА ЦЕНТР','#e3f0e2','#252829')
+    if(i===1){
+     for(let s of [-1,1])lip(m,s*1.287,.033,.183,.327,2.697,.677,ivory,21)
+     for(let j=0;j<3;j++)m.tread(0,level(0)+.036-.04*j,.697+j*.286,3.292+j*.272,.132,.335,0x87817c,21)
+     m.label(0,3.858,.104,2.996,.499,'МОДА ЦЕНТР','#e3f0e2','#252829')
+    }
+    if(i===0){
+     panel(m,0,2.752,.096,L,1.474,0x998e7d,11,L/1.76,1)
+     for(let j=-1;j<2;j++)panel(m,j*L*.251,2.754,.102,.049,1.474,slate)
+    }
     if(e===door||i===1){
      front(m,0,level(0),.154,1.542,0x6a6662)
      for(let s of [-1,1])lip(m,s*.881,.097,.095,.138,2.323,.309,0x916f5e,11)

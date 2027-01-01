@@ -169,6 +169,20 @@ function facadeDatum(p,origin,allowance){
  }
  return h
 }
+// Winter planting tight against the plinth. Stay clear of door axes,
+// using the same local datum as the facade instead of resetting Y to zero.
+function foundationShrubs(m,x,base,z,count,spacing,height){
+ for(let j=0;j<count;j++){
+  const u=x+(j-(count-1)*.5)*spacing,r=spacing*(j%2?.54:.49)
+  const h=height*(.84+.08*((j*7+count)%4)),c=[0x30483a,0x475845,0x3e5548][j%3]
+  const tip=[u,base+h,z],pt=(i,y,d)=>[u+d*r*cos(i*PI/3),base+y,z+d*r*sin(i*PI/3)]
+  for(let i=0;i<6;i++){
+   const a=pt(i,h*.38,1),b=pt(i+1,h*.38,1)
+   m.quad(pt(i,-.23,.82),pt(i+1,-.23,.82),b,a,c)
+   m.tri(a,b,tip,i===2&&j%3===0?0x859589:c)
+  }
+ }
+}
 function urbanBlock(context,osm,style,n,p,top,door){
  const {wall,spot,light,lineWall,corners}=context
  const seed=osm%1327339,r=rng(seed),landmark=!!door
@@ -288,6 +302,20 @@ function urbanBlock(context,osm,style,n,p,top,door){
      if(municipal){
        panel(0,.488,.018,length,2.184,0xd3d0c6,21,length/2,.83)
        m.box(0,2.704,.071,length,.143,.171,0x92867c,21)
+       panel(0,.012,.024,length,.565,0x8e5846,7,length/2.5,.38)
+       for(let j=0;j<7;j++)panel(0,.565+j*.312,.029,length,.022,0x9d9c97)
+       if(side===1){
+         for(let j=0;j<bays;j++){
+           const x=-X+(j+.5)*w
+           if(abs(x-doorX)<2.06)continue
+           for(let k=0;k<2;k++){
+             const u=x+(k?-.38:.38)
+             m.box(u,2.895,.167,.63,.391,.324,0xb6b8b2,10)
+             panel(u,2.764,.341,.518,.263,0x797e80,23)
+             panel(u,2.674,.341,.632,.039,0x4c4946)
+           }
+         }
+       }
      }
      if(registry){
        // Sommera 27. Tall white casements above a band of basement shutters.
@@ -298,6 +326,13 @@ function urbanBlock(context,osm,style,n,p,top,door){
          const b=-X+(i-first+.5)*w,porch=side===2&&abs(i-bays/2+.5)<1
          if(!porch&&abs(b-doorX)>1.94){
            panel(b,.272,.048,1.076,1.334,0x382d29)
+           if(side===2){
+             for(let k=0;k<9;k++){
+               const pt=(j,r)=>[b+r*cos(j*PI/9),1.608+(r-.293)*sin(j*PI/9),.073]
+               m.quad(pt(k,.547),pt(k+1,.547),pt(k+1,.689),pt(k,.689),k%2?0xa64c37:0xb15b3e,7)
+             }
+             for(const sign of [-1,1])panel(b+sign*.593,.251,.069,.093,1.371,0xa7523a,7)
+           }
            for(let k=0;k<8;k++)panel(b,.306+k*.15,.065,.947,.137,0x5d4940)
          }
          for(let q=0;q<3;q++){
@@ -316,13 +351,25 @@ function urbanBlock(context,osm,style,n,p,top,door){
            panel(x,.494,.272,1.952,3.519,0x502f23,23)
            panel(x,3.237,.283,1.726,.583,0x88939c,17)
            panel(x,.516,.288,.062,3.312,0x2a201e)
+           for(const sign of [-1,1]){
+             panel(x+.497*sign,.56,.297,.856,2.627,0x633f2e,26)
+             for(let k=0;k<3;k++){
+               panel(x+.497*sign,.66+.764*k,.303,.648,.641,0x553727,23)
+               panel(x+.497*sign,.695+.764*k,.311,.581,.581,0x73503b,26)
+             }
+             m.box(x+sign*.121,1.652,.347,.037,.507,.088,0xbb9862)
+           }
+           for(let j=0;j<5;j++)panel(x+(j-2)*.262,3.241,.301,.04,.588,0xdbd6c6)
            courtNumber(m,x+1.655,4.121,.158,'27')
            for(let k=0;k<4;k++){
              const top=.117+.132*k,run=k===3?.831:.22
              m.tread(x,top/2-.012,1.491-k*.22-run/2,3.321,top+.024,run+.002,0xae6d49,21)
            }
            for(let d of [-1,1]){
+             foundationShrubs(m,x+3.282*d,0,.493,3,.632,1.029)
              m.box(x+1.592*d,2.097,.049,.457,.648,.117,0x9caec2)
+             panel(x+1.592*d,1.777,.117,.441,.251,0x385475)
+             for(let k=0;k<3;k++)panel(x+1.592*d,1.852+.052*k,.124,.343,.018,0xe4e0d9)
              m.beam([x+d*1.537,1.118,1.372],[x+d*1.537,1.464,.263],.058,0xcacccd)
              m.box(x+d*1.537,.615,1.372,.043,1.041,.043,0xcacccd)
            }

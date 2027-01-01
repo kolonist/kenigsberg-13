@@ -1219,6 +1219,37 @@ const westend=(()=>{
    if((f.i===3||f.door)&&abs(x)<1.637&&j<2)continue
    windowBay(m,x,.695+j*step,1.041,1.604,16,.017,ivory,true)
   }
+  if(f.i===3){
+   // The stepped attic over the street portal rises above the roof.
+   const sand=0xc6bbac
+   panel(m,0,.531,.023,w,2.412,0xac5440,7,w/3.15,.85)
+   for(const y of [2.93,5.69,8.124,10.889]){
+    panel(m,0,y,.077,w,.073,0x93604b)
+    panel(m,0,y+.078,.087,w,.043,0xbf7056)
+   }
+   for(let j=0;j<4;j++){
+    const span=5.781-j*1.127,y=h+j*.432
+    m.box(0,y+.216,-.034,span,.452,.569,0xae563f,7)
+    panel(m,0,y+.387,.264,span+.115,.082,sand)
+    for(const side of [-1,1]){
+     const x=side*(span*.5-.183)
+     m.box(x,y+.47,.082,.281,.686,.35,0x8e4533,7)
+     panel(m,x,y+.76,.273,.342,.071,sand)
+    }
+   }
+   for(const x of [-1.492,0,1.492]){
+    panel(m,x,h-.79,.295,.578,1.571,0x443c35)
+    panel(m,x,h-.701,.311,.475,1.421,0x909b9d,16)
+    panel(m,x,h-.73,.327,.055,1.484,ivory)
+   }
+   for(const s of [-1,1]){
+    panel(m,s*1.518,3.892,.131,.205,h-3.982,0x84392d,7)
+    panel(m,s*1.294,3.729,.358,.295,1.272,sand,21)
+    cap(m,s*1.298,4.889,.545,.452,.119,sand)
+   }
+   cap(m,0,5.061,.547,3.471,.167,sand)
+   for(let j=-5;j<=5;j++)panel(m,j*.29,4.976,.532,.116,.221,sand)
+  }
   cap(m,0,8.024,.189,w,.092,ginger)
   cap(m,0,h-.381,.264,w,.188,clay)
   if(f.i===3||f.door){
@@ -1230,6 +1261,13 @@ const westend=(()=>{
    }
    arch(m,0,drop+.089,.123,1.936,2.53,ivory)
    windowBay(m,0,3.592,.906,.986,16,.091,ivory,true)
+   if(f.i===3){
+    for(const s of [-1,1]){
+     panel(m,s*.765,3.604,.168,.561,.971,0x9ca5ae,16)
+     panel(m,s*.764,3.598,.184,.049,.982,ivory)
+    }
+    panel(m,0,3.592,.178,2.121,.064,ivory)
+   }
    door(m,0,drop,.228,1.827,cedar)
    m.approach(0,drop+.058,.553,2.031,stone)
   }
@@ -1410,20 +1448,50 @@ const westend=(()=>{
   const w=f.L
   panel(m,0,.504,.043,w,3.257,0xcf8669,6,4,.763)
   cap(m,0,3.643,.422,w,.294,ivory)
+  cap(m,0,3.797,.297,w,.134,stone)
   for(let j=0;j<n;j++){
    const x=w*((j+.5)/n-.5)
    for(let q=1;q<=2;q++){
     const y=.809+q*step
-    windowBay(m,x,y+.237,1.344,1.449,16,.061,ivory,true)
+    panel(m,x,y+.161,.088,1.443,1.592,ivory)
+    panel(m,x,y+.237,.106,1.328,1.449,0xa7babf,16)
+    panel(m,x,y+.207,.123,1.478,.067,ivory)
+    for(let d of [-.341,.341])panel(m,x+d,y+.241,.174,.059,1.423,ivory)
+    panel(m,x,y+.225,.176,1.379,.092,ivory)
     cap(m,x,y+1.794,.208,1.587,.108,trim)
    }
    if(j===0||j===n-1){
-    arch(m,x,.084,.144,1.906,2.315,ivory)
-    door(m,x,f.g(x),.229,1.636,cedar,true)
+    const g=f.g(x)
+    arch(m,x,g+.084,.144,1.906,2.315,0xe1b293)
+    door(m,x,g,.229,1.636,j===0?ivory:cedar,true)
+    if(j===0){
+     for(let q=-3;q<=3;q++)panel(m,x+q*.219,g+2.301,.21,.038,.771-.09*abs(q),cedar)
+     panel(m,x,g+2.192,.357,1.893,.286,0x272b27)
+     for(let q=0;q<16;q++)panel(m,x-.799+q*.101,g+2.319,.365,.058,.055,0x76bd95)
+     panel(m,x-.416,g+.61,.343,.412,.693,ivory)
+     panel(m,x+1.092,g+1.139,.061,.266,.529,ivory)
+    }else{
+     panel(m,x,g+2.248,.336,1.845,.348,0x965934)
+     panel(m,x,g+2.211,.348,1.577,.093,0x9ca760)
+     panel(m,x,g+2.714,.212,.53,.398,cedar)
+    }
    }else{
-    windowBay(m,x,1.28,1.012,1.531,17,.079,ivory,true)
-    panel(m,x,.771,.077,.725,.386,stone)
-    m.cone(x-w/(2*n),.233,.107,.232,.203,3.118,ivory,8)
+    panel(m,x,1.198,.099,1.109,1.641,ivory)
+    panel(m,x,1.28,.116,1.012,1.531,0xbec1bd,17)
+    panel(m,x,1.287,.142,.074,1.447,ivory)
+    panel(m,x,1.199,.178,1.191,.094,trim)
+    // Shutters above the low hatches, with a lightly moulded panel between.
+    const bottom=max(.134,f.g(x)+.11)
+    panel(m,x,bottom,.077,1.013,.573,0x493729)
+    panel(m,x,.771,.079,.725,.386,ivory)
+    for(let q=0;q<7;q++){
+     panel(m,x,2.216+q*.081,.182,1.054,.073,0x544238)
+     panel(m,x,bottom+.035+q*.071,.099,.917,.056,0x664c39)
+    }
+    for(let d of [-.437,.437])panel(m,x+d,1.061,.124,.103,.189,ivory)
+    const u=x-w/(2*n)
+    m.cone(u,.233,.107,.232,.203,3.118,ivory,8)
+    panel(m,u,.089,.129,.474,.197,0x745348)
     cap(m,x-w/(2*n),3.369,.451,.644,.186,stone,-.084)
    }
   }
@@ -1463,6 +1531,18 @@ const westend=(()=>{
   [5,6.174,1.976,0x526962,1.507],[14,6.728,1.428,0x8d4936,2.491]
  ],(m,f,h)=>{
   if([14,15,16,19,20,21,22].includes(f.i))panel(m,0,.596,.019,f.L,h-.831,0xbb6848,7,f.L*.326,h*.407)
+  if(f.i===5){
+   // Lime rendered wing on Ushakova. Paired white pilasters continue
+   // through the intermediate belt, with shallow lintels above each sash.
+   for(let s of [-1,1])for(let x of [.186,.46])panel(m,s*x*f.L,.388,.092,.454,h-.524,ivory)
+   for(let y of [2.763,5.296,7.898,h-.211])panel(m,0,y,.104,f.L,.159,ivory)
+   for(let j=-4;j<=4;j++)for(let q=1;q<=3;q++){
+    const x=j*f.L/9,y=q*2.564+.729
+    for(let s of [-1,1])panel(m,x+s*.682,y-.036,.116,.104,1.51,ivory)
+    panel(m,x,y+1.393,.119,1.613,.122,ivory)
+    panel(m,x,y+1.518,.117,.467,.112,ivory)
+   }
+  }
   if(f.i===5)for(let j=-2;j<=2;j++){
    m.box(j*3.936,h+.551,-1.052,1.396,1.104,1.687,trim)
    windowBay(m,j*3.936,h+.153,.89,.741,16,-.209,ivory)
@@ -1497,7 +1577,7 @@ const westend=(()=>{
   cap(m,0,h,.4,w+.247,.386,stone)
   return true
  })
- plans[111099680]=wings(4,0xb7aa86,7,0x825a4b,[6,2,6,2],[],(m,f,h)=>{
+ plans[111099680]=wings(4,0xc6b894,7,0x928979,[6,2,6,2],[],(m,f,h)=>{
   if(f.i!==2)return
   const w=f.L
   for(let j=0;j<7;j++){
@@ -1511,7 +1591,11 @@ const westend=(()=>{
   door(m,0,0,.179,1.943,0x593e32)
   cap(m,0,2.814,.914,4.612,.286,trim)
   for(const s of [-1,1])m.box(s*2.081,1.276,.436,.371,2.557,.853,stone)
-  signed(m,1.463,1.568,.163,.697,.396,'ИНСТИТУТ')
+  signed(m,0,3.101,.219,3.556,.371,'ИНСТИТУТ')
+  for(let s of [-1,1]){
+   panel(m,s*2.081,.091,.872,.387,1.08,0x978e7c,21)
+   foundationShrubs(m,s*4.838,0,.438,4,.726,1.448)
+  }
   return true
  })
  plans[132325339]=wings(4,0xc0ad7e,7,0x735547,{1:5,2:0,4:2,6:7,8:6,12:10},[
@@ -2853,7 +2937,9 @@ const westend=(()=>{
     for(let q=0;q<6;q++){
      const y=.404+q*step
      panel(m,x,y,.394,1.326,step-.089,0xc09837)
-     shop(m,x,y+.188,.441,1.387,step-.367,ivory)
+     panel(m,x,y+.188,.441,1.387,step-.367,0x80939e,27)
+     panel(m,x,y+.188,.452,.044,step-.367,ivory)
+     panel(m,x,y+step*.693,.452,1.387,.058,ivory)
     }
    }
    cap(m,0,h+.171,.649,5.683,.209,iron)
@@ -2862,21 +2948,46 @@ const westend=(()=>{
   if(f.i===0||f.i===1){
    for(let j=0;j<N;j++){
     const x=((j+.5)/N-.5)*w
-    panel(m,x,.337,.044,1.437,h-.527,j%3?0xcbc8bf:0xe9c55d)
-    for(let q=1;q<6;q++)windowBay(m,x,.804+q*step,1.084,1.438,16,.061,ivory,true)
+    panel(m,x,.337,.044,1.437,h-.527,0xe5cf9d)
+    for(let q=1;q<6;q++){
+     const y=.804+q*step
+     if(q<3)windowBay(m,x,y,1.084,1.438,16,.061,ivory,true)
+     else{
+      panel(m,x,y-.048,.092,1.246,1.534,ivory)
+      panel(m,x,y,.107,1.07,1.438,0xbec5ce,16)
+      panel(m,x,y,.111,.047,1.438,ivory)
+      panel(m,x,y+1.052,.114,1.091,.052,ivory)
+     }
+     panel(m,x,y+1.482,.193,1.369,.156,ivory)
+    }
+    if(j&&j%3===0)panel(m,x-w/(N*2),3.619,.072,.227,h-3.8,ivory)
    }
    if(f.i===1){
+    // Shallow grey fascia with champagne-coloured glazing bars.
+    const awning=0x9ca5ab
+    m.box(0,3.239,.302,w,.753,.59,0x697176,11)
+    panel(m,0,3.383,.609,w,.234,0xb7bdc0)
+    for(let j=0;j<=7;j++){
+     const x=(j-3.5)*2.166
+     m.box(x,1.479,.271,.267,2.964,.408,awning,11)
+     panel(m,x,2.869,.619,.026,.713,0x677076)
+    }
     for(let j=-3;j<=3;j++){
      const x=j*2.166
-     if(!j){door(m,0,0,.181,1.879,iron,true);canopy(m,0,2.803,3.012,metal);continue}
-     shop(m,x,.251,.108,2.146,2.174,iron)
+     if(!j){door(m,0,0,.181,1.879,iron,true);continue}
+     panel(m,x,.251,.108,2.146,2.174,0x897d5c)
+     panel(m,x,.281,.164,1.888,2.352,0x95836b,27)
+     panel(m,x,2.421,.176,1.892,.422,0x68706e,27)
+     panel(m,x,2.412,.187,1.96,.078,0x958263)
+     panel(m,x,.249,.192,.064,2.594,0x9d8b67)
+     panel(m,x,.087,.207,2.097,.203,0x9b694c,21)
      const point=(u,y,z)=>[x+u,h+y,-1.6*y+z]
      m.quad(point(-.547,.698,.132),point(.547,.698,.132),point(.547,1.482,.132),point(-.547,1.482,.132),ivory)
      m.quad(point(-.46,.762,.168),point(.46,.762,.168),point(.46,1.426,.168),point(-.46,1.426,.168),0x92a6b0,17)
     }
-    signed(m,0,3.052,.129,4.173,.392,'АРБИТРАЖНЫЙ СУД')
+    signed(m,0,3.176,.621,5.431,.462,'АРБИТРАЖНЫЙ СУД', '#687176','#ebd69e')
    }else shop(m,0,.177,.125,w-.139,2.228,iron)
-   cap(m,0,2.698,.327,w,.126,iron)
+   if(f.i!==1)cap(m,0,2.698,.327,w,.126,iron)
    return true
   }
  })
@@ -3062,6 +3173,7 @@ const westend=(()=>{
   const w=f.L
   for(let i=0;i<10;i++){
    const x=(i-4.5)*w/10
+   if(i===1||i===8)foundationShrubs(m,x,0,.442,3,.649,1.933)
    for(let j=0;j<3;j++){
     if(!j&&abs(x)<1.803)continue
     windowBay(m,x,.987+j*step,1.476,1.291,16,.061,ivory,true)

@@ -417,6 +417,12 @@ const centre=(()=>{
    const left=-w/2,right=w/2,ceramic=0xe0e3e5,frame=0x46525b
    glazedCorner(m,left+1.29,.17,1.295,h+.66)
    m.box(left+1.237,h+.433,-.443,2.489,.919,1.107,coal,11)
+   // The dark parapet follows the return of the rounded glass corner.
+   const cap=(i,v)=>[left+1.29-1.304*cos(i*PI/18),v,.02+1.304*sin(i*PI/18)]
+   for(let j=0;j<18;j++){
+    m.quad(cap(j,h-.284),cap(j+1,h-.284),cap(j+1,h+.881),cap(j,h+.881),0x48515a,11)
+    m.tri(cap(j,h+.887),cap(j+1,h+.887),[left+1.29,h+.887,0],snow,3)
+   }
    m.box(right-1.727,h+.219,-1.47,3.148,.523,2.814,coal,11)
    m.flat(right-1.727,h+.508,-1.47,3.231,2.869,snow,3)
    // Four narrow window ribbons wrap the two sides of the deeper centre bay.
@@ -424,6 +430,9 @@ const centre=(()=>{
     const y=3.31+j*2.821
     bars(m,.54,y+.477,.079,2.681,1.966,3,0x6994a6,17)
     m.box(.54,y+.198,.177,2.826,.436,.371,ceramic)
+    m.box(.54,y+.406,.493,2.871,.128,.753,0x899aa0)
+    for(let i=0;i<5;i++)pane(m,.54+(i-2)*.611,y+.481,.878,.044,.533,frame)
+    pane(m,.54,y+.984,.879,2.586,.043,frame)
     for(const [a,b] of [[left+1.689,-.762],[1.832,right]]){
      const x=(a+b)/2,L=b-a
      bars(m,x,y+.781,.121,L-.244,1.041,6,0x64879a,17)
@@ -448,7 +457,7 @@ const centre=(()=>{
    m.label(-4.362,2.951,.464,4.73,.442,'ОПТИКА','#eeeae2','#333942',0,'glass')
    // Individually mounted red letters with a full-height initial Е.
    function stroke(x,y,X,Y){
-    const p=(u,v,d)=>[-6.031+u*.957,8.133+v,d]
+    const p=(u,v,d)=>[-6.151+u*.892,8.133+v*.897,d]
     m.beam(p(x,y,.747),p(X,Y,.747),.143,0x832330)
     m.beam(p(x,y,.822),p(X,Y,.822),.107,0xea3c43,-1)
    }
@@ -471,7 +480,8 @@ const centre=(()=>{
    m.label(-4.62,6.834,.674,3.045,.528,'МАГАЗИН','#2a4278','#e0e3e5',0,'glass')
  }
  function block(ctx,osm,p,t,[kind,direction,n,c,name]){
-   const H=kind==='uni'?3.45:kind==='phone'?2.78:kind==='garage'?2.56:2.86,h=n*H+.41
+   const H=kind==='uni'?3.45:kind==='phone'?2.78:kind==='garage'?2.56:2.86
+   const h=kind==='swim'?10.874:osm===133035104?7.63:n*H+.41
    const hotel=kind==='hugo',sports=kind==='swim'||kind==='rink'
    const cladding=hotel?7:kind==='uni'?6:11
    shell(ctx,p,t,h,c,cladding,(x,z,a,L,g,at,grade)=>{
@@ -479,6 +489,26 @@ const centre=(()=>{
     const front=cos(a-rad*direction)>.98&&L>5&&!(kind==="rink"&&L<19)
     const long=cos(a-rad*direction)>.91
     const count=Math.ceil(L/17.8),W=L/count
+    // The existing locked door is on the return. The three recessed
+    // glazed doors under the slab face the approach from the pond.
+    const campus=kind==='uni'&&L>9&&L<10.5&&sin(a)>.74&&cos(a)>.56
+    if(campus)ctx.job(x,z,m=>{
+      for(let j=0;j<5;j++)m.tread(0,.103*j-.085,1.52-j*.258,7.56,.225,.369,0x928982,21)
+      m.box(0,.22,.295,7.56,.494,.604,0x887f77,21)
+      for(let j=-1;j<=1;j++){
+        const X=j*2.17
+        entrance(m,X,.452,.152,0x586165)
+        pane(m,X,2.799,.107,1.793,.493,0x779096,17)
+        for(let s of [-1,1])m.box(X+s*.946,1.858,.105,.106,2.932,.216,chalk)
+      }
+      for(let s of [-1,1]){
+        for(let d of [.46,1.62])m.box(3.54*s,1.092-d*.367,d,.056,.998,.056,coal)
+        m.beam([s*3.54,1.421,.46],[s*3.54,1.003,1.62],.067,coal)
+      }
+      m.box(0,3.407,.83,7.741,.199,1.962,linen,21)
+      m.flat(0,3.522,.83,7.806,1.999,snow,3)
+      for(let s of [-1,1])pane(m,s*1.084,1.627,.163,.241,.518,0x527a52)
+    },false,a,g+grade(0))
     const entranceHere=front&&name&&kind!=='park'&&kind!=='garage'
     const actualDoor=kind==='drum'?.54:kind==='swim'?L*.157:0
     const delta=grade(actualDoor)
@@ -536,6 +566,45 @@ const centre=(()=>{
          }
         }
         bars(m,0,base+.231,.094,W-.069,2.283,bays,0x526576,17)
+      }else if(osm===133035104){
+        // The clinic occupies the street floor. Above the blue canopy
+        // four peaks per long section carry the mirrored curtain wall.
+        const navy=0x203958,red=0xb14331,green=0x227555
+        const units=long||L>16?4:2,width=W/units,top=7.691
+        const plinth=base+.318,storey=2.866
+        pane(m,0,base-.077,.063,W,.409,0x73706a,11,W/5,.117)
+        pane(m,0,plinth,.072,W,storey-.342,0x9ca9aa,27,W/2,1)
+        for(let i=0;i<units*2;i++){
+          const x=(i+.5)*width/2-C
+          const entry=front&&q===0&&i===0
+          if(entry){
+            pane(m,x,base+.029,.102,1.453,2.362,0x51483e)
+            pane(m,x,base+.172,.116,1.235,2.041,0xc0c8ce,17)
+            B(x+.439,base+1.12,.172,.037,.422,.044,0xccccce)
+          }else{
+            pane(m,x,plinth,.103,width/2-.117,.349,green)
+            for(let s of [-1,1])pane(m,x+s*width*.15,plinth+.698,.116,.21,.094,0xd1d8ce)
+            pane(m,x,base+2.297,.113,width/2-.153,.299,0xe6e1d3)
+          }
+          pane(m,x-width/4,plinth,.118,.074,2.537,red)
+          pane(m,x,base+2.585,.12,width/2,.063,red)
+        }
+        const deck=base+2.886
+        B(0,deck,.329,W+.063,.224,.792,navy)
+        for(let j=0;j<units;j++){
+          const x=(j+.5)*width-C
+          const roof=top+(j%2?.87:1.381)
+          const u=x-width*.5,v=x+width*.5
+          pane(m,x,deck+.098,.141,width,top-deck-.098,0x5c8cae,27,1,2)
+          m.tri([u,top,.143],[v,top,.143],[x,roof,.143],0x526986,27)
+          for(let k=0;k<4;k++){
+            const t=k/4,y=top+(roof-top)*(1-abs(2*t-1))
+            pane(m,u+width*t,deck+.084,.161,.064,y-deck-.08,navy)
+          }
+          for(let y=deck+.985;y<top;y+=.946)pane(m,x,y,.177,width,.061,navy)
+          for(let s of [-1,1])m.beam([x+s*width*.5,top,.171],[x,roof,.171],.126,navy)
+          if(front&&j%2===0)m.cone(u,base,.512,.136,.136,2.835,0x2d5278,8)
+        }
       }else if(kind==='garage'||kind==='park'){
         const floors=n-(kind==='garage'?2:0)
         for(let j=0;j<floors;j++){
@@ -593,6 +662,38 @@ const centre=(()=>{
         if(front&&n>2)entrance(m,0,base,.167,wood)
       }else if(sports){
         const swim=kind==='swim'
+        if(swim&&front){
+          // The tiled pool entrance has a projecting stair tower with a
+          // dark sign panel. The ice rink and pool have separate envelopes.
+          pane(m,0,-.17,.029,W,4.047,0x775142,7,W/2,1.43)
+          pane(m,0,3.892,.031,W,2.786,0xb7a58d,6,W/3,1)
+          pane(m,0,6.682,.033,W,h-6.675,0xe9e5d8,11,W/3,1.4)
+          for(let j=0;j<bays;j++){
+           const x=X(j)
+           if(abs(U+x-actualDoor)>3.328)bars(m,x,1.147,.06,w*.48,1.818,2,0x746659,17)
+           bars(m,x,4.035,.069,w*.552,1.93,2,0x505c63,17)
+           bars(m,x,7.058,.064,w*.81,2.006,3,0x72828c,27)
+           B(x,9.221,.199,w*.868,.132,.408,coal)
+           B(x-w/2,h*.492,.103,.313,h*.985,.313,chalk,11)
+          }
+          if(!q){
+           const u=W*.378
+           B(u,5.816,.249,3.984,12.254,.79,chalk,11)
+           B(u,5.311,.663,3.298,10.479,.077,0x2d3948)
+           B(u,11.979,.361,4.291,.164,1.199,coal)
+           m.flat(u,12.074,.36,4.322,1.246,snow,3)
+           m.label(u,8.118,.718,3.015,.335,'ПЛАВАТЕЛЬНЫЙ','#fbfbef','#2d3948',0,'glass')
+           m.label(u,7.608,.719,2.967,.59,'БАССЕЙН','#fbfbef','#2d3948',0,'glass')
+           m.label(u,6.351,.719,2.111,.438,'ЮНОСТЬ','#fbfbef','#2d3948',0,'glass')
+           for(let k=-1;k<=1;k++){
+            const pt=j=>[u+k*.545+.102*sin(j*PI/4),8.596+j*.125,.727]
+            for(let j=0;j<9;j++)m.beam(pt(j),pt(j+1),.093,chalk)
+           }
+           const arc=i=>[u+1.24*cos(i*PI/12),9.16+.799*sin(i*PI/12),.735]
+           for(let j=0;j<24;j++)m.beam(arc(j),arc(j+1),.074,chalk)
+          }
+          return
+        }
         const high=swim?2.36:3.39
         const broad=abs(sin(a))>.81
         B(0,high-.32,.097,W,.428,.35,0x8c949d,21)
@@ -616,13 +717,33 @@ const centre=(()=>{
           }
         }
         B(0,h-.7,.164,W,1.28,.431,0xb7b9b6,11)
+        if(front&&!swim){
+          // Two mosaic panels flank the doors. Keep them on the wall
+          // behind the piers and use the colours of the original tilework.
+          const span=W*.536,x=(q?1:-1)*W*.118
+          B(x,4.119,.431,span,7.959,.152,0xd1c4ad,21)
+          for(let s of [-1,1]){
+           const pt=(i,r)=>[x+s*(.276+r*cos(i*PI/20)),5.871-r*sin(i*PI/20),.522]
+           for(let j=0;j<10;j++)m.quad(pt(j,span*.418),pt(j+1,span*.418),pt(j+1,span*.334),pt(j,span*.334),j%3?0x9b4835:0xb46743,7)
+           for(let j=0;j<4;j++)B(x+s*(1.215+j*.429),6.173+j*.196,.535,.224,1.493-j*.241,.038,0x86503b)
+          }
+          disc(m,x,6.489,.538,.631,0x985637)
+          B(x,4.634,.529,.516,2.234,.063,0x9a533a)
+          for(let s of [-1,1]){
+           m.beam([x,5.328,.548],[x+s*1.537,6.019,.548],.312,0x975538)
+           m.beam([x,3.675,.548],[x+s*.712,2.518,.548],.295,0x744030)
+          }
+          for(let j=0;j<19;j++)pane(m,x,.388+j*.398,.733,span,.03,0xb3a38e)
+        }
         if(front&&q===0)m.label(.52,h-.715,.4,6.32,.93,name,'#dbe8f9','#255483',0,'shop')
       }else if(kind==='uni'){
         for(let j=0;j<n;j++)for(let k=0;k<bays;k++){
           const x=X(k),y=j*H+.77
-          if(!j&&front&&abs(U+x)<2)continue
-          pane(m,x,y,.07,w*.551,2.136,0xe7eeed,29+floor(rand()*4))
-          B(x,y+1.631,.114,w*.563,.062,.105,chalk)
+          if(!j&&(campus||front&&abs(U+x)<2))continue
+          pane(m,x,y,.07,w*.654,2.136,0xe7eeed,29+floor(rand()*4))
+          for(const s of [-1,1])pane(m,x+s*w*.114,y,.126,.055,2.136,chalk)
+          if(!j)for(let k=-2;k<=2;k++)pane(m,x+k*w*.103,y,.131,.026,1.603,coal)
+          B(x,y+1.631,.114,w*.686,.062,.105,chalk)
           B(x,y-.108,.108,w*.632,.121,.262,linen)
         }
         B(0,.39,.075,W,.742,.198,0x777375,21)
@@ -820,6 +941,7 @@ const centre=(()=>{
        if(tunnel)B(s*(gate+.064),1.52,.11,.14,3.1,.19,plaster)
      }
      if(entry){
+      for(let s of [-1,1])foundationShrubs(m,s*L*.366,0,.46,4,.725,1.16)
       entrance(m,0,.123,.119,iron)
       B(0,2.785,.55,3.46,.159,1.27,0xd78c45,10)
       B(0,2.681,.59,3.261,.068,1.192,wood)
@@ -831,7 +953,20 @@ const centre=(()=>{
       const mid=kind==='front'?4.63:0
       B(mid,3.29,.125,5.917,.816,.172,0xa54a37,6)
       m.label(mid,3.292,.218,5.64,.654,'ГИМНАЗИЯ № 22','#f7eee3','#a54a37',0,'office')
-      if(kind==='front')m.address(.022,-2.034,1.774,.077,.67,.48,'23','#eeeeea','#384c61',0,'enamel')
+      if(kind==='front'){
+       m.address(.022,-2.034,1.774,.077,.67,.48,'23','#eeeeea','#384c61',0,'enamel')
+       for(let s of [-1,1]){
+        const x=s*2.087
+        m.beam([x,6.07,.152],[x,8.739,.614],.046,iron)
+        for(let j=0;j<3;j++){
+         const pt=(u,v)=>[x+s*u,8.706-v-.189*u,.61-.168*v+.107*sin(u*7)]
+         for(let k=0;k<4;k++){
+          let l=k*.225,r=l+.225,y=j*.224
+          m.quad(pt(l,y),pt(r,y),pt(r,y+.224),pt(l,y+.224),[sill,0x41528a,0xb4413e][j])
+         }
+        }
+       }
+      }
       else{
        B(-1.91,1.493,.158,.817,1.097,.125,wood)
        pane(m,-1.91,1.011,.231,.66,.97,0xf5debd,atlas.paper?.('register')??13)
@@ -1099,7 +1234,7 @@ const centre=(()=>{
  // Moskovsky 40. The low blue podium follows the survey, including the
  // notches at the garage. The office floors above it sweep round the corner.
  function baltic(ctx,p,t){
-  const silver=0xd5d9de,mint=0x8dd3ca,navy=0x254872,strip=0x0d293e
+  const silver=0xc6cbcf,mint=0x69bcba,navy=0x27446f,strip=0x0d293e
   const base=5.81,rise=2.49,ledge=base+rise*9,top=base+rise*13
   const X=-378.245,Z=-151.62,R=12.99,A=2.298
   const cx=R*sin(A)+X,cz=R*cos(A)+Z
@@ -1137,6 +1272,10 @@ const centre=(()=>{
         for(let j=0;j<n;j++)
           pane(m,((j+.5)/n-.5)*w,y+1.106,.02,w/n-.027,rise-1.14,tint(c,.86+.18*cos((i*3+j)*.87+l*.33)),27)
         pane(m,0,y+.975,.025,w,.041,blue?strip:0x9ca6b2)
+        if(blue&&abs(i)<=2)for(let k=0;k<n;k++){
+          const centre=((k+.5)/n-.5)*w
+          pane(m,centre,y+1.106,.037,w/n-.039,.563,0x263e5c,27)
+        }
       }
       if(i===-3||i===3||i===8||i===-8){
         const h=base+rise*levels
@@ -1189,6 +1328,13 @@ const centre=(()=>{
     m.label(0,5.945,1.361,4.908,.699,'БАЛТИЙСКИЙ','#f9f8ed','#746e66',0,'office')
     m.label(0,5.176,1.361,4.196,.571,'БИЗНЕС-ЦЕНТР','#eeede1','#817b73',0,'office')
     m.box(0,4.449,1.111,3.719,.071,.202,0xffe6bd,-1)
+    m.box(0,2.489,.687,4.261,.489,.233,0x969da4,11)
+    for(const s of [-1,1]){
+      const x=s*3.926
+      m.cone(x,floor,1.272,.096,.096,4.451-floor,0xb7bdc1,8)
+      for(let j=0;j<5;j++)pane(m,x,floor+.361+j*.802,1.375,.211,.024,0x686b72)
+      for(let j=0;j<2;j++)pane(m,s*1.801,floor+.286+j*.81,.604,.09,.75,0x304657)
+    }
     m.flat(0,6.813,.605,8.307,1.426,snow,3)
     // The lines of bright flagpoles flank the curved entrance on both sides.
     for(let s of [-1,1])for(let j=0;j<3;j++){
@@ -1221,8 +1367,8 @@ const centre=(()=>{
      if(L<1)return
      ctx.job(X,Z,m=>{
        pane(m,0,.002,.023,L,.536,0xb64d37,6,L/3,.27)
-       pane(m,0,.526,.023,L,2.52,0xe2a447,6,L/4,.71)
-       pane(m,0,2.923,.028,L,.3,0xe4cf81,6,L/3,.2)
+       pane(m,0,.526,.023,L,2.52,0xd3a04d,6,L/4,.71)
+       pane(m,0,2.923,.028,L,.3,0xd6c485,6,L/3,.2)
        if(w<1.6)return
        for(let i=0;i<n;i++){
          const x=w*(i+.5)-L/2
@@ -1296,6 +1442,7 @@ const centre=(()=>{
     pane(m,0,-.209,.027,L,1.181,0x357777,6,L/3,.35)
     pane(m,0,.964,.033,L,2.452,0xa6caab,6,L/4,.79)
     m.box(0,3.432,.036,L,.049,.079,0x688d7e)
+    if(main&&L>8)foundationShrubs(m,L*.22,grade(L*.22),.411,4,.661,1.119)
     for(let i=0;i<n;i++){
      const x=-L/2+(i+.5)*w
      pane(m,x,.187,.041,1.21,.519,oil)

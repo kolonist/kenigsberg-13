@@ -185,6 +185,9 @@ function pond(ctx,osm,k,n,p,t){
  function nurseryWall(m,e,r){
    const {i,L}=e
    panel(m,0,.524,.029,L,.472,0xb65a41)
+   if(i===3||i===4){
+    for(let s of [-1,1])foundationShrubs(m,s*L*.344,0,.519,2,.77,i===3?3.11:2.141)
+   }
    for(let y of [2.876,5.496,8.094]){
      panel(m,0,y,.033,L,.176,0xefd18a)
      const count=L>6?3:2
@@ -656,27 +659,35 @@ function pond(ctx,osm,k,n,p,t){
    const front=i===7
    if(front){
      const y=5.537
-     for(let i=0;i<3;i++)trim(m,0,-.212+i*.107,.012,6.338,.116,1.01-.185*i,0xa36555,21)
-     trim(m,0,4.362,.024,6.429,1.072,.781,ivory)
+     // Four fluted piers carry the projecting entrance canopy.
+     for(let k=0;k<4;k++)trim(m,0,-.239+k*.109,.012,6.338,.119,1.899-.191*k,0xa36555,21)
+     trim(m,0,.071,.016,6.351,.121,1.159,0xad6c58,21)
+     trim(m,0,4.339,.023,6.381,.164,1.847,ivory)
+     for(const side of [-1,1])trim(m,side*3.06,4.41,.03,.316,.732,1.831,ivory)
+     trim(m,0,4.362,1.516,6.429,1.072,.364,ivory)
+     for(const h of [4.507,5.325])trim(m,0,h,1.813,6.479,.064,.111,white)
+     panel(m,0,4.733,1.894,6.286,.029,0x958372)
      strip(m,0,2.408,.105,1.791,1.446,ivory,3)
      for(let s of [-1,1])strip(m,s*1.781,.449,.074,.917,3.421,white,2)
      entry(m,0,.076,white,false)
      for(let x of [-3.046,-1.152,1.152,3.046]){
-       trim(m,x,-.084,.097,.325,y+.084,.325,white)
-       panel(m,x,.354,.438,.05,3.795,steel)
-       panel(m,x,4.611,.818,.139,.474,bronze)
-       for(let h of [.027,4.147,y-.219])trim(m,x,h,.056,.446,.238,.409,stone)
+       trim(m,x,-.084,1.479,.386,y+.084,.371,white)
+       trim(m,x,4.172,1.501,.443,1.382,.411,ivory)
+       panel(m,x,.388,1.855,.047,3.682,steel)
+       panel(m,x,4.8,1.934,.147,.48,bronze)
+       for(let v of [.881,2.669])panel(m,x,v,1.854,.37,.025,0xbfb9a9)
+       for(let h of [.027,4.147,y-.219])trim(m,x,h,1.446,.446,.238,.47,stone)
      }
-     arch(m,0,y,.612,1.432,.294,ivory,19)
-     for(let j=1;j<12;j++)m.beam([0,y,.411],[1.365*cos(j*PI/12),y+1.365*sin(j*PI/12),.411],.042,bronze)
+     arch(m,0,y,1.902,1.432,.294,ivory,19)
+     for(let j=1;j<12;j++)m.beam([0,y,1.934],[1.365*cos(j*PI/12),y+1.365*sin(j*PI/12),1.934],.042,bronze)
      // Paired gold rings flank the inscription on the cream fascia.
      for(let side of [-1,1])for(let u of [-.066,.066]){
        const x=2.087*side+u
-       const pt=(i,r)=>[x+r*cos(i*PI/6),4.911+r*sin(i*PI/6),.821+u*.026]
+       const pt=(i,r)=>[x+r*cos(i*PI/6),4.911+r*sin(i*PI/6),1.933+u*.026]
        for(let i=0;i<12;i++)m.quad(pt(i,.101),pt(i+1,.101),pt(i+1,.143),pt(i,.143),bronze)
      }
-     m.label(0,4.916,.821,3.426,.512,'ДВОРЕЦ БРАКОСОЧЕТАНИЙ','#936328','#ebdfc6',0,'glass')
-     m.glow(0,4.306,.444,.548,0xddb46f)
+     m.label(0,4.916,1.938,3.426,.512,'ДВОРЕЦ БРАКОСОЧЕТАНИЙ','#936328','#ebdfc6',0,'glass')
+     m.glow(0,4.306,1.898,.548,0xddb46f)
      return
    }
    if(i===5||i===1){
@@ -693,7 +704,22 @@ function pond(ctx,osm,k,n,p,t){
      }
      const sx=(i===5?2.5:-2.5)*d
      trim(m,sx,3.061,.012,(count-5)*d,1.259,.233,i===5?0x456782:ash)
-     if(i===5)m.label(sx,3.684,.276,7.22,.563,'БАНК САНКТ-ПЕТЕРБУРГ','#f0f1f0','#41698a',0,'glass')
+     if(i===5){
+       for(let j=5;j<10;j++){
+         const x=d*(j+.5-count/2)
+         panel(m,x,.294,.063,d-.376,2.704,0xc9d2d3,27)
+         panel(m,x,.284,.096,d-.404,.548,0x827e79)
+         panel(m,x,2.374,.107,d-.426,.063,white)
+         if(j===6||j===7){
+           panel(m,x,.259,.142,.935,2.128,0x647477,17)
+           panel(m,x,1.22,.156,.931,.048,white)
+         }
+       }
+       trim(m,sx,4.254,.064,(count-5)*d,.094,.873,0x35577b)
+       trim(m,sx,3.201,.847,(count-5)*d,1.123,.067,0x345579)
+       for(const side of [-1,1])trim(m,sx+side*d*2.47,3.179,.063,.118,1.189,.863,0x3f6286)
+     }
+     if(i===5)m.label(sx,3.684,.928,7.22,.563,'БАНК САНКТ-ПЕТЕРБУРГ','#f0f1f0','#41698a',0,'glass')
    }
  }
  function street(m,e,r){
@@ -703,6 +729,15 @@ function pond(ctx,osm,k,n,p,t){
    if(office||shops||court){
      panel(m,0,.041,.046,L,office?1.029:2.808,office?0x6a6865:court?0x995647:0x858280,office?21:6,L/4,.614)
      trim(m,0,H-.482,.041,L,.143,.342,court?ivory:steel)
+   }
+   if(office&&i===0){
+     // The long south elevation sits above the planted bank.
+     panel(m,0,.392,.052,L,H-.811,0xbfbeb6,11,L/5,H/4.7)
+     for(let j=1;j<=4;j++)panel(m,0,.477+2.582*j,.076,L,.069,0x93938e)
+     for(let j=0;j<count;j++){
+       const x=d*(j+.5-count/2)
+       if(j%3===0)trim(m,x-d*.46,.058,.069,.101,H-.561,.071,0x8c8a83)
+     }
    }
    for(let j=0;j<count;j++){
      const x=d*(j+.5-count/2)
@@ -731,6 +766,10 @@ function pond(ctx,osm,k,n,p,t){
        const sill=l?y:max(y,floorAt(e,x-.53,.094)+.242,floorAt(e,x+.53,.094)+.242)
        if(shops&&i===2)panel(m,x,y-.518,.051,d*.62,step,0xc45d33,6)
        pane(m,x,stair?y-.482:sill,.094,stair?.812:court?.944:1.482,1.468+y-sill,r)
+       if(office&&i===0&&l>0){
+         panel(m,x,y+.978,.135,1.449,.061,0xd3d3cc)
+         panel(m,x,y+.06,.131,.054,1.436,0xcdcecc)
+       }
        if(!office&&!pair&&i%2===1&&l&&j%5===1){
          trim(m,x,y-.385,.021,d*.983,.143,.675,ash)
          trim(m,x,y-.25,.577,d*.966,.728,.068,l%2?stone:0xb17259,10)

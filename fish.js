@@ -521,6 +521,13 @@ function fish(ctx,osm,k,n,p,t){
      }
      if(front){
        m.label(-4.922,3.246,.153,5.953,.734,'ГИМНАЗИЯ № 22','#e4e6ed','#863e32',0,'glass')
+       raised(m,0,H-.143,-.091,L+.29,.182,.519,0x674944)
+       panel(m,0,H+.024,.429,L+.296,.064,white)
+       for(let s of [-1,1]){
+         const u=s*(L/2-.229)
+         m.box(u,H*.49,.236,.119,H,.152,steel)
+         m.beam([u,.443,.243],[u,.158,.568],.13,steel)
+       }
        const x=(4.5-sections/2)*d
        doorSet(m,x,.048,1.892,2.263,white)
        raised(m,x,2.432,.032,2.477,.229,1.189,wine)

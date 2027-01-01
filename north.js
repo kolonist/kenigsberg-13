@@ -362,7 +362,7 @@ const {north,victorySquare,motherRussia,memorialGarden,europaSquareDoor,europaPa
     const n=7
     for(let r=0;r<n;r++){
      const x=((r+.5)/n-.5)*w
-     pane(m,x,4.055,.019,w/n+.02,5.057,0x699f93,17,1,2)
+     pane(m,x,4.055,.019,w/n+.02,5.057,0x699fba,27,1,2)
      band(m,x-w/(n*2),3.893,0,.036,5.26,0x647469,.098)
     }
     for(let j=0;j<4;j++)band(m,0,4.216+j*1.531,0,w,.059,0x718275,.074)
@@ -438,9 +438,15 @@ const {north,victorySquare,motherRussia,memorialGarden,europaSquareDoor,europaPa
     m.box(x,14.434,z,1.095,1.277,1.265,0xbfa284,6)
     m.box(x,15.148,z,1.32,.141,1.545,0x7d4532,25)
     m.box(x-.559,14.534,z,.037,.747,.708,0x566774,17)
+    // Curved brow of the mansard window, seen from the square.
+    const point=(k,r)=>[x-.64,14.878+r*sin(k*PI/6),z+r*cos(k*PI/6)]
+    for(let k=0;k<6;k++){
+     m.tri([x-.64,14.878,z],point(k,.376),point(k+1,.376),0x526676)
+     m.quad(point(k,.376),point(k,.546),point(k+1,.546),point(k+1,.376),0xd6c6a9)
+    }
    }
    for(let i=-1;i<=1;i++){
-    pane(m,i*1.33,.396,.242,1.298,12.827,0x80afa2,17,1,5)
+    pane(m,i*1.33,.396,.242,1.298,12.827,0x80b5c3,27,1,5)
     band(m,(i-.5)*1.329,.078,.194,.065,13.23,0xa7834f,.104)
    }
    for(let j=0;j<6;j++)band(m,0,.486+2.417*j,.236,4.012,.063,0x886e4c,.118)
@@ -1409,8 +1415,13 @@ const {north,victorySquare,motherRussia,memorialGarden,europaSquareDoor,europaPa
      // Shop band above the drive leading to the hotel's glazed lobby.
      for(let j=0;j<9;j++){
       const u=w/2-5.967-j*7.477
-      curtain(m,u,6.539,.037,7.177,1.992,6,2,0x94b6bf,steel)
-      if(j!==0&&j!==5)curtain(m,u,3.763,.037,6.982,1.627,6,2,0x7d9dad,steel)
+     curtain(m,u,6.539,.037,7.177,1.992,6,2,0x94b6bf,steel)
+     if(j!==5)curtain(m,u,3.763,.037,6.982,1.627,6,2,0x7d9dad,steel)
+     if(j<4){
+      const sill=max(.27,sillGrade(m,u,.039,6.912,base)+.127)
+      curtain(m,u,sill,.041,6.943,3.494-sill,6,2,0x879fa8,steel)
+      pane(m,u,5.412,.046,7.021,.535,0xcb976a,11)
+     }
       if(j===0||j===2||j===3||j===5||j===6){
        const brand=['МЕБЕЛЬ','','Леонардо','ДЕТСКИЙ МИР','','СПОРТ','СТИЛЬ'][j]
        m.label(u,7.551,.133,6.36,1.281,brand,'#edebd8',j===3?'#3e5b72':'#48403c',0,'glass')
@@ -1594,8 +1605,13 @@ const {north,victorySquare,motherRussia,memorialGarden,europaSquareDoor,europaPa
      pane(m,x,3.561,.11,D-.096,.641,0x423e38)
      // 2024 cladding conceals the historic sawtooth coping. Strip signs
      // alternate with uninterrupted brown piers, topped by black canopies.
+     if(i===1&&[4,8,12,16].includes(j)){
+      for(let k=0;k<3;k++)pane(m,x,g+.069*k,.316+k*.019,D-.173,.061,0xb6aaa0)
+      pane(m,x,3.664,.184,D-.114,.445,j===12?0x456375:0x865341)
+      pane(m,x,3.849,.192,D*.638,.069,ivory)
+     }
      if(i===1&&j%3===0&&j!==6&&j!==18){
-      band(m,x,g-.159,.152,D-.514,4.309-g,0x87695a,.113)
+      band(m,x,g-.159,.152,D-.514,4.309-g,0xb28270,.113)
       for(let r=1;r<6;r++)pane(m,x,.387+r*.602,.284,D-.571,.027,0x544238)
      }
      if((i===1&&j%4===2)||(i===0&&j===1)){
@@ -1681,21 +1697,27 @@ const {north,victorySquare,motherRussia,memorialGarden,europaSquareDoor,europaPa
   },false,(l+r)/2)
  }
  function mallBay(m,u,width,y,variant,noCanopy=false){
-  const x=u,A=width*.318,wa=A*2,plaster=0xe7d2ab,brick=0x7d4d44
+  const x=u,A=width*.318,wa=A*2,plaster=0xe7ded0,brick=0x73483e
   band(m,x-width/2+.183,-1,0,.427,15.762,0x734038,.288)
   for(let j=0;j<4;j++)pane(m,x-width*.5+.194,j*3.911,.305,.491,.179,plaster)
-  pane(m,x,11.353,.04,width-.426,3.39,brick,7,width/3.5,1.111)
-  pane(m,x,12.142,.086,wa*.814,1.663,plaster)
-  curtain(m,x,12.224,.128,wa*.746,1.482,3,1,0x708881,steel)
+  // Pale upper gallery with recessed dark rectangular openings.
+  pane(m,x,11.353,.04,width-.426,3.39,plaster,11,width/3.5,1.111)
+  pane(m,x,11.749,.072,width-.737,2.117,brick,7,width/3.5,.841)
+  pane(m,x,12.062,.086,wa*1.022,1.595,plaster)
+  pane(m,x,12.151,.128,wa*.933,1.418,0x202c34,27)
+  band(m,x,13.835,.028,width-.414,.991,plaster,.268)
+  for(const s of [-1,1])pane(m,x+s*(width*.5-.342),11.541,.126,.178,2.271,plaster)
   band(m,x,11.249,.03,width-.351,.296,plaster,.263)
   band(m,x,10.951,.031,width-.429,.302,0xbaa98c,.15)
   for(let j=-4;j<=4;j++)pane(m,x+j*width*.09,10.973,.192,.133,.263,plaster)
   for(let s of [-1,1]){
    band(m,x+s*(A+.212),2.815,.007,.449,6.631,plaster,.247)
+   for(let j=0;j<9;j++)pane(m,x+s*(A+.212),3.676+j*.621,.256,.452,.037,0x907c66)
    band(m,x+s*(A+.199),3.131,.046,.638,.412,0xc0ad8e,.296)
    band(m,x+s*(A+.199),9.16,.029,.712,.281,0xc8b697,.275)
   }
   fan(m,x,9.279,.049,A,.858,0xaa8660)
+  if(width<3.5)arch(m,x,9.279,.275,A+.164,1.022,.038,0xa48e79)
   arch(m,x,9.279,.265,A,.858,.493,plaster)
   band(m,x,9.782,.122,.489,.718,ivory,.222)
   pane(m,x,3.172,.081,wa,6.164,0xc6ab85)
@@ -1769,6 +1791,10 @@ const {north,victorySquare,motherRussia,memorialGarden,europaSquareDoor,europaPa
      for(const [j,label] of ['GUESS','LIME','MISS SIXTY','strellson',"COLIN’S"].entries())
        brand(m,2.928,10-j*1.12,2.316,label,'#623e37','#f5ede6',.59)
      band(m,-4.32,14.4,.01,16.04,.627,oat,.24)
+     pane(m,-w/2+.92,11.343,.081,1.832,3.532,ivory,11)
+     pane(m,-w/2+.92,12.046,.089,1.653,1.572,0x6a483e,7)
+     pane(m,-w/2+.92,12.179,.101,1.391,1.248,0x212b32,27)
+     for(let j=0;j<13;j++)pane(m,-4.32,H+.025+j*.123,.124,16.04,.043,0xa7aeb0)
      for(const [j,label] of ['MAAG','ЛЭТУАЛЬ','Спортмастер'].entries())
        brand(m,-9.86+5.25*j,H+.84,4.83,label)
     }else if(i===1||i===10){
@@ -1978,19 +2004,51 @@ const {north,victorySquare,motherRussia,memorialGarden,europaSquareDoor,europaPa
    face(ctx,f,base,m=>{
     wall(m,w,H,stucco)
     pane(m,0,-.373,.018,w,1.662,0xa75f4e)
-    for(let h of [11.886,11.989,12.333])band(m,0,h,.046,w+.181,.138,pale,.199)
+    for(let h of [11.886,11.989,12.333]){
+     if(h===11.989)pane(m,0,h,.248,w+.181,.138,pale)
+     else band(m,0,h,.046,w+.181,.138,pale,.199)
+    }
     if(door){
      const x=i===10?.43:-.43
      pane(m,x,-.222,.048,2.026,3.516,ivory)
      pane(m,x,-.227,.077,1.454,3.29,0x49312b,26)
      pane(m,x,2.365,.116,1.543,.165,ivory)
+     if(i===10){
+      pane(m,x,2.491,.093,1.41,.664,0x443630)
+      for(let j=0;j<7;j++){
+       const pt=(k,r)=>[x+r*cos(k*PI/7),2.602+r*sin(k*PI/7),.134]
+       m.quad(pt(j,.552),pt(j+1,.552),pt(j+1,.602),pt(j,.602),0xb9a893)
+       if(j>0)m.quad([x-.021,2.601,.138],[x+.021,2.601,.138],pt(j+.08,.548),pt(j-.08,.548),0x8a6c58)
+      }
+      for(const s of [-1,1]){
+       pane(m,x+s*.368,.179,.106,.639,2.163,0x683728,26)
+       for(let j=0;j<2;j++){
+        pane(m,x+s*.366,.291+j*.958,.129,.474,.823,0x3f261c)
+        pane(m,x+s*.366,.327+j*.958,.148,.414,.759,0x703e2d,26)
+       }
+       m.box(x+s*.092,1.112,.152,.04,.32,.073,brass)
+      }
+     }
      pane(m,x,4.027,.073,.891,6.171,0x9f9e97,17,1,3)
      band(m,x,3.861,.026,1.846,.164,pale,.212)
-     for(let j=0;j<3;j++)band(m,x,5.381+j*1.521,.095,1.048,.086,steel)
+     for(let j=0;j<3;j++)pane(m,x,5.381+j*1.521,.102,1.048,.086,steel)
      for(let s of [-1,1])band(m,x+s*.695,3.967,.027,.161,6.587,pale,.126)
      if(i===15)m.label(.028,11.153,.103,3.753,.493,'РОССЕТИ','#c49b4f','#425061',0,'glass')
     }else{
      const n=max(1,Math.round(w/2.447))
+     if(i===9){
+      pane(m,0,-.339,.029,w,1.712,0x9a5142)
+      pane(m,0,1.294,.047,w,.083,0x8a5244)
+      for(let j=0;j<n;j++){
+       const x=w*((j+.5)/n-.5)
+       pane(m,x,.292,.061,.561,.651,0x393336)
+       for(let k=0;k<5;k++)pane(m,x,.311+.111*k,.077,.527,.044,0x74625a)
+       if(j%2===0){
+        pane(m,x,1.341,.106,.134,.137,0x86736a)
+        pane(m,x,1.414,.122,.215,.23,0x8c9395,23)
+       }
+      }
+     }
      if(i===12){
       // Three steps, a stepped white surround and the raised wreath.
       band(m,0,.197,.051,2.273,3.019,pale,.178)
@@ -2123,6 +2181,23 @@ const {north,victorySquare,motherRussia,memorialGarden,europaSquareDoor,europaPa
       m.box(-.318,H+1.102,-.18,13.079,2.128,.48,0xb88992)
       m.label(-.318,H+1.112,.118,12.827,1.958,'kari   |   kari KIDS','#f5ddee','#af627a',0,'glass')
       m.label(-2.362,H+2.987,.027,6.634,1.524,'МАЯК','#253557','#ddd8cd',0,'glass')
+      // Yellow verticals and the light cladding below the glazed lantern.
+      const end=w*.5-1.397
+      pane(m,end,.106,.157,2.685,H-.106,0xcacdd0,11,.58,2.1)
+      for(let j=0;j<3;j++){
+       pane(m,end-.782+j*.364,.122,.179,.221,8.58,j===1?0x314967:0xe9bc50)
+      }
+      for(let j=0;j<7;j++)pane(m,end,.17+j*1.252,.183,2.682,.047,0x928e87)
+      band(m,0,3.126,.111,w-.183,.214,0xb08d63,.113)
+      for(const u of [-6.91,-3.91]){
+       const sill=max(.235,sillGrade(m,u,.195,2.126,base)+.074)
+       for(const s of [-1,1])pane(m,u+s*1.2,.094,.201,.286,2.973,red)
+       pane(m,u,2.831,.206,2.741,.265,red)
+       pane(m,u,sill,.195,2.126,2.795-sill,0x8a9ba8,17)
+       pane(m,u,sill+.019,.205,.048,2.737-sill,0xbda577)
+       for(const s of [-1,1])pane(m,u+s*.159,1.119,.221,.042,.487,ivory)
+      }
+      for(let j=0;j<4;j++)pane(m,-.16+1.317*j,.179,.138,1.141,2.716,[0xdeb05d,0xcacdd1,0x536e9f,0x8b4960][j])
      }else{
       pane(m,-1.139,2.597,.136,7.619,5.201,0xa83149)
       m.label(-1.138,6.946,.164,7.218,1.241,'BALTMAXIMUS','#e8e4de','#b12946',0,'glass')
@@ -2141,12 +2216,16 @@ const {north,victorySquare,motherRussia,memorialGarden,europaSquareDoor,europaPa
    if(i===1||i===6)latch(ctx,f,i===1?6.897:-w*.5+3.212,.55,i===1)
   })
   ctx.job(-492.329,-561.96,m=>{
-   m.cone(0,H-.084,0,2.938,2.938,2.26,0xd4c29d,24,11)
+   m.cone(0,H-.084,0,2.938,2.938,2.26,0xe3e6e5,24,11)
    m.cone(0,H+2.174,0,3.045,3.045,.187,0x57483a,24)
    const pt=(j,k)=>[2.894*sin(j*tau/16)*cos(k*PI/12),H+2.346+2.667*sin(k*PI/12),2.894*cos(j*tau/16)*cos(k*PI/12)]
    for(let j=0;j<16;j++)for(let k=0;k<6;k++){
     m.quad(pt(j,k),pt(j+1,k),pt(j+1,k+1),pt(j,k+1),j%3?0x516374:0x738399)
-    m.beam(pt(j,k),pt(j,k+1),.093,ivory)
+    const edge=(q,s)=>{
+     const [x,y,z]=pt(j,q),angle=j*tau/16
+     return [x+s*.056*cos(angle),y,z-s*.056*sin(angle)]
+    }
+    m.quad(edge(k,-1),edge(k,1),edge(k+1,1),edge(k+1,-1),ivory)
     if(k===2)m.beam(pt(j,k),pt(j+1,k),.086,ivory)
    }
   },false,0,base)

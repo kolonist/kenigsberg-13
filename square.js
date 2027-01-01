@@ -140,23 +140,23 @@ const square=(()=>{
    m.box(.187,high/2,-d/2+.011,w,high,d,red,7,5)
    for(let s of [-1,1]){
     let x=.187+s*w/2
-    m.quad([x,high,-d],[x,high,0],[.187,high+1.482,0],[.187,high+1.482,-d],fog,3,23,4)
+    m.quad([x,high,-d],[x,high,0],[.187,high+.232,0],[.187,high+.232,-d],fog,3,23,4)
     for(let j=1;j<27;j++){
      let z=-d*j/27
-     m.quad([x,high+.022,z],[x,high+.022,z+.062],[.187,high+1.506,z+.062],[.187,high+1.506,z],0x819398)
+     m.quad([x,high+.022,z],[x,high+.022,z+.062],[.187,high+.256,z+.062],[.187,high+.256,z],0x819398)
     }
    }
    m.box(.187,high,0,w+.368,.236,.493,0x874c3b)
-   m.tri([-10.17,high,.017],[10.49,high,.017],[.187,high+1.486,.017],0xb8c3c4,10)
+   m.tri([-10.17,high,.017],[10.49,high,.017],[.187,high+.236,.017],red,7)
    // Window headers in stone, and alternating piers of the tall hall.
    for(let j=-6;j<=6;j++){
     let x=.183+j*1.567
     strip(m,x,3.319,-.038,.86,3.907,dark,.239)
     glazing(m,x,3.522,.216,.758,3.512,0x897f73,2)
     pane(m,x,5.243,.247,.759,.044,steel)
-    strip(m,x,7.196,-.032,1.067,.106,ecru,.367)
+    strip(m,x,7.196,-.032,1.067,.106,0x885240,.367)
     lightwell(m,x,7.942,.848,1.671,16,.022)
-    strip(m,x,9.694,-.044,1.104,.104,ecru,.293)
+    strip(m,x,9.694,-.044,1.104,.104,0x8c4c3b,.293)
    }
    for(let s of [-1,1]){
     const sill=max(.315,sillGrade(m,s*6.166,.064,8.642,base)+.156)
@@ -166,10 +166,15 @@ const square=(()=>{
    gate(m,0,.138,.093,1.972,dark)
    steps(m,0,0,3.163)
    eave(m,0,2.651,4.126,.942,steel)
-   // This rooftop sign is the only new label in this module.
-   m.label(.169,10.655,.296,7.49,1.046,'ЭПИЦЕНТР','#334d70','#d0d0c8',0,'office')
-   for(let s of [-1,1])m.box(.169+s*3.483,10.492,.118,.049,1.334,.278,steel)
-   for(let j=-1;j<2;j++)m.box(-4.326+j*.243,10.896-j*j*.34,.147,.38,.454,.382,[0x81a749,0xf6d341,0xd94728][j+1])
+   // The centre marker projects above the entrance while the gable stays bare.
+   m.box(0,3.126,.302,4.14,.819,.372,0xcac9c6)
+   m.label(0,3.111,.497,3.69,.583,'ЭПИЦЕНТР','#334d70','#d0d0c8',0,'office')
+   for(let s of [-1,1]){
+    pane(m,s*6.124,2.839,.432,7.981,.262,0x484658)
+    for(let i=0;i<5;i++)pane(m,s*(3.52+1.24*i),2.921,.438,.986,.067,0xe3d7c6)
+    pane(m,s*4.183,.173,.147,1.513,2.264,0xb6382e)
+    for(let i=0;i<3;i++)pane(m,s*4.183,.887+.221*i,.156,1.116,.068,0xf0d6b7)
+   }
   })
   for(let i of [2,10])face(frames[i],m=>{
    const w=frames[i].L
@@ -208,14 +213,18 @@ const square=(()=>{
    }
    for(let y of [7.23,9.957])pane(m,0,y,.041,w,.066,0x333333)
    const sill=max(.423,sillGrade(m,0,.031,w-.161,base)+.138)
-   glazing(m,0,sill,.031,w-.161,4.14-sill,0x8c9793,Math.round(w/.872))
+   glazing(m,0,sill,.031,w-.161,4.14-sill,0x9caba8,Math.round(w/.872))
    pane(m,0,2.351,.061,w,.055,0x242a33)
    for(let j=0,n=Math.round(w/2.63);j<=n;j++){
     const x=(w-.436)*(j/n-.5)
-    if(f===front&&Math.abs(x)<1.02)continue
-    m.box(x,1.915,.146,.342,5.114,.351,0x9d665b,7,3)
+    if(f===front&&(Math.abs(x)<1.02||Math.abs(x-3.691)<1.14))continue
+    // Brick fins taper towards their outer arrises.
+    const point=(s,y,d)=>[x+s*(d>.3?.122:.263),y,d]
+    for(const s of [-1,1])m.quad(point(s,-.56,.04),point(s,-.56,.442),point(s,4.16,.442),point(s,4.16,.04),s<0?0x9c5e51:0x75463b,7,.31,2.1)
+    pane(m,x,-.56,.442,.244,4.72,0xaa7165,7,.28,2.1)
    }
    strip(m,0,4.159,-.037,w+.111,.537,0x8a8886,.504)
+   pane(m,0,4.231,.477,w+.096,.381,0x847673,7,w/3,.19)
    if(f===front){
     const W=w*.443,x=-w*.178
     for(let j=0;j<3;j++){
@@ -223,21 +232,36 @@ const square=(()=>{
      strip(m,x,10.238+j*2.243,-.064,W,.217,fog,.291)
     }
     for(let s of [-1,1]){
-     const X=15.241+s*1.613
+     const X=s<0?3.691:15.241
      const plinth=max(-.048,sillGrade(m,X,.444,2.482,base)+.122)
      m.box(X,(H+plinth)/2,.093,2.482,H-plinth,.702,0x34565d,17,5)
      const bottom=max(.341,sillGrade(m,X,.461,2.123,base)+.12)
-     glazing(m,X,bottom,.461,2.123,H-.418-bottom,0x749ea9,3)
-     for(let j=0;j<9;j++)pane(m,X,j*2.027+.551,.489,2.189,.071,0x98b7bc)
+     glazing(m,X,bottom,.461,2.123,H-.418-bottom,0x8ab4c2,3)
+     for(let j=0;j<9;j++)pane(m,X,j*2.027+.551,.489,2.189,.071,0xc3d1d2)
+     for(let j=0;j<3;j++){
+      const y=bottom+.345+j*2.035
+      pane(m,X,y,.491,1.868,1.346,0x6e929f,27)
+      pane(m,X,y+1.329,.497,1.868,.066,0xcdd1cf)
+     }
      for(let u of [-1,1])strip(m,X+u*1.154,.187,.417,.098,H-.321,0xaab8b7,.114)
      m.box(X,H-.13,.149,2.497,.341,.801,ecru)
     }
     gate(m,0,max(.13,sillGrade(m,0,.107,1.861,base)+.042),.107,1.861,dark)
     steps(m,0,0,5.863)
-    eave(m,0,3.066,6.237,.875,steel)
+    // Brick plinth and the visible plate of the raised walkway.
+    for(const s of [-1,1]){
+     const length=w*.5-2.95,x=s*(2.95+length*.5)
+     pane(m,x,-.45,.38,length,.883,0x8d6454,7,length/2,.27)
+     for(const y of [.51,1.07])pane(m,x,y,.392,length,.038,0xaaa19b)
+     for(let j=0;j<=8;j++)pane(m,x+length*(j/8-.5),.426,.402,.033,.699,0x9c9b95)
+    }
+    for(let i=-1;i<=1;i++){
+     pane(m,i*1.62,1.267,.067,1.46,.717,0xa8834c,16)
+     pane(m,i*1.62,2.546,.067,1.46,1.446,0x67949f,17)
+    }
     // Original seasonal window graphics, two faded panels beside the lifts.
     for(let j=0;j<2;j++){
-     const x=5.927+4.183*j
+     const x=-4.362+4.183*j
      strip(m,x,5.787,-.018,3.959,2.257,j?0x853331:0xbd8f3d,.205)
      for(let t=0;t<6;t++)m.tri([x,6.927,.203],[x+.931*cos(t*PI/3),6.927+.931*sin(t*PI/3),.203],[x+.861*cos(t*PI/3+.165),6.927+.861*sin(t*PI/3+.165),.203],ecru)
     }
@@ -299,7 +323,9 @@ const square=(()=>{
   })
   for(let [i,f] of frames.entries())face(f,m=>{
    const w=f.L,old=!inner&&!shed&&f===main
-   wall(m,w,h,old?0xc27b57:outer?0xe0c284:0xc5ac87,old?7:11,0x514b44,.389)
+   const streetRow=old&&id===149099496
+   wall(m,w,h,streetRow?0xe4c891:old?0xc27b57:outer?0xe0c284:0xc5ac87,old&&!streetRow?7:11,0x514b44,.389)
+   if(streetRow)pane(m,0,.078,.082,w,.512,0x944837,7,w/3,.19)
    if(w<2.391)return
    const bays=Math.round(w/(shed?3.423:2.663)),b=w/bays
    for(let j=0;j<bays;j++){
@@ -316,7 +342,14 @@ const square=(()=>{
      if(j%3===1&&shed)m.box(x,2.501,.178,.391,.052,.291,0xf6d8a4,-1)
     }
    }
-   if(old)strip(m,0,2.698,-.02,w+.04,.329,0x2d655c,.247)
+   if(streetRow){
+    for(let j=0;j<bays;j++){
+     let x=b*(j+.5-bays/2)
+     pane(m,x,2.539,.106,b-.147,.37,j%3?0x266b59:0x894834)
+     if(j%2)pane(m,x,2.682,.12,b*.665,.068,0xf5df9a)
+     pane(m,x-b*.5,.34,.112,.166,h-.452,0xc17f57)
+    }
+   }else if(old)strip(m,0,2.698,-.02,w+.04,.329,0x2d655c,.247)
    if(shed||inner)strip(m,0,2.487,-.087,w+.079,.116,0x4f4946,.654)
    if(f===front){
     gate(m,0,.102,.069,1.862,steel)
@@ -679,7 +712,7 @@ const square=(()=>{
   roof(h)
   for(let [i,f] of frames.entries())face(f,m=>{
    const w=f.L,main=i===1,yard=i>=5
-   wall(m,w,h,main?0xeee1c5:0xe1d5bc,0,yard?0x918776:0xb8a489,2.865)
+   wall(m,w,h,main?0xeee1c5:i===2?0xe4c282:0xe1d5bc,0,yard?0x918776:0xb8a489,2.865)
    slope(m,frames,i,h,2.61,2.695,0xb85838)
    if(w<2.5)return
    strip(m,0,2.898,-.063,w,.207,pale,.276)
@@ -721,7 +754,7 @@ const square=(()=>{
     const b=w/n,x=(j-(n-1)*.5)*b
     if(main&&Math.abs(x)<7.46)continue
     for(let q=0;q<4;q++){
-     if(!q&&i===8&&Math.abs(x)<.1)continue
+     if(!q&&(i===8&&Math.abs(x)<.1||i===2&&j===1))continue
      const y=q?3.974+(q-1)*3.193:.746
      lightwell(m,x,y,1.34,1.731,27,.037)
      pane(m,x,y+1.221,.096,1.343,.067,ecru)
@@ -739,6 +772,17 @@ const square=(()=>{
      strip(m,x+b*.427,2.953,-.028,.298,9.515,pale)
      m.box(x,h+.563,-.876,1.364,1.384,1.621,0x9d543e,25)
      pane(m,x,h+.338,-.058,.912,.742,0x6a6561,16)
+    }
+   }
+   if(i===2){
+    // Curved service canopy at the east end of the Baranova facade.
+    const x=(1.5/Math.round(w/2.647)-.5)*w
+    pane(m,x,.044,.141,1.951,2.493,0x50382d,26)
+    pane(m,x,.044,.164,.073,2.487,steel)
+    const pt=(j,d)=>[x+1.263*cos(j*PI/10),2.511+.769*sin(j*PI/10),d]
+    for(let j=0;j<10;j++){
+     m.quad(pt(j,.031),pt(j,1.267),pt(j+1,1.267),pt(j+1,.031),0x445663,10)
+     m.beam(pt(j,1.267),pt(j+1,1.267),.067,steel)
     }
    }
    if(!main)return
@@ -877,6 +921,8 @@ const square=(()=>{
     // The inside of the arc faces the lower cathedral yard. Green drain
     // stacks sit in the joints, so the white piers stay uninterrupted.
     strip(m,0,-.483,-.052,w,.102,teal,.197)
+    pane(m,0,-.316,.019,w,.686,0x585956,21,w/2,.27)
+    pane(m,0,.382,.024,w,.064,pale)
     if(wide){
      const x=w/2-.421,g=relief.grade(...f.at(x))-base
      strip(m,x,g+.269,-.031,.157,h-g-.317,0x365450,.267)

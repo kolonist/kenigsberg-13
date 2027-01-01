@@ -291,12 +291,17 @@ function entranceModel(m,id,portalOnly=false){
     box(0,3.184,1.59,3.009,.099,.115,black);
     box(0,3.176,.749,.416,.054,.146,0xf5c990,-1);
     m.glow(0,3.1,.888,.281,0xf6b56f);
+    // Dark standing seams and folded fascia against the brick wing.
+    for(const s of [-1,1]){
+      bar([s*1.578,3.183,1.789],[0,3.578,1.789],.062,black);
+      bar([s*1.28,2.714,1.589],[s*1.28,3.178,1.076],.074,brown);
+    }
     // A linen admissions notice is hung from the front truss.
     for(const s of [-1,1]){
       bar([1.019*s,3.216,1.611],[1.019*s,3.069,1.611],.023,brass);
       bar([1.156*s,2.517,1.615],[1.156*s,3.118,1.615],.019,earth);
     }
-    box(0,2.811,1.61,2.306,.662,.027,0xe7d2ab);
+    box(0,2.811,1.61,2.306,.662,.027,0xc0ad8e);
     // Narrow hand-painted letters remain legible as the camera approaches.
     // Pairs of digits are x and y on a 6 x 8 grid, spaces lift the brush.
     const type={

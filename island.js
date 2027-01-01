@@ -25,12 +25,12 @@ function island(ctx,osm,k,n,p,t){
   ash=0x928e88,slate=0x75808f,rust=0xbe5c3a,brick=0x934635,gold=0xdbaa65,patina=0x5d988e
  const wall={blue:0xd9e6ef,lime:0xe6e8df,mint:0xe1d5c6,pavlova12:0xe9ebef,
   pavlova14:0xefe9dc,pavlova22:0xe7e6dd,pavlova30:0xc2a687,grocer:0x606166,kiosk:0x674331,
-  garden:0xffe6b5,five:0xc4c6b7,nine:0xc5d5d9,oct53:0xe3e1dc,copper:patina,
+  garden:0xffefcf,five:0xc4c6b7,nine:0xc5d5d9,oct53:0xe3e1dc,copper:patina,
   rotunda:0xf7f8fa,tower21:0xd68159,tower15:0xe6976e,long:0xaa5e42,
   garage:0x78797e,turret:0xb95e47,spar:0x97756b}[site]
  const accent=blue?0x8db6d2:site==='lime'?0xa6c683:site==='mint'?0xb97156:
   site==='pavlova12'?0x536986:site==='pavlova14'?0x667c91:site==='pavlova22'?0x7793a9:
-  site==='pavlova30'?0x979392:end?0x576a7a:garden?0xf27d4b:0x868885
+  site==='pavlova30'?0x979392:end?0x576a7a:garden?0xe9aa7a:0x868885
  const edges=[],hull=n*(n===1?3.62:k==='white'?2.89:2.68)+.34
  ctx.corners(p,(x,z,u,v,L,a)=>{
    ctx.lineWall(x,z,u,v,.063,hull)
@@ -304,6 +304,12 @@ function island(ctx,osm,k,n,p,t){
    if(L<3.52)return
    const face=i===18||i===19||i===1,count=max(1,Math.round(L/3.105)),d=L/count
    const pos=face?floor(count*.251):-1
+   if(i===18){
+    // Broad overhanging red eaves behind the glazed semicircular stair head.
+    projecting(m,0,H-.132,-.197,L+.29,.196,.749,0x96463b)
+    m.quad([-L/2,H,.541],[L/2,H,.541],[L/2,H+.653,-1.62],[-L/2,H+.653,-1.62],0xae513b,25,L/3,1)
+    for(let s of [-1,1])foundationShrubs(m,s*.338*L,0,.496,5,.769,1.224)
+   }
    for(let j=0;j<count;j++){
      let x=(j+.5-count/2)*d
      if(j===pos){
