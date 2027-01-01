@@ -335,13 +335,20 @@ function textures(gl){
    const cols=size>=6?2:1,W=S/cols,H=floor(S*cols/size)
    const left=page.slot%cols*W,top=floor(page.slot++/cols)*H
    page.ctx.drawImage(canvas,0,0,256,84,left,top,W,H)
-   ct.drawImage(page.ctx.canvas,0,0);uploadSlice(page.layer)
+   // The mall submits hundreds of labels in one mesh. Upload a full
+   // page once and flush its last partial page before returning the room.
+   if(type!=='mall'||page.slot===size){
+     ct.drawImage(page.ctx.canvas,0,0);uploadSlice(page.layer)
+   }
    const id=[page.layer,(top+1.5)/S,(top+H-1.5)/S,(left+1.25)/S,(left+W-1.25)/S]
    labels.set(key,id);return id
  }
  const docs=new Map()
 
- return {paper(id){
+ return {flushMall(){
+    const size=signCapacity('','mall'),page=pages[size]
+    if(page&&page.slot<size){ct.drawImage(page.ctx.canvas,0,0);uploadSlice(page.layer)}
+ },paper(id){
     if(docs.has(id))return docs.get(id)
     if(typeof paperArt!='function'||!archive[id])return 13
     ct.save();paperArt(id,canvas);ct.restore()
@@ -550,6 +557,7 @@ function paintSign(ct,text,fg,bg,type,aspect){
    ct.restore()
 }
 function signCapacity(text,type){
+   if(type==='mall')return 24
    // Half-width glass fasciae and short storefront names. Keep the larger
    // slots for registration plates, enamel numbers and clue graphics.
    if(type==='glass'&&!/\d/.test(text)&&text.length<=12)return 12
@@ -880,10 +888,13 @@ function roomSight(vertices){
 
 // The offline baker and room upload walk the same packed rectangles. Leave
 // four texels between charts so bilinear filtering and WebP chroma stay local.
-function roomCharts(a,n){
- const charts=[],width=1536
+function roomCharts(a,n,id,panels=[]){
+ const charts=[],width=id==='mall'?3072:1536
  const same=(i,j)=>a[i]===a[j]&&a[i+1]===a[j+1]&&a[i+2]===a[j+2]
- for(let i=0;i+54<=n*9;i+=27){
+ // A planar chart may be clipped by several outside walls or an atrium.
+ // Preserve a common texel pitch across the triangulated and regular parts.
+ for(const panel of panels)charts.push({j:panel.j,w:52,h:52,panel})
+ for(let i=panels.at(-1)?.end||0;i+54<=n*9;i+=27){
    if(!same(i,i+27)||!same(i+18,i+36))continue
    const j=i;i+=27
    const t=Math.round(a[j+8])
@@ -894,7 +905,7 @@ function roomCharts(a,n){
    if(A<.045||B<.045||A*B<.088||abs(u*l+v*m+w*k)>.001||
       abs(x+u+l-a[j+18])+abs(y+v+m-a[j+19])+abs(z+w+k-a[j+20])>.001)continue
    const horizontal=abs(v)+abs(m)<.001
-   const density=horizontal?(abs(y-3.5*Math.round(y/3.5))<.055?25:y>2.65&&A*B>49?6:23):10
+   const density=id==='mall'?(horizontal?4.8:3.75):horizontal?(abs(y-3.5*Math.round(y/3.5))<.055?25:y>2.65&&A*B>49?6:23):10
    charts.push({j,w:Math.ceil(Math.sqrt(A)*density),h:Math.ceil(Math.sqrt(B)*density)})
  }
  charts.sort((a,b)=>b.h-a.h)
@@ -2945,8 +2956,15 @@ function renderer(canvas){
        gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint32Array(live),gl.STATIC_DRAW)
      }
      buff.plates=prepareRoom(m.interior)
-     const {charts,width,height}=roomCharts(data,buff.n),uv=new Uint16Array(size/9*2)
-     for(const {j,x,y,w,h} of charts){
+     const {charts,width,height}=roomCharts(data,buff.n,m.interior,m.panels),uv=new Uint16Array(size/9*2)
+     for(const {j,x,y,w,h,panel} of charts){
+       if(panel){
+         for(let k=j;k<panel.end;k+=9){
+           uv[k/9*2]=Math.round((x+(data[k]-panel.x)*w/13)/width*65535)
+           uv[k/9*2+1]=Math.round((y+(panel.z+13-data[k+2])*h/13)/height*65535)
+         }
+         continue
+       }
        const l=Math.round(x/width*65535),r=Math.round((x+w)/width*65535)
        const t=Math.round(y/height*65535),b=Math.round((y+h)/height*65535)
        uv.set([l,t,r,t,r,b,l,t,r,b,l,b],j/9*2)

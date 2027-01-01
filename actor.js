@@ -277,7 +277,7 @@ function stairPath(city,P){
   const top=d=>{
     const x=P.x+s*d,z=P.z-c*d;
     if(city.treadAt)return city.treadAt(x,z,P.y);
-    return city.onStairs(x,z)?city.surface(x,z,P.y):null;
+    return city.onStairs(x,z,P.y)?city.surface(x,z,P.y):null;
   };
   if(top(0)===null&&top(.42)===null&&top(-.42)===null&&top(.81)===null&&top(-.81)===null)return null;
   const at=d=>top(d)??city.surface(P.x+s*d,P.z-c*d,P.y)??P.y;

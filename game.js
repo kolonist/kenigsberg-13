@@ -105,13 +105,22 @@ function roomFrames(room,id){
    const entrance=wide(1.09,1.065,7.06,0,-3.2,1.02)
    entrance.frame[1]=1.96
    entrance.zone.w=1.91
-   const ascent=wide(.06,2.19,1.98,0,-6.92,1.21)
-   ascent.frame[1]=4.04
-   Object.assign(ascent.zone,{w:1.75,d:5.15,flight:true})
+   for(const [x,z] of room.flights){
+     const ascent=wide(x+.06,2.19,z+1.98,x,z-6.92,1.21)
+     ascent.frame[1]=4.04
+     Object.assign(ascent.zone,{w:1.75,d:5.15,flight:true})
+   }
+   compose(3.64,1.69,-1.27,2.58,3.8,1.18,1.12,1.94)
+   // Keep the curved balustrades, signboards and the next wing in view.
+   compose(-55.34,1.59,-49.76,-61.03,-54.4,1.09,4.2,4.2).frame[1]=1.74
+   compose(-2.39,1.52,-72.31,1.74,-76.38,1.01,2.82,2.67).frame[1]=1.82
+   compose(64.53,1.45,-94.62,69.46,-97.8,1.03,3.5,2.18).frame[1]=1.94
+   compose(56.82,1.68,-103.16,60.9,-99.2,1.09,3.3,3.8,9.72).frame[1]=1.7
+   compose(53.35,1.44,-95.12,60.28,-98.6,1.07,4,3.8,14.58).frame[1]=1.83
    for(const s of [-1,1]){
-     wide(s*5.61,2.14,6.83,s*5.68,.17,1.28,room.deck).zone.w=1.52
+     wide(s*5.61,2.14,.91,s*5.68,-4.17,1.28,room.deck).zone.w=1.52
      wide(s*5.59,2.32,-11.78,s*5.62,-5.24,1.27,room.deck).zone.w=1.52
-     for(const z of [-11.69,6.34])wide(6.89*s,2.04,z,0,z,1.32,room.deck).zone.d=1.3
+     for(const z of [-11.69,-.27])wide(6.89*s,2.04,z,0,z,1.32,room.deck).zone.d=1.3
    }
  }else if(id==='market'){
    // Look through the gates on arrival. Each narrow aisle has its own
@@ -258,7 +267,7 @@ function reachable(room,p,q){
  // A short reach across the near edge is fine. A chair or another
  // counter between the actor and the object isn't part of that reach.
  if(!q.read){
-   for(const [x,z,w,l,h,b=0] of room.walls){
+   for(const [x,z,w,l,h,b=0] of room.nearby?.(p.x,p.z)||room.walls){
      if(b>p.y+1.36||b+h<p.y+.68)continue
      const a=(x-w/2-q.x)/(dx||1e-8),c=(x+w/2-q.x)/(dx||1e-8)
      const u=(z-l/2-q.z)/(dz||1e-8),v=(z+l/2-q.z)/(dz||1e-8)
@@ -288,7 +297,7 @@ function actionVisible(room,p,q,X,H,Z,ax,ay,az,fov,aspect){
 }
 
 function fixedView(room,{x,y,z},aspect,previous,interest,travelX=0,travelZ=0,id,cut){
- const {occluders,overhead}=room.lensSpace(y)
+ const {occluders,overhead}=room.lensSpace(y,x,z)
  const prop=interest?.action,prior=interest?.prior
  // Keep the current side for short steps across a sill. A new shot
  // must work here as well as a stride ahead, where the tolerance is
@@ -377,7 +386,7 @@ function fixedView(room,{x,y,z},aspect,previous,interest,travelX=0,travelZ=0,id,
    }else cost+=.55*(1-dz/d)
    if(prior&&!fits(prior[0]-X,prior[1]-h,prior[2]-Z,.12,.95))cost+=3
    if(prop)cost+=.64*hypot(X-prop.x,Z-prop.z)/(c.fov||1.27)
-   for(const [u,v,w,depth,height,base=0] of room.walls){
+   for(const [u,v,w,depth,height,base=0] of room.nearby?.(x,z)||room.walls){
      if(base!==y||height>1.17||height<.14)continue
      const a=(u-w/2-x)*ix,b=(u+w/2-x)*ix,f=(v-depth/2-z)*iz,g=(v+depth/2-z)*iz
      const t=max(0,min(a,b),min(f,g))
@@ -410,7 +419,7 @@ function fixedView(room,{x,y,z},aspect,previous,interest,travelX=0,travelZ=0,id,
  }
  if(previous&&consider(previous,true))return previous
  for(const zone of room.plans??=roomFrames(room,id)){
-   if(zone.y!==y&&!(zone.flight&&room.onStairs(x,z)))continue
+   if(zone.y!==y&&!(zone.flight&&room.onStairs(x,z,y)))continue
    if(abs(zone.x-x)>zone.w+.45||abs(zone.z-z)>zone.d+.45)continue
    for(const c of zone.angles)if(c!==previous)consider(c,false)
  }
@@ -2952,7 +2961,7 @@ function createGame(){
    ;[vx,vz]=wharf.guide(P.x,P.z,vx,vz)
   }
   let x=P.x,z=P.z,parts=Math.ceil(abs(speed)*dt/.1)
-  const walls=inside?inside.walls:city.nearby(P.x,P.z)
+  const walls=inside?inside.nearby?.(P.x,P.z)||inside.walls:city.nearby(P.x,P.z)
   const edges=inside?null:city.facesAt(P.x,P.z)
   function solve(x0,z0){
     // Project the whole step onto a contacting edge. Resolving X and Z
@@ -3039,7 +3048,7 @@ function createGame(){
   if(!real&&abs(strideSpeed)<.035)strideSpeed=0
   let ground=inside?null:city.locate(P.x,P.z,P.y)
   const path=scripted===null&&(!inside||inside.onStairs)?stairPath(inside||city,P):null
-  const upstairs=!!path||(inside?inside.onStairs?.(P.x,P.z):city.stairsAt(P.x,P.z)!==null)
+  const upstairs=!!path||(inside?inside.onStairs?.(P.x,P.z,P.y):city.stairsAt(P.x,P.z)!==null)
   climbing=mix(climbing,upstairs?1:0,1-Math.exp(-dt*13))
   if(real>2.7){effort=min(runLimit,effort+dt);if(effort>=runLimit)tired=true}
   else {effort=max(0,effort-dt*runLimit/catchBreath);if(effort<=.00001)tired=false}
@@ -3122,7 +3131,7 @@ function createGame(){
  function traceLens(dest,dt){
    const vx=dest[0]-P.x,vz=dest[2]-P.z,dy=dest[1]-1.56
    let limit=1,last=null
-   const blockers=inside?inside.walls:city.nearby(P.x,P.z)
+   const blockers=inside?inside.nearby?.(P.x,P.z)||inside.walls:city.nearby(P.x,P.z)
    for(let b of blockers){
     if(b.winch&&memory.winch||b.rescue&&memory.gangway||b.openRail&&!memory.gangway)continue
     const h=b[4]??4
@@ -3191,7 +3200,7 @@ function createGame(){
    cam.lastX=x;cam.lastZ=z
  }
  function indoorCamera(dest,focus,dt){
-   const {x,z,y}=P,space=inside.lensSpace(y)
+   const {x,z,y}=P,space=inside.lensSpace(y,x,z)
    const bearing=Math.atan2(x-dest[0],dest[2]-z),reach=dist(dest[0],dest[2])
    const fresh=!cam||!orbit||orbit.room!==inside
    if(fresh)orbit={room:inside,x,z,a:bearing,d:reach,h:dest[1],floor:y,rate:0,pull:0,rise:0,
@@ -3565,7 +3574,7 @@ function createGame(){
  // One soft silhouette in the existing transparent batch. Blend the
  // direction of nearby sources instead of snapping at lamp boundaries.
  function castFootprint(m,y,lights){
-   if(P.y<blackoutHeight()||inside.onStairs?.(P.x,P.z))return
+   if(P.y<blackoutHeight()||inside.onStairs?.(P.x,P.z,P.y))return
    let dx=0,dz=0,sum=0
    for(const [x,h,z,r] of lights){
      const u=P.x-x,v=P.z-z,height=h-P.y
@@ -3945,7 +3954,7 @@ function createGame(){
    if(post)casters.push(dynamic)
    const lid=room==='loft'?waterworks.lidPose(inside.spots.find(s=>s.id==='tackle'),take):null
    const valves=room==='postbox'?waterworks.valvePose(inside.spots.find(s=>s.id==='valves'),time,take):null
-   gpu.draw(buffers,cam,look,P,time,!!room,lights,{casters,horizon,valves,lid,room:inside,vision,blackout:blackoutHeight(),interiorRange:room==='museum'?51:29,post,snowTime,snow:Math.round((1-(shot?.day||0))*(factor<.6?1050:post?3700:1750)),radio:signal,fov:gallery?gallery.view.fov():scene=='call'?1.79:room?(cam.fov??1.43):1.81,fog:fog(),...shot})
+   gpu.draw(buffers,cam,look,P,time,!!room,lights,{casters,horizon,valves,lid,room:inside,vision,blackout:blackoutHeight(),interiorRange:room==='mall'?65:room==='museum'?51:29,post,snowTime,snow:Math.round((1-(shot?.day||0))*(factor<.6?1050:post?3700:1750)),radio:signal,fov:gallery?gallery.view.fov():scene=='call'?1.79:room?(cam.fov??1.43):1.81,fog:fog(),...shot})
  }
  function frame(dt){
    advanceFrame(dt)
