@@ -487,6 +487,12 @@ function createGame(){
   showChart()
   pockets()
   memory.passages??=[]
+  // Earlier walks could enter through an open leaf. Keep that route on a
+  // return visit without awarding a key the player never picked up.
+  if(!memory.slots.includes('church')&&(memory.passages.includes('cellar')||
+     memory.items.includes('reel')||memory.found.some(id=>['cellar','cellar+','gilding'].includes(id)))){
+    memory.slots.push('church');write(saveKey,memory)
+  }
   pulling=extending=0;scarfAt=-100;scarfTick=-1;memory.yards??=[];turnLock=reaction=null
   callback=null;memory.lines??=memory.phone?[memory.phone]:[]
   // Keep old street discoveries when a closed door gains an interior.
@@ -1280,9 +1286,23 @@ function createGame(){
          shot={fov:1.55,blackout:i<0?100:-100,powerFront:i<0?-17:i>=row.length-1?100:(row[i]+row[i+1])*.5}
        }else{
          const [x,y,z]=inside.spots.find(s=>s.kind==='down').pos
-         cam=[x+.44-.48*f,1.14+.21*f,z+1.29-.53*f]
-         look=[x-.09,1.12-.33*f,z-.4*f]
-         shot={fov:1.97}
+         if(t<1.04){
+           cam=[x-.29+.06*t,1.17,z+.52]
+           look=[x-.033,1.082,z+.056]
+           shot={fov:2.24*min(1,innerWidth/innerHeight*1.17),macro:true}
+         }else if(t<2.08){
+           cam=[x-.82+.21*(t-1),1.46,z+2.01]
+           look=[x-.35,1.18,z-.34]
+           shot={fov:1.62*min(1,innerWidth/innerHeight*1.43)}
+         }else{
+           // The lens passes through the left leaf, then follows the 313 mm treads.
+           const steps=(t-2.08)/.36,phase=steps*PI
+           const u=x-.56+.27*smooth((steps-3)/5)+.026*sin(phase)
+           const h=1.53-.164*steps-.023*cos(2*phase),v=z-.4-.313*steps
+           cam=[u,h,v];look=[u+.08,h-1.42+.47*smooth((steps-4)/4),v-1.65]
+           shot={fov:1.48}
+           for(let i=1;i<=8;i++)if(cue(2.08+.36*i))sound.step('stone',false,room)
+         }
        }
      }
      if(t>=q.duration)finishInsert()
@@ -1689,7 +1709,7 @@ function createGame(){
     else transition(id,false,'reverse')
    }
    else if(kind=='exit')transition(trail[trail.length-1]?.id||'',true)
-   else if((kind==='final'||kind==='down'&&memory.items.includes(sockets[room][2]))&&!memory.slots.includes(room))tryLock(room)
+   else if((kind==='final'||kind==='down'&&(room==='church'||memory.items.includes(sockets[room][2])))&&!memory.slots.includes(room))tryLock(room)
    else if(kind=='down')transition(room=='church'?'cellar':'lab')
    else if(kind=='pickup'||kind=='relic'){sound.fx('paper');examine.show(id)}
    else if(kind=='phone')directory(city.phones.find(p=>p[2]==id))
@@ -1994,8 +2014,8 @@ function createGame(){
     }
     return
   }
-  if(a==='descend'&&page==='fit'&&(room==='church'||room==='bunker')){
-    resume();transition(room==='church'?'cellar':'lab');return
+  if(a==='descend'&&page==='fit'&&room==='bunker'){
+    resume();transition('lab');return
   }
   if(a.startsWith('use-')&&page=='fit'){
     const id=a.slice(4),socket=sockets[room]
@@ -2004,7 +2024,7 @@ function createGame(){
     }
     if(!memory.slots.includes(room))memory.slots.push(room)
     write(saveKey,memory);sound.cue('open',9)
-    insert(room,{},()=>say(socket[3]));return
+    insert(room,{},room==='church'?()=>transition('cellar'):()=>say(socket[3]));return
   }
   if(a=='skip'&&scene=='intro')skipIntro()
   if(a==='skip'&&scene==='monitor'&&timer>.32){endMonitor();return}
@@ -2233,7 +2253,7 @@ function createGame(){
     if(target.kind==='detail')label=({bunker:'Открыть папку',cellar:'Снять оттиск',hospital:'Рассмотреть перфокарту'})[room]||label
     if(target.kind=='relic')label='Открыть тайник'
     if(target.kind=='pickup')label=target.id==='sprat'?'Рассмотреть банку':'Рассмотреть предмет'
-    if(target.kind==='down')label=room==='church'?'Спуститься в крипту':'Спуститься в лабораторию'
+    if(target.kind==='down')label=room!=='church'?'Спуститься в лабораторию':memory.slots.includes('church')?'Спуститься в крипту':'Осмотреть замок решётки'
     if(target.kind==='final'&&!memory.slots.includes(room))label='Осмотреть · '+sockets[room][0]
     if(target.kind=='paper')label=({tram:'Осмотреть кабину',lightbox:'Рассмотреть афишу',boat:'Снять афишу «Ласточки»',medic:'Проверить дверь',plate:'Сверить номер',letter:'Достать открытку'})[target.id]||label
     if(target.kind==='leaf'){
@@ -3398,15 +3418,20 @@ function createGame(){
       }
     }
     if(room==='church'){
-      const [x,y,z]=inside.spots.find(s=>s.kind==='down').pos
+      const gate=inside.spots.find(s=>s.kind==='down'),[x,y,z]=gate.pos
       const t=take?.kind==='church'?take.t:memory.slots.includes('church')?Infinity:0
-      const pull=smooth((t-.24)/.54)
+      gate.openLeaf(m,smooth((t-1.1)/.9))
+      const pull=smooth((t-.48)/.47)
+      if(t>0&&memory.items.includes('key')){
+        placeModel(m,'key',x,y,z+.021+.07*(1-smooth(t/.19)),.186,time,0,PI/2-1.57*smooth((t-.19)/.39),PI/2)
+        m.at()
+      }
       m.box(x+.505+.89*pull,1.137,z+.007,1.51,.062,.061,0x726958,23)
       for(let j=0;j<3;j++)m.box(x+.231+j*.206,1.137,z+.026,.059,.127,.097,0x473d30,10)
-      if(t>.72){
-        const f=smooth((t-.72)/.39)
+      if(t>.98){
+        const f=smooth((t-.98)/.39)
         m.glow(x-.141,1.12,z-3.686,.67*f,0xff8d48)
-        lights=[[x-.141,.814,z-1.6,.1+4.14*f,0xff9348],...lights.slice(0,7)]
+        lights=[[x-.141,.814,z-1.6,.1+4.14*f,0xff9348],[x-.58,-.32,z-2.67,.1+2.56*f,0xffb668],...lights.slice(0,6)]
       }
     }
     if(room==='loft'){

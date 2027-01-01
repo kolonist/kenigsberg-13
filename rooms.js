@@ -214,11 +214,11 @@ function makeRoom(m,id,items={},saved={}){
     const p=(u,v)=>[x+Math.cos(a)*u-Math.sin(a)*v,y,z+Math.sin(a)*u+Math.cos(a)*v];
     q(p(-w/2,d/2),p(w/2,d/2),p(w/2,-d/2),p(-w/2,-d/2),c,t,u,v);
   }
-  function hoop(x,y,z,r,c,s=.04,n=16){
+  function hoop(x,y,z,r,c,s=.04,n=16,beam=line){
     let a=[x+r,y,z];
     for(let i=1;i<=n;i++){
       const p=[x+r*Math.cos(i*2*pi/n),y+r*Math.sin(i*2*pi/n),z];
-      line(a,p,s,c);a=p;
+      beam(a,p,s,c);a=p;
     }
   }
   // Polygonal cylinder with faceted lighting, also used for cones and fluted columns.
@@ -268,12 +268,14 @@ function makeRoom(m,id,items={},saved={}){
       b(X,.16,z+.061,.479,.32,.49,0x645345,21);
       b(X,y-.057,z+.063,.44,.183,.47,0xdac6a0,21);
       line([X-.147*a,.345,f],[X-.147*a,2.218,f],.084,0xded1b4,21);
-      // Hinge the left leaf inwards. The key releases the second bolt,
-      // but the stairs are usable as soon as the player finds them.
+      if(a>0)leaf(m,a,0);
+    }
+    function leaf(m,a,t){
+      const b=(...args)=>m.box(...args),line=(...args)=>m.beam(...args);
       if(a<0){
-        const t=1.38,pivot=x-.881;
+        const pivot=x-.881;
         m.at(pivot-pivot*cos(t)-f*sin(t),f+pivot*sin(t)-f*cos(t),t);
-        hoop(x-.192,1.029,f+.094,.093,brass,.019,10);
+        hoop(x-.192,1.029,f+.094,.093,brass,.019,10,line);
         b(x-.192,1.137,f+.07,.063,.071,.11,brass);
       }
       const X2=x+a*.455;
@@ -307,6 +309,10 @@ function makeRoom(m,id,items={},saved={}){
     disc(x+.141,1.019,f+.149,.043,black,0,10);
     b(x+.141,.977,f+.151,.039,.081,.012,black);
     quatrefoil(x+.141,1.183,f+.154,.083,0x4c3b2b);
+    // Match the oak leaves and ring pulls on the cellar side of the cut.
+    m.at(0,0,0,-1.64);
+    door(x,'landing','',false,z-3.49,1.63);
+    m.at();
     // Luminous reflection from the submerged landing, warm practical above.
     b(x,1.204,z-3.37,.427,.071,.07,0x492c1f,10);
     for(let i=-5;i<=5;i++){
@@ -314,7 +320,7 @@ function makeRoom(m,id,items={},saved={}){
       shaft([U,.029,f+.07],[U+.102,.029,f+.07],[V+.162,.029,f+2.18],[V,.029,f+2.18],0x592711);
     }
     wall(x,z+.167,2.37,.359,3.35);
-    spot('down',x,z+.46,[x+.141,1.019,f+.166]);
+    spot('down',x,z+.46,[x+.141,1.019,f+.166]).openLeaf=(mesh,amount)=>leaf(mesh,-1,1.48*amount);
   }
   // The two optional cabinets share a three-plunger lock.
   function serviceLock(x){
@@ -471,6 +477,7 @@ function makeRoom(m,id,items={},saved={}){
         else slab(u2+.067*(s||-1),1.08,.354,.175,.038,.068,0xc0ad88,10);
       }
     }
+    if(kind==='landing')return;
     if(steel&&single){
       hoop(x,1.095,dz(.34),.283,rust,.063);
       for(let i=0;i<4;i++)line([x,1.095,dz(.34)],[x+.28*sin(pi*i/2),1.095+.28*cos(pi*i/2),dz(.34)],.038,rust);

@@ -10,7 +10,7 @@ function replayCatalogue(city){
  }
  const puzzle=section('Замки и механизмы')
  const titles={
-  church:'Собор · решётка в склеп',bunker:'Бункер · включение света',lab:'Лаборатория · катушка',
+  church:'Собор · ключ и спуск в крипту',bunker:'Бункер · включение света',lab:'Лаборатория · катушка',
   cellar:'Тайник в склепе',hospital:'Поликлиника · архив',
   lace:'Семь стежков',wire:'Пока кипит чайник',ships:'Вахта в бутылке',
   kite:'Выше проводов',film:'Между поездами',line:'Таксофон · Ночная смена',loft:'Чердак · оживший макет'
@@ -20,7 +20,7 @@ function replayCatalogue(city){
   const location=['church','bunker','loft'].includes(kind)
   const add=errands[kind]||kind==='loft'?stories:keepsakes[kind]||kind==='line'?tenants:puzzle
   const state=kind==='loft'?{found:Object.keys(errands).map(id=>id+'+')}:
-   sockets[kind]?{slots:[kind]}:{}
+   kind==='church'?{slots:[kind],items:['key']}:sockets[kind]?{slots:[kind]}:{}
   const data=kind==='lace'?{path:[0,4,2,1,3,2,0,3]}:kind==='ships'?{switch:3,mask:3}:{}
   add(titles[kind]||errands[kind]?.[1]||kind,{kind,data,state,room:location?kind:''})
  }

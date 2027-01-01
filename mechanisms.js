@@ -5,7 +5,7 @@ const mechanisms=(()=>{
  const tau=2*Math.PI
  // A cue is fired once on crossing its time, never from a draw call.
  const scenes={
-   church:[1.97,[.09,'key'],[.24,'latch'],[.73,'lidStop'],[.85,'leak',-.3,.4]],
+   church:[4.96,[.12,'key'],[.48,'latch'],[.95,'lidStop'],[1.1,'hinge',-.4,.67],[1.68,'leak',-.3,.4]],
    bunker:[2.24,[.08,'ceramic'],[.23,'relay13'],[.55,'lamp'],[.86,'lamp',0,.67],[1.04,'click'],[1.16,'hum'],[1.5,'lamp',0,.4]],
    lab:[2.56,[.09,'click'],[.26,'reel'],[1.16,'breath']],
    cellar:[3.81,[.89,'key'],[1.53,'winder'],[2.03,'latch'],[2.63,'door']],

@@ -52,7 +52,7 @@ function keyThreads(){
  return notes
 }
 const sockets={
- church:['Скважина в решётке','Одна створка решётки приоткрыта. На второй скважина с четырёхлистником.','key','Засов ушёл в стену. Внизу горит свет.'],
+ church:['Скважина в решётке','Решётка заперта. Над скважиной — четырёхлистник, в самой скважине засохла речная тина. Слева перед алтарём лежит журнал. Может, там записали, у кого ключ?','key','Засов ушёл в стену. Внизу горит свет.'],
  bunker:['Аварийный щит','Дверь открыта. На щитке освещения осколки фарфора с двумя синими полосами. На крышке написано от руки «Резерв у кочегара».','fuse','Загорелись лампы. Под полом снова гудит вентилятор.'],
  lab:['Узел обратной связи','Мотор включён. Скошенный шпиндель вращается вхолостую. Под ним пустой конверт из-под фонограммы.','reel','Лента натянулась. В наушниках чьё-то дыхание.']
 }
@@ -128,7 +128,7 @@ function animateThings(m,P,time,room,inside,closeup=false){
    const [x,y,z]=s.pos
    if(room==='lab')placeModel(m,'reel',x,y,z+.04,.418,time,-time*1.6,PI*.5)
    else if(room==='bunker')placeModel(m,'fuse',x,y,z+.017,.21,time,PI/2,PI/2)
-   else placeModel(m,'key',x,y,z+.082,.186,time,PI/2)
+   else return // The key turns with the bolt in the cathedral.
    m.at()
    if(!closeup)m.glow(x+.128,y+.095,z+.156,.254,0x58ffbc)
  }
@@ -271,6 +271,6 @@ function bag(){
 function tryLock(room){
  const [title,text]=sockets[room]
  const bag=remaining(),list=bag.filter(id=>id!=='floatKey'&&!apartmentKeys[id]&&!keepsakes[id])
- const descend=room==='lab'?'':button('descend',room==='church'?'Пройти через открытую створку':'Спуститься без света')
+ const descend=room==='bunker'?button('descend','Спуститься без света'):''
  overlay('fit','<article class="panel"><h2>'+title+'</h2><p>'+text+'</p><p id="rejection">'+(list.length?'Что здесь подойдёт?':bag.length?'Здесь мои находки не пригодятся.':'Сумка пуста.')+'</p><nav>'+descend+list.map(id=>button('use-'+id,objectName(id))).join('')+back+'</nav></article>')
 }
