@@ -483,8 +483,7 @@ function createGame(){
   if(page==='home')preview=null
   street.reset();courts.reset();traceAtArch=null
   thought=null;take=null;effort=breathWait=0;tired=false
-  // The driver takes the folded plan before stepping out, including on intro skip.
-  if(!memory.chart){memory.chart=true;write(saveKey,memory)}
+  // A pre-existing walk can already own the plan. New walks can leave it behind.
   showChart()
   pockets()
   memory.passages??=[]
@@ -526,7 +525,7 @@ function createGame(){
  }
  function skipIntro(){
   scene='play';$('cinema').hidden=true;$('hud').hidden=false;door=crouch=0
-  setPose(...bridgeCrash.exit);tutorial=13;say('Карта из бардачка у меня. Где же я?  ·  M',3.1)
+  setPose(...bridgeCrash.exit);tutorial=13;say(memory.chart?'Медовый мост…':'В бардачке осталась карта. Надо заглянуть.',3.1)
   // Skip can run between frames. The first map or E input is already live.
   nearest();discover()
   flashPlace('Медовый мост   ·   06:13')
@@ -1558,6 +1557,10 @@ function createGame(){
    }
    earlyUse=0
    const {kind,id}=target
+   if(kind==='paper'&&id==='car'&&!memory.chart){
+     memory.chart=true;showChart()
+     say('Карта города  ·  M     Билет в сумке  ·  I',4)
+   }
    if(kind==='leaf'){
      const d=target.leaf
      if(d.key&&memory.flatDoors?.[d.code]===undefined&&!collected(d.key)){
@@ -2021,9 +2024,19 @@ function createGame(){
  // reachable face, and the posters are printed on both sides.
  const streetObjects=new Set(['phone','paper','notice','timetable','yard','relic','pickup','winch','jack','glass','battery'])
  const nearbyObjects=city.spots.filter(s=>streetObjects.has(s.kind))
+ const posterBoards={lightbox:[15.19,.56,1.48],hands:[-740,.56,1.48],recital:[132,.56,1.48],letter:[-140,.56,1.48],
+   kant:[19,.32,1.17],boat:[96,.32,1.17],castle:[-202,.32,1.17],star:[-740,.32,1.17]}
  function streetPoint(s){
    let {x,z,kind,id}=s,h=1.44
    if(s.faces)for(const [u,v] of s.faces)if(dist(u,v)<dist(x,z)){x=u;z=v}
+   // The map mark can be on the far side of the glass. Aim at the
+   // printed face on this side and sample the area around the driver.
+   const board=posterBoards[id]
+   if(board){
+     const [centre,half,height]=board
+     z=centre+(P.z<centre?-1:1)*.134
+     return {x,y:city.surface(x,z)+height,z,half}
+   }
    if(kind==='pickup'){
      [x,h,z]=s.pos
      h+=.07
@@ -2081,9 +2094,18 @@ function createGame(){
      return false
    }
    if(blocked(P.x,P.y+1.6,P.z)||blocked(...cam))return false
+   if(q.half){
+     const samples=[]
+     for(const u of [-q.half,0,q.half])for(const v of [-.36,0,.4])samples.push(x+u,y+v,z,.035)
+     return gpu.inSight(s,samples,cam,look,time,true)
+   }
    const small=s.kind==='pickup'||s.kind==='relic',radius=small?.09:s.faces?.43:.19
    const samples=[x,y,z,radius]
-   if(!small)samples.push(x,y+.21,z,radius,x,y-.22,z,radius)
+   if(!small){
+     samples.push(x,y+.21,z,radius,x,y-.22,z,radius)
+     const a=s.a||0,w=s.kind==='notice'?.16:.23
+     for(const u of [-w,w])samples.push(x+u*cos(a),y+.1,z-u*sin(a),radius)
+   }
    return gpu.inSight(s,samples,cam,look,time,true)
  }
  let approaching=null
@@ -2101,6 +2123,7 @@ function createGame(){
       if(rank<near&&reachable(inside,P,doorAction(s,P))){target=s;near=rank}
       continue
     }
+    if(s.kind==='paper'&&s.id==='car'&&memory.chart&&memory.found.includes('car'))continue
     if(s.kind==='battery'&&(memory.winch||memory.winchBattery))continue
     if(s.kind==='winch'&&memory.winch)continue
     if(s.id==='shaving'&&r>1.16&&(s.x-P.x)*sin(P.a)-(s.z-P.z)*cos(P.a)<0)continue
@@ -2212,7 +2235,7 @@ function createGame(){
     if(target.kind=='pickup')label=target.id==='sprat'?'Рассмотреть банку':'Рассмотреть предмет'
     if(target.kind==='down')label=room==='church'?'Спуститься в крипту':'Спуститься в лабораторию'
     if(target.kind==='final'&&!memory.slots.includes(room))label='Осмотреть · '+sockets[room][0]
-    if(target.kind=='paper')label=({tram:'Осмотреть кабину',lightbox:'Отклеить афишу',boat:'Снять афишу «Ласточки»',medic:'Проверить дверь',plate:'Сверить номер',letter:'Достать открытку'})[target.id]||label
+    if(target.kind=='paper')label=({tram:'Осмотреть кабину',lightbox:'Рассмотреть афишу',boat:'Снять афишу «Ласточки»',medic:'Проверить дверь',plate:'Сверить номер',letter:'Достать открытку'})[target.id]||label
     if(target.kind==='leaf'){
       const d=target.leaf
       const first=d.key&&memory.flatDoors?.[d.code]===undefined
@@ -3444,17 +3467,6 @@ function createGame(){
       }
     }
     if(room==='school'){lights=lights.slice();schoolProps(m,lights)}
-    if(room==='church'&&!memory.chart){
-      m.at(-2.87,5.83,-.102)
-      m.box(0,1.005,0,.67,.031,.425,0xead6a7)
-      for(let j=0;j<7;j++)for(let i=0;i<4;i++){
-       const u=(j-3)*.089,v=(i-1.5)*.09
-       m.flat(u,1.023,v,.069,.061,(i+j*3)%5?0xc1ac8b:0x9cad85)
-      }
-      for(let j=-1;j<2;j++)m.box(j*.198,1.024,0,.009,.006,.42,0x94755a)
-      m.box(0,1.027,0,.58,.007,.044,0x5e9191)
-      m.glow(0,1.16,0,.46+.09*sin(time*3),0xc9a069)
-    }
     if(vision>.01)lights=lights.map(([x,y,z,r,c],i)=>[x,y,z,r*(1-.62*vision*(.65+.35*sin(time*4+i))),c])
    }
    else{

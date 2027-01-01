@@ -3,7 +3,7 @@
 const bridgeCrash=(()=>{
  const x=17.68,z=7.94,a=.76,c=Math.cos(a),s=Math.sin(a)
  const at=(u,v)=>[x+c*u+s*v,z-s*u+c*v]
- const exit=[...at(-1.7,0),-1.47],impact=at(.789,-2.261),bend=.146
+ const exit=[...at(-1.7,0),.33],impact=at(.789,-2.261),bend=.146
  // The deck crowns in X. Tilt the animated driver and the entire car
  // together, including the moving door, mirrors and tyre shadows.
  function drape(m,start){
