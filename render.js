@@ -1514,6 +1514,41 @@ function renderer(canvas){
     float falloff=1.-smoothstep(.19,1.,z/max(.01,abs(tex.z+2.)*100.));
     outColor=vec4(c*(.39*exp(-z*3.1)+.72*exp(-z*11.))*(1.-fog)*falloff,1.);return;
   }
+  if(m==335.){
+    // Unsynchronised monochrome CRTs. A line slips at the head of the
+    // rolling band. Once in a while the noise resolves into a faint seal.
+    vec2 p=tex.xy*2.-1.;
+    float phase=t+c.r*23.,tick=floor(phase*25.);
+    float lineY=floor(tex.y*182.);
+    float drift=fract(tex.y-.32*phase);
+    vec2 cell=vec2(floor(tex.x*226.+7.*exp(-drift*29.)),lineY);
+    vec3 hash=fract(vec3(cell.xyx+tick*vec3(3.,7.,1.))*vec3(.1031,.103,.0973));
+    hash+=dot(hash,hash.yzx+33.33);
+    float snow=fract((hash.x+hash.y)*hash.z);
+    float tone=.153+.689*snow+.144*exp(-drift*13.)-.084*mod(lineY,2.);
+    float signal=1.-smoothstep(.19,.429,abs(mod(phase,29.)-14.5));
+    if(signal>0.){
+      vec2 q=p*vec2(1.33,1.);
+      q.x+=.018*snow;
+      float radius=length(q);
+      float sigil=min(abs(radius-.708),abs(radius-.63));
+      float a=atan(q.y,q.x)+1.571;
+      float phaseId=mod(floor(phase/29.)+floor(c.r*11.),3.);
+      if(phaseId==2.){
+        sigil=min(sigil,abs(abs(q.x)+abs(q.y)-.61));
+        sigil=min(sigil,abs(length(q*vec2(.57,1.))-.23));
+      }else{
+        float triangle=cos(mod(a+1.0472,2.0944)-1.0472)*radius;
+        sigil=min(sigil,abs(triangle-.302));
+        if(phaseId==1.)sigil=min(sigil,abs(cos(mod(a,2.0944)-1.0472)*radius-.302));
+      }
+      sigil=min(sigil,min(abs(radius-.159),max(abs(q.x),abs(q.y)-.45)));
+      tone=mix(tone,.095+.184*snow+.691*(1.-smoothstep(.017,.048,sigil)),signal);
+    }
+    float mask=1.-smoothstep(.916,1.07,dot(p*p,p*p));
+    vec3 phosphor=vec3(.696,.865,.972)*tone*(1.-.19*dot(p,p));
+    outColor=vec4(film(mix(vec3(.096,.117,.127),phosphor,mask)),1.);return;
+  }
   if(m==324.){
     vec3 n=normalize(vec3(tex.xy,(tex.z-m)*2.5));
     float glint=pow(abs(dot(n,normalize(vec3(.55,0.,.84)))),14.);

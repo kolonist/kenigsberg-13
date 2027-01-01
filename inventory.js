@@ -36,7 +36,7 @@ const keepsakes={
  wire:{key:'flat12',digit:'9',title:'Телефонный капсюль',note:'На мембране дрожит капля чая. По краю нацарапано «Слышно в обе стороны». На обороте что-то выбито.'},
  ships:{key:'flat4',digit:'0',title:'Значок капитана',note:'«Витязь» под синей эмалью. Соскабливаю соль с застёжки. Под ней две цифры.'},
  kite:{key:'flat9',digit:'1',title:'Катушка с синей леской',note:'Между витками зажата шерстяная нитка. На обратной стороне деревянной щёчки две цифры.'},
- film:{key:'flat6',digit:'3',title:'Шестой отпечаток',note:'Вокзал тонет в молоке. Я всё ещё помню, как кололась шерсть папиного пальто. К обороту приклеен кусочек латуни.'}
+ film:{key:'flat6',digit:'3',title:'Шестой отпечаток',note:'Вокзал тонет в молоке. Под лупой различимы шерстинки на чужом пальто. К обороту приклеен кусочек латуни.'}
 }
 for(const [id,k] of Object.entries(keepsakes))instruments[id]=[k.title,k.note]
 const bagPrints=['key','reel','fuse','lens','orbit','veil','bone','sprat','watch',...Object.keys(apartmentKeys),...Object.keys(keepsakes),'floatKey']
@@ -91,6 +91,12 @@ function putThings(area,site){
  if(site==='cellar')area.walls.push([2.44,-1.873,1.07,.72,1.025])
 }
 function animateThings(m,P,time,room,inside,closeup=false){
+ for(const {x,z,y,yaw,variant} of inside?.screens||[]){
+   if(Math.abs((P.y||0)-y)>.6||hypot(P.x-x,P.z-z)>7)continue
+   m.at(x,z,yaw,y)
+   m.quad([-.429,.802,.336],[.277,.802,.336],[.277,1.33,.336],[-.429,1.33,.336],(variant*73%256)<<16,335)
+   m.at()
+ }
  for(const a of inside?.lostKeys||[]){
    if(collected(a.id))continue
    placeModel(m,a.id,...a.pos,.41,time,-.19)

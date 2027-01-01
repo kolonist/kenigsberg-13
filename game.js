@@ -98,14 +98,7 @@ function roomFrames(room,id){
      wide(10.92,2.46,6.87,5.1,5.93,1.38,y)
    }
  }
- if(room.doors?.leaves.some(d=>d.number)){
-   for(const {views,y} of room.frames){
-     if(!views||views.length!==2||views[0][1]!==2.16)continue
-     const x=views[0][0]
-     wide(x,2.04,5.63,x,-1.14,1.34,y)
-     wide(x,2.07,-3.18,x,-10.24,1.32,y)
-   }
- }
+ for(const view of room.domesticViews||[])wide(...view).zone.w=view[7]??14
  for(const {l,r,n,s,views=[],y=0} of room.frames){
    const nx=Math.ceil((r-l)/7.6),nz=Math.ceil((s-n)/7.6)
    for(let i=0;i<nx;i++)for(let j=0;j<nz;j++){
