@@ -2,6 +2,8 @@
 const sound = (() => {
   let ac, main, score, field, props, reflections, scoreFilter, noise, windL, windR, vent, receiver;
   let panting, breathIndex=0, lastBreath=-10;
+  const snowWalk = {count:16, remaining:[], last:-1, rate:[.87,.97], level:.15};
+  const snowRun = {count:8, remaining:[], last:-1, rate:[.94,1], level:.15};
   const steel = {count:8, remaining:[], last:-1, rate:[.88,.94], level:.265};
   const mallTile = {count:12, remaining:[], last:-1, rate:[.94,1], level:.24};
   let cabin, scream, water, duet, punchUntil=0, duckUntil=0;
@@ -432,6 +434,8 @@ const sound = (() => {
       windR = bed(378, 1.32, .74);
       vent = bed(115, 3.8, -.19);
       receiver = makeRadio();
+      recordingBuffer('snow').then(buf=>snowWalk.buffer=snowRun.buffer=buf)
+        .catch(()=>console.warn('Запись шагов по снегу недоступна'));
       recordingBuffer('tile').then(buf=>mallTile.buffer=buf).catch(()=>console.warn('Запись шагов по плитке недоступна'));
       recordingBuffer('steel').then(buf=>steel.buffer=buf).catch(()=>console.warn('Запись шагов по металлу недоступна'));
       if(url.protocol!=='file:')fetch(recording('panting.mp3'))
@@ -493,7 +497,7 @@ const sound = (() => {
     steel:   [108,  650, 1140, .17, .17]
   };
   // Each surface shuffles its own 480 ms contacts, including across landings.
-  function recordedStep(bank, side, force) {
+  function recordedStep(bank, side, force, first=0) {
     const {remaining, count, buffer, rate, level} = bank;
     if (!remaining.length) {
       for (let n = 0; n < count; n++) remaining.push(n);
@@ -505,7 +509,7 @@ const sound = (() => {
     boot.buffer = buffer;
     boot.playbackRate.value = rnd(...rate);
     boot.connect(gain(pan(props, side), level * force));
-    boot.start(ac.currentTime + .004, bank.last * .48, .47);
+    boot.start(ac.currentTime + .004, (first + bank.last) * .48, .47);
   }
   function step(surface, run, room, weight=1) {
     if (!ac || hidden || muted) return;
@@ -513,6 +517,8 @@ const sound = (() => {
     const side = .13 * foot, k = rnd(.9, 1.1) + foot * .035;
     const [thud, heel, grit, drag, level] = soles[surface] || soles.asphalt;
     const force = weight*(ac.currentTime<punchUntil?.28:1)*(run ? 1.19 : .9) * rnd(.88, 1.06)*(surface==='rug'?.54:surface==='mat'?.73:1);
+    if (surface === 'snow' && snowWalk.buffer)
+      return run ? recordedStep(snowRun, side, force, snowWalk.count) : recordedStep(snowWalk, side, force);
     if (surface === 'steel' && steel.buffer) return recordedStep(steel, side, force);
     if (surface === 'tile' && (room === 'mall' || room === 'plaza') && mallTile.buffer)
       return recordedStep(mallTile, side, force);

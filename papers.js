@@ -1019,7 +1019,7 @@ function paperView(id,foot='',atSource=false) {
       if(id==='console')tapeTransport(canvas)
     }
   },0);
-  const exhibit=id==='police'?'<button type="button" class="recorder" data-act="recorder" aria-label="Запись с моста. Пауза или продолжение"><video src="exhibit.mp4?v=c2e9cc7417edd02d" muted autoplay playsinline loop></video><span>Ⅱ　·　R</span></button>':'';
+  const exhibit=id==='police'?'<button type="button" class="recorder" data-act="recorder" aria-label="Запись с моста. Пауза или продолжение"><video src="exhibit.mp4?v=9c93e930355a4f90" muted autoplay playsinline loop></video><span>Ⅱ　·　R</span></button>':'';
   const tape=id==='console'?'<button type="button" class="tapeReplay" data-act="recorder" aria-label="Перемотать и воспроизвести с начала">↺　·　R</button>':''
   return '<article class="paperArt '+mode+'"><div class="paperImage"><canvas width="720" height="1080" data-paper="'+id+'" aria-label="'+type+' — '+title+'"></canvas>'+exhibit+tape+'</div>'+
     '<div class="paperWords"><div class="paperMeta"><strong>'+type+'</strong><span>'+place+'</span></div><h3>'+title+'</h3>'+
