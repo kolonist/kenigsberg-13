@@ -6,11 +6,17 @@ const westend=(()=>{
        stone=0xaaa79c,iron=0x343b41,ink=0x202932,metal=0x73767a,brass=0xb79866,
        cedar=0x754836,sage=0x708883,burgundy=0x943d32,sky=0x718faa
  const plans={}
+ // Street camera height peaks just under 4 m on level pavement. Keep
+ // snow on the lower sills even at maximum downward pitch. Higher trim
+ // still has its front, soffit and ends, but no horizontal sky-facing skin.
+ const streetViewTop=4.4
  function panel(m,x,y,z,w,h,color,t=0,U=1,V=1){
   m.quad([x-w/2,y,z],[x+w/2,y,z],[x+w/2,y+h,z],[x-w/2,y+h,z],color,t,U,V)
  }
  function cap(m,x,y,d,w,h,k,z=0){
-  m.box(x,y-h*.5,z+d*.46,w,h,d,k)
+  // Standalone roof vents and offset hoods also expose their rear.
+  if(z>0||z< -d*.5)m.box(x,y-h*.5,z+d*.46,w,h,d,k)
+  else ledge(m,x,y,z+d*.96,w,h,d,k,0)
   m.flat(x,y+.008,z+d*.477,w+.031,d+.078,snow,3)
  }
  function door(m,x,y,z,w=1.38,k=iron,glass=false){
@@ -29,8 +35,15 @@ const westend=(()=>{
     panel(m,X,y+.34,z+.081,span-.335,.616,tint(k,.72),10)
    }
    const at=X+(i?-1:1)*(span/2-.155)
-   for(let h of [.874,1.193])m.box(at,y+h,z+.123,.051,.056,.112,brass)
-   m.box(at,y+1.037,z+.178,.044,.369,.042,brass)
+   // Bend one continuous brass pull. The diagonal cuts share their
+   // four vertices and both open ends terminate in the door leaf.
+   const bend=(v,d,V,D)=>[[at-.022,y+v,z+d],[at+.022,y+v,z+d],[at+.022,y+V,z+D],[at-.022,y+V,z+D]]
+   const rings=[bend(.852,.061,.896,.061),bend(.852,.199,.896,.155),
+                bend(1.221,.199,1.177,.155),bend(1.221,.061,1.177,.061)]
+   for(let j=1;j<4;j++)for(let q=0;q<4;q++){
+    const a=rings[j-1],b=rings[j],r=(q+1)%4
+    m.quad(a[q],a[r],b[r],b[q],q%2?tint(brass,.77):brass)
+   }
   }
   m.tread(x,y+.012,z+.16,w+.204,.092,.331,stone,21)
  }
@@ -52,23 +65,68 @@ const westend=(()=>{
   panel(m,x,y+h*.777,z+.048,w,.058,k)
   m.flat(x,y-.016,z+.088,w,.206,stone)
  }
+ // A wall-mounted projection has no back face. The snow or stone top
+ // closes the shell directly, without a second sheet just under it.
+ function ledge(m,x,y,z,w,h,d,k,t,top,finish){
+  const a=x-w/2,b=x+w/2,p=y-h,s=z-d,f=tint(k,.82),g=tint(k,.67)
+  panel(m,x,p,z,w,h,k,t,w/2,h/2)
+  if(top==null){
+   m.quad([b,p,z],[b,p,s],[b,y,s],[b,y,z],g,t,d/2,h/2)
+   m.quad([a,p,s],[a,p,z],[a,y,z],[a,y,s],f,t,d/2,h/2)
+   m.flat(x,p,z-d/2,w,d,g,t)
+   return
+  }
+  // Mitre the ends of the stone at the wall. Keep the nose square
+  // and the underside of the lintel level with the head of the glass.
+  const back=finish===3?y:p
+  m.tri([b,p,z],[b,back,s],[b,y,z],g,t)
+  m.tri([a,back,s],[a,p,z],[a,y,z],f,t)
+  m.quad([a,p,z],[b,p,z],[b,back,s],[a,back,s],g,t,w/2,d/2)
+  if(y<streetViewTop)m.quad([a,y,z],[b,y,z],[b,back,s],[a,back,s],top,finish,w/2,d/2)
+ }
+ function surround(m,x,y,z,w,h,k,frame){
+  const Y=y+h,shade=tint(k,.76)
+  windowJambs(m,x,y,z,w,h,k,shade,z-.015,z-.076)
+  ledge(m,x,y,z+.252,w+.314,.1245,.314,shade,21,0xd1d7d9,3)
+  if(!frame){
+   ledge(m,x,Y+.125,z+.154,w+.272,.126,.214,k,21,tint(k,1.18),21)
+   return
+  }
+  // The nine individual faces share the intrados in pairs. Interpolate
+  // along each chord so the two stones meet it without a slit. The
+  // projecting keystone has its own return, as on the original arch.
+  const X=(i,b)=>x+(i-4.5)*(w+.34)*(.104+.009*b)
+  const rise=i=>.16*(1-((i-4.5)/4.5)**2)
+  for(let a=0;a<9;){
+   const b=a+(a===4?1:2),d=a===4?.238:.172
+   const edge=(i,k)=>[X(i,k),Y+mix(rise(a),rise(b),(i-a)/(b-a))+k*.178,z+d]
+   for(let j=a;j<b;j++){
+    const c=j===4?k:tint(k,.86+.13*sin(j*5))
+    m.quad(edge(j+.025,0),edge(j+.975,0),edge(j+.975,1),edge(j+.025,1),c,21,.16,.13)
+   }
+   m.quad(edge(a,0),edge(b,0),[X(b,0),Y,z-.076],[X(a,0),Y,z-.076],tint(shade,.8))
+   if(Y<streetViewTop)m.quad(edge(a,1),edge(b,1),[X(b,1),Y+rise(b)+.178,z-.076],[X(a,1),Y+rise(a)+.178,z-.076],0xd2d8d9,3)
+   a=b
+  }
+ }
  function windowBay(m,x,y,w,h,texture=30,z=0,k=trim,frame=false){
-  panel(m,x,y-.058,z+.035,w+.124,h+.12,tint(k,.515))
-  if(frame)panel(m,x,y-.034,z+.049,w+.076,h+.08,k)
+  const deep=y<8&&w>.85
+  if(!deep){
+   panel(m,x,y-.058,z+.035,w+.124,h+.12,tint(k,.515))
+   if(frame)panel(m,x,y-.034,z+.049,w+.076,h+.08,k)
+   if(y<streetViewTop)m.flat(x,y,z+.13,w+.156,.195,snow)
+   panel(m,x,y-.075,z+.227,w+.156,.078,k)
+  }else surround(m,x,y,z+.076,w,h,k,frame)
   panel(m,x,y,z+.061,w,h,texture===12?0xf9d3a6:ivory,texture)
-  if(y<8&&w>.85)dressedWindow(m,x,y,z+.076,w,h,k,frame?1:0)
   if(frame){
    panel(m,x-w*.107,y,z+.079,.052,h,k)
    panel(m,x-w*.3,y+h*.709,z+.081,w*.4,.043,k)
   }
-  m.flat(x,y,z+.13,w+.156,.195,snow)
-  panel(m,x,y-.075,z+.227,w+.156,.078,k)
  }
  // The outer corners and soffit close the projecting side walls. A single
  // continuous sill casts the shadow under both casements of an enclosed bay.
  function balcony(m,x,y,w,k,closed=false,railed=false){
   const d=.685
-  m.flat(x,y-.078,d/2,w+.072,d,stone)
   cap(m,x,y+.019,d,w+.033,.09,stone)
   if(!railed)panel(m,x,y,d,w,.732,k,23)
   for(const s of [-1,1]){
@@ -96,10 +154,19 @@ const westend=(()=>{
   panel(m,0,-f.low,0,f.L+.009,H+f.low,k,t,f.L/(t===7?2.73:5.7),H/(t===7?2.45:5.25))
   panel(m,0,-f.low,.011,f.L,plinth+f.low,base,21,f.L/3,.49)
   panel(m,0,H-.162,.018,f.L,.148,tint(k,.68))
-  cap(m,0,H,.275,f.L+.103,.113,metal,-.087)
+  // Adjacent eaves meet on the angle bisector, without overlapping
+  // end walls. Limit the mitre on acute corners of very short wings.
+  const l=-f.L/2,r=-l,d=.177,a=l-f.left*d,b=r+f.right*d
+  panel(m,(a+b)/2,H-.113,d,b-a,.113,metal)
+  m.quad([a,H-.113,d],[b,H-.113,d],[r,H-.113,0],[l,H-.113,0],tint(metal,.67))
+  m.quad([l-f.left*.22,H+.008,.22],[r+f.right*.22,H+.008,.22],[r,H+.008,-.09],[l,H+.008,-.09],snow,3)
  }
  function downpipe(m,x,y,h,k=metal){
-  m.box(x,(y+h)/2,.087,.089,h-y,.126,k,23)
+  panel(m,x,y,.15,.089,h-y,k,23,.0445,(h-y)/2)
+  for(const s of [-1,1]){
+   const X=x+s*.0445
+   m.quad([X,y,.011],[X,y,.15],[X,h,.15],[X,h,.011],tint(k,s<0?.82:.67),23,.063,(h-y)/2)
+  }
   m.beam([x,y,.11],[x,y-.128,.316],.102,k)
   for(let i=y+.56;i<h;i+=3.08)panel(m,x,i,.157,.168,.061,iron)
  }
@@ -145,6 +212,11 @@ const westend=(()=>{
   const offset=where?lock.L*where[1]:0
   if(!where&&!doorway&&main.L>5.5)main.door=true
   for(const f of faces){
+   const next=faces[(f.i+1)%faces.length]
+   // Local +X runs backwards along the polygon. Reuse the same
+   // tangent limit on both faces of each joint.
+   const turn=clamp(Math.tan((f.a-next.a)/2),-min(2,min(f.L,next.L)*2),2)
+   f.left=next.right=turn
    f.g=x=>relief.grade(...f.at(x))-base
    f.low=max(.875,.26-min(f.g(-f.L/2),f.g(f.L/2)))
   }

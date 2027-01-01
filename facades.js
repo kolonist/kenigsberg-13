@@ -463,14 +463,18 @@ function courtyardLights(m,windows,t,lights){
 
 // Profiled reveals catch light along the jambs. Model the shaded underside,
 // outer returns and snow lip so they remain visible when looking up the street.
-function dressedWindow(m,x,y,z,w,h,stone,style){
- const l=x-w*.5,r=x+w*.5,Y=y+h,trim=tint(stone,.76)
+function windowJambs(m,x,y,z,w,h,stone,trim,pane=z,wall=z-.063){
+ const Y=y+h
  for(let s of [-1,1]){
    const X=x+s*w*.5
-   m.quad([X,y,z],[X,y,z+.142],[X,Y,z+.142],[X,Y,z],trim,21,.11,.73)
+   m.quad([X,y,pane],[X,y,z+.142],[X,Y,z+.142],[X,Y,pane],trim,21,.11,.73)
    m.quad([X,y,z+.142],[X+s*.106,y,z+.118],[X+s*.106,Y,z+.118],[X,Y,z+.142],stone,21,.076,.93)
-   m.quad([X+s*.106,y,z+.118],[X+s*.106,y,z-.063],[X+s*.106,Y,z-.063],[X+s*.106,Y,z+.118],trim)
+   m.quad([X+s*.106,y,z+.118],[X+s*.106,y,wall],[X+s*.106,Y,wall],[X+s*.106,Y,z+.118],trim)
  }
+}
+function dressedWindow(m,x,y,z,w,h,stone,style){
+ const l=x-w*.5,r=x+w*.5,Y=y+h,trim=tint(stone,.76)
+ windowJambs(m,x,y,z,w,h,stone,trim)
  m.flat(x,Y,z+.064,w+.14,.191,tint(trim,.53))
  m.box(x,y-.067,z+.095,w+.314,.115,.314,trim,21)
  m.flat(x,y-.008,z+.121,w+.27,.265,0xd1d7d9,3)
