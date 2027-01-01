@@ -405,19 +405,7 @@ function streetKit(m,type,x,y,z,seed=0){
  const disc=(u,h,v,R,H,c)=>m.cone(x+u,y+h,z+v,R,R,H,c,10)
  const shade=(u,v,w,d)=>m.shadow(x+u,y+.043,z+v,w,d)
  function shrub(u,h,v,size){
-   for(let j=0;j<13;j++){
-     let a=j*2.4,reach=Math.sqrt(j/13)*size*.63
-     let X=x+u+cos(a)*reach,Z=z+v+sin(a)*reach,Y=y+h+size*(.84-j*.028+r()*.24)
-     let dx=cos(a+1.3)*size*.45,dz=sin(a+1.3)*size*.45
-     m.quad([x+u-dx*.4,y+h,z+v-dz*.4],[x+u+dx*.4,y+h,z+v+dz*.4],[X+dx,Y,Z+dz],[X-dx,Y,Z-dz],tint(0x7bb856,.73+r()*.57),287,.5,1)
-     for(let q=0;q<7;q++){
-       let t=a+q*.917,w=size*(.1+r()*.17),U=X+dx*(r()-.5),V=Z+dz*(r()-.5),H=Y-size*r()*.49
-       const leaf=[U+w*cos(t),H+.067,V+w*sin(t)]
-       const k=tint(0x5d733c,.62+.71*r())
-       m.tri([U,H,V],leaf,[U+.04,H-.062,V+.036],k)
-       if(r()<.22)m.tri([U-.061,H+.022,V],leaf,[U+.02,H+.022,V+.051],ice,3)
-     }
-   }
+   m.boxwood(x+u,y+h-size*.084,z+v,size*.612,size,Math.floor(r()*1e7),8,19)
  }
  function sack(u,v,size){
    const f=r(),loft=[[.01,.31],[.09,.45],[.42,.51],[.72,.39],[.91,.158],[.975,.047],[1.09,.14]]
@@ -496,9 +484,7 @@ function streetKit(m,type,x,y,z,seed=0){
    sack(.102,.034,.72);sack(.643,.121,.491);sack(.427,-.24,.551)
  }else if(type==='planter'){
    shade(0,0,1.36,1.2)
-   m.cone(x,y,z,.253,.351,.412,seed%2?0x714734:0x485858,10,21)
-   disc(0,.394,0,.369,.072,seed%2?0xab603e:0x777e77)
-   disc(0,.46,0,.32,.01,0x43342d)
+   m.vessel(x,y,z,.369,.466,seed%2?0xc88054:0x829c98,seed%2?0xab603e:0x777e77,0x43342d)
    shrub(0,.449,0,.622)
  }else if(type==='rail'||type==='bed'){
    const w=2.28

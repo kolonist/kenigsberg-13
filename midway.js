@@ -841,7 +841,13 @@ const midway=(()=>{
    }
    for(let j=0;j<bays;j++){
     const X=W*(j+.5-bays/2)
-    m.box(X-W/2+.116,H/2,.306,.48,H,.685,0xdedbc8,11,3.27)
+    // The return drops over two metres towards the yard. Keep the
+    // transom level and step the granite base under each pair of lights.
+    const bottom=sillGrade(m,X,.104,W,e.datum)
+    const foot=min(e.base(X-W/2),e.base(X+W/2))-.24
+    const entry=front&&j===1
+    const sill=entry?sillGrade(m,X+W*.25,.45,2.1,e.datum):bottom
+    m.box(X-W/2+.116,(H+foot)/2,.306,.48,H-foot,.685,0xdedbc8,11,3.27)
     for(let k=1;k<N;k++){
      const Y=2.647*k+.442
      pane(m,X,Y,.043,W-.115,2.513,0x8c9395,11,1.4,1)
@@ -849,7 +855,10 @@ const midway=(()=>{
      m.box(X,Y+.02,.13,W,.353,.437,0xb7b0a7)
      if(j===0&&k%2)ac(m,X+.689,Y+1.115,.141)
     }
-    shop(m,X,y,.084,W-.49,2.151,2,0xa49475,lead,'',front&&j===1?1:-1)
+    pane(m,X,foot,.067,W-.46,sill-foot+.15,0x686661,21,W*.46,1)
+    shop(m,X,sill,.084,W-.49,2.17-sill,2,0xa49475,lead,'',entry?1:-1)
+    const span=entry?(W-.49)*.5:W-.49
+    m.box(X-(entry?span*.5:0),sill+.168,.168,span,.121,.211,0x857f73,21)
    }
    cap(m,0,H+.101,.241,w+.11,.929)
  }

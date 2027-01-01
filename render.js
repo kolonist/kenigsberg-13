@@ -595,6 +595,68 @@ class Mesh{
  smooth(p,n,c,t=306){
    this.point(p,c,t+.4*(this.c*n[2]-this.s*n[0]),this.c*n[0]+this.s*n[2],n[1])
  }
+ // Open profile, no buried caps between the foot, bowl and rolled rim.
+ // Reuse the same ring for the inner lip and the recessed soil or snow.
+ vessel(x,y,z,r,h,clay,rim,fill,n=10,snow=false){
+   const ring=(i,w,H)=>[x+r*w*cos(i*2*PI/n),y+h*H,z+r*w*sin(i*2*PI/n)]
+   let R=.68,Y=0
+   for(const [w,H,c,t] of [[.929,.824,clay,21],[1,.86,rim,0],[.994,1,rim,0],[.86,.97,rim,0]]){
+     for(let i=0;i<n;i++){
+       const k=tint(c,.87+.11*cos((i+.5)*2*PI/n))
+       this.quad(ring(i,R,Y),ring(i+1,R,Y),ring(i+1,w,H),ring(i,w,H),k,t,.31,H-Y)
+     }
+     R=w;Y=H
+   }
+   for(let i=0;i<n;i++)this.tri(ring(i,R,Y),ring(i+1,R,Y),[x,y+h*.94,z],fill,snow?3:6)
+ }
+ // Texture 274 is the opaque part of detail page 12. The two sides of
+ // each blade share a raised midrib and meet again at the drooping tip.
+ blade(root,left,fold,right,tip,c,curved=false){
+   const put=(p,u,v,k)=>this.point(p,tint(c,k),274,.755+.24*u,.02+.96*v)
+   for(const [p,u,k] of [[left,0,.91],[right,1,1.07]]){
+     put(root,.5,1,.48);put(p,u,.43,k);put(fold,.5,.4,1.19)
+     if(curved){
+       const end=p.map((v,i)=>mix(v,tip[i],.53)+(i===1?.046:0))
+       put(fold,.5,.4,1.19);put(p,u,.43,k);put(end,u,.21,k)
+       put(fold,.5,.4,1.19);put(end,u,.21,k);put(tip,.5,0,.92)
+     }else{
+       put(fold,.5,.4,1.19);put(p,u,.43,k);put(tip,.5,0,.92)
+     }
+   }
+ }
+ boxwood(x,y,z,r,h,seed,n=9,sprays=29){
+   const f=rng(seed),twist=f()*PI
+   const pt=(i,d,H)=>[x+r*d*cos(twist+i*2*PI/n),y+h*H,z+r*d*sin(twist+i*2*PI/n)]
+   const rings=[[.04,.21],[.25,.84],[.53,1],[.82,.81],[.978,.32]]
+   let prev
+   for(const [H,d] of rings){
+     const row=Array.from({length:n},(_,i)=>pt(i,d*(.932+f()*.117),H+.058*(f()-.5)))
+     if(prev)for(let i=0;i<n;i++){
+       const j=(i+1)%n
+       const put=(p,u,v)=>this.point(p,tint(0x88a385,.49+.69*(p[1]-y)/h),274,.007+.48*u,.014+.97*v)
+       const a=f()*.44,b=f()*.55
+       put(prev[i],a,b+.44);put(prev[j],a+.52,b+.44);put(row[j],a+.52,b)
+       put(prev[i],a,b+.44);put(row[j],a+.52,b);put(row[i],a,b)
+     }
+     prev=row
+   }
+   for(let i=0;i<n;i++){
+     this.point(prev[i],0xa7bf99,274,.01,.46)
+     this.point(prev[(i+1)%n],0xa7bf99,274,.12,.46)
+     this.point([x,y+h,z],0xb8c7ae,274,.06,.33)
+   }
+   for(let i=0;i<sprays;i++){
+     const t=(i+.5)/sprays,a=twist+i*2.4,s=sin(a),c=cos(a),d=Math.sqrt(4*t*(1-t))
+     // Roll alternate shoots so an edge-on view never shows horizontal shelves.
+     const roll=(i%2?1:-1)*(.46+.83*f())
+     const p=(u,v)=>[x+r*(c*d*v-s*u*cos(roll)),y+h*(.5+(t-.5)*v+.07*(v-.9)+.41*u*sin(roll)),z+r*(s*d*v+c*u*cos(roll))]
+     const k=tint(t>.74?0xd4e7e1:0x819370,.51+.47*t),V=t>.65?.5:0
+     const put=(u,v,U,T)=>this.point(p(u,v),k,297,U,V+T)
+     const end=1.074+.046*f()
+     put(-.193,.85,.501,.497);put(.193,.85,.749,.497);put(.193,end,.749,.003)
+     put(-.193,.85,.501,.497);put(.193,end,.749,.003);put(-.193,end,.501,.003)
+   }
+ }
  cushion(x,y,z,w,h,d,c,r=.025,t=307){
    r=min(r,w*.47,h*.47,d*.47)
    const axes=[[1,0,0],[0,1,0],[0,0,1]],L=[w*.5-r,h*.5-r,d*.5-r]
@@ -945,7 +1007,7 @@ function streetMaterials(gl,program){
  gl.uniform1i(gl.getUniformLocation(program,'detailMap'),5)
  gl.activeTexture(gl.TEXTURE5)
  gl.bindTexture(target,gl.createTexture())
- gl.texStorage3D(target,11,gl.RGBA8,W,H,12)
+ gl.texStorage3D(target,11,gl.RGBA8,W,H,13)
  gl.texParameteri(target,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE)
  const rect=(k,x=0,y=0,w=W,h=H)=>{g.fillStyle=k;g.fillRect(x,y,w,h)}
  const stroke=(k,w,...p)=>{
@@ -1242,6 +1304,51 @@ function streetMaterials(gl,program){
    g.restore()
  }
  g.restore();save(11)
+ // One mip chain for boxwood, two edge sprays and a ribbed blade.
+ // Keep the leafy mass opaque. Only short shoots at the perimeter use
+ // the same cutout path as the winter trees, including their shadows.
+ const bud=rng(29117)
+ function shoot(x,y,a,l,brightness){
+   const u=sin(a),v=-cos(a)
+   stroke('#584c32',l*.054,x,y,x+l*u,y+l*v)
+   for(let j=0;j<9;j++){
+     const side=j%2?1:-1,b=a+side*(.35+.79*bud()),w=l*(.19+.13*bud())
+     const d=l*(.14+j*.1),X=x+d*u+w*.6*sin(b),Y=y+d*v-w*.6*cos(b)
+     const k=brightness*(.48+.38*bud()+j*.026)
+     g.fillStyle='rgb('+floor(185*k)+','+floor(224*k)+','+floor(163*k)+')'
+     g.beginPath();g.ellipse(X,Y,w,w*.49,b-PI/2,0,PI*2);g.fill()
+     stroke('#eefbd366',w*.15,X-w*.77*sin(b),Y+w*.77*cos(b),X+w*.84*sin(b),Y-w*.84*cos(b))
+   }
+ }
+ g.save();g.beginPath();g.rect(0,0,512,512);g.clip()
+ rect('#344435')
+ for(let j=0;j<720;j++){
+   const x=bud()*552-20,y=bud()*552-20,a=bud()*5-2.5
+   shoot(x,y,a,27+bud()*46,.55+bud()*.65)
+ }
+ g.restore()
+ for(let j=0;j<2;j++){
+   const x=640,y=256*j
+   g.save();g.beginPath();g.rect(517,y+4,246,248);g.clip()
+   for(let i=0;i<17;i++){
+     const a=(i%2?1:-1)*bud()*1.04,l=62+bud()*59
+     const X=x+sin(a)*(.56*l),Y=y+214-bud()*72
+     stroke('#524830',5,x,y+252,X,Y)
+     shoot(X,Y,a,l,.72+bud()*.47)
+     if(j&&i%3===0)stroke('#eef6fbdf',7,X-11,Y-16,X+4,Y-21,X+15,Y-19)
+   }
+   g.restore()
+ }
+ // The midrib is registered to the crease of the folded mesh.
+ const green=g.createLinearGradient(768,0,1024,0)
+ for(const [t,k] of [[0,'#a4ad7e'],[.46,'#e0e9c5'],[.5,'#b3c189'],[.53,'#849265'],[1,'#d7e4c4']])green.addColorStop(t,k)
+ rect(green,768,0,256,512)
+ for(let i=0;i<80;i++)for(let s of [-1,1]){
+   const y=i*9+bud()*6
+   stroke(i%4?'#213a1b29':'#f0f7b875',1+bud()*2,896,y,896+s*58,y-36,896+s*128,y-121)
+ }
+ stroke('#dae8a6',5,896,512,896,0)
+ save(12)
  gl.generateMipmap(target)
  gl.activeTexture(gl.TEXTURE0)
 }
@@ -1463,7 +1570,7 @@ function renderer(canvas){
  in vec3 spray;
  uniform highp sampler2DArray detailMap;
  void main(){
-   if((spray.z==1.||spray.z==2.)&&texture(detailMap,spray).a<.32)discard;
+   if((spray.z==1.||spray.z==2.||spray.z==12.)&&texture(detailMap,spray).a<.32)discard;
  }`)
  const city=program(project+mechanisms+`
  layout(location=0)in vec3 pos;layout(location=1)in vec3 color;layout(location=2)in vec3 uvw;
@@ -1808,7 +1915,7 @@ function renderer(canvas){
     outColor=vec4(film(mix(paper*(m==289.?.57:m==293.?.71:1.04),sky(dir),fog)),1.);
     return;
   }
-  if(m==286.||m==287.){
+  if(m==286.||m==287.||m==297.){
     vec4 spray=texture(detailMap,vec3(tex.xy,m-285.),-.48);
     if(spray.a<mix(.48,.16,smoothstep(8.,43.,dist)))discard;
     vec3 limb=spray.rgb*c*(vec3(.69,.76,.84)+day*.31);
@@ -1824,7 +1931,7 @@ function renderer(canvas){
   if(m==7.||m==37.)st.xy*=vec2(2.1,1.53);
   if(m==3.)st.xy=v.xz*.247;
   bool smoothPart=m>=300.;
-  vec3 surface=smoothPart?vec3(.959):texture(tiles,st,m>=28.?-1.25:-.38).rgb;
+  vec3 surface=m==274.?texture(detailMap,vec3(tex.xy,12.),-.24).rgb:smoothPart?vec3(.959):texture(tiles,st,m>=28.?-1.25:-.38).rgb;
   vec3 albedo=c*(m<0.?vec3(1.):surface);
   // The nine scans are projected in metres so grout lines cross wall joints.
   if(m>=261.&&m<=269.){
@@ -2949,7 +3056,7 @@ function renderer(canvas){
    vec2 local=vec2(dot(p.xz,aim.xy),dot(p.xz,vec2(-aim.y,aim.x)));
    if((abs(local.x)<1.26&&abs(local.y)<2.57&&abs(p.y)<1.24)||k==310.)discard;
    vec3 col=c;
-   if(k==286.||k==287.){
+   if(k==286.||k==287.||k==297.){
      vec4 sprig=texture(detailMap,vec3(tex.xy,k-285.));
      if(sprig.a<.32)discard;
      col*=sprig.rgb;

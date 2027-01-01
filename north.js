@@ -1209,7 +1209,14 @@ const {north,victorySquare,motherRussia,memorialGarden,europaSquareDoor,europaPa
      ctx.job(...g.at(u,18.86),m=>{
       for(const j of [-1,1])m.box(j*1.04,.5,0,.368,.355,.536,0x8e7567,21)
       m.box(0,.714,0,3.52,.184,.731,0xb4917f,21)
-      for(const j of [-1,1])m.box(0,.783,j*.366,3.516,.035,.025,oat)
+      // Two narrow metal nosings and the recessed drip line below each.
+      for(const j of [-1,1]){
+       const lip=(h,d,c,H,D)=>m.quad([-1.758,h,j*d],[1.758,h,j*d],[1.758,H,j*D],[-1.758,H,j*D],c)
+       lip(.713,.368,0x423631,.749,.368)
+       lip(.749,.368,0x92755a,.763,.382)
+       lip(.763,.382,0xbb976a,.792,.382)
+       lip(.792,.382,oat,.806,.366)
+      }
       m.flat(0,.814,0,3.53,.737,snow,3)
      },false,a)
      ctx.lineWall(...g.at(u-1.76,18.86),...g.at(u+1.76,18.86),.72,.84)
@@ -1217,19 +1224,9 @@ const {north,victorySquare,motherRussia,memorialGarden,europaSquareDoor,europaPa
     const [X,Z]=g.at(s*9.39,18.76)
     ctx.wall(X,Z,.923,.923,1.38)
     ctx.job(X,Z,m=>{
-     m.cone(0,.316,0,.38,.54,.598,wine,8,21)
-     m.cone(0,.905,0,.572,.564,.113,red,8)
-     m.cone(0,1.02,0,.485,.483,.012,snow,8)
-     m.box(0,1.218,0,.088,.469,.088,0x53463c)
-     for(const [y,r,R,h,k] of [[1.347,.21,.518,.361,0x213c2f],[1.705,.518,.417,.352,0x32533c],[2.057,.417,.148,.176,0x70826c]])
-      m.cone(0,y,0,r,R,h,k,9)
-     // Break the clipped silhouette with small sprays catching snow.
-     for(let j=0;j<34;j++){
-      const a=2.4*j,b=(j+.5)/34,h=1.392+.802*b,r=.47*Math.sqrt(1-(2*b-1)**2)
-      const p=(u,v,d)=>[(r+d)*cos(a)-u*sin(a),h+v,(r+d)*sin(a)+u*cos(a)]
-      m.tri(p(-.137,-.047,.015),p(.168,-.031,.03),p(.02,.13,.106),j%4?0x395540:0x63785c)
-      if(j%3===0)m.tri(p(-.081,.059,.067),p(.079,.063,.078),p(.02,.137,.109),snow,3)
-     }
+     m.vessel(0,.316,0,.572,.718,0xdb8d68,0xac674f,0xdde1e0,9,true)
+     m.beam([0,.987,0],[.018,1.56,0],.083,0x614738,8)
+     m.boxwood(0,1.344,0,.519,.917,17*side+s)
     })
    }
   }

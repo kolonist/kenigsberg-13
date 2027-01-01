@@ -1668,16 +1668,15 @@ function makeRoom(m,id,items={},saved={}){
       if(y<.05)y=base>0?.009:0;
       let left=-.215,right=.215,near=-.215,far=.215;
       const p=(u,v,w)=>[x+size*u,y+size*v,z+size*w];
-      m.cone(x,y,z,.139*size,.194*size,.273*size,0x945139);
-      m.cone(x,y+.25*size,z,.215*size,.212*size,.06*size,0xae6848);
-      m.cone(x,y+.312*size,z,.181*size,.181*size,.007,0x302119);
+      m.vessel(x,y,z,.215*size,.315*size,0xc5825e,0xae6848,0x302119);
       for(let i=0;i<18;i++){
         const a=i*2.39,h=.54+rand()*.57,r=.1+rand()*.33,u=r*cos(a),v=r*sin(a);
         const mid=p(u*.82,h,v*.82),tip=p(u*1.3,h-.14,v*1.3),root=p(u*.48,h-.17,v*.48);
         left=Math.min(left,u*1.3);right=Math.max(right,u*1.3);
         near=Math.min(near,v*1.3);far=Math.max(far,v*1.3);
         line(p(0,.27,0),root,.012*size,0x4b6235);
-        for(let s of [-1,1])q(root,p(u*.85+s*.071*sin(a),h-.042,v*.85-s*.071*cos(a)),tip,mid,s>0?0x517344:0x84904d);
+        const edge=s=>p(u*.85+s*.071*sin(a),h-.042,v*.85-s*.071*cos(a));
+        m.blade(root,edge(-1),mid,edge(1),tip,i%3?0x749752:0x96a35c);
       }
       if(y>=.05)return;
       if(byDoor){
@@ -4011,17 +4010,14 @@ function makeRoom(m,id,items={},saved={}){
       else books(end,z);
     }
     function planter(x,z){
-      round(x,0,z,.276,.411,.671,0x75614e,12);
-      round(x,.658,z,.425,.423,.059,brass);
-      round(x,.714,z,.381,.381,.009,0x362a23);
+      m.vessel(x,0,z,.425,.722,0xb49675,brass,0x362a23);
       for(let i=0;i<24;i++){
         const a=i*2.39,u=cos(a),v=sin(a),h=.44+.74*random(),w=.247+.29*random();
         const p=(s,k,r)=>[x+u*r+v*s,.727+h*k,z+v*r-u*s];
-        const C=[0x213f2c,0x567947,0x789550,0x36563c][i%4];
-        for(let s of [-1,1]){
-          m.tri(p(0,-.045,.047),p(.087*s,.72,w*.47),p(0,.82,w*.5),C);
-          m.tri(p(.087*s,.72,w*.47),p(0,.82,w*.5),p(0,1.15-w,w),tint(C,1.22));
-        }
+        const C=[0x417045,0x6a9250,0x94b255,0x598750][i%4];
+        const rise=.76+.13*sin(i*1.72),width=.064+.036*cos(i*4);
+        m.blade(p(0,-.12,.036),p(-width,rise-.054,w*.47),p(0,rise,w*.5),
+          p(width,rise-.07,w*.51),p(.04*sin(i),1.15-w,w),C,true);
       }
       band(x,z,.856,.856,1.581);
     }
@@ -5997,9 +5993,7 @@ function makeRoom(m,id,items={},saved={}){
       return bound(x,z,abs(m.c)*w+abs(m.s)*d,abs(m.s)*w+abs(m.c)*d,h,m.y);
     }
     function foliage(x,z,scale=1){
-      round(x,0,z,.284*scale,.389*scale,.633*scale,0x76513b,10);
-      round(x,.577*scale,z,.41*scale,.41*scale,.101*scale,0xc0ad8e,10);
-      round(x,.673*scale,z,.369*scale,.37*scale,.013,0x473326,10);
+      m.vessel(x,0,z,.41*scale,.686*scale,0xb9885e,0xc0ad8e,0x473326);
       for(let j=0;j<5;j++){
         const a=j*2.39,h=(1.34+.172*j)*scale;
         const u=x+.19*scale*cos(a),v=z+.19*scale*sin(a);
@@ -6007,8 +6001,10 @@ function makeRoom(m,id,items={},saved={}){
         for(let i=0;i<13;i++){
           const ang=a+2.4*i,r=(.36+.14*sin(i*7.9))*scale;
           const p=(s,t,y)=>[u+s*r*cos(ang)+t*.079*scale*sin(ang),h+y*scale,v+s*r*sin(ang)-t*.079*scale*cos(ang)];
-          const l=p(0,0,-.045*i),tip=p(1,0,.29-.078*i);
-          for(let s of [-1,1])q(l,p(.38,s,.24-.061*i),tip,p(.45,0,.18-.057*i),s>0?0x476841:0x769352);
+          const t=.045*i*scale/(h-.66*scale);
+          const l=[mix(u,x,t),h-.045*i*scale,mix(v,z,t)];
+          const tip=p(1,0,.29-.078*i);
+          m.blade(l,p(.38,-1,.21-.061*i),p(.45,0,.24-.057*i),p(.39,1,.20-.061*i),tip,i%3?0x62854c:0x7d984d,true);
         }
       }
       fixture(x,z,scale*1.14,scale*1.14,2.44*scale);
@@ -6952,7 +6948,20 @@ function makeRoom(m,id,items={},saved={}){
         b(0,.337,0,.53,.674,.19,milk,11);
         b(0,.063,.078,.53,.084,.082,brass);
         b(0,.724,0,.522,.127,.237,0xbda381);
-        for(let k=-1;k<=1;k++)b(k*.167,.87,-.022,.18,.21+.036*sin(j*9+k),.223,k?0x4c6036:0x526943);
+        // Open ends meet the next length of hedge. Roll the shoulders
+        // in towards the top, with a different cut on each section.
+        const hedge=(i,k)=>{
+          const y=.973+.022*sin(j*9+i*1.7)
+          return [i*.131,[.762,y-.068,y,y-.048,.762][k],[-.133,-.139,-.028,.105,.094][k]];
+        };
+        for(let i=-2;i<2;i++)for(let k=0;k<4;k++){
+          const put=(u,v)=>m.point(hedge(u,v),v===0||v===4?0x293826:0x617952,274,.242+.105*u+.019*sin(2*j),.04+.22*v);
+          put(i,k);put(i+1,k);put(i+1,k+1);put(i,k);put(i+1,k+1);put(i,k+1);
+        }
+        if(j===0||j===19){
+          const end=j?2*s:-2*s;
+          for(let k=1;k<4;k++)m.tri(hedge(end,0),hedge(end,k),hedge(end,k+1),0x445034);
+        }
         m.at();
         bound(u,v,.48,.48,.96,0);
       }
@@ -6966,11 +6975,17 @@ function makeRoom(m,id,items={},saved={}){
       for(let j=-3;j<=3;j++)round(u,1.064,pz-1.42+j*.221,.065,.09,.171,milk,8);
       for(let j=-1;j<=1;j++){
         const v=pz+1.31*j;
-        round(3.62*s,0,v,.2,.11,.73,iron);
-        b(3.62*s,.722,v,.377,.069,.377,iron);
-        m.cone(3.62*s,.72,v,.438,.438,.084,oak,12);
-        b(4.01*s,.268,v,.34,.531,.426,rust,21);
-        b(4.17*s,.663,v,.057,.342,.427,rust,21);
+        const x=3.62*s;
+        m.cone(x,0,v,.257,.16,.064,iron,10);
+        m.cone(x,.057,v,.056,.046,.68,zinc,8);
+        m.cone(x,.729,v,.42,.438,.049,trim,14);
+        m.cone(x,.778,v,.438,.429,.026,oak,14,8);
+        for(const z of [v-.174,v+.174])for(const side of [-1,1]){
+          const u=(4.01+.133*side)*s;
+          line([u,0,z],[u,.452,z],.029,iron);
+        }
+        m.cushion(4.01*s,.478,v,.353,.096,.426,0x79382c,.028);
+        m.cushion(4.17*s,.673,v,.057,.332,.427,0x713925,.023);
         bound(3.65*s,v,1.096,.92,.82,0);
       }
       light(3.27*s,2.95,pz-1.6,6.12,0xffe6c6,0);
@@ -7101,17 +7116,23 @@ function makeRoom(m,id,items={},saved={}){
     // The palm and direction post leave the central rosette walkable.
     const [px,pv]=courtPoint(2.78,-1.71);
     bound(px,pv,1.14,1.14,3.92,0);
-    round(px,0,pv,.44,.607,.778,ivory,10);
-    round(px,.753,pv,.617,.617,.092,brass,10);
-    round(px,.84,pv,.562,.562,.015,0x382f24,10);
-    for(let j=0;j<18;j++)round(px,.829+j*.161,pv,.105,.15,.166,j%2?oak:trim,9);
+    m.vessel(px,0,pv,.617,.855,ivory,brass,0x382f24,14);
+    for(let j=0;j<18;j++){
+      const r=.108+.022*cos(.38*j);
+      m.cone(px,.797+j*.163,pv,r,r+.026,.168,tint(0x846044,.85+.14*sin(j*4)),8,8);
+    }
     for(let j=0;j<17;j++){
       const a=j*2.4,r=1.1+.479*sin(j*4),h=.648+.65*cos(j*2.7);
       const leaf=(t,w)=>[px+sin(a)*t*r+cos(a)*w,3.72+h*t+1.68*t*(1-t),pv+cos(a)*t*r-sin(a)*w];
       for(let k=0;k<8;k++){
         const t=k/8,T=t+.125;
-        line(leaf(t,0),leaf(T,0),.021,0x5d7342);
-        for(let s of [-1,1])m.tri(leaf(t,0),leaf(T,0),leaf(T+.064,s*.227*sin(pi*T)),j%3?0x496a43:0x66834b);
+        // The narrow midrib follows the same arch as both rows of pinnae.
+        q(leaf(t,-.013),leaf(t,.013),leaf(T,.013),leaf(T,-.013),0x788249);
+        for(const s of [-1,1])for(let q=0;q<2;q++){
+          const u=t+q*.0625,w=s*(.084+.26*sin(pi*u));
+          const end=leaf(u+.143,w);end[1]-=Math.abs(w)*(.38+.45*u);
+          m.tri(leaf(u,0),leaf(u+.061,0),end,(j+k+q)%3?0x496a43:0x789354);
+        }
       }
     }
     const [dx,dz]=courtPoint(-1.05,1.86);
