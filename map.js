@@ -12,7 +12,18 @@ async function cityMap(city,player,roomId,memory,jump,newIds=[]) {
   const ctl=(id,title,path)=>'<button type="button" class="mp-tool" id="mp-'+id+'" aria-label="'+title+'" title="'+title+'">'+svg(path)+'</button>';
   overlay('map',`<style>
     #screen:has(#foldmap){padding:0;overflow:hidden;touch-action:none;overscroll-behavior:none;backdrop-filter:none;background:radial-gradient(ellipse at 48% 26%,#24251f,#06090d)}
-    #foldmap{position:relative;width:min(95vw,158vh,1680px);height:min(95vh,1170px);display:flex;flex-direction:column;align-items:stretch;gap:0;isolation:isolate;outline:none}
+    #foldmap{
+      --left:env(safe-area-inset-left);--right:env(safe-area-inset-right);
+      --top:env(safe-area-inset-top);--bottom:env(safe-area-inset-bottom);
+      --width:calc(var(--vw,100vw) - var(--left) - var(--right));
+      --height:calc(var(--vh,100dvh) - var(--top) - var(--bottom));
+      position:absolute;container-type:inline-size;
+      left:calc(var(--x,0px) + var(--left) + var(--width)/2);
+      top:calc(var(--y,0px) + var(--top) + var(--height)/2);
+      transform:translate(-50%,-50%);
+      width:min(calc(var(--width)*.95),calc(var(--height)*1.58),1680px);
+      height:min(calc(var(--height)*.95),1170px);
+      display:flex;flex-direction:column;align-items:stretch;gap:0;isolation:isolate;outline:none}
     #foldmap .gazette{position:absolute;inset:1.9% 1.4% auto auto;z-index:4;width:min(94%,365px);max-height:82%;background:#e8d9b7;color:#2d281e;box-shadow:0 12px 26px #2015057d,0 1px 5px #1e150893;outline:1px solid #6c5139;outline-offset:-6px;padding:20px;touch-action:pan-y}
     #foldmap .gazette:not([hidden]){display:flex;flex-direction:column}
     #foldmap .gazette header{display:flex;align-items:center;justify-content:space-between;font:500 19px Oswald;letter-spacing:.13em;text-transform:uppercase}
@@ -47,7 +58,7 @@ async function cityMap(city,player,roomId,memory,jump,newIds=[]) {
     #foldmap .mp-tool svg{width:26px;height:26px;stroke-width:1.65}
     #foldmap #mp-full{margin-right:12px}
     @media(max-width:780px),(max-height:520px){
-      #foldmap{width:97vw;height:calc(98vh - env(safe-area-inset-bottom));height:calc(98dvh - env(safe-area-inset-bottom))}
+      #foldmap{width:calc(var(--width)*.97);height:calc(var(--height)*.98)}
       #foldmap .mp-foot{min-height:50px;padding:4px 5px 0;gap:5px;font:15px/1.15 Oswald,Arial,sans-serif}
       #foldmap .mp-tools{gap:0}
       #foldmap .mp-tool{min-width:41px;min-height:42px}
@@ -61,7 +72,12 @@ async function cityMap(city,player,roomId,memory,jump,newIds=[]) {
       #foldmap .mp-read{grid-row:1;grid-column:span 2;text-align:center;height:44px;display:flex;flex-direction:column;justify-content:center}
       #foldmap .mp-read strong,#foldmap .mp-read span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
     }
-    @media(max-height:520px) and (min-width:651px){#foldmap{width:96vw}#foldmap .mp-read{padding-left:12px}}
+    @media(max-height:520px) and (min-width:651px){#foldmap{width:calc(var(--width)*.96)}#foldmap .mp-read{padding-left:12px}}
+    @container (max-width:330px){
+      #foldmap .mp-foot{padding-inline:0}
+      #foldmap .mp-tool,#foldmap #mp-index{min-width:36px;padding:0}
+      #foldmap .back{letter-spacing:0;padding:0}
+    }
     #foldmap[aria-busy] .mp-sheet,#foldmap[aria-busy] .mp-tools{visibility:hidden}
     #foldmap .unfold{position:absolute;inset:0 0 58px;display:grid;align-content:center;justify-items:center;gap:clamp(12px,4vh,36px);color:#e4dac0;font:400 clamp(17px,2.4vh,26px) Oswald,sans-serif;letter-spacing:.06em}
     #foldmap .unfold svg{width:min(68vw,47vh,350px);height:auto;stroke:none;filter:drop-shadow(3px 14px 10px #0009);transform:rotate(-5deg)}
@@ -115,6 +131,14 @@ async function cityMap(city,player,roomId,memory,jump,newIds=[]) {
     </div>
   </div>`);
   const root=document.getElementById('foldmap'),canvas=root.querySelector('canvas'),out=root.querySelector('output');
+  const viewport=window.visualViewport;
+  function fitViewport(){
+    root.style.setProperty('--vw',viewport.width+'px');
+    root.style.setProperty('--vh',viewport.height+'px');
+    root.style.setProperty('--x',viewport.offsetLeft+'px');
+    root.style.setProperty('--y',viewport.offsetTop+'px');
+  }
+  if(viewport)fitViewport();
   // Let the browser present the folded sheet before drawing the city.
   // A second M, Escape or J must invalidate this opening, even on a quick reopen.
   const active=()=>root.isConnected&&!root.parentElement.hidden;
@@ -1303,6 +1327,8 @@ async function cityMap(city,player,roomId,memory,jump,newIds=[]) {
   const observer=new ResizeObserver(()=>{if(W!==sheet.clientWidth||H!==sheet.clientHeight)resize()});
   const stop=new MutationObserver(()=>{
     if(root.isConnected&&!panel.hidden)return;
+    viewport?.removeEventListener('resize',fitViewport);
+    viewport?.removeEventListener('scroll',fitViewport);
     observer.disconnect();stop.disconnect();
     // Keep an inspected area when flipping between the notebook and map.
     // Follow the player after walking. Full-sheet and street searches are
@@ -1312,6 +1338,9 @@ async function cityMap(city,player,roomId,memory,jump,newIds=[]) {
     if(pad.parentElement===sheet)pad.remove();
     stroke.width=stroke.height=ink.width=ink.height=canvas.width=canvas.height=ruler.width=ruler.height=1;
   });
+  viewport?.addEventListener('resize',fitViewport);
+  viewport?.addEventListener('scroll',fitViewport);
+  if(viewport)fitViewport();
   observer.observe(sheet);
   stop.observe(panel,{attributes:true,attributeFilter:['hidden'],childList:true});
   prepareInk()
