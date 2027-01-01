@@ -1827,6 +1827,22 @@ function renderer(canvas){
     vec3 phosphor=vec3(.696,.865,.972)*tone*(1.-.19*dot(p,p));
     outColor=vec4(film(mix(vec3(.096,.117,.127),phosphor,mask)),1.);return;
   }
+  if(m==336.){
+    // Flood water in Europa. World-space waves keep the highlights
+    // continuous over the crest and on the puddles left on each rail.
+    vec2 g=textureLod(tiles,vec3(v.xz*.64+vec2(.031,-.117)*t,1.),2.).rg-.5;
+    vec2 ripple=.07*sin(v.zx*vec2(16.,7.)+g*3.+t*vec2(3.7,-2.8))+.17*g;
+    vec3 n=normalize(vec3(ripple.x,1.,ripple.y));
+    vec3 r=reflect(dir,n);
+    float edge=pow(1.-abs(dot(dir,n)),3.);
+    vec3 pool=mix(vec3(.032,.096,.112),vec3(.236,.402,.427),edge);
+    vec2 p=v.xz+r.xz*(2.68-(v.y+52.))/max(.05,abs(r.y));
+    float glow=exp(-6.*min(abs(p.y+2.86),min(abs(p.y+7.42),abs(p.y+10.85))));
+    pool+=vec3(.53,.81,.82)*glow*(1.-smoothstep(.94,1.64,abs(p.x)));
+    pool+=vec3(.44,.082,.041)*exp(-1.9*abs(p.x))*(1.-smoothstep(0.,2.,abs(p.y+10.9)));
+    pool+=vec3(.07,.12,.133)*smoothstep(.1,.39,g.x+g.y);
+    outColor=vec4(film(pool),1.);return;
+  }
   if(m==324.){
     vec3 n=normalize(vec3(tex.xy,(tex.z-m)*2.5));
     float glint=pow(abs(dot(n,normalize(vec3(.55,0.,.84)))),14.);

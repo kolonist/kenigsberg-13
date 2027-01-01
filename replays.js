@@ -41,6 +41,8 @@ function replayCatalogue(city){
  const inside=section('Внутри зданий')
  inside('УМВД · камера наблюдения',{room:'police',pose:[-3.1,-7.74,-PI/2],use:'monitor'})
  inside('Европа · лифт на −13',{room:'mall',use:'locked'})
+ inside('Европа · звонок с парковки',{room:'mall',pose:[0,-9.99,0,-52],object:'lastLine'})
+ inside('Европа · подъём с −13',{room:'mall',pose:[-1.574,-1.35,PI,-52],object:'europaUp',state:{deadLine:true}})
  inside('КАРО · трос на кресле',{room:'plaza',pose:[24.99,-4.67,-PI/2,8.64],event:'seatCable',state:{found:['plaza+','seatStrip']}})
  inside('КАРО · место 13',{room:'plaza',pose:[24.99,-4.67,-PI/2,8.64],object:'cinemaSeat',state:{found:['plaza+','seatStrip'],seatOpen:true}})
  inside('Калининград Плаза · разгром',{room:'plaza',pose:[0,-6,0],event:'plazaWreck'})

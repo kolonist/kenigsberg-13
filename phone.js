@@ -38,7 +38,7 @@ function receiverGrip(time,pose=handsetPose(time)){
   const wrist=[x,y-.029,z-.92].map((v,i)=>v-.032*X[i]+.074*Y[i])
   return {X,Y,Z,wrist}
 }
-function streetPhone(m,time=-1) {
+function streetPhone(m,time=-1,checkpoint=true) {
   const {sin,cos,PI,sqrt,max}=Math;
   const box=(...a)=>m.box(...a);
   const red=0xb1221e,oxide=0x6a211d,black=0x17181c,chrome=0x99978c,cream=0xe6d6ad;
@@ -111,7 +111,7 @@ function streetPhone(m,time=-1) {
   box(-.169,1.14,.271,.05,.058,.063,black);
   panel(-.198,1.715,.26,.059,.028,0xf24123,-1);
   m.glow(-.198,1.716,.277,.133,0xff5135);
-  m.label(0,.929,.262,.752,.083,'СОХРАНЕНИЕ','#eddfc7','#492523');
+  if(checkpoint)m.label(0,.929,.262,.752,.083,'СОХРАНЕНИЕ','#eddfc7','#492523');
   // Oxidised screw heads, worn paint and traces of slush along the ledge.
   for(const s of [-1,1]){
     for(const y of [1.079,1.748])circle(.248*s,y,.259,.009,chrome,5);

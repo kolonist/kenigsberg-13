@@ -5824,8 +5824,9 @@ function makeRoom(m,id,items={},saved={}){
     const deck=4.86,count=27,step=.29,lane=1.72,landing=-10.55,foot=landing+count*step;
     const ivory=0xffefd6,zinc=0x9ca5a6,vinyl=0xe0c7a6,trim=0x6a3829;
     const centres=[[0,-6.64],[-60.66,-53.91],[1.88,-80.5],[68.91,-102.47]];
-    const floors=[null,0,4.86],levels=floors.map(y=>y?{occluders:[],overhead:[]}:{occluders,overhead});
-    const upper=levels[2],extra=new Map();
+    const sump=-52;
+    const floors=[sump,0,4.86],levels=floors.map(y=>y?{occluders:[],overhead:[]}:{occluders,overhead});
+    const upper=levels[2],extra=new Map([[sump,levels[0]]]);
     // Match the rounded lip coordinates exactly. Even a centimetre of
     // exposed void can catch a slow step when starting the descent.
     const escalators=[[0,2,0],[-1.32,2,2],[71.55,2,3],[66.15,3,0]].map(([x,i,j])=>{
@@ -6866,7 +6867,7 @@ function makeRoom(m,id,items={},saved={}){
       }
       return cells.get(k);
     }
-    gallery={deck,upper,extra,nearby,flights,
+    gallery={deck,upper,extra,nearby,flights,sump,liftLanding:[liftX-1.84,liftZ,-pi/2],
       pavilion(x,z,y,pad=0){
         if(y===0&&x>W+.1-pad&&x<wing[0]&&z>N&&z<S)return true;
         for(const shop of shops){
@@ -6884,6 +6885,7 @@ function makeRoom(m,id,items={},saved={}){
       },
       onStairs:(x,z,y)=>flight(x,z,y)!==null,
       space(y,x,z){
+        if(y===sump)return levels[0];
         const i=1+Math.ceil(y/deck-.0001),all=levels[i];
         if(x==null)return all;
         const k=i*100000+cell(x,z);
@@ -6891,6 +6893,7 @@ function makeRoom(m,id,items={},saved={}){
         return lenses.get(k);
       },
       surface(x,z,y=0){
+        if(y===sump)return sump;
         const h=flight(x,z,y);
         if(h!==null)return h;
         const i=1+Math.round(y/deck);
@@ -7598,6 +7601,26 @@ function makeRoom(m,id,items={},saved={}){
     observe('keys',-.218,1.44,.073,'Рассмотреть ключи','winder',1.05,.086,-.12);
     hoop(-.218,1.297,-.039,.048,brass,.008,18);
     m.at();
+    // This landing has no physical connection to the public stairs.
+    parkingDeck(m,sump);
+    base=sump;cameraZone(-5.3,5.3,-11.76,-.13);base=0;
+    for(const a of [-1,1]){
+      bound(a*5.25,-6,.63,12.26,3.22,sump);
+      for(const z of [-2.21,-6.76,-10.65])bound(a*3.21,z,.68,.72,3.19,sump);
+      for(const z of [-3.6,-8.6])light(a*4.4,sump+2.39,z,4.25,0x698b92,0);
+    }
+    bound(0,-12.1,11.4,.61,3.22,sump);
+    bound(0,.086,11.4,.447,3.22,sump);
+    bound(0,-10.91,1.12,.67,2.27,sump);
+    Object.assign(spot('inspect',-.174,-10.51,[-.174,1.41,-10.51]),{
+      y:sump,id:'lastLine',label:'Снять трубку',viewCos:.42
+    });
+    Object.assign(spot('inspect',-1.574,-.17,[-1.574,1.39,-.17],pi),{
+      y:sump,id:'europaUp',label:'Лифт · вернуться на 1-й этаж',viewCos:.42
+    });
+    for(const z of [-2.86,-7.42,-10.85])light(0,sump+2.52,z,5.6,0x9cdbde,0);
+    light(-1.5,sump+2.1,-.66,3.15,0xffaa75,0);
+    light(0,sump+1.89,-10.21,2.31,0xffaa63,0);
     atlas.flushMall?.();
   }else if(id==='hall'){
     shell(7.31,-13.61,6.27,0xc0ad8e,22,0xc7b99d,0x775944,6,8,4.85);
@@ -9045,6 +9068,7 @@ function makeRoom(m,id,items={},saved={}){
     if(id==='school'&&x>W&&x<14.21&&z>4)return 'tile';
     if(id==='market'&&x>W&&z>1)return 'stone';
     if(gallery&&gallery.onStairs(x,z,y))return 'steel';
+    if(id==='mall'&&y===gallery.sump)return 'stone';
     if(id==='mall'&&!y&&x>W&&x<21.4&&z>N&&z<S)return 'wood';
     if(id==='church'&&abs(x-wing[0]+1.02)<.49&&abs(z-southAisle)<.965)return 'mat'
     if(id==='church')return abs(x)<1.19&&abs(z+3.6)<10.75?'rug':'stone'
@@ -9153,95 +9177,230 @@ function plazaLanding(m,lights,room,P,ride,awake){
   }
 }
 
-// Behind the -13 display. A separate shot, cached only after someone calls
-// the lift. The existing room, position and collision world remain intact.
-function parkingDeck(m){
-  const zinc=0x9b9f9e,metal=0x333735,red=0x8e261d,ink=0x161719,plaster=0xa79c89
-  m.flat(0,-.013,-4,19,23,0x64666a,21,3.8)
-  m.flat(0,3.132,-5,19,19,0x777576,6)
-  m.box(0,1.51,-12.1,19,3.4,.51,0x878677,6,3)
-  m.box(0,1.124,-11.82,19,1.152,.02,red,6,2.4)
-  m.label(0,1.45,-11.782,3.72,.584,'ПАРКОВКА   −13','#f6ddbb','#7e2a21',0,'office')
+// Europa's impossible parking level. Build the landing once for the room
+// and at cabin-local height for the short, isolated lift ride.
+function parkingDeck(m,y=0){
+  const zinc=0x9b9f9e,metal=0x333735,red=0x8e261d,ink=0x161719
+  m.at(0,0,0,y)
+  m.flat(0,0,-6,11.4,12.4,0x535553,21,3.8)
+  m.box(0,3.22,-6,11.4,.21,12.4,0x686a66,6)
+  m.box(0,1.52,-12.1,11.4,3.4,.51,0x646960,6,3)
+  m.box(0,1.124,-11.82,11.4,1.152,.02,red,6,2)
+  m.label(0,2.38,-11.782,3.72,.584,'ПАРКОВКА   −13','#f6ddbb','#7e2a21',0,'office')
+  for(const z of [-2.21,-6.76,-10.65])m.box(0,2.96,z,11.4,.283,.541,zinc,6)
   for(const s of [-1,1]){
-    m.box(s*8.9,1.54,-6,.43,3.3,14,0x57534c,6)
+    m.box(s*5.56,1.54,-6,.43,3.3,12.4,0x57534c,6)
     for(const z of [-2.21,-6.76,-10.65]){
-      m.box(s*3.21,1.517,z,.652,3.187,.671,plaster,6)
+      m.box(s*3.21,1.517,z,.652,3.187,.671,0xa79c89,6)
       m.box(s*3.21,1.374,z,.665,.84,.686,red,10)
       m.label(s*3.21,1.46,z+.349,.518,.297,'13','#f6dfc9','#94362a',0,'enamel')
       for(let j=0;j<4;j++)m.box(s*3.21,.185+j*.201,z+.349,.62,.139,.031,j%2?metal:0xc38d36)
       m.shadow(3.21*s,.014,z,2.93,2.26)
-      m.box(0,2.96,z,18,.283,.541,zinc,6)
     }
-    for(const x of [1.874,2.01,4.811,5.02])m.flat(s*x,.003,-5.7,.065,5.331,0xcac49f,3)
-    m.flat(s*1.351,.004,-3.039,1.176,.062,0xd4cfa8)
+    for(const z of [-.92,-4.41,-8.58,-11.25])m.flat(s*3.55,.006,z,3.51,.061,0xd4cfa8)
     for(let i=0;i<5;i++){
-      const x=s*(2.326+i*.258),y=2.588+(i%2)*.084
-      m.beam([x,y,.119],[x,y,-11.8],i===3?.187:.106,i%3?metal:red)
+      const x=s*(2.326+i*.258),h=2.588+(i%2)*.084
+      m.beam([x,h,.119],[x,h,-11.8],i===3?.187:.106,i%3?metal:red)
     }
     for(const z of [-1.6,-4.2,-8.6]){
       m.box(s*2.813,2.398,z,1.417,.058,.081,metal)
       m.box(s*2.321,2.724,z,.049,.714,.043,metal)
     }
+    // A metre-gauge track runs right into the sealed lift.
+    m.flat(s*.5,.009,-6,.153,11.9,ink)
+    m.flat(s*.5,.013,-6,.068,11.9,zinc,10)
+    for(let i=0;i<20;i++)m.flat(s*.574,.016,-.3-i*.59,.098,.067,metal,10)
+    // Each bay has two dead subscribers. Cables go through the slab.
+    for(let i=0;i<6;i++){
+      m.at(s*5.32,-1.15-i*1.89,-s*PI/2,y)
+      m.box(0,1.49,.052,.85,1.46,.17,metal,10)
+      m.box(0,1.49,.151,.79,1.39,.039,0x395352,10)
+      m.box(0,2.273,.198,1.02,.067,.47,zinc,10)
+      for(let k of [-1,1]){
+        m.box(k*.31,2.68,.095,.044,.988,.046,ink)
+        m.box(k*.31,.43,.095,.041,.86,.046,ink)
+        m.box(k*.31,1.51,.186,.024,1.32,.031,zinc)
+      }
+      for(let j=0;j<9;j++)m.box(.076+(j%3)*.062,1.53-.058*Math.floor(j/3),.19,.042,.034,.019,zinc)
+      for(let j=0;j<5;j++)m.box(.129,1.78+j*.042,.197,.228,.018,.023,ink)
+      m.box(-.169,1.14,.238,.095,.068,.142,ink)
+      m.box(-.172,1.51,.226,.194,.074,.135,ink)
+      m.box(0,2.086,.199,.095,.037,.044,0xb32c1a)
+      m.box(0,.177,.118,.982,.35,.32,metal,6)
+    }
+    m.at(0,0,0,y)
+    m.box(s*3.372,1.577,.207,4.55,3.26,.438,0x5d584e,6)
+    m.box(s*1.207,1.325,.157,.211,2.671,.554,zinc,10)
+    m.box(s*1.364,1.31,.418,.061,2.694,.055,metal,10)
+    m.box(0,.032,.144+s*.051,2.27,.048,.045,metal,10)
   }
-  for(const z of [-2.86,-7.42]){
+  for(const z of [-2.86,-7.42,-10.85]){
+    for(const a of [-1,1])m.box(.87*a,2.977,z,.038,.314,.039,zinc,10)
     m.box(0,2.765,z,2.301,.144,.352,metal)
     for(const k of [-.079,.079])m.box(0,2.655,z+k,2.074,.039,.045,z<-6?0xa9d1c9:0xf9eac9,-1)
   }
-  // Returns, button strip, stainless jamb, lit slot and two floor guides.
-  m.flat(0,.01,1.524,5,3.08,0x494744,5)
-  for(const s of [-1,1]){
-    m.box(s*2.564,1.437,.202,2.93,2.914,.419,0x5d584e,6)
-    m.box(s*1.207,1.325,.157,.211,2.671,.554,zinc,10)
-    m.box(s*1.364,1.31,.418,.061,2.694,.055,metal,10)
-    m.box(s*1.535,1.33,.429,.027,2.62,.038,0xac9268)
-    m.box(s*1.12,1.23,.444,.034,2.47,.028,ink)
-    m.box(0,.032,.144+s*.051,2.27,.048,.045,metal,10)
-  }
-  m.box(0,2.742,.23,4,.526,.427,zinc,10)
+  m.box(0,2.82,.23,4,.696,.427,zinc,10)
   m.box(0,2.466,.379,2.2,.045,.112,ink)
-  m.label(0,2.698,.466,.411,.212,'−13','#ff5937','#210c08',0,'glass')
-  m.box(1.574,1.304,.48,.201,.524,.071,metal,10)
-  m.box(1.574,1.39,.527,.082,.08,.019,0xfe562a,-1)
-  m.glow(1.574,1.39,.571,.29,0xfa4629)
-  m.shadow(.31,.023,-5.72,3.53,7.37)
-  sedan(m.at(.37,-5.976,-.036,.025),false,0,0x533334)
+  m.box(0,2.714,.461,.79,.312,.022,ink)
+  // The return button faces into the parking area, not into the cab.
+  m.at(0,0,PI,y)
+  m.label(0,2.684,.011,.694,.281,'−13','#ff5937','#210c08',0,'glass')
+  m.box(1.574,1.304,.063,.231,.524,.116,metal,10)
+  m.box(1.574,1.39,.13,.09,.09,.021,0xfe562a,-1)
+  m.glow(1.574,1.39,.153,.23,0xfa4629)
+  if(y){
+    for(let a of [-1,1]){
+      m.box(a*.55,1.245,.02,1.093,2.48,.065,zinc,10)
+      for(let i=0;i<5;i++)m.box(a*.55+(i-2)*.215,1.246,.061,.209,2.45,.023,i%2?0x828887:0x9a9e9c,10)
+    }
+    m.box(0,1.25,.04,.027,2.5,.092,ink)
+  }else{
+    m.at()
+    m.flat(0,.01,1.524,3.1,3.08,0x494744,5)
+    for(const a of [-1,1]){
+      m.box(a*1.44,1.49,1.62,.12,3,2.98,zinc,10)
+      m.box(a*1.29,.94,1.62,.054,.072,2.98,metal)
+    }
+    m.box(0,2.985,1.62,3.1,.12,3,metal)
+    m.box(0,2.9,1.62,1.17,.071,1.91,0xfbe0c6,-1)
+  }
+  m.at()
 }
-function liftShot(m,t,lights){
+function liftShot(m,t,lights,back=false){
   const ease=x=>{x=clamp(x);return x*x*(3-2*x)}
-  const gap=ease((t-1.026)/1.44)*(1-ease((t-6.57)/.791))
-  const strike=1-ease(abs(t-7.35)*5),flare=1-ease(abs(t-3.041)*5.5)
+  const gap=back?1-ease((t-.52)/1.14):ease((t-2.42)/1.15)
   for(const s of [-1,1]){
-    const x=s*(.552+1.128*gap)
-    m.at(x,0)
+    m.at(s*(.552+1.128*gap),0)
     m.box(0,1.25,.134,1.102,2.474,.126,0x939e9d,10,1.52)
     for(let i=0;i<5;i++)m.box((i-2)*.218,1.253,.203,.213,2.427,.012,i%2?0x8d9594:0x9da2a0,10,1.67)
     m.box(-s*.537,1.251,.218,.019,2.45,.025,0x202320)
   }
-  const blink=(t>3.432&&t<3.672||t>5.04&&t<5.277)
-  lights.push([.45,2.346,1.664,2.71,0xffddb3])
-  if(!blink){
-    lights.push([.37,2.526,-3.15,5.92,0xbadad3],[.58,2.414,-7.94,5.12,0x96aacc])
-  }
-  if(gap>.01){
-    const glow=ease((t-2.85)*6)*(.58+flare*.42)
-    m.at(.37,-5.976,-.036,.025)
-    for(const s of [-1,1]){
-      m.box(s*.683,.789,2.28,.315,.138,.074,glow>.01?0xfb3b16:0x641d17,glow>.01?-1:10)
-      if(glow>.01)m.glow(s*.683,.787,2.39,.74*glow,0xff3411)
+  m.at()
+  const u=ease((t-(back?1.64:.12))/2.08),n=Math.floor(14*(back?1-u:u))-1
+  const digits=String(Math.abs(n)).padStart(2,'0')
+  if(n>0)m.box(-.241,2.714,.48,.105,.018,.021,0xff491b,-1)
+  for(let i=0;i<2;i++){
+    const mask=[63,6,91,79,102,109,125,7,127,111][+digits[i]]
+    for(let j=0;j<7;j++)if(mask&(1<<j)){
+      const h=j%3===0
+      m.box(i*.182+(h?0:j<3?.057:-.057)-.051,2.714+.11*[1,.5,-.5,-1,-.5,.5,0][j],.48,h?.103:.017,h?.018:.093,.012,0xff5726,-1)
     }
-    if(glow>.01)lights.push([.38,.672,-3.223,3.356*glow,0xf63513])
-    // First, the familiar back and scarf. The figure walks towards the
-    // opening while the viewer backs away. It never follows into the atrium.
-    const u=clamp((t-4.126)/2.77),pivot=ease((t-3.12)/1.32),angle=PI*pivot
-    const x=-1.047+.893*u*u,z=-4.89+4.04*u
-    m.at(x,z,angle,.035)
-    m.shadow(0,.011,0,1.037,1.298)
-    drawActor(m,(u*6+pivot*4)*PI,1.61*ease(u*8)+.53*sin(angle),t,-.7*sin(angle),0,-1,null)
   }
-  const pan=ease(t/5.24),shy=ease((t-5.973)/1.604)
-  const camera=[.164-.451*pan+.295*shy,1.56-.226*pan+.311*shy+.022*strike*sin(71*t),2.59-1.561*pan+1.173*shy]
-  const at=[-.609*pan+.49*shy,1.291+.216*pan+.029*strike+1.027*(1-ease(t/2.483)),-3.361]
-  return {camera,at,fov:1.817+.548*pan-.492*shy}
+  const moving=sin(PI*u),enter=back?1-ease(t/1.53):ease((t-3.23)/1.79)
+  lights.push([.45,2.346,1.664,2.71,0xffddb3],[.37,2.526,-3.15,5.92,0xbadad3],[.58,2.414,-7.94,5.12,0x96aacc])
+  const aim=back?ease((t-1.11)/.66):1-ease((t-2.19)/.8)
+  return {camera:[.016*moving*sin(29*t),1.58+.036*moving*sin(21*t),2.71-enter*4.29],
+    at:[0,1.41+1.3*aim,-6.4+6.84*aim],fov:1.55+1.21*aim}
+}
+
+// The phone, the left hand and the falling cord all use the same clock.
+function drownedLine(m,y,t,heard,time,lights){
+  const active=t>=0,clock=active?t:heard?5:-1
+  streetPhone(m.at(0,-10.91,0,y),clock,false)
+  for(const a of [-1,1])for(let i=0;i<6;i++){
+    const z=-1.15-i*1.89
+    m.at(a*5.32,z,-a*PI/2,y)
+    const release=active?t-3.23-.13*(5-i):heard?1:-1
+    const u=clamp(release/.42),swing=release>0?Math.exp(-2*release)*sin(release*9):0
+    receiver(m,{x:-.177+.24*swing,y:1.397-.998*u*u,z:.354+.171*sin(PI*u)+.054*swing,
+      pitch:PI*u+.49*swing,twist:.76*u},true)
+    if(release>0){
+      m.box(0,2.086,.226,.083,.031,.016,0xff4021,-1)
+      m.glow(0,2.086,.251,.28,0xff3d1a)
+    }
+  }
+  m.at(0,0,0,y)
+  const ease=x=>{x=clamp(x);return x*x*(3-2*x)}
+  const surge=ease((t-4.71)/2.22),rise=ease((t-5.67)/1.77)
+  const level=.024+.269*surge+2.511*rise
+  // The leading edge rolls down the tracks, overtakes the lens, then
+  // floats above it. Texture coordinates stay in room space across cells.
+  if(t>4.71&&t<10.19){
+    const wave=(i,j)=>{
+      const x=i*.45,z=-j*.33,front=z+12.3*surge+.22*sin(x*2.35)
+      const crest=Math.exp(-front*front*1.68)
+      const h=level*ease(front+1)+(.67+.13*sin(time*15+x*3))*crest+
+        .041*sin(x*3.73+time*6.3)*cos(z*2.44-time*5.2)
+      return [x,h,z]
+    }
+    for(let i=-12;i<12;i++)for(let j=0;j<36;j++)
+      m.quad(wave(i,j),wave(i+1,j),wave(i+1,j+1),wave(i,j+1),0x526e71,336)
+    for(let i=0;i<130;i++){
+      const p=(t*1.38+i*.618)%1,x=5.1*sin(47*i),z=-12.3*surge+.74*cos(19*i)-p
+      if(t<6.87)m.glow(x,level+.36+2.22*p*(1-p),z,.04+.09*sin(i)**2,0xaed6d8)
+      else{
+        const r=.009+.018*sin(i*7)**2
+        m.glow(2.2*sin(47*i)+.124*sin(i+time*3),p*level,-5.27+3.96*cos(i*19),r*2.35,0x538488)
+      }
+    }
+    lights.unshift([0,y+1.66,-10.1*surge,4.62,0x65b1bd])
+    if(t>7.23)submergedCar(m,y,t,lights)
+  }else if(heard&&(!active||t>10.23)){
+    // A trickle out of the hanging receiver marks a spent call, even on reload.
+    const fall=(active?t-10.69:time)*1.6%1
+    if(fall>=0){
+      const h=.214*(1-fall*fall)
+      m.beam([-.179,h,-10.493],[-.179,h+.017+.042*fall,-10.493],.012,0xacc7cb,10)
+      m.flat(-.18,.018,-10.45,.31,.211,0x385053,336)
+      if(active)lights.unshift([-.41,y+.51,-10.29,1.34,0xb7e6fa])
+    }
+    for(let a of [-1,1])for(let i=0;i<4;i++){
+      const X=a*(1.09+.3*sin(i)),Z=-1.59-i*2.8
+      const edge=j=>{
+        const angle=j*PI/16,r=.69+.13*sin(angle*5+i)+.1*cos(angle*8)
+        return [X+.71*r*cos(angle),.019,Z+1.64*r*sin(angle)]
+      }
+      for(let j=0;j<32;j++)m.tri([X,.019,Z],edge(j),edge(j+1),0x324140,336)
+    }
+  }
+  m.at()
+}
+// A driverless tram. Only the front section clears the lift before the cut.
+function submergedCar(m,y,t,lights){
+  const u=clamp((t-7.23)/2.96),z=-.28-9.16*u*u
+  m.at(0,z,PI,y)
+  const paint=0x9b3422,rim=0x998e79,tar=0x12191c,cream=0xeed6aa
+  m.cushion(0,1.52,-2.36,2.37,2.73,4.62,paint,.21,10)
+  m.cushion(0,2.001,-.156,2.296,1.714,.398,cream,.133,10)
+  m.box(0,1.239,.031,2.26,.152,.11,0xddb275)
+  m.box(0,1.154,.091,2.26,.036,.034,0x776b5a,10)
+  m.box(0,.202,.193,.44,.194,.31,tar)
+  m.cushion(0,.189,.347,.217,.151,.068,rim,.026,10)
+  for(let i=0;i<17;i++)m.box((i-8)*.127,.562,.045,.02,.02,.014,rim,10)
+  for(let i=-1;i<=1;i++)m.box(i*.24,.928,.093,.019,.341,.019,0x4f4a44,10)
+  m.cushion(0,.41,.018,2.31,.153,.29,tar,.069,10)
+  m.box(0,.411,.164,.427,.183,.217,rim)
+  for(let i=-6;i<=6;i++)m.box(i*.075,.871,.004,.046,.314,.161,tar)
+  for(let a of [-1,1]){
+    m.cushion(a*.523,1.886,.059,1.023,1.011,.086,tar,.041,10)
+    m.cushion(a*.523,1.886,.108,.976,.957,.027,0x11232a,.012,10)
+    m.beam([a*.43,1.41,.138],[a*.743,2.034,.138],.032,rim)
+    m.beam([a*.546,1.57,.149],[a*.93,2.217,.149],.034,tar)
+    for(let k=0;k<6;k++){
+      const x=a*(.26+.098*k)
+      m.beam([x,2.34,.126],[x-.027,2.11-.48*sin(6.7*k)**2,.126],.009,0x43545a)
+    }
+    for(let i=0;i<4;i++){
+      m.box(a*(.237+i*.163),2.27,.124,.091,.012,.008,0xa88b63,-1)
+      m.box(a*(.237+i*.163),2.261,.123,.127,.006,.007,0x564633)
+    }
+    m.box(a*1.037,.853,.069,.069,.167,.064,0xdc6531,-1)
+    m.box(a*.76,.411,.167,.339,.056,.031,rim,10)
+    const x=a*.786
+    for(let j=0;j<24;j++){
+      const ring=(i,r,z)=>[x+r*cos(i*PI/12),.912+r*sin(i*PI/12),z]
+      m.quad(ring(j,.215,.05),ring(j+1,.215,.05),ring(j+1,.172,.165),ring(j,.172,.165),rim,10)
+      m.tri(ring(j,.172,.165),ring(j+1,.172,.165),[x,.912,.211],0xffdea6,-1)
+    }
+    m.glow(x,.912,.232,1.23,0xffcc79)
+    lights.unshift([x,y+.92,z-.33,4.06,0xffdb9c])
+  }
+  m.box(0,2.594,.079,.748,.392,.075,tar)
+  for(let i=0;i<2;i++){
+    if(!i)m.box(-.16,2.59,.127,.046,.292,.034,0xffca69,-1)
+    m.box(.302,2.51+i*.157,.127,.041,.161,.034,0xffca69,-1)
+  }
+  for(let i=-1;i<=1;i++)m.box(.214,2.59+i*.146,.124,.181,.036,.031,0xffca69,-1)
 }
 
 // BEGIN EUROPA METRES

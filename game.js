@@ -1149,11 +1149,65 @@ function createGame(){
    camera(.016);nearest()
  }
  function finishLift(){
-   scene='play';stop();timer=signal=0;cam=null
+   const back=P.y===inside.sump
+   scene='play';timer=signal=0;shot=null
+   if(back)setPose(...inside.liftLanding)
+   else setPose(0,-1.72,0,inside.sump)
    $('cinema').hidden=true;$('hud').hidden=false
-   events.add('lift');memory.liftSeen=true;write(saveKey,memory)
-   say('А я ведь даже не вошёл в кабину.',3.1)
+   flashPlace(back?'Европа · Париж':'Парковка   −13')
    camera(.016);nearest()
+ }
+ function answerBelow(){
+   if(memory.deadLine){
+     sound.fx('click')
+     say('Из трубки капает вода.',2.65)
+     return
+   }
+   direct('lastLine',0,-10.91,'',12.22)
+   take.lamp=P.lamp;P.lamp=false
+   memory.deadLine=true;write(saveKey,memory)
+   setPose(0,-9.99,0,inside.sump)
+   $('hud').hidden=true;$('cinema').hidden=false
+ }
+ function finishLine(){
+   setPose(0,-9.38,PI,inside.sump)
+   leaveShow()
+ }
+ function lineFrame(t,cue){
+   if(cue(.78))sound.fx('phone')
+   if(cue(1.48))say('Алло?..',1.25)
+   if(cue(2.34))sound.fx('gulp')
+   if(cue(2.97))sound.fx('locked')
+   if(cue(3.21))sound.fx('ring',-.86,.83)
+   if(cue(3.77))sound.fx('ring',.82,.74)
+   if(cue(4.27))sound.fx('pipes',.31)
+   if(cue(4.74))sound.fx('relay')
+   if(cue(5.11))sound.fx('riverFoam',-.15)
+   if(cue(5.52))sound.fx('railpass',0)
+   if(cue(6.32))sound.fx('splash')
+   if(cue(6.96))sound.fx('gulp')
+   if(cue(7.84))sound.fx('ring',0,.52)
+   if(cue(10.03))sound.fx('scree',0,.68)
+   if(cue(10.61))sound.fx('breath',0,.74)
+   if(cue(11.48))sound.fx('dryTap',-.31,.46)
+   const cut=(eye,aim,fov,detail=true,dark=false)=>{
+     cam=eye;look=aim;cam[1]+=P.y;look[1]+=P.y
+     shot={fov,detail,radio:0,blackout:dark?100:-100}
+   }
+   if(t<2.57){
+     cut([-1.31+.46*smooth(t/2.5),1.58,-9.94],[-.11,1.485,-10.34],1.81,false)
+   }else if(t<3.19){
+     cut([-.88,1.04,-9.71],[-.26,1.49-.98*smooth((t-2.58)/.49),-10.55],1.73)
+   }else if(t<4.78){
+     cut([4.02,1.19,-10.57],[5.12,1.09,-9.61+1.08*(t-3.19)],1.66)
+   }else if(t<10.15){
+     const dive=smooth((t-6.09)/1.32),jolt=.093*sin(t*24)*sin(PI*dive)
+     cut([.21-.21*dive+jolt,1.61-.46*dive+jolt,-8.91-.58*dive],[0,1.03+.49*dive,-.46],1.47,true,t>6.84)
+   }else if(t<10.69){
+     // Into the unlit underside of the cradle on impact.
+     cut([0,.83,-10.65],[0,.68,-10.96],2.42,true,true)
+   }else cut([-.81,.29,-9.82],[-.18,.27,-10.52],2.42)
+   if(t>=take.duration)finishLine()
  }
  const scorePairs=['① + ③','② + ⑤','① + ③']
  const scoreMark=scorePairs.join('　 ')
@@ -1982,6 +2036,7 @@ function createGame(){
  function directFrame(dt){
    const q=take,t=q.t+=dt,before=t-dt
    const cue=n=>before<n&&t>=n
+   if(q.id==='lastLine'){lineFrame(t,cue);return}
    if(q.id==='plazaRide'||q.id==='plazaFob'){plazaFrame(q,t,cue);return}
    if(q.id==='seatCable'){cableFrame(t,cue);return}
    if(q.id==='lastShow'){showFrame(q,t,cue);return}
@@ -2410,6 +2465,13 @@ function createGame(){
    }
    if(target.tenant){nightShift.read(target.tenant);return}
    if(keepsakes[target.souvenir]){nightShift.station(target.souvenir);return}
+   if(room==='mall'&&(kind==='locked'||id==='europaUp')){
+     if(!memory.liftSeen){memory.liftSeen=true;write(saveKey,memory)}
+     scene='lift';timer=signal=0;stop();say('');target=null;reaction=null
+     $('hud').hidden=true;$('cinema').hidden=false;buttonHint.hidden=true
+     sound.fx('lift');return
+   }
+   if(id==='lastLine'){answerBelow();return}
    if(id==='plazaUp'||id==='plazaDown'||id==='plazaFob'){plazaScene(id);return}
    if(id==='claimPanel'){
      if(memory.found.includes('claimCheck')){readItem('claimCheck','world');return}
@@ -2491,12 +2553,6 @@ function createGame(){
        call?'Я нажал кнопку… Справа зазвонил телефон.':'В динамике слева слышно моё дыхание.',3.8)
      events.add(kind)
      return
-   }
-   if(room==='mall'&&kind==='locked'){
-     if(events.has('lift')){say('Кнопка запала. Лифт остался на минус тринадцатом.');sound.fx('locked');return}
-     scene='lift';timer=signal=0;stop();say('');target=null;reaction=null
-     $('hud').hidden=true;$('cinema').hidden=false;buttonHint.hidden=true
-     sound.fx('lift');return
    }
    if(kind==='yard'&&!memory.yards.includes(id)){
      memory.yards.push(id);write(saveKey,memory)
@@ -2766,6 +2822,10 @@ function createGame(){
     }else readItem(clueId,'world')
     return
   }
+  if(take?.id==='lastLine'){
+    if(a==='skip')finishLine()
+    return
+  }
   if(take?.id==='plazaRide'||take?.id==='plazaFob'){
     if(a==='skip')finishPlaza()
     return
@@ -3032,7 +3092,7 @@ function createGame(){
       active=hasFinds(id)
     }else if(s.kind==='inspect'){
       active=!!(s.id==='claimPanel'&&!memory.found.includes('claimCheck')||room==='mall'&&s.mark&&!memory.europa?.includes(s.mark)||
-        s.id==='cinemaSeat'||s.id==='plazaFob'&&!memory.plazaThirteen||s.loose||keepsakes[s.souvenir]||s.id==='valves'&&!memory.water?.full&&!collected('floatKey')||
+        s.id==='cinemaSeat'||s.id==='lastLine'&&!memory.deadLine||s.id==='plazaFob'&&!memory.plazaThirteen||s.loose||keepsakes[s.souvenir]||s.id==='valves'&&!memory.water?.full&&!collected('floatKey')||
         s.id==='basin'||s.id==='tackle')
     }else if(s.kind==='story'&&id==='loft')active=!memory.modelLit
     else if(s.kind==='lineTest'||s.kind==='piano')active=!memory.resonance
@@ -3110,7 +3170,7 @@ function createGame(){
     let label={glass:'Достать зеркальце',chart:'Взять план города',lineTest:'Поднять трубку',cloak:memory.resonance?'Прочитать записку':'Открыть шкафчик',piano:'Играть на пианино',score:'Прочитать партию',inspect:'Осмотреть',gallery:'Подняться на смотровую',enter:'Войти · '+names[target.id],phone:rehearsal?'Снять трубку':'Снять трубку · Сохранить',down:'Спуститься',exit:'Выйти',detail:'Рассмотреть плакат',note:'Прочитать',paper:target.id=='car'?'Открыть бардачок':'Рассмотреть',blocked:'Осмотреть',yard:'Осмотреть',locked:'Открыть дверь',final:'Прослушать запись'}[target.kind]
     if(target.kind==='battery')label='Снять аккумулятор'
     if(target.kind==='winch')label=memory.winchBattery?'Подключить аккумулятор · Лебёдка':target.id==='pendant'?'Нажать кнопку пульта':'Потянуть рычаг лебёдки'
-    if(room==='mall'&&target.kind==='locked')label='Вызвать лифт'
+    if(room==='mall'&&target.kind==='locked')label='Лифт · спуститься на −13-й этаж'
     if(target.kind==='locker')label='Вынуть талон'
     if(target.kind==='monitor')label='Проверить монитор'
     if(target.kind==='handset')label='Послушать трубку'
@@ -3142,6 +3202,7 @@ function createGame(){
       label=action+(d.number?' · кв. '+d.number:' дверь')
     }
     if(target.label)label=target.label
+    if(target.id==='lastLine'&&memory.deadLine)label='Проверить трубку'
     if(target.id==='plazaFob'&&memory.plazaThirteen)label='Проверить брелок'
     if(target.id==='claimPanel'&&memory.found.includes('claimCheck'))label='Перечитать квитанцию'
     if(target.id==='cinemaSeat')label=chairLabel()
@@ -3372,7 +3433,12 @@ function createGame(){
     if(pulse>0)lights.unshift([P.x+sinA*.31,P.y+1.23,P.z-cosA*.31,2.62*pulse,0x68d5e0])
    }
  }
+ let ringBelow=0
  function hauntings(dt){
+  if(room==='mall'&&P.y===inside.sump&&!memory.deadLine&&time>=ringBelow){
+    sound.fx('ring',0,.37+.45*clamp((-P.z-2)/7))
+    ringBelow=time+4.24
+  }
   if(thought){
    if(time>thought.until)thought=null
    else if(lineT<=0&&!reaction){
@@ -4375,7 +4441,8 @@ function createGame(){
    }
    if(scene==='lift'){
     cached('level-13',parkingDeck)
-    const bulbs=[],shot=liftShot(m,timer,bulbs)
+    const back=P.y===inside.sump,bulbs=[],shot=liftShot(m,timer,bulbs,back)
+    if(back?timer<1.69:timer>2.42)drownedLine(m,0,-1,memory.deadLine,time,bulbs)
     dynamic=gpu.upload(m,dynamic);buffers.push(dynamic)
     gpu.draw(buffers,shot.camera,shot.at,{x:0,y:0,z:1,a:0,lamp:false},time,true,bulbs,{fov:shot.fov,post,snow:0,radio:signal,fog:19})
     return
@@ -4394,6 +4461,10 @@ function createGame(){
     // Hold the lamp selection across the shot so walking past a bulb
     // doesn't reshuffle all eight lights and invalidate the background.
     lights=inside.lightsAt?.(cam?.lightOrigin||P)||inside.lights
+    if(room==='mall'&&P.y===inside.sump){
+      lights=lights.slice(0,4)
+      drownedLine(m,P.y,take?.id==='lastLine'?take.t:-1,memory.deadLine,time,lights)
+    }
     if(room==='bunker'){
       const powered=memory.slots.includes('bunker'),colour=powered?0x5bdd8b:0xff3718
       const [x,y,z]=inside.spots.find(s=>s.kind==='down').pos
@@ -4660,8 +4731,8 @@ function createGame(){
      const h=inside?inside.surface(u,v,P.y):city.stairsAt(u,v)
      return h===null?0:clamp(h-P.y,-.072,.207)
    }:null
-   const listening=take?.id==='wireDesk'?1.76*smooth((take.t-.586)/1.33)*(1-smooth((take.t-3.18)/1.186)):-1
-   const head=drawActor(m,phase,scene==="play"||take?strideSpeed:speed,time,turn,crouch,phone?timer:listening,null,scene==='play'||take?reaction:null,hypot(cam[0]-P.x,cam[2]-P.z),support,support?climbing:0,scene==='play'&&!take?pace:null,listening>=0?deskPose(take.t):undefined,scene==="play"||take?bootPlants:null,scene==="play"&&!take?pivotPose:null,scene==='play'&&!take?idle:null,flight)
+   const listening=take?.id==='lastLine'?take.t:take?.id==='wireDesk'?1.76*smooth((take.t-.586)/1.33)*(1-smooth((take.t-3.18)/1.186)):-1
+   const head=drawActor(m,phase,scene==="play"||take?strideSpeed:speed,time,turn,crouch,phone?timer:listening,null,scene==='play'||take?reaction:null,hypot(cam[0]-P.x,cam[2]-P.z),support,support?climbing:0,scene==='play'&&!take?pace:null,take?.id==='wireDesk'?deskPose(take.t):undefined,scene==="play"||take?bootPlants:null,scene==="play"&&!take?pivotPose:null,scene==='play'&&!take?idle:null,flight)
    if(scene==='intro')bridgeCrash.drape(m,actorStart)
    if(!room&&scene=='play')frostBreath(m,P,time,head)
    }
@@ -4708,13 +4779,11 @@ function createGame(){
    else if(scene==='lift'){
      const last=timer;timer+=dt
      const cue=t=>last<t&&timer>=t
-     if(cue(1.02))sound.fx('door')
-     if(cue(2.94)){sound.fx('locked');say('Знакомый мост…',2.47)}
-     for(let t=4.199;t<6.87;t+=.462)if(cue(t))sound.step('stone',false)
-     if(cue(6.533))sound.fx('door')
-     if(cue(7.344))sound.fx('locked')
-     signal=.071+.702*smooth((timer-4.414)*.46)*(1-smooth((timer-7.22)*2.617))
-     if(timer>=8.19)finishLift()
+     const back=P.y===inside.sump
+     if(cue(back?.52:2.42))sound.fx('door')
+     if(cue(back?1.67:2.19))sound.fx('locked')
+     if(cue(back?1.83:.36))sound.fx('hum',0,.56)
+     if(timer>=(back?4.03:5.07))finishLift()
    }
    if(scene==='play'&&extending>0){
     extending+=dt
