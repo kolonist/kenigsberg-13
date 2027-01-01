@@ -43,71 +43,6 @@ function shotZ(c,z){
  return c[2]-rate*(ramp(start-z)-ramp(end+1.5-z))
 }
 
-// Europa's arcades run diagonally. Each rail has two facing directions
-// and keeps its lateral position, lens height and pitch through a stride.
-function arcadeRails(y){
- const upper=y>0
- const paths=[
-   [upper?4:4.4,-22,upper?4:4.4,-72,1.98],
-   [9.58,-24,10.43,-70,2.13],
-   // Only the ground floor connects to the exit on the square.
-   ...(upper?[]:[
-     [-12.3,-6.75,-38.3,-21.75,2.04],
-     [-9.56,-11.5,-35.56,-26.5,2.05],
-     [-32.93,-23.73,-52.93,-47.73,2.04],
-     [-36.45,-20.78,-47.7,-31.84,1.9],
-     [-57.07,-63.25,-38.72,-75.76,2.05],
-     [-53.36,-58.11,-35.36,-71.11,2.02],
-     [-34.6,-71.54,-6.6,-78.54,2.1],
-     [-36.24,-77.95,-8.24,-84.95,2.07],
-     [-47.24,-30.89,-56.37,-42.56,1.93]
-   ]),
-   upper?[12.92,-86.58,60.39,-105.14,1.69]:[12.97,-86.43,61.81,-101.18,2.55],
-   upper?[15.81,-77.09,63.24,-94.27,1.7]:[15.91,-76.8,63.24,-94.27,2.43]
- ]
- return paths.map(([x,z,X,Z,width])=>{
-   const length=hypot(X-x,Z-z),u=(X-x)/length,v=(Z-z)/length
-   const rail={x,z,u,v,width,length,views:[]}
-   for(const sign of [-1,1]){
-     const c=[x,2.22,z]
-     c.zone={y};c.main=true;c.fov=1.44
-     c.frame=[x+u*sign*6,1.24,z+v*sign*6]
-     c.track={rail,sign}
-     rail.views.push(c)
-   }
-   return rail
- })
-}
-function railPosition(c,x,z){
- const {rail:r,sign}=c.track
- return clamp((x-r.x)*r.u+(z-r.z)*r.v-sign*4.86,0,r.length)
-}
-function arcadeView(room,x,y,z,previous,dx,dz,cut,consider){
- const old=previous?.track?.rail
- const rails=room.arcades??=new Map()
- if(!rails.has(y))rails.set(y,arcadeRails(y))
- let best=null,score=Infinity
- for(const r of rails.get(y)){
-   const same=r===old,across=abs((x-r.x)*r.v-(z-r.z)*r.u)
-   if(across>r.width+(same?.38:0))continue
-   const along=(x-r.x)*r.u+(z-r.z)*r.v,step=dx*r.u+dz*r.v
-   if(along<-.18||along>r.length+.18)continue
-   const forward=abs(step)>.66*hypot(dx,dz)
-   if(!same&&(!forward||cut&&hypot(x-cut.cutX,z-cut.cutZ)<1.02))continue
-   let sign=same?previous.track.sign:Math.sign(step)
-   // Keep the frame while backing up a step. Only a sustained reversal
-   // switches to the opposite end of the rail.
-   if(same&&forward&&step*sign<0&&sign*along<cut?.railPeak-1.42)sign=-sign
-   if((sign>0?along:r.length-along)<3.15)continue
-   const c=r.views[sign>0?1:0]
-   if(!consider(c,true))continue
-   if(same)return c
-   const cost=across+.92*(hypot(dx,dz)-abs(step))
-   if(cost<score){score=cost;best=c}
- }
- return best
-}
-
 // Fixed plans share the room builder's partitions and floor heights. Split
 // long aisles into overlapping views. All coordinates here are floor-local.
 function roomFrames(room,id){
@@ -489,10 +424,9 @@ function fixedView(room,{x,y,z},aspect,previous,interest,travelX=0,travelZ=0,id,
  let best=null,score=Infinity
  function consider(c,hold){
    if(c.zone.leave?.(x,z))return false
-   const rail=c.track?.rail,offset=rail?railPosition(c,x,z):0
-   const X=c[0]+(rail?rail.u*offset:0),H=c[1],Z=rail?c[2]+rail.v*offset:shotZ(c,z)
+   const X=c[0],H=c[1],Z=shotZ(c,z)
    const h=H+c.zone.y-y,dx=X-x,dz=Z-z,d=hypot(dx,dz)
-   if(c.track&&!rail&&abs(dx)>c.track.width+(hold?.45:0))return false
+   if(c.track&&abs(dx)>c.track.width+(hold?.45:0))return false
    const tight=!!c.fov&&!c.main
    if(d<(tight?(hold?0:.84):hold?1.44:1.9)||d>(c.main?(hold?12.4:11.5):hold?10.3:8.6))return false
    const ax=c.frame[0]-c[0],az=c.frame[2]-c[2],ay=c.frame[1]-H
@@ -552,8 +486,7 @@ function fixedView(room,{x,y,z},aspect,previous,interest,travelX=0,travelZ=0,id,
    if(blocked)cost+=24
    if(hold)cost-=1.7
    if(previous&&!remote){
-     const r=previous.track?.rail,t=r?railPosition(previous,x,z):0
-     const prevX=previous[0]+(r?r.u*t:0),prevZ=r?previous[2]+r.v*t:shotZ(previous,z)
+     const prevX=previous[0],prevZ=shotZ(previous,z)
      const turn=(dx*(prevX-x)+dz*(prevZ-z))/(d*max(.1,hypot(prevX-x,prevZ-z)))
      cost+=.83*(1-turn)
    }else cost+=.55*(1-dz/d)
@@ -590,43 +523,7 @@ function fixedView(room,{x,y,z},aspect,previous,interest,travelX=0,travelZ=0,id,
    if(cost<score){score=cost;best=c}
    return false
  }
- if((id==='mall'||previous?.track?.rail)&&(y===0||y===room.deck)&&!prop&&!prior){
-   const follow=arcadeView(room,x,y,z,previous,travelX,travelZ,cut,consider)
-   if(follow)return follow
- }
- // The escalator well separates two long lanes. Hold the lens on its
- // own side of the well. A short reversal retraces the current shot.
- const oldLane=previous?.track?.direction
- const forward=abs(travelZ)>abs(travelX)*1.25
- if(id==='plaza'&&y>=0&&y%room.deck===0&&!prop&&abs(x)<4.62&&
-    (oldLane||forward&&(!cut||hypot(x-cut.cutX,z-cut.cutZ)>1.18))){
-   const lane=abs(x)<1.76?0:Math.sign(x)
-   const level=Math.round(y/room.deck)
-   const near=z>-21
-   const lo=lane?[-58,-45.42,-64][level]:near?-17.32:[-47.4,-41.41,-64][level]
-   const hi=lane||near?(level===2?5.08:7.04):-26.23
-   let direction=oldLane||Math.sign(travelZ)
-   if(oldLane&&forward&&oldLane*z<cut?.highWater-1.23)direction=-oldLane
-   const offset=direction*4.86
-   if(z>lo&&z<hi&&z-offset>lo-1.35&&z-offset<hi+1.35&&
-      (lane||level!==1||z>-39.9)&&!(level===0&&lane<0&&z> -13.1&&z< -2.72)){
-     const key=[level,lane,lo,direction].join('/')
-     const plans=room.aisles??=new Map()
-     if(!plans.has(key)){
-       const X=lane*3.13
-       const c=[X,2.38,hi]
-       c.frame=[X,1.21,hi+direction*5.42];c.fov=1.42;c.zone={y};c.main=true
-       c.track={direction,width:lane?1.57:1.88,start:hi+offset+.75,end:lo+offset-.75,rate:1}
-       plans.set(key,c)
-     }
-     const c=plans.get(key)
-     if((previous===c||forward&&!nearby&&(direction<0?z-lo:hi-z)>2.5)&&consider(c,true))return c
-   }
- }
- if(room.grilleView&&y===room.deck&&abs(x-66.15)<2.06&&z< -94.27&&z> -97&&
-    consider(room.grilleView,true))return room.grilleView
- if(room.exitView&&y===room.exitView.zone.y&&x>10&&z> -60.35&&consider(room.exitView,true))return room.exitView
- if(previous&&!previous.track?.rail&&(!oldLane||nearby)&&consider(previous,true))return previous
+ if(previous&&consider(previous,true))return previous
  for(const zone of room.plans??=roomFrames(room,id)){
    // Keep the original view of the meter when returning downstairs.
    if(zone.portraitAscent&&(aspect>=1||travelZ>=0))continue
@@ -3754,12 +3651,7 @@ function createGame(){
    // actual obstruction still take precedence, even on the first step.
    if(!interest&&target?.pos&&abs((target.y||0)-y)<.2&&dist(target.x,target.z)<2.2)interest={prior:target.pos}
    const plan=fixedView(inside,P,innerWidth/innerHeight,previous,interest,dx*ahead,dz*ahead,room,previous&&cam)
-   const rail=plan.track?.rail,t=rail?railPosition(plan,x,z):0
-   const X=plan[0]+(rail?rail.u*t:0),Z=rail?plan[2]+rail.v*t:shotZ(plan,z)
-   const moving=previous===plan&&(cam[2]!==Z||cam[0]!==X)
-   const peak=rail&&max(plan.track.sign*((x-rail.x)*rail.u+(z-rail.z)*rail.v),previous===plan?cam.railPeak:-Infinity)
-   const direction=plan.track?.direction
-   const highWater=direction&&max(z*direction,previous===plan?cam.highWater:-Infinity)
+   const X=plan[0],Z=shotZ(plan,z),moving=previous===plan&&cam[2]!==Z
    if(previous!==plan||moving){
      const base=plan.zone.y
      const cutX=moving?cam.cutX:x,cutZ=moving?cam.cutZ:z
@@ -3770,13 +3662,61 @@ function createGame(){
      look=[plan.frame[0]+(X-plan[0]),base+plan.frame[1],plan.frame[2]+(Z-plan[2])]
      cam.lightOrigin={x:look[0],y:base,z:look[2]}
    }
-   if(rail)cam.railPeak=peak
    cam.backdrop=!moving
    cam.lastX=x;cam.lastZ=z
-   if(direction)cam.highWater=highWater
+ }
+ function wallDistance(space,X,Z,u,v){
+     let d=7.8
+     const ix=1/(u||1e-8),iz=1/(v||1e-8)
+     for(const [l,r,n,s,h] of space.occluders){
+       if(h<1.17||X<l-d-.13||X>r+d+.13||Z<n-d-.13||Z>s+d+.13)continue
+       const a=(l-.13-X)*ix,b=(r+.13-X)*ix,c=(n-.13-Z)*iz,e=(s+.13-Z)*iz
+       const lo=max(min(a,b),min(c,e),0)
+       if(lo<=min(max(a,b),max(c,e),d))d=lo
+     }
+     return d
+ }
+ // Keep a close inspection beside the shoulder, without leaving follow mode.
+ // Aim at the object, not its standing mark. Try either shoulder if
+ // a pillar or the driver hides the centre of the object.
+ function shoppingFocus(dest,focus,space){
+   let best=null,near=2.55
+   for(const s of inside.spots){
+     if(abs(s.x-P.x)>2.6||abs(s.z-P.z)>2.6||abs((s.y||0)-P.y)>.25||removed(s,room))continue
+     const q=roomAction(s),d=dist(s.x,s.z)
+     if(!q||d>near||inside.visible&&!inside.visible(P,s)||!reachable(inside,P,q))continue
+     const facing=(q.x-P.x)*sin(P.a)-(q.z-P.z)*cos(P.a)
+     if(facing<-.12)continue
+     best=q;near=d
+   }
+   if(!best)return
+   const q=best,dx=q.x-P.x,dz=q.z-P.z,h=q.y-P.y,aspect=innerWidth/innerHeight
+   const a=Math.atan2(dx,-dz),base=orbit?.room===inside&&cam?orbit.a:camA
+   const aim=[P.x+dx*.6,clamp((1.45+h)*.5,1.02,1.58),P.z+dz*.6]
+   let score=Infinity
+   for(const offset of [-.54,.54,-.9,.9,-1.24,1.24,-1.56,1.56]){
+     const angle=a+offset,u=-sin(angle),v=cos(angle)
+     const turn=abs(delta(angle-base))
+     if(turn>=score)continue
+     const gap=wallDistance(space,P.x,P.z,u,v)
+     for(const d of [3.7,2.4,1.75,1.35]){
+       if(d>gap)continue
+       const x=P.x+u*d,z=P.z+v*d,y=P.y+min(2.62,1.66+.35*d)
+       if(!actionVisible(inside,P,q,x,y,z,aim[0]-x,P.y+aim[1]-y,aim[2]-z,1.43,aspect))continue
+       if(inside.sight(x,y,z,P.x,P.y+1.5,P.z))continue
+       const cost=turn+(3.7-d)*.58
+       if(cost<score){
+         score=cost
+         dest[0]=x;dest[1]=y-P.y;dest[2]=z
+         focus[0]=aim[0];focus[1]=aim[1];focus[2]=aim[2]
+       }
+       break
+     }
+   }
  }
  function indoorCamera(dest,focus,dt){
    const {x,z,y}=P,space=inside.lensSpace(y,x,z)
+   if(inside.pavilion&&manualT<=0)shoppingFocus(dest,focus,space)
    const bearing=Math.atan2(x-dest[0],dest[2]-z),reach=dist(dest[0],dest[2])
    const fresh=!cam||!orbit||orbit.room!==inside
    if(fresh)orbit={room:inside,x,z,a:bearing,d:reach,h:dest[1],floor:y,rate:0,pull:0,rise:0,
@@ -3798,14 +3738,7 @@ function createGame(){
    // Look ahead along the actual walk and turn so a grazing column starts
    // drawing the camera in before it can hide the actor.
    function distance(X,Z,u,v){
-     let d=7.8
-     const ix=1/(u||1e-8),iz=1/(v||1e-8)
-     for(const [l,r,n,s,h] of space.occluders){
-       if(h<1.17||X<l-d-.13||X>r+d+.13||Z<n-d-.13||Z>s+d+.13)continue
-       const a=(l-.13-X)*ix,b=(r+.13-X)*ix,c=(n-.13-Z)*iz,e=(s+.13-Z)*iz
-       const lo=max(min(a,b),min(c,e),0)
-       if(lo<=min(max(a,b),max(c,e),d))d=lo
-     }
+     let d=wallDistance(space,X,Z,u,v)
      if(inside.stairView||inside.doors){
        const blocked=t=>inside.doors?.blocked(X,Z,y,u*t,v*t)||
          inside.stairView&&!inside.stairView(X,Z,y,[X+u*t,o.h,Z+v*t],true)
@@ -3871,7 +3804,7 @@ function createGame(){
    o.pull=mix(o.pull,pull,1-Math.exp(-dt*15))
    o.d=max(.06,min(limit,o.d+o.pull*dt))
    if(fresh)o.d=max(.06,min(reach,limit))
-   const d=o.d,close=1-smooth((d-.4)/1.8)
+   let d=o.d,close=1-smooth((d-.4)/1.8)
    // Duck under lintels instead of pulling the camera back through the
    // opening. Ease down before the lens reaches the edge of the soffit.
    let height=mix(dest[1],2.34,close),top=Infinity
@@ -3886,6 +3819,19 @@ function createGame(){
      const end=min(d,max(a,b),max(c,e))
      if(end>max(0,min(a,b),min(c,e)))top=min(top,1.12+(h-1.25)*d/end)
    }
+   // Carry the lens over the same flight until it too clears the landing.
+   // Follow consecutive treads only (the next floor may have a stacked run).
+   if(inside.pavilion){
+     let floor=y
+     for(let i=1;i<=16;i++){
+       const u=x+dx*d*i/16,v=z+dz*d*i/16
+       if(!inside.onStairs(u,v,floor))break
+       const h=inside.surface(u,v,floor)
+       if(h==null||abs(h-floor)>.55)break
+       floor=h
+     }
+     height+=floor-y
+   }
    if(inside.stairView){
      const c=[x+dx*d,height+o.floor-y,z+dz*d]
      inside.stairView(x,z,y,c,true)
@@ -3893,6 +3839,23 @@ function createGame(){
    }
    o.rise=mix(o.rise,clamp((height-o.h)*8,-3,3),1-Math.exp(-dt*16))
    o.h=min(top,fresh?height:o.h+o.rise*dt)
+   // Check the actual slab and rail as the boom leaves a moving stair
+   // surface. A landing can be on a different level from the lens.
+   if(inside.pavilion){
+     const blocked=t=>inside.sight(x+dx*t,o.floor+o.h,z+dz*t,x,y+1.42,z)&&
+       inside.sight(x+dx*t,o.floor+o.h,z+dz*t,x,y+1.68,z)
+     if(blocked(d)){
+       let lo=0,hi=d
+       for(let j=0;j<8;j++){
+         const t=(lo+hi)*.5
+         if(blocked(t))hi=t
+         else lo=t
+       }
+       o.d=d=max(.08,lo-.24)
+       o.pull=min(0,o.pull)
+       close=1-smooth((d-.4)/1.8)
+     }
+   }
    const previous=cam,aim=look
    cam=[x+dx*d,o.floor+o.h,z+dz*d]
    cam.fov=1.43
@@ -3912,10 +3875,20 @@ function createGame(){
      o.pan=next.map((v,i)=>(v/length-dir[i])/dt)
      look=next.map((v,i)=>cam[i]+v*len/length)
    }else o.pan=[0,0,0]
+   if(inside.pavilion&&d<1.6){
+     const t=smooth((1.6-d)/1.15)
+     look=[mix(look[0],x,t),mix(look[1],y+1.53,t),mix(look[2],z,t)]
+   }
  }
  function camera(dt){
    if(cam?.cueDelay)cam.cueDelay=max(0,cam.cueDelay-dt)
    let dest,focus=[P.x,1.02,P.z],fixed=inside&&manualT<=0
+   if(fixed&&inside.pavilion){
+     // Use the same threshold in both directions, with a hand's breadth of
+     // overlap so braking or turning on the sill cannot toggle the camera.
+     fixed=inside.pavilion(P.x,P.z,P.y,cam?.plan?.zone ? .14 : 0)
+     if(!fixed&&cam?.plan)camA=P.a
+   }
    if(fixed){
      camA=P.a;orbit=null
      return fixedCamera()

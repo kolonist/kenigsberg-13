@@ -3973,7 +3973,9 @@ function makeRoom(m,id,items={},saved={}){
         }
       }
     }
+    const shops=[];
     function bay(side,n,s,depth,name,bg,goods){
+      shops.push({side,n,s,y:base});
       const w=s-n,z=(n+s)/2,x=side*W,end=side*(W+depth);
       const l=Math.min(x,end),r=Math.max(x,end),sweet=goods==='sweet',tech=goods==='tech',coat=goods==='coat';
       const fascia=sweet?0xb12932:tech?orange:coat?0x736658:rail;
@@ -4945,6 +4947,14 @@ function makeRoom(m,id,items={},saved={}){
       z<foot&&z>landing&&y>=0||z>pit&&z<ramp&&y<=0);
     const floors=[extra.get(-deck),ground,upper,extra.get(deck*2)];
     gallery={deck,upper,extra,onStairs,
+      pavilion(x,z,y,pad=0){
+        if(y<0||onStairs(x,z,y))return false;
+        // The supermarket starts under its sign. The parking escalator
+        // cuts through the middle of the opening.
+        if(y===0&&z<=-50+pad)return true;
+        if(y===2*deck&&x>W-pad&&z>=-16)return true;
+        return shops.some(b=>y===b.y&&x*b.side>W-pad&&z>b.n&&z<b.s);
+      },
       space(y){return floors[1+Math.round(y/deck)]||ground},
       surface(x,z,y){
         if(!onStairs(x,z,y))return deck*Math.round(y/deck);
@@ -4954,6 +4964,8 @@ function makeRoom(m,id,items={},saved={}){
         return level<0||level>1?null:level*deck+h;
       },
       stairView(x,z,y,c,fit){
+        // Shorten the arm before passing under the low car park sign.
+        if(y<0&&abs(x)<edge&&Math.abs(c[2]-z)>2.35+Math.abs(z-pit)*.82)return false;
         if(!onStairs(x,z,y))return c[1]>.15&&c[1]<deck-.19;
         const down=z<ramp;
         const slope=v=>down?clamp((v-pit)/(ramp-pit)):clamp((foot-v)/(foot-landing));
@@ -5916,9 +5928,11 @@ function makeRoom(m,id,items={},saved={}){
       b(mid,2.72,.079,w,.054,.072,0xffdbac,-1);
       b(mid,.204,.091,w,.113,.113,zinc,10);
     }
+    const shops=[];
     function shop([key,title,kind,p,front,cx,cz,r,panes],y,index){
       const mango=key==='1-42',optics=key==='2-52';
       const open=mango||optics;
+      if(mango||optics)shops.push({p,y,front});
       const bg=optics?'#9b1c2a':mango?'#19171a':kind==='15'?'#842438':['#283338','#47312f','#243d44','#262126'][index%4];
       const paint=parseInt(bg.slice(1),16);
       contour(p,(x,z,u,v,w,a,j)=>{
@@ -6725,7 +6739,23 @@ function makeRoom(m,id,items={},saved={}){
       }
       return cells.get(k);
     }
-    gallery={deck,upper,extra,nearby,flights,onStairs:(x,z,y)=>flight(x,z,y)!==null,
+    gallery={deck,upper,extra,nearby,flights,
+      pavilion(x,z,y,pad=0){
+        if(y===0&&x>W+.1-pad&&x<wing[0]&&z>N&&z<S)return true;
+        for(const shop of shops){
+          if(y!==shop.y)continue;
+          const {p,front}=shop;
+          if(contains(p,x,z))return true;
+          if(pad){
+            // Extend only the opening, never the rest of the shop window.
+            const i=front*2,j=(i+2)%p.length,u=p[j]-p[i],v=p[j+1]-p[i+1];
+            const d=hypot(u,v),dx=x-p[i]-u/2,dz=z-p[i+1]-v/2;
+            if(abs(dx*v-dz*u)<pad*d&&abs(dx*u+dz*v)<1.9*d)return true;
+          }
+        }
+        return false;
+      },
+      onStairs:(x,z,y)=>flight(x,z,y)!==null,
       space(y,x,z){
         const i=1+Math.ceil(y/deck-.0001),all=levels[i];
         if(x==null)return all;
