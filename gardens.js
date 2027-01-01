@@ -191,7 +191,7 @@ function gardens(ctx,nearby,safe){
        m.shadow(1.98,.056,0,1.15,3.14)
      })
    }else if(type==='park'){
-     const shape=seed%5,k=[0x4c4948,0x758289,0x7a4036,0x363e4b,0x87857c,0x5b675c][seed%6]
+     const [shape,k]=parkedImport(seed,false)
      additions[additions.length-1].push(shape)
      const plate='В '+(810+additions.filter(t=>t[2]==='park').length)+' ХЕ  39'
      const [width,length,,,,roof,wind]=coachwork[shape]
@@ -360,10 +360,12 @@ function gardens(ctx,nearby,safe){
    // Parking bays open into asphalt. Leave the sidewalk on the far side free.
    if(homes&&t<=3&&parking.length<64&&seed%3!==0&&
       [-1.57,0,1.57].every(q=>fits(...at(q,1.33),1.19)&&fits(...at(q,2.88),.51))){
-     const n=parking.length,id=seed%5,k=[0x90352c,0x535f70,0xc0c1b6,0x264f52,0x222535,0x604741,0x8c979e][floor(seed/11)%7]
+     const n=parking.length,[id,k]=parkedImport(seed,t<3)
      const [x,z]=at(0,1.33)
-     fixtures.push([x,z,'car',2.57,a]);parking.push([X,Z,a,w,seg])
-     lineWall(...at(-1.39,1.33),...at(1.39,1.33),1.95,coachwork[id][5])
+     fixtures.push([x,z,'car',2.57,a,id]);parking.push([X,Z,a,w,seg])
+     const [width,length,,,,height]=coachwork[id]
+     const end=length-width+.048
+     lineWall(...at(-end,1.33),...at(end,1.33),width*2+.083,height)
      job(x,z,m=>winterCar(m,id,k,n),false,a+PI*.5)
      projected(x,z,m=>{
        m.flat(0,.034,0,5.57,2.74,0x949695,1,3.47)

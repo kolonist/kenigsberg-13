@@ -17,7 +17,7 @@ function streetLife(city){
  function reset(){for(const q of acts)q.start=null}
  // Match the existing brief looks at the tram, cathedral and square.
  function focus(id,time){
-   const actor={tram,bell:clock,square:garland}[id]
+   const actor={tram,bell:clock,square:garland,keeper,scope:periscope}[id]
    const q=acts.find(a=>a.draw===actor)
    if(!q)return
    q.prev=-1
@@ -32,12 +32,14 @@ function streetLife(city){
      const u=x-cam[0],v=z-cam[2],range=(hypot(u,v)||1)*len
      const facing=(u*dx+v*dz)/range,pan=(v*dx-u*dz)/range
      const ready=d<r&&facing>.79
-     if(q.start===null&&ready){
+     const controlled=q.draw===keeper||q.draw===periscope
+     if(controlled&&q.start===null&&ready&&facing>.89&&notice)notice(q.draw===keeper?'keeper':'scope',pan)
+     if(!controlled&&q.start===null&&ready){
        q.start=time;q.prev=-1;q.side=P.x>x?1:-1
      }
      let t=q.start===null?-1:time-q.start
      if(t>length){
-       if(!ready||t<length+4||q.draw===gust||q.draw===gulls)t=-1
+       if(controlled||!ready||t<length+4||q.draw===gust||q.draw===gulls)t=-1
        else{q.start=time;q.prev=-1;t=0}
      }
      if((facing>.15||q.draw===clock&&q.start!==null)&&d<r+10){
@@ -46,8 +48,8 @@ function streetLife(city){
            fx(name,pan,power*clamp(1.3-d/(r*1.6)))
        }
        if(notice&&ready&&facing>.89&&t>1.17&&t<3.64){
-         if(q.draw===keeper&&t>1.81)notice('keeper',pan)
-         if(q.draw===periscope&&t>2.12)notice('scope',pan)
+
+
          if(q.draw===gust&&t<2.1)notice('gust',pan)
          if(q.draw===gulls&&t<2.8)notice('gulls',pan)
        }
@@ -448,5 +450,8 @@ function streetLife(city){
      }
    }
  }
- return {reset,draw,focus}
+ return {reset,draw,focus,release(id){
+   const q=acts.find(a=>a.draw===({keeper,scope:periscope})[id])
+   if(q)q.start=null
+ }}
 }

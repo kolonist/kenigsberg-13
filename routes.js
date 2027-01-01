@@ -397,7 +397,7 @@ function passageLock(id,complete){
 // One loose battery on each approach. The liftback and compact are the
 // existing parked vehicles, so the hood, terminals and pickup share a pose.
 const bridgeCars=[
- {id:'south',x:29,z:-73,a:.06,shape:3},
+ {id:'south',x:29,z:-73,a:.06,shape:7},
  {id:'north',x:29,z:-93,a:.05,shape:0}
 ]
 function donorHood(m,shape,paint){

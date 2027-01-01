@@ -149,7 +149,7 @@ var {propModel,propHeight}=(()=>{
       stroke([-.146,.149,-.084,.124,-.068,.136],.003,iron,flat(.132));
       marks(0,0,.12,.233,.31,90,patina);
       for(let i=0;i<3;i++)rim(0,0,-.001,.226+.015*i,.232+.015*i,-.002,brown,56);
-      text('ИЛЬЕ',-.17,-.05,.0118,.91,ink,(x,z)=>[x,-.002,-z]);
+      text('1313',-.17,-.05,.0118,.91,ink,(x,z)=>[x,-.002,-z]);
       marks(0,0,-.003,.125,.287,108,patina);
     }else if(['lace','wire','ships','kite','film'].includes(id)){
       const blue=0x215474,sea=0x347372,gold=0xd49533;

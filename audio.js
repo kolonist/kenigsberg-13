@@ -748,6 +748,14 @@ const sound = (() => {
           hit(f*ratio*1.001,f*ratio,len,amp*strength,side,.004)
         break
       }
+      case 'scanner':
+        for(const t of [.06,.78,1.93]){
+          hit(1270,1270,.126,.082,.14,.006,t)
+          hit(2550,2550,.112,.024,.14,.005,t)
+          hit(660,122,.24,.093,-.16,.009,t+.21,1.42)
+        }
+        hit(340,92,.42,.18,.1,.008,2.52,1.4)
+        break
       case 'traffic': {
         if(ac.currentTime-joinedAt<3.2)break
         joinedAt=ac.currentTime

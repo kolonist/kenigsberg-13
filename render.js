@@ -3028,19 +3028,25 @@ function renderer(canvas){
    gl_PointSize=3.;
  }`,`out vec4 colour;void main(){colour=vec4(0.);}`)
  const samples=gl.getUniformLocation(sightShader.p,'samples[0]')
- function inSight(id,points,cam,look,time){
+ function inSight(id,points,cam,look,time,prompt=false){
    let s=sights.get(id)
    if(!s){
      s={query:gl.createQuery(),since:null}
      sights.set(id,s)
    }
    s.points=points
-   if(!s.pending)return false
+   // Street actions already passed both CPU rays. Keep that immediate
+   // result until depth is available, then also respect live occluders.
+   if(!s.pending)return prompt
    const stable=canvas.width===s.w&&canvas.height===s.h&&time-s.time<.25&&
      cam.every((v,i)=>abs(v-s.eye[i])<.52&&abs(v-look[i]-s.axis[i])<.43)
-   if(!stable){s.since=null;s.stale=true}
-   if(!gl.getQueryParameter(s.query,gl.QUERY_RESULT_AVAILABLE))return false
+   if(!stable){s.since=null;s.stale=true;s.hidden=false}
+   if(!gl.getQueryParameter(s.query,gl.QUERY_RESULT_AVAILABLE))return prompt&&!s.hidden
    s.pending=false
+   if(prompt){
+     s.hidden=!s.stale&&!gl.getQueryParameter(s.query,gl.QUERY_RESULT)
+     return !s.hidden
+   }
    if(s.stale||!gl.getQueryParameter(s.query,gl.QUERY_RESULT)){s.since=null;return false}
    s.since??=s.time
    return time-s.since>=.09

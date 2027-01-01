@@ -330,23 +330,41 @@ function buildCity(){
   const midX=(x+u)/2,midZ=(z+v)/2
   const fenced=bridge||x>4&&z>-100&&z<195||!(midX< -28&&midX> -171&&midZ>30)&&[[0,0],[1,0],[-1,0],[0,1],[0,-1]].some(([i,j])=>districtContains(district.island,midX+i,midZ+j))
   const honey=bridge&&x>-3&&x<25&&abs(z-11)<6
+  const dent=honey&&z<10
+  // Bow both the load-bearing rails and the decorative detail against
+  // the broken headlight. Keep the stone plinth and collision continuous.
+  function buckle(m,start){
+    if(!dent)return
+    const b=m.v
+    for(let i=start;i<b.length;i+=9){
+      const k=clamp(1-abs(b[i]-bridgeCrash.impact[0])/1.34)
+      const force=k*clamp((b[i+1]-.14)/.47)
+      b[i+1]-=.32*force
+      b[i+2]-=bridgeCrash.bend*force
+    }
+  }
   lineWall(x,z,u,v,.095,1.08)
   strip(x,z,u,v,(m,L)=>{
    m.box(0,bridge?-.31:-.86,0,L+.02,bridge?.8:2.08,.38,0x777a78,21)
    m.box(0,.19,0,L+.03,.096,.44,ice,3)
    if(fenced){
-    for(let y of [.29,.88,1.12])m.box(0,y,0,L+.02,.056,.076,iron,10)
-    m.box(0,1.159,0,L,.016,.076,ice)
+    const start=m.v.length,pieces=dent&&abs(m.x-bridgeCrash.impact[0])<L/2+1.35?24:1
+    for(let i=0;i<pieces;i++){
+     const x=L*((i+.5)/pieces-.5)
+     for(let y of [.29,.88,1.12])m.box(x,y,0,L/pieces+.02,.056,.076,iron,10)
+     m.box(x,1.159,0,L/pieces,.016,.076,ice)
+    }
     let n=Math.ceil(L/1.94)
     for(let j=0;j<=n;j++){
      let p=L*(j/n-.5)
      m.box(p,.65,0,.093,1.11,.095,iron)
      m.box(p,1.23,0,.157,.09,.16,iron)
     }
+    buckle(m,start)
    }
   },7)
   if(fenced)strip(x,z,u,v,(m,L)=>{
-    const n=Math.ceil(L/.36),w=L/n
+    const start=m.v.length,n=Math.ceil(L/.36),w=L/n
     for(let j=0;j<n;j++){
      const p=-L/2+j*w
      m.box(p,.59,0,.03,.69,.031,iron)
@@ -363,6 +381,7 @@ function buildCity(){
       if(j%5==1)m.box(p,.868,.04,.058,.089,.056,0xbc8b52,23)
      }
     }
+    buckle(m,start)
   },7,true)
  }
  for(let p of district.coast)corners(p,(x,z,u,v)=>wharf.split(x,z,u,v,bank)||bank(x,z,u,v,false))
@@ -719,9 +738,30 @@ function buildCity(){
  if(typeof backyards=='function')backyards(ctx)
  streetDetails(ctx)
  wall(120.3,69.72,.84,.84,1.94) // snow keeper
- wall(19,9.42,4.6,1.97,1.45)
- light(21.63,.69,8.782,4.35,0xd62012);light(14.86,.544,10.07,6.42,0xe3bc86)
- spot(20.24,10.54,'paper','car')
+ {
+   const {x,z,a,at}=bridgeCrash
+   footprint(x,z,a,1.91,4.57,1.45)
+   const [rx,rz]=at(.663,2.52),[fx,fz]=at(-.58,-2.76)
+   light(rx,.74,rz,4.35,0xd62012);light(fx,.596,fz,5.48,0xe3bc86)
+   spot(...at(-1.02,-.48),'paper','car',a-PI/2)
+   projected(x,z,m=>{
+     // The back wheels slide sideways on the approach. Broken amber and
+     // clear fragments fan out between the cast curb and the front apron.
+     for(const side of [-1,1]){
+       const track=(t,w)=>[side*.812+w+1.58*t*t,.063,1.38+4.4*t]
+       for(let j=0;j<20;j++){
+         const l=j/20,r=(j+1)/20
+         m.quad(track(l,-.09),track(r,-.09),track(r,.09),track(l,.09),tint(0x736962,1+l*.42),1)
+       }
+     }
+     const next=rng(613)
+     for(let j=0;j<36;j++){
+       const u=-.98+1.36*next(),v=-2.34-.72*next(),w=.021+.082*next()
+       if(at(u,v)[1]<6.27)continue
+       m.tri([u,.071,v],[u+w,.087,v+.03],[u+.023,.072,v+w],j%4?0xbbc5c6:0xdb8031,10)
+     }
+   },false,a)
+ }
  for(let [x,z,id] of [[-56,19,'kant'],[-468,-740,'star'],[-99,-202,'castle'],[72,96,'boat']]){
   spot(x,z+.17,'paper',id);wall(x,z,1.01,.31,1.72)
   if(id==='boat')light(x,2.12,z-.63,4.35,0xfbc88d)
@@ -839,10 +879,10 @@ function buildCity(){
  for(let [x,z,a] of parked){
   const n=++vehicle,plate=x===-187?'К 013 КТ  39':letters[n*7%12]+' '+(100+(267+n*193)%900)+' '+letters[(n*5+3)%12]+letters[(n*11+8)%12]+'  39'
   // Keep the double and the rear-window print on the original saloon.
-  const shape=[0,2,-1,1,0,4,3,2,1,4,3,0,1,2,0,3,2,4,-1][n-1]
-  const color=[0x777e81,0xa19986,0x593330,0x33394d,0x586153,0xb4b6bd,0x2a292c,0x3e6573,0x813832,0x99a6b0,0x414c63,0x8c8854,0x657275,0x4c3235,0x24404b,0x79675c,0x736c74,0x553535,0x4b6172][n-1]
-  const [width,length,,,,height]=shape<0?[.931,2.29,0,0,0,1.47]:coachwork[shape]
   const donor=bridgeCars.find(c=>c.x===x&&c.z===z)
+  const shape=donor?.shape??[9,5,-1,6,7,1,8,5,3,4,null,null,2,8,5,6,9,1,-1][n-1]
+  const color=[0x777e81,0xa19986,0x593330,0x222632,0x486074,0xb4b6bd,0x2a292c,0x3e6573,0x813832,0x99a6b0,0x414c63,0x8c8854,0x657275,0x4c3235,0x24404b,0x302d33,0x736c74,0x553535,0x4b6172][n-1]
+  const [width,length,,,,height]=shape<0?[.931,2.29,0,0,0,1.47]:coachwork[shape]
   if(donor){
     const nose=(coachwork[shape][6]-length)*.5
     spot(x-.428*cos(a)+nose*sin(a),z+.428*sin(a)+nose*cos(a),'battery',donor.id,a)

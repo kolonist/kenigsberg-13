@@ -4,7 +4,18 @@ const saveKey='kenigsberg-13.v1'
 const accessKey=saveKey+'.line'
 let unlocked=false,rehearsal=false
 function read(key,fallback){try{return JSON.parse(localStorage.getItem(key))||fallback}catch{return fallback}}
+// The walking edition starts with a clean journal. Settings and access
+// live in their own keys and survive this one-time format boundary.
+function freshWalk(){return {walk:1,found:[],phone:null}}
+function loadWalk(){
+ const saved=read(saveKey,null)
+ if(saved?.walk===1&&Array.isArray(saved.found))return saved
+ if(saved)try{localStorage.removeItem(saveKey)}catch{}
+ return freshWalk()
+}
+let saveRevision=0
 function write(key,value){
+ if(key===saveKey)saveRevision++
  if(rehearsal)return true // The phone still connects, but nothing leaves this session.
  try{localStorage.setItem(key,JSON.stringify(value));return true}catch{return false}
 }
@@ -19,7 +30,7 @@ function manualStep(mode){
 }
 pref.quality=String(manualStep(pref.quality)||'auto')
 const stepLabel=n=>n+'/'+qualityNames.length
-let memory=read(saveKey,{found:[],phone:null}),game=null,page='home',returnPage='home',busy=false,activeIndex=0,scene='menu',lastTime=0
+let memory=loadWalk(),game=null,page='home',returnPage='home',busy=false,activeIndex=0,scene='menu',lastTime=0
 function updateVolumeButton(){
  const button=$('volume'),enabled=sound.enabled()
  button.classList.toggle('muted',!enabled)
@@ -64,7 +75,7 @@ function weather(t,dt){
  }
 }
 function selectIndex(i){
- let list=Array.from((panel.hidden?home:panel).querySelectorAll('nav button, .foot button,.booklist button'))
+ let list=Array.from((panel.hidden?home:panel).querySelectorAll('nav button, .foot button,.booklist button,.receiverLink'))
  activeIndex=(i+list.length)%list.length||0
  list.forEach((b,j)=>b.classList.toggle('chosen',j==activeIndex))
  if(page==='replays'||page==='tools'||page=='book'||page==='directory'||page==='bag'||page==='tenant')list[activeIndex]?.scrollIntoView({block:'nearest'})
@@ -80,11 +91,11 @@ function hasProgress(){return memory.phone||memory.chart||memory.wireFound||memo
 function mainMenu(){
  if(rehearsal){
   rehearsal=false
-  memory=read(saveKey,{found:[],phone:null})
+  memory=loadWalk()
  }
  scene='menu';page='home';panel.hidden=true;home.innerHTML=navigation([
  ...(memory.phone?[['continue','Продолжить']]:hasProgress()?[['continue','Вернуться к машине']]:[]),
- ['new','Новая игра'],...(memory.found.length||memory.score?[['book','Блокнот']]:[]),['controls','Управление'],['settings','Настройки'],
+ ['new','Новая прогулка'],...(memory.found.length||memory.score?[['book','Блокнот']]:[]),['controls','Управление'],['settings','Настройки'],
  ...(unlocked?[['trial','Режим разработчика']]:[])
  ]);splash.hidden=$('utils').hidden=false;$('cinema').hidden=$('hud').hidden=true;$('captions').textContent=''
  selectIndex(0)
@@ -102,8 +113,9 @@ function resume(){
 }
 function goBack(){
  if(page==='read')sound.eject()
- if(['read','exhibit','cloakNote','sms'].includes(page)&&game?.command('draw-addresses'))return
+ if(['read','exhibit','cloakNote'].includes(page)&&game?.command('draw-addresses'))return
  if(page=='home')return
+ if(page==='receiver'){bag();return}
  if(page==='replays'){game.command('tools');return}
  if(page==='waterNote'&&returnPage==='book'){game.book();return}
  if(page==='valves'||page==='waterNote'){resume();return}
@@ -115,8 +127,8 @@ function goBack(){
  else if(['errand','cloakNote','piano','score','fit','bag','passage','exhibit','directory','west','supper'].includes(page))resume()
  else if(page=='error')mainMenu()
  else if(page=='pause'||page==='tools')resume()
- else if((page=='read'||page=='sms')&&returnPage=='book')game.book()
- else if(['book','map','read','sms'].includes(page)&&scene=='play')resume()
+ else if((page=='read')&&returnPage=='book')game.book()
+ else if(['book','map','read'].includes(page)&&scene=='play')resume()
  else if(scene=='menu')mainMenu()
  else pause()
 }
@@ -124,7 +136,7 @@ function row(k,v){return '<div class="row"><span>'+k+'</span><span>'+v+'</span><
 function controls(){
  simple('controls','Управление',row('Шаг · назад','W / S  или  ↑ / ↓')+row('Поворот','A / D  или  ← / →')+row('Бег · разворот','Shift  /  X')+
  row('Действие · фонарь','E  /  F')+row('Карта · блокнот','M  /  J')+row('Сумка','I')+row('Камера за спину','C')+row('Пауза · назад','Esc')+
- '<p>Зажмите кнопку мыши или проведите по экрану, чтобы осмотреться. На телефоне двигайтесь левым стиком. Помехи укажут на входы и улики. Ищите янтарные лампы над дверями. Снимите трубку таксофона, чтобы сохранить позицию.</p>'+back)
+ '<p>Зажмите кнопку мыши или проведите по экрану, чтобы осмотреться. На телефоне двигайтесь левым стиком. Помехи укажут на входы и находки. Ищите янтарные лампы над дверями. Снимите трубку таксофона, чтобы сохранить позицию.</p>'+back)
 }
 function settings(){
  function range(k,title){return '<label class="row">'+title+'<input type="range" min="0" max="1" step=".01" data-set="'+k+'" value="'+pref[k]+'"></label>'}
@@ -178,7 +190,7 @@ const fpsMeter=(()=>{
  }
  return {reset,update}
 })()
-// Keep deferred loads (rooms, endings, maps) on this page's release.
+// Keep deferred loads (rooms, maps) on this page's release.
 const assetQuery=new URL(document.currentScript.src).search
 const scripts=new Map()
 function loadScript(name){
@@ -213,8 +225,8 @@ async function start(fresh,trial=false){
   await Promise.all([preheat(),new Promise(r=>setTimeout(r,370))])
   if(!game)game=createGame()
   if(trial){rehearsal=true;memory={found:[],phone:null,chart:true}}
-  else if(fresh){memory={found:[],phone:null};write(saveKey,memory)}
-  game.begin(fresh,trial?[19,11.12,-1.47]:null);resume();$('black').style.opacity=0;busy=false
+  else if(fresh){memory=freshWalk();write(saveKey,memory)}
+  game.begin(fresh,trial?bridgeCrash.exit:null);resume();$('black').style.opacity=0;busy=false
   if(trial)pause()
  }catch(e){problem(e)}
 }
@@ -245,7 +257,7 @@ function action(act){
   }
   break
  case 'new':
-  if(hasProgress()||scene=='play')simple('reset','Новая игра','<p>Позиция у таксофона и все записи в блокноте будут удалены. Начать с первой сцены?</p><nav>'+navigation([['back','Отмена'],['fresh','Начать заново']])+'</nav>')
+  if(hasProgress()||scene=='play')simple('reset','Новая прогулка','<p>Позиция у таксофона и все записи в блокноте будут удалены. Начать с первой сцены?</p><nav>'+navigation([['back','Отмена'],['fresh','Начать заново']])+'</nav>')
   else start(true)
   break
  case 'fresh':start(true);break
@@ -359,7 +371,7 @@ function loop(ms){
   sound.update(dt,'menu',0)
  }else if(page=='world')game.frame(dt)
  else if(page=='inspect'){game.examine.draw(dt);sound.update(dt,'study',0)}
- else sound.update(dt,page==='end'?'end':['passage','fit','pair','tenant','valves'].includes(page)?'lock':['read','book','exhibit','sms','bag'].includes(page)?'study':'pause',0)
+ else sound.update(dt,['passage','fit','pair','tenant','valves'].includes(page)?'lock':['read','book','exhibit','bag'].includes(page)?'study':'pause',0)
  }catch(e){problem(e)}
  document.body.classList.toggle('filming',page==='world'&&(scene!=='play'||$('hud').classList.contains('sequence')))
  requestAnimationFrame(loop)

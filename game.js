@@ -130,9 +130,50 @@ function roomFrames(room,id){
  }
  return frames
 }
+// The approach point is often on the floor in front of a table. Aim at
+// the actual paper, lock or instrument instead, in world coordinates.
+// Traversal (door leaves, stairs and exits) has its own reach rules.
+function roomAction(s){
+ if(s.action)return s.action
+ if(!s.pos||['enter','exit','gallery','leaf','locked'].includes(s.kind))return null
+ const [x,h,z]=s.focus||s.pos,a=s.yaw||0
+ return s.action={x,y:h+(s.y||0),z,nx:sin(a),nz:cos(a),read:s.read,
+   upright:s.tenant||s.read||['detail','score','exhibit','cloak','locker','monitor','down'].includes(s.kind)}
+}
+function reachable(room,p,q){
+ const dx=p.x-q.x,dz=p.z-q.z,d=hypot(dx,dz)
+ if(dx*q.nx+dz*q.nz<.07||d>(q.read?4.1:1.99))return false
+ // A short reach across the near edge is fine. A chair or another
+ // counter between the actor and the object isn't part of that reach.
+ if(!q.read){
+   for(const [x,z,w,l,h,b=0] of room.walls){
+     if(b>p.y+1.36||b+h<p.y+.68)continue
+     const a=(x-w/2-q.x)/(dx||1e-8),c=(x+w/2-q.x)/(dx||1e-8)
+     const u=(z-l/2-q.z)/(dz||1e-8),v=(z+l/2-q.z)/(dz||1e-8)
+     if(max(.78/d,min(a,c),min(u,v))<min(1,max(a,c),max(u,v)))return false
+   }
+ }
+ return !room.sight(p.x,p.y+1.59,p.z,q.x,q.y,q.z)&&!room.doors?.blocked(p.x,p.z,p.y,-dx,-dz)
+}
+function framedPoint(x,y,z,ax,ay,az,fov,aspect){
+ const flat=hypot(ax,az),len=hypot(flat,ay),along=(x*ax+z*az)/flat
+ const depth=(along*flat+y*ay)/len,zoom=fov*min(1,aspect*1.08)
+ return depth>.18&&abs(z*ax-x*az)*zoom<.91*depth*aspect*flat&&
+   abs(y*flat-along*ay)*zoom<.83*depth*len
+}
+function actionVisible(room,p,q,X,H,Z,ax,ay,az,fov,aspect){
+ const x=q.x-X,y=q.y-H,z=q.z-Z
+ if(q.upright&&x*q.nx+z*q.nz>-.12)return false
+ if(!framedPoint(x,y,z,ax,ay,az,fov,aspect))return false
+ // The static ray mesh does not contain Ilya or the swinging doors.
+ const t=((p.x-X)*x+(p.z-Z)*z)/(x*x+z*z)
+ if(t>0&&t<1&&H+y*t<p.y+1.89&&hypot(X+t*x-p.x,Z+t*z-p.z)<.265)return false
+ return !room.sight(X,H,Z,q.x,q.y,q.z)&&!room.doors?.blocked(X,Z,p.y,x,z)
+}
+
 function fixedView(room,{x,y,z},aspect,previous,interest,travelX=0,travelZ=0,id,cut){
  const {occluders,overhead}=room.lensSpace(y)
- const prop=interest?.pos&&abs((interest.y||0)-y)<.2&&hypot(interest.x-x,interest.z-z)<2.2?interest.pos:null
+ const prop=interest?.action,prior=interest?.prior
  // Keep the current side for short steps across a sill. A new shot
  // must work here as well as a stride ahead, where the tolerance is
  // smaller so that a straight crossing favours the destination.
@@ -170,6 +211,7 @@ function fixedView(room,{x,y,z},aspect,previous,interest,travelX=0,travelZ=0,id,
        fits(u-.18*ax/r,1.94-h,v-.18*az/r,0,pad)
    }
    if(!framed(-dx,-dz,hold?.98:c.track?.89:tight?.88:.81))return false
+   if(prop&&!actionVisible(room,{x,y,z},interest.action,X,y+h,Z,ax,ay,az,c.fov||1.27,aspect))return false
    if(hold&&c.recess)return !room.sight(X,y+h,Z,x,y+1.4,z)||!moving
    const ix=1/(dx||1e-8),iz=1/(dz||1e-8)
    function clear(u,v,k){
@@ -215,7 +257,8 @@ function fixedView(room,{x,y,z},aspect,previous,interest,travelX=0,travelZ=0,id,
      const turn=(dx*(previous[0]-x)+dz*(prevZ-z))/(d*max(.1,hypot(previous[0]-x,prevZ-z)))
      cost+=.83*(1-turn)
    }else cost+=.55*(1-dz/d)
-   if(prop&&!fits(prop[0]-X,prop[1]-h,prop[2]-Z,.12,.95))cost+=3
+   if(prior&&!fits(prior[0]-X,prior[1]-h,prior[2]-Z,.12,.95))cost+=3
+   if(prop)cost+=.64*hypot(X-prop.x,Z-prop.z)/(c.fov||1.27)
    for(const [u,v,w,depth,height,base=0] of room.walls){
      if(base!==y||height>1.17||height<.14)continue
      const a=(u-w/2-x)*ix,b=(u+w/2-x)*ix,f=(v-depth/2-z)*iz,g=(v+depth/2-z)*iz
@@ -260,6 +303,7 @@ function fixedView(room,{x,y,z},aspect,previous,interest,travelX=0,travelZ=0,id,
    if(score<2)break
  }
  if(best)return best
+ if(prop)return previous
  // A last, steep close-up for a recess narrower than the shortest arm.
  const c=[x,2.46,z+.12]
  c.zone={y};c.frame=[x,1,z];c.fov=.86;c.recess=true
@@ -284,7 +328,6 @@ function createGame(){
  for(const distance of [2,4])drawActor(frameMesh.reset(),0,0,0,0,0,-1,null,null,distance)
  const props=new Map(),footprints=[],events=new Set()
  const courts=courtLife(city),street=streetLife(city),flock=pigeons(city),birds=extras(city),examine=evidence(gpu)
- const [callX,callZ]=city.phones.find(t=>t[2]==='Эстакадный мост')
  let lastRing=-100,callbackBell=-100
  let pulling=0,scarfAt=-100,scarfTick=-1,callback=null
  let extending=0
@@ -345,8 +388,9 @@ function createGame(){
    }
    if(updated)write(saveKey,memory)
  }
- let gallery=null,ending=null,shot=null,smsDelay=0,allFound=false,staging=false
- let thought=null,customer=-1,lastDeadEnd=-100,quietWalk=0,echoStreet=null,lastCar=null
+ let gallery=null,shot=null
+ let thought=null,lastDeadEnd=-100,quietWalk=0,echoStreet=null
+ 
  let bellTime=-100,weatherZone='street',snowTime=0,echoT=0,vision=0,encounter='',traces=-100,footTick=-1,fromEast=false,tramLight=-100,pager=-100
  let steam=-100
  const bootPlants=[]
@@ -375,7 +419,7 @@ function createGame(){
  run.onpointerdown=e=>{run.setPointerCapture(e.pointerId);keys.add('ShiftLeft');run.classList.add('active')}
  run.onpointerup=run.onpointercancel=()=>{keys.delete('ShiftLeft');run.classList.remove('active')}
  stage.onpointerdown=e=>{
-  if(page!='world'||scene!='play'||pulling||extending||customer>=0)return
+  if(page!='world'||scene!='play'||pulling||extending)return
   stage.setPointerCapture(e.pointerId);drag=[e.clientX,e.clientY]
  }
  stage.onpointermove=e=>{
@@ -399,7 +443,7 @@ function createGame(){
   if(preview){if(!busy&&['Space','Enter','KeyE'].includes(k))endPreview();return}
   if(take){if(k==='Space')command('skip');return}
   if(scene!='play'){if(['Space','Enter','KeyE'].includes(k))command('skip');return}
-  if(busy||customer>=0||pulling>0||extending>0||page!='world')return
+  if(busy||pulling>0||extending>0||page!='world')return
   keys.add(k)
   if(['Enter','Space','KeyE'].includes(k))command('interact')
   if(k=='KeyJ'||k=='KeyB')book()
@@ -410,41 +454,22 @@ function createGame(){
   if(k=='KeyC'){manualT=4;pan=pitch=0;if(!inside)cam=null;camA=P.a}
  }
  function begin(fresh,spawn){
+  clearDisplay();checked=-1
   freshInk=[]
   if(page==='home')preview=null
   street.reset();courts.reset();traceAtArch=null
-  thought=null;customer=-1;take=null;effort=breathWait=0;tired=false
-  if(memory.resonance&&memory.measure===undefined)memory.cloakNote=true
+  thought=null;take=null;effort=breathWait=0;tired=false
+  // The driver takes the folded plan before stepping out, including on intro skip.
+  if(!memory.chart){memory.chart=true;write(saveKey,memory)}
   showChart()
   pockets()
-  // The old two lock IDs now record optional cabinets. An old street
-  // checkpoint alone cannot resolve either puzzle or award a missing key.
-  if(!Array.isArray(memory.passages))memory.passages=[]
+  memory.passages??=[]
   pulling=extending=0;scarfAt=-100;scarfTick=-1;memory.yards??=[];turnLock=reaction=null
   callback=null;memory.lines??=memory.phone?[memory.phone]:[]
-  // Upgrade only already explored doors. Don't reveal new addresses on load.
-  let revised=false
-  for(const id of memory.passages){
-    const page=cabinets[id]?.page
-    if(page&&!memory.found.includes(page)){memory.found.push(page);revised=true}
-  }
-  memory.marks=memory.marks.filter(m=>{
-    if(m.kind==='return'&&m.id==='cellar'){revised=true;return false}
-    if(m.kind==='jack'&&abs(m.x-rescue.x)>4){
-      Object.assign(m,city.spots.find(s=>s.kind==='jack'));revised=true
-    }
-    return true
-  })
-  for(const old of memory.marks)if(old.kind==='locked'){
-    const open=city.spots.find(s=>s.kind==='enter'&&visits[s.id]&&hypot(old.x-s.x,old.z-s.z)<.02)
-    if(open){Object.assign(old,{kind:'enter',id:open.id});revised=true}
-  }
-  if(revised)write(saveKey,memory)
   charted=new Set(memory.marks.map(markID));lastCheck=[1e6,1e6]
-  gallery=ending=shot=null;staging=false;allFound=complete(memory.found);smsDelay=allFound&&!memory.sms ? .33 : 0
-  $('cinema').classList.remove('finale')
+  gallery=shot=null
   callbackBell=knocks=lastRing=bellTime=traces=tramLight=pager=steam=-100;footTick=-1
-  brink=quietWalk=0;lastDeadEnd=-100;echoStreet=lastCar=null;footprints.length=0;events.clear();deskTime=photographed=ignition=printTime=-100;snowTime=vision=echoT=0
+  brink=quietWalk=0;lastDeadEnd=-100;echoStreet=null;footprints.length=0;events.clear();deskTime=photographed=ignition=printTime=-100;snowTime=vision=echoT=0
   for(const id of memory.firstLooks||[])events.add(id)
   stop();signalTime=time=timer=0;dropped.clear();trail=[];room='';inside=outside=phone=null;lastPlace='';signal=0;P.lamp=false;door=crouch=0
   guide.textContent=lastGuide='';buttonHint.hidden=true;where.style.opacity=0
@@ -455,7 +480,7 @@ function createGame(){
    setPose(...spawn);P.y=viaduct.topAt(P.x,P.z)??P.y;say('')
   }else if(fresh||!tel){
    scene='intro';$('cinema').hidden=false;tutorial=0
-   setPose(19,9.87,-PI/2);say('');sound.fx('crash')
+   setPose(...bridgeCrash.at(-.441,.019),-bridgeCrash.a);say('');sound.fx('crash')
   }else{
    scene='play';$('cinema').hidden=true
    setPose(tel[0],tel[1]+2.32,0);dropped.add(tel[2]);tutorial=5
@@ -467,7 +492,7 @@ function createGame(){
  function skipIntro(){
   sound.leaveCabin()
   scene='play';$('cinema').hidden=true;$('hud').hidden=false;door=crouch=0
-  setPose(19,11.12,-1.47);tutorial=13;say('В бардачке осталась квитанция.',3.1)
+  setPose(...bridgeCrash.exit);tutorial=13;say('Карта из бардачка у меня. Где же я?  ·  M',3.1)
   // Skip can run between frames. The first map or E input is already live.
   nearest();discover()
   flashPlace('Медовый мост   ·   06:13')
@@ -481,20 +506,22 @@ function createGame(){
    if(t>=13.14){skipIntro();return}
    const crossed=at=>old<at&&t>=at
    if(crossed(.55))say('Что случилось?..',2.2)
-   if(crossed(3.08))say('Что с моей машиной?..',2.65)
+   if(crossed(3.08))say('Где я?.. Медовый мост?',2.65)
    if(crossed(4.39)||crossed(9.12))sound.fx('door')
    for(const at of [6.118,7.198,8.463,9.208,10.309,10.686])if(crossed(at))sound.step('asphalt',false)
    if(crossed(6.14))say('Где все?',1.03)
-   if(crossed(7.81))sound.fx('passenger')
-   if(crossed(10.79))say('Девочка?.. Ты где?',2.23)
+   if(crossed(10.79))say('На часах всё ещё шесть тринадцать…',2.23)
    const pose=leaveCar(t)
    door=pose.door;crouch=pose
-   P.x=19+pose.z;P.z=9.42-pose.x;P.a=-PI/2-pose.yaw
+   ;[P.x,P.z]=bridgeCrash.at(pose.x,pose.z);P.a=-bridgeCrash.a-pose.yaw
    // Local car coordinates, so the lens moves with the seated driver's eyeline.
-   P.y=city.grade(19,9.42)
-   const view=(x,y,z)=>[19+z,P.y+y+.045,9.42-x]
+   P.y=city.grade(bridgeCrash.x,bridgeCrash.z)
+   const view=(x,y,z)=>{
+     const [u,v]=bridgeCrash.at(x,z)
+     return [u,city.grade(u,v)+y+.052,v]
+   }
    if(t<2.04){
-     cam=view(-2.01-.55*t,.74+.151*t,4.57-.54*t);look=view(.08,1.022,.127)
+     cam=view(-2.62-.65*t,1.76+.18*t,-3.49+.15*t);look=view(.26,.757,-1.77+.37*t)
    }else if(t<4.81){
      const k=(t-2.04)/2.77
      cam=view(-1.32-.125*k,1.171+.018*k,-.574+.317*k);look=view(-.488,1.083+.012*k,-.228)
@@ -541,12 +568,11 @@ function createGame(){
   // Heard motifs last across reloads. A busy line never cuts in on the
   // first save or the first appearance of the second number.
   const echoes=[
-    ['wing',memory.sms,'Слышишь? Это крылья.'],
-    ['loop',found('console'),'Сначала я выдохнул в трубке. А потом здесь.'],
+    ['loop',found('console'),'Слышно, как кто-то сматывает плёнку.'],
     ['shutter',found('police'),'Щёлкнул затвор. Кто меня снимает?'],
-    ['pulse',found('hospital'),'Как в палате. Только пульс мой.'],
+    ['pulse',found('hospital'),'Как в палате. Ритм всё медленнее.'],
     ['whistle',found('school'),'Звонок на перемену. Первого января…'],
-    ['knock',memory.passages.includes('cellar'),'Три удара в трубке. Точно так я стучу в дверь.'],
+    ['knock',memory.passages.includes('cellar'),'Три удара в трубке. После каждого — гудок.'],
     ['water',found('boat')||found('tower'),'В трубке вода. Даже рукав мокрый.']
   ]
   const next=echoes.find(([key,ready])=>ready&&!heard.includes(key))
@@ -611,12 +637,10 @@ function createGame(){
   if(!memory.found.includes(id)){
    clue(()=>memory.found.push(id))
    sound.cue('nave',6)
-   if(!allFound){
+   {
     const line=id==='cellar'&&!memory.items.includes('reel')?['Это только расшифровка. Сама плёнка здесь, в нише справа от входа. Надо её забрать.']:reflection(id,memory.found)
     if(line)thought={line,until:time+11}
-    if(id==='market'&&room==='market')customer=0
    }
-   if(!allFound&&complete(memory.found)){allFound=true;smsDelay=.52}
    if(!write(saveKey,memory))return false
   }
   return true
@@ -628,10 +652,11 @@ function createGame(){
   }
   const fresh=discovery!==undefined||!memory.found.includes(id),saved=discovery??record(id);returnPage=from
   if(fresh&&clueRoutes[id]?.includes('loft'))thought={line:['На штемпеле обратный адрес. Эпроновская, 33. Чердак.'],until:time+10}
+  if(mirrorNotes[id]&&from==='world'&&!memory.found.includes('mirror'))say('Зеркальное письмо?.. Как это прочитать?',4)
   if(id==='console')sound.playTape()
   else if(id==='tram'&&from==='world')sound.fx('ticket')
   else sound.fx(id==='cellar'?'reel':id==='lab'?'breath':type=='Тайник'?'key':'paper')
-  overlay('read',paperView(id,'<div class="foot">'+button('back',from=='book'?'В блокнот':freshInk.length?'На карту':'Закрыть')+(fresh?'<small>'+(saved?'Записано в блокнот':'Только до перезагрузки')+'</small>':'')+'</div>'))
+  overlay('read',paperView(id,'<div class="foot">'+button('back',from=='book'?'В блокнот':freshInk.length?'На карту':'Закрыть')+(fresh?'<small>'+(saved?'Записано в блокнот':'Только до перезагрузки')+'</small>':'')+'</div>',from==='world'))
  }
  let leaf=0,threads=[]
  function pinAddress(id){
@@ -645,7 +670,6 @@ function createGame(){
     entries.unshift(button('water-note','<span>Обратное течение</span><small>Эпроновская, 33 · Квартира 13</small>'))
   if(memory.score)entries.unshift(button('score','<span>Проба № 13</span><small>Партия для пианино · Школа искусств</small>'))
   let list=memory.found.filter(id=>archive[id]),count=list.length+entries.length
-  let sms=memory.sms?'<button class="smslink" data-act="sms">АТС-13  ·  СМС  ·  06:13</button>':''
   threads=[[null,leads(room?outside:P,room)],...keyThreads(),...margins()]
   if(memory.score)threads.splice(1,0,[null,'Проба № 13. Пианино в классе. '+scoreMark])
   if(memory.cloakNote)threads.splice(1,0,[null,transmission])
@@ -653,12 +677,10 @@ function createGame(){
   else if(memory.wireFound)threads.splice(1,0,[null,'Трубка осталась на вахте. '+(memory.waitingPair?'Из неё доносится треск.':'Щелчков в трубке — '+(memory.measure||0)+'.')])
   leaf=0
   const rotate=threads.length>1?button('thought','На полях ↻'):''
-  const slips=(memory.episodes||[]).filter(k=>endingNames[k]).map(k=>
-    button('slip-'+k,'<span>'+endingNames[k][0]+'</span><small>После развязки · АТС</small>')).join('')
-  overlay('book','<article class="book"><header><h2>Блокнот</h2>'+rotate+'</header><p id="thought" aria-live="polite">'+threads[0][1]+'</p>'+sms+(scene=='play'?'<div class="bookTools">'+button('bag','Сумка · '+remaining().length)+ (memory.chart?button('map','Карта'):'')+'</div>':'')+'<div class="count">Записей в блокноте · '+count+'</div><div class="booklist">'+entries.join('')+list.reverse().map(id=>{
+  overlay('book','<article class="book"><header><h2>Блокнот</h2>'+rotate+'</header><p id="thought" aria-live="polite">'+threads[0][1]+'</p>'+(scene=='play'?'<div class="bookTools">'+button('bag','Сумка · '+remaining().length)+ (memory.chart?button('map','Карта'):'')+'</div>':'')+'<div class="count">Записей в блокноте · '+count+'</div><div class="booklist">'+entries.join('')+list.reverse().map(id=>{
     let [title,place,type]=archive[id]
     return button('read-'+id,'<span>'+title+'</span><small>'+type+' · '+place+'</small>')
-   }).join('')+slips+(count?'':'<p>Пока здесь пусто. Осмотрю машину.</p>')+'</div>'+back+'</article>')
+   }).join('')+(count?'':'<p>Пока здесь пусто. Осмотрю машину.</p>')+'</div>'+back+'</article>')
  }
  function inspectPainting({id,pos:[x,y,z]}){
   const [title,,,body]=archive[id],fresh=!memory.found.includes(id)
@@ -717,6 +739,8 @@ function createGame(){
    const trailReturn=exit?trail.pop():null
    if(!exit&&!via)trail.push({id:room,x:P.x,z:P.z,y:P.y,a:P.a+PI})
    let from=room;room=id
+   const radio=from==='school'&&memory.resonance?'road':from==='trains'&&memory.found.includes('trains+')?'station':from==='market'&&memory.items.includes('sprat')?'checkout':''
+   if(!id&&radio&&!events.has('radio-'+radio)){memory.broadcast=radio;write(saveKey,memory)}
    freeInterior()
    if(room){
     buildInterior()
@@ -859,37 +883,20 @@ function createGame(){
  // The approach goes through walk() so a chair or a rail still stops the actor.
  let traceAtArch=null
  function threshold(side){
-   const call=memory.sms&&allFound
-   if(!call&&events.has('creation')){
-     say('Две фигуры держат один камень. А я тогда с кем прошёл?',3.1)
+   if(events.has('creation')){
+     say('Две фигуры держат один камень. А тень всего одна.',3.1)
      return
    }
-   direct(call?'archCall':'creation',creation.x,creation.z,call?
-     'Слышишь? Это там, под мостом. Подожди меня…':
-     'Под этой аркой загадывают желание. Только идти надо вдвоём…',call?5.5:6.37)
+   direct('creation',creation.x,creation.z,'Под этой аркой загадывают желание. Только идти надо вдвоём…',6.37)
    if(!take)return
    take.side=side
    take.angle=side>0?-creation.a:PI-creation.a
-   if(!call){
+   {
      rememberLook('creation')
      traceAtArch={at:time+1.94,side}
    }
  }
  function archTracks(m,lights){
-   const side=take?.side||1,t=take?.t||0
-   if(take?.id==='archCall'){
-     const [x,,z]=creation.point(0,0,-side*1.94)
-     m.at(x,z,creation.a+(side<0?PI:0),.059)
-     winterWave(m,11.43+t)
-     lights.unshift([x,1.535,z+side*.38,4.2,0xffd092])
-     m.shadow(0,.01,0,1.23,.81)
-   }
-   if(memory.sms&&allFound){
-     for(const s of [-1,1]){
-       const [x,,z]=creation.point(s*1.13,0,0)
-       m.at(x,z).glow(0,2.52,0,.4+.16*sin(4*time),0xffbd66)
-     }
-   }
    if(!traceAtArch)return
    const age=time-traceAtArch.at,dir=traceAtArch.side
    if(age>27){traceAtArch=null;return}
@@ -1102,9 +1109,100 @@ function createGame(){
    }
    m.at()
  }
+ // A pager update is delivered only after the current interaction (and any map
+ // animation) has closed. Counts come from the save, never from button presses.
+ let checked=-1
+ const specialLines={
+  message:'Пейджер?.. Мне надо что-то найти? Что это за числа?',
+  increment:'Первое число выросло. А когда они сравняются?',
+  glass:'А если поднести зеркальце… Вот! Теперь можно прочитать.',
+  road:'Машины! Совсем рядом… Нет, это из приёмника.',
+  station:'Колёса стучат… Откуда здесь поезд?',
+  checkout:'Касса пищит. Там кто-то покупает продукты…',
+  keeper:'Он сейчас взял пенальти?! Снеговик?!',
+  scope:'Да он же за мной поворачивается…'
+ }
+ function special(id,script=''){
+   if(!specialLines[id])return
+   const [x,y,z]=sights[id]||[P.x,P.y,P.z]
+   direct(id,x,z,specialLines[id],({message:9.6,increment:5.5,glass:5,keeper:4.7,scope:6.7,station:7.5})[id]||5.9)
+   if(!take)return
+   take.special=true;take.script=script
+   $('cinema').hidden=false;$('hud').hidden=true
+   if(id==='keeper'||id==='scope')street.focus(id,time)
+   else if(id==='message'||id==='increment'||id==='glass'){
+     const display=$('handheld')
+     display.innerHTML=id==='glass'?'<div class="glassNote"><b>'+script+'</b></div>':collection.screen(memory,id==='message')
+     display.hidden=false
+     sound.fx(id==='glass'?'click':'sms')
+   }else sound.fx('interference',0,.54)
+ }
+ function clearDisplay(){
+   $('handheld').hidden=true;$('handheld').replaceChildren()
+ }
+ function endSpecial(){
+   const after=take.after
+   street.release(take.id)
+   clearDisplay()
+   take=reaction=shot=null;scene='play';stop();cam=null;camera(0);nearest()
+   $('cinema').hidden=true;$('hud').hidden=false;say('')
+   if(after&&!preview)readItem(after,'world',true)
+ }
+ function specialFrame(q,t,cue){
+   const {id}=q
+   if(id==='keeper'){
+     const h=city.grade(q.x,q.z),wide=max(1,1.22*innerHeight/innerWidth),f=smooth((t-.35)/1.48)
+     cam=[q.x-(6.85-2.37*f)*wide,h+2.38,q.z+(.65+1.6*f)*wide]
+     look=[q.x-.91,h+1.27,q.z+2.32-1.93*f]
+     shot={fov:1.55}
+   }else if(id==='scope'){
+     const a=Math.atan2(P.x-q.x,P.z-q.z)
+     cam=[q.x+5.4*sin(a),2.85,q.z+5.4*cos(a)]
+     look=[q.x,.84,q.z];shot={fov:1.63}
+   }else if(['road','station','checkout'].includes(id)){
+     const a=P.a,y=P.y,k=smooth(t/3.2)
+     cam=[P.x-2.2*sin(a)+1.55*cos(a),y+1.96,P.z+2.2*cos(a)+1.55*sin(a)]
+     look=[P.x,y+1.37,P.z];shot={fov:1.75+.48*k,radio:t<.75||t>q.duration-.63?.43:.08}
+     reaction={t:clamp(t/2),side:1,alarm:true}
+     if(cue(.57))sound.fx(id==='road'?'flyby':id==='station'?'railpass':'scanner',.21)
+     if(id==='road'&&cue(2.06))sound.fx('flyby',-.45,.77)
+     if(cue(q.duration-.6))sound.fx('interference',-.25,.57)
+   }
+   if(cue(id==='message'?5.15:id==='increment'?.72:id==='glass'?.53:2.27))say(q.line,q.duration)
+   if(t>=q.duration)endSpecial()
+ }
+ function delivery(){
+   if(busy||take||preview||gallery||page!=='world'||scene!=='play')return
+   if(checked!==saveRevision){
+     checked=saveRevision
+     const {count,max}=collection.totals(memory)
+     const first=memory.found.includes('car')||memory.found.includes('medic')
+     const p=memory.pager
+     if(!p&&first){
+       memory.pager={count,first:false};write(saveKey,memory)
+       special('message');return true
+     }
+     if(p&&count>p.count){
+       const cut=!p.first
+       p.count=count;p.first=true;write(saveKey,memory)
+       if(cut){special('increment');return true}
+       sound.fx('sms',0,.55)
+       say((count===max?'Оба числа на пейджере совпали.':'Первое число на пейджере увеличилось.')+'  '+count+' / '+max,3.8)
+       thought=null
+     }
+   }
+   if(!room&&memory.broadcast){
+     const id=memory.broadcast
+     delete memory.broadcast
+     if(!events.has('radio-'+id)){
+       rememberLook('radio-'+id);special(id);return true
+     }
+   }
+ }
  function directFrame(dt){
    const q=take,t=q.t+=dt,before=t-dt
    const cue=n=>before<n&&t>=n
+   if(q.special){specialFrame(q,t,cue);return}
    if(q.id==='mechanism'){
      for(const [at,...fx] of q.cues)if(cue(at))sound.fx(...fx)
      if(q.location){
@@ -1199,7 +1297,7 @@ function createGame(){
    const flinch=startled?clamp((t-3.03)/1.44):0
    // Retreat through the normal movement solver. Never slide through a
    // wall or over a kerb to hit a predetermined camera mark.
-   const pace=q.carousel||q.id==='creation'||q.id==='archCall'||q.id==='rupp'?0:flinch>0&&flinch<.34?-1.28*sin(PI*flinch/.34):q.id!=='catfish'&&t>.28&&t<1.17?clamp((dist(q.x,q.z)-margin)*3,0,1.24):0
+   const pace=q.carousel||q.id==='creation'||q.id==='rupp'?0:flinch>0&&flinch<.34?-1.28*sin(PI*flinch/.34):q.id!=='catfish'&&t>.28&&t<1.17?clamp((dist(q.x,q.z)-margin)*3,0,1.24):0
    walk(dt,pace)
    const f=smooth((t-.75)/1.53)
    reaction=wire?null:{t:clamp((t-.74)/(q.duration-.74)),side:q.side||-1,focus:house?.418:q.id==='chart'?-.56:q.id==='break'?-.41:0,brink:q.id==='break',fall:q.fall}
@@ -1283,13 +1381,6 @@ function createGame(){
      }
      for(let i=0;i<10;i++)if(cue(1.94+i*.317))sound.fx('smallstep',.31*side,.63)
      if(cue(3.92))say('Стой… А чьи это следы рядом с моими?',3.5)
-   }else if(q.id==='archCall'){
-     const side=q.side,advance=smooth((t-.72)/4.24)
-     cam=creation.point(.164*side,1.589,side*(4.94-5.784*advance))
-     look=creation.point(0,1.226,-side*1.94)
-     shot={fov:1.796,fog:60-45*advance}
-     if(cue(.25)||cue(3.48))sound.fx('ring',.14,.86)
-     if(cue(4.44))$('black').style.opacity=1
    }else if(q.id==='homlin'&&t>=1.13){
      const a=q.yaw+.38-.47*smooth((t-1.13)/4.42)
      const X=q.who===2?-.038:0
@@ -1322,10 +1413,6 @@ function createGame(){
    if(cue(speech))say(q.line,q.feed?2.94:q.duration-speech+.88)
    if(t>=q.duration){
      shot=null
-     if(q.id==='archCall'){
-       setPose(callX,callZ+2.02,0)
-       stream(true);lastRing=time;sound.fx('ring',0,.91);$('black').style.opacity=0
-     }
      take=reaction=null;scene='play';stop();camA=P.a;cam=null;camera(0);nearest()
      if(q.id==='chart'&&!preview&&!rehearsal){
        freshInk=[...mapLeads(memory).values()].filter(p=>!p.done&&p.id!==room).map(p=>p.id)
@@ -1336,7 +1423,7 @@ function createGame(){
        memory.items[memory.items.indexOf('sprat')]='watch'
        const saved=write(saveKey,memory)
        examine.show('watch','gift')
-       say(saved?'Мои… Я же оставил их дома.':'Часы в сумке только до перезагрузки.',4)
+       say(saved?'Секундная стрелка идёт назад…':'Часы в сумке только до перезагрузки.',4)
      }
    }
  }
@@ -1386,7 +1473,6 @@ function createGame(){
    take.feed=feed
  }
  function interact(){
-   if(customer>=0){customer=-1;if(target?.kind==='note')return}
    if(gallery?.deck||target?.kind==='overlook'){
     stop();sound.fx('click')
     if(gallery){
@@ -1481,7 +1567,6 @@ function createGame(){
      $('cinema').classList.add('surveillance');stage.classList.add('cctv')
      sound.fx('click');return
    }
-   if(kind==='chart'){direct('chart',-2.87,5.83,'План города… Отмечу, где уже был.   [M]');return}
    if(kind==='lineTest'){listenAtDesk();return}
    if(kind==='cloak'){
      if(!memory.resonance){sound.fx('locked');say('За дверцей шуршит бумага.');return}
@@ -1563,7 +1648,7 @@ function createGame(){
      }else say('На бирке ещё видно «Эпроновская, 31».',3.3)
      showInk()
    }
-   else if(kind=='yard')say(({'Шкаф на причале':'Мокрая полка. Пахнет речной тиной.','Котельная':'Стрелка зашкалила. А труба холодная.','Проезд без номера':'На бирке номер станции. Почерк мой.'})[id],4)
+   else if(kind=='yard')say(({'Шкаф на причале':'Мокрая полка. Пахнет речной тиной.','Котельная':'Стрелка зашкалила. А труба холодная.','Проезд без номера':'На бирке номер станции. Последние цифры потёрты.'})[id],4)
    else if(kind==='blocked'&&id==='river'&&target.x<0){
      sound.fx('smallstep',cos(P.a)*.73)
      say('Детские следы между автобусом и перилами. Я пролезу.',3.5)
@@ -1626,14 +1711,9 @@ function createGame(){
    '.panel:has(#trial-door) nav{gap:2px}.panel:has(#trial-door) nav button{min-height:34px;font-size:16px}}</style>'+
    '<p>Без сохранений · '+place+'</p>'+
    select('Вход','trial-door',trialDoors().map((d,i)=>[i,names[d.id]+(d.portal==='west'?' · запад':d.portal==='south'?' · юг':'')]))+
-   select('Финал','trial-end',Object.entries(endingNames).map(([id,[title]])=>[id,title]))+
-   '<nav>'+navigation([['map','Перейти по карте · M'],['trial-door','Войти в здание'],['clips','Катсцены'],['trial-end','Смотреть финал'],['trial-walk','Подойти к финалу пешком'],['resume','Вернуться в игру'],['home','В главное меню'],['disconnect','Скрыть режим и выйти']])+'</nav>')
+   '<nav>'+navigation([['map','Перейти по карте · M'],['trial-door','Войти в здание'],['clips','Катсцены'],['resume','Вернуться в игру'],['home','В главное меню'],['disconnect','Скрыть режим и выйти']])+'</nav>')
  }
  let catalogue,group=0,selection=0,preview=null,waitingForShot=''
- function finaleCase(id){
-  const pocket={lost:[],sky:['lens','orbit'],hell:['veil','bone']}[id]
-  return {found:[...papers,...pocket],pocket,phone:null,chart:true,sms:true,passages:['cellar','hospital']}
- }
  async function clips(){
   busy=true
   try{
@@ -1659,13 +1739,13 @@ function createGame(){
  function endPreview(){
   if(!preview)return
   if(scene==='intro')sound.leaveCabin()
-  if(scene==='ending')sound.finale('',0)
+  clearDisplay()
   waitingForShot=''
   $('cinema').classList.remove('surveillance','finale')
   stage.classList.remove('cctv')
   $('hud').classList.remove('sequence')
   $('cinema').hidden=true;$('black').style.opacity=0
-  scene='play';take=shot=ending=null;pulling=extending=0;customer=-1
+  scene='play';take=shot=null;pulling=extending=0
   say('');stop()
   replayMenu(catalogue,group,selection)
  }
@@ -1690,24 +1770,20 @@ function createGame(){
   preview??={memory,pose:{...P},room,outside,trail}
   busy=true
   try{
-   memory=clip.ending?finaleCase(clip.ending):{found:[],phone:null,sawBreak:true,...structuredClone(clip.state||{})}
+   memory={found:[],phone:null,sawBreak:true,...structuredClone(clip.state||{})}
    const street=clip.room||!clip.pose?[19,11.12,-1.47]:clip.pose
    begin(!!clip.intro,clip.intro?null:street)
    // Street encounters such as the Exchange and the car start below the viaduct.
    if(clip.event&&!clip.room&&clip.pose)setPose(...street)
    if(!clip.intro)await stageClip(clip.room,clip.pose||[0,5,0])
    busy=false
-   if(clip.ending){
-    await startFinal()
-    if(page==='error')return
-    $('cinema').classList.remove('finale')
-   }else if(clip.kind)insert(clip.kind,clip.data)
+   if(clip.special){camera(0);special(clip.special,clip.script)}
+   else if(clip.kind)insert(clip.kind,clip.data)
    else if(clip.valve!=null)waterworks.turn(clip.valve,inside.spots.find(s=>s.id==='valves'),startWater)
    else if(clip.fixture)waterworks.use(inside.spots.find(s=>s.id===clip.fixture),startWater,say,examine)
    else if(clip.call)call(clip.call,clip.to)
    else if(clip.feed!=null){bellTime=0;ringBell(clip.feed)}
    else if(clip.carousel!=null)showBeacon(courts.places.filter(q=>q.kind==='beacon')[clip.carousel],clip.event)
-   else if(clip.event==='customer')record('market')
    else if(clip.event){
     // Use the real first-look triggers, including the two delayed reactions.
     lineT=0
@@ -1736,24 +1812,35 @@ function createGame(){
     return
    }
    if(a==='tools'){
-    if(scene==='end')begin(false,[-136,-135,PI/2])
     tools();return
    }
    if(page==='tools'&&a==='trial-door'){
     const d=trialDoors()[$('trial-door').selectedIndex],p=outsideDoor(d,1.66)
     begin(false,[p.x,p.z,-d.a]);target=d;resume();transition(d.id);return
    }
-   if(page==='tools'&&(a==='trial-end'||a==='trial-walk')){
-    memory=finaleCase($('trial-end').value)
-    begin(false,[-136,-135,PI/2]);resume()
-    if(a==='trial-end')startFinal()
-    return
-   }
    if(a==='map'&&scene==='play'){
     sound.fx('paper')
     cityMap(city,room?outside:P,room,memory,jump).catch(problem)
     return
    }
+  }
+  if(take?.special){
+    if(a==='skip'&&take.t>.15)endSpecial()
+    return
+  }
+  if(a==='receiver'&&page==='bag'&&memory.pager){collection.open(memory);return}
+  if(a.startsWith('mirror-')&&page==='read'&&scene==='play'){
+    const id=a.slice(7),note=mirrorNotes[id]
+    if(!note||!memory.found.includes(id)||!memory.found.includes('mirror'))return
+    const [clueId,line]=note
+    const first=!memory.glassRead
+    memory.glassRead=true
+    record(clueId)
+    if(first){
+      write(saveKey,memory);resume();special('glass',line)
+      take.after=clueId
+    }else readItem(clueId,'world')
+    return
   }
   if(take?.id==='mechanism'){
     if(a==='skip'&&take.t>.15)finishInsert()
@@ -1784,7 +1871,7 @@ function createGame(){
     return
   }
   if(page==='piano'&&/^tone-[1-5]$/.test(a)){strike(+a.slice(-1));return}
-  if(pulling>0||extending>0||take||customer>=0&&page==='world')return
+  if(pulling>0||extending>0||take)return
   if(a==='score'&&page==='book'&&memory.score){showScore('book');return}
   if(a==='thought'&&page==='book'){
     leaf=(leaf+1)%threads.length
@@ -1862,22 +1949,7 @@ function createGame(){
   if(a=='skip'&&scene=='intro')skipIntro()
   if(a==='skip'&&scene==='monitor'&&timer>.32){endMonitor();return}
   if(a=='skip'&&scene==='lift'&&timer>.32){finishLift();return}
-  if(a=='sms'&&memory.sms)showSMS(true)
-  if(a.startsWith('slip-')&&memory.episodes?.includes(a.slice(5))){
-    const kind=a.slice(5)
-    if(endingNames[kind])afterword(kind)
-    return
-  }
-  if(a==='close-slip'&&page==='slip'){
-    if(scene==='end')resultMenu(ending.kind)
-    else book()
-    return
-  }
   if(a.startsWith('read-'))readItem(a.substring(5),'book')
-  if(a=='explore'||a=='rewind'){
-   if(a=='rewind'){memory.pocket=[];delete memory.heardPair;write(saveKey,memory)}
-   scene='play';ending=shot=null;setPose(-136,-135,PI/2);resume();say('Снова 06:13. Я могу пройти другим путём.',3.4)
-  }
   if(scene!='play'||busy)return
   if(a=='map'){
     if(!memory.chart){if(page==='world')say('У меня нет плана города.');return}
@@ -1887,6 +1959,75 @@ function createGame(){
   if(a=='lamp'&&gallery){gallery.view.toggle();sound.fx('click');return}
   if(a=='lamp'){P.lamp=!P.lamp;sound.fx('lamp');$('torch').classList.toggle('active',P.lamp)}
   if(a=='interact')interact()
+ }
+ // Street props use world heights. Several vehicles have more than one
+ // reachable face, and the posters are printed on both sides.
+ const streetObjects=new Set(['phone','paper','notice','timetable','yard','relic','pickup','winch','jack','glass','battery'])
+ const nearbyObjects=city.spots.filter(s=>streetObjects.has(s.kind))
+ function streetPoint(s){
+   let {x,z,kind,id}=s,h=1.44
+   if(s.faces)for(const [u,v] of s.faces)if(dist(u,v)<dist(x,z)){x=u;z=v}
+   if(kind==='pickup'){
+     [x,h,z]=s.pos
+     h+=.07
+     // The key sits inside the right half of the quay cupboard.
+     if(id==='key'&&(P.z<84.4||abs(P.x-74.03)>.57*(P.z-84)))return
+     if(id==='fuse'&&abs(P.x-x)>.95)return
+   }else if(kind==='relic')h=.44
+   else if(id==='Качели'){h=.72;z=165.43}
+   else if(id==='Шкаф на причале'){x=74.05;z=84.27;h=1.89;if(abs(P.x-x)>1.16)return}
+   else if(id==='Котельная'){h=1.71;z=-450.71}
+   else if(id==='Причал № 2'){[x,z]=wharf.at(-4,7.15);h=1.51}
+   else if(id==='car'){
+     if((P.x-bridgeCrash.x)*cos(bridgeCrash.a)-(P.z-bridgeCrash.z)*sin(bridgeCrash.a)>-.89)return
+     h=1.03
+   }
+   else if(kind==='glass')h=1.18
+   else if(kind==='battery')h=1.09
+   else if(id==='plate')h=.92
+   else if(id==='whiskers')h=1.06
+   else if(kind==='winch'||kind==='jack')h=1.05
+   if((kind==='phone'||kind==='pickup'||id==='Шкаф на причале'||id==='Котельная')&&P.z<z+.1)return
+   if(kind==='timetable'&&(P.x-x)*sin(s.a)+(P.z-z)*cos(s.a)<-.05)return
+   const y=(s.y??(kind==='pickup'||kind==='relic'?city.grade(x,z):city.surface(x,z)))+h
+   return {x,y,z}
+ }
+ function streetClear(s,q){
+   if(!q)return false
+   const {x,y,z}=q,dx=x-cam[0],dy=y-cam[1],dz=z-cam[2]
+   if(!framedPoint(dx,dy,dz,look[0]-cam[0],look[1]-cam[1],look[2]-cam[2],1.81,innerWidth/innerHeight))return false
+   // The collision index already covers the full length of the camera
+   // arm. Test the eye and the actor independently, excluding the contact
+   // surface of the object itself and the reserved moving swing arc.
+   const trim=s.id==='Качели'?1.42:s.kind==='pickup'||s.kind==='battery'||s.kind==='glass'?.61:s.faces?.71:s.kind==='paper'||s.kind==='notice'?.64:.34
+   const walls=city.nearby(P.x,P.z)
+   function blocked(X,Y,Z){
+     const u=X-x,v=Y-y,w=Z-z,t=trim/hypot(u,v,w)
+     for(const b of walls){
+       if(b.winch&&memory.winch||b.latePass||b.rescue&&memory.gangway||b.openRail&&!memory.gangway)continue
+       const base=b[5]??b.ground??0
+       if(base+b[4]<min(Y,y)||base>max(Y,y))continue
+       let dx=u,dz=w,ox=b[0]-x,oz=b[1]-z,r=b[2]/2,l=b[3]/2
+       // An open leaf at the quay occupies only a diagonal of its box.
+       const edge=b.segment
+       if(edge){
+         dx=u*edge.dx+w*edge.dz;dz=w*edge.dx-u*edge.dz
+         ox=(edge.x-x)*edge.dx+(edge.z-z)*edge.dz+edge.length*.5
+         oz=(edge.z-z)*edge.dx-(edge.x-x)*edge.dz
+         l=edge.r-.32;r=edge.length*.5+l
+       }
+       const a=(ox-r)/(dx||1e-8),c=(ox+r)/(dx||1e-8)
+       const f=(oz-l)/(dz||1e-8),g=(oz+l)/(dz||1e-8)
+       const i=(base-y)/(v||1e-8),j=(base+b[4]-y)/(v||1e-8)
+       if(max(t,min(a,c),min(f,g),min(i,j))<min(1,max(a,c),max(f,g),max(i,j)))return true
+     }
+     return false
+   }
+   if(blocked(P.x,P.y+1.6,P.z)||blocked(...cam))return false
+   const small=s.kind==='pickup'||s.kind==='relic',radius=small?.09:s.faces?.43:.19
+   const samples=[x,y,z,radius]
+   if(!small)samples.push(x,y+.21,z,radius,x,y-.22,z,radius)
+   return gpu.inSight(s,samples,cam,look,time,true)
  }
  let approaching=null
  function nearest(){
@@ -1912,6 +2053,7 @@ function createGame(){
        (s.x-P.x)*sin(P.a)-(s.z-P.z)*cos(P.a)<-.12))continue
     if(s.kind==='blocked'&&s.id==='river'&&s.x>0&&memory.winch)continue
     if(s.kind==='blocked'&&s.id==='river'&&s.x<0&&P.x> -195)continue
+    if(s.kind==='glass'&&(P.z<85.18||r>1.63||memory.found.includes('mirror')))continue
     if(s.kind=='pickup'&&collected(s.id))continue
     if(s.id==='sprat'&&r>1.5)continue // leave the scale across the aisle accessible
     if(s.kind=='relic'&&(memory.pocket||memory.found).includes(s.id))continue
@@ -1941,8 +2083,6 @@ function createGame(){
     else if(s.kind==='passage')active=!memory.clinicWalk
     else if(s.kind==='down')active=!memory.slots.includes(room)
     else if(s.kind==='relic')active=true
-    if(s.kind==='chart'&&memory.chart)continue
-    if(s.kind==='chart'&&r<1.46)r-=.52
     if(s.kind==='lineTest'&&(P.z>4.49||r>1.65))continue
     if(s.kind==='cloak')active=memory.resonance&&!memory.cloakNote
     if(s.kind==='piano')active=!memory.resonance
@@ -1954,7 +2094,29 @@ function createGame(){
     let rank=s.kind=='pickup'&&r<1.78?r-.85:r
     if(s.kind==='locker'&&active&&cos(P.a)>-.33)rank-=1.46
     if(s.kind==='monitor'&&sin(P.a)<.39)rank-=.88
-    if(rank<near){target=s;near=rank}
+    if(rank>=near)continue
+    if(inside){
+      const q=roomAction(s)
+      if(q&&!reachable(inside,P,q))continue
+    }else if(streetObjects.has(s.kind)){
+      if(!cam)camera(0)
+      if(!streetClear(s,streetPoint(s)))continue
+    }
+    target=s;near=rank
+   }
+   // Keep walking and manual orbit continuous. At rest an obstructed
+   // subject can request one clear two-shot, without moving the player.
+   if(inside&&target?.action){
+     if(!cam)camera(0)
+     const q=target.action
+     const clear=()=>actionVisible(inside,P,q,...cam,look[0]-cam[0],look[1]-cam[1],look[2]-cam[2],cam.fov,innerWidth/innerHeight)
+     if(!clear()){
+       const retry=cam.failed!==q||dist(cam.tryX,cam.tryZ)>.21
+       if(cam.plan&&!strideSpeed&&!pace&&abs(turn)<.04&&manualT<=0&&retry){
+         fixedCamera(target)
+         if(!clear()){cam.failed=q;cam.tryX=P.x;cam.tryZ=P.z;target=null}
+       }else target=null
+     }
    }
    if(door!==approaching){
      approaching=door
@@ -1966,7 +2128,7 @@ function createGame(){
    if(!target&&!room&&abs(strideSpeed)<2.4)target=viaduct.overlook(P)
    if(target){
     if(caption.textContent==='Здесь ничего нет.')say('',0)
-    let label={chart:'Взять план города',lineTest:'Поднять трубку',cloak:memory.resonance?'Прочитать записку':'Открыть шкафчик',piano:'Играть на пианино',score:'Прочитать партию',inspect:'Осмотреть',gallery:'Подняться на смотровую',enter:'Войти · '+names[target.id],phone:rehearsal?'Снять трубку':'Снять трубку · Сохранить',down:'Спуститься',exit:'Выйти',detail:'Рассмотреть плакат',note:'Прочитать',paper:target.id=='car'?'Открыть бардачок':'Рассмотреть',blocked:'Осмотреть',yard:'Осмотреть',locked:'Открыть дверь',final:'Прослушать запись'}[target.kind]
+    let label={glass:'Достать зеркальце',chart:'Взять план города',lineTest:'Поднять трубку',cloak:memory.resonance?'Прочитать записку':'Открыть шкафчик',piano:'Играть на пианино',score:'Прочитать партию',inspect:'Осмотреть',gallery:'Подняться на смотровую',enter:'Войти · '+names[target.id],phone:rehearsal?'Снять трубку':'Снять трубку · Сохранить',down:'Спуститься',exit:'Выйти',detail:'Рассмотреть плакат',note:'Прочитать',paper:target.id=='car'?'Открыть бардачок':'Рассмотреть',blocked:'Осмотреть',yard:'Осмотреть',locked:'Открыть дверь',final:'Прослушать запись'}[target.kind]
     if(target.kind==='battery')label='Снять аккумулятор'
     if(target.kind==='winch')label=memory.winchBattery?'Подключить аккумулятор · Лебёдка':target.id==='pendant'?'Нажать кнопку пульта':'Потянуть рычаг лебёдки'
     if(room==='mall'&&target.kind==='locked')label='Вызвать лифт'
@@ -1977,7 +2139,7 @@ function createGame(){
     if(target.kind==='intercom')label='Нажать кнопку вызова'
     if(target.kind==='notice')label=({lostMitten:'Прочесть объявление',flats:'Рассмотреть фотографию',register:'Рассмотреть классный снимок',recital:'Прочесть афишу',hands:'Рассмотреть плакат'})[target.id]||'Изучить расписание'
     if(target.kind==='timetable')label='Посмотреть схему'
-    if(target.id==='creation')label=memory.sms&&allFound?'Пройти на звонок':'Осмотреть арку'
+    if(target.id==='creation')label='Осмотреть арку'
     if(target.id==='rupp')label='Рассмотреть барельеф'
     if(target.id==='Качели')label='Осмотреть шарф'
     if(target.kind==='phone'&&((memory.lines.length>1&&memory.lines.includes(target.id))||(target.id!=='Остров Канта'&&memory.found.includes('hall'))))label=rehearsal?'Набрать номер':'Сохранить · Набрать номер'
@@ -2014,7 +2176,7 @@ function createGame(){
    buttonHint.hidden=!target
  }
  function tuneRadio(){
-   if(!room)signal*=smooth((dist(19,9.42)-6)/3)
+   if(!room)signal*=smooth((dist(bridgeCrash.x,bridgeCrash.z)-6)/3)
    if(!memory.radioKnown){
     if(signal>.09&&lineT<=0&&!reaction&&!thought){
      memory.radioKnown=true;write(saveKey,memory)
@@ -2043,8 +2205,8 @@ function createGame(){
    gulls:'Да забирайте вы эту рыбу, только отстаньте!'
  }
  function noticeOddity(id,pan,q){
-   if(!remarks[id]||events.has('odd-'+id)||memory.sms||scene!=='play'||busy||take||
-      reaction||thought||arrival||lineT>.01||customer>=0||gallery)return
+   if(!remarks[id]||events.has('odd-'+id)||scene!=='play'||busy||take||
+      reaction||thought||arrival||lineT>.01||gallery)return
    let mark='odd-'+id
    if(id==='beacon'){
      // Use the court coordinates, since the order of generated play areas
@@ -2066,6 +2228,7 @@ function createGame(){
      if(points&&!inSight(q,points))return
    }else if(sights[id]&&!inSight(id))return
    rememberLook(mark)
+   if(id==='keeper'||id==='scope')return special(id)
    if(q?.kind==='beacon')return showBeacon(q,id)
    reaction={t:0,side:pan<0?-1:1,alarm:id==='keeper'||id==='scope'}
    say(remarks[id],3.45)
@@ -2101,7 +2264,7 @@ function createGame(){
    return !!preview||!!(cam&&look&&!gallery&&gpu.inSight(id,points,cam,look,time))
  }
  function haunt(kind,line,duration){
-  if(take||events.has(kind)||memory.sms||sights[kind]&&!inSight(kind))return false
+  if(take||events.has(kind)||sights[kind]&&!inSight(kind))return false
   street.focus(kind,time)
   rememberLook(kind);encounter=kind;echoT=duration
   const focus={bell:[-33,-15],wire:[-167,-386],square:[-480,-744],tram:[37.45,.19],tracks:[11,11],ward:[-2,-4],school:[-4,-10],lab:[0,-6]}[kind]
@@ -2111,7 +2274,7 @@ function createGame(){
   return true
  }
  function humanReaction(id,line,side,focus){
-  if(take||events.has(id)||memory.sms||lineT>.14||reaction)return
+  if(take||events.has(id)||lineT>.14||reaction)return
   if(id==='lion'){
     const lion=lions.find(l=>dist(l.x,l.z)<11&&inSight(l.id,l.points))
     if(!lion)return
@@ -2162,7 +2325,7 @@ function createGame(){
    if(!memory.sawBreak){
      if(!memory.winch&&abs(P.x-27)<9)inspect(P.x,-80.6,false)
      for(const s of city.spots)if(s.kind==='blocked'&&s.id==='bus')inspect(s.x,s.z,false)
-     if(best<8.95&&!reaction&&!memory.sms&&lineT<=.1&&!thought){
+     if(best<8.95&&!reaction&&lineT<=.1&&!thought){
        const [x,z]=edge,y=deck??city.grade(x,z)
        const a=Math.atan2(x-P.x,P.z-z),u=cos(a)*1.58,v=sin(a)*1.58
        const h=y+(cliff?.43:1.28)
@@ -2180,7 +2343,7 @@ function createGame(){
  // The lab plays back fragments of the morning on long empty stretches.
  // Count actual travel, so waiting by a door never summons an encounter.
  function northStreet(dt){
-   const busyStreet=room||memory.sms||lineT>0||reaction||thought||target||signal>.05||vision>.03
+   const busyStreet=room||lineT>0||reaction||thought||target||signal>.05||vision>.03
    if(echoStreet){
      const t=time-echoStreet.at
      if(room||t>8)echoStreet=null
@@ -2232,7 +2395,7 @@ function createGame(){
  }
  function hauntings(dt){
   if(thought){
-   if(allFound||time>thought.until)thought=null
+   if(time>thought.until)thought=null
    else if(lineT<=0&&!reaction){
     const [text,fx]=thought.line;thought=null
     say(text,4.35)
@@ -2267,7 +2430,7 @@ function createGame(){
     callbackBell=time
    }
    if(time-callbackBell>=1.69&&time-callbackBell-dt<1.69)sound.fx('bell',-.56,.6)
-   if(memory.found.includes('hall')&&!memory.sms&&P.z< -400&&lineT<=0&&!reaction&&!thought&&!events.has('islandLine')){
+   if(memory.found.includes('hall')&&P.z< -400&&lineT<=0&&!reaction&&!thought&&!events.has('islandLine')){
     for(const [x,z,id] of city.phones)if(dist(x,z)<19){
       events.add('islandLine')
       sound.fx('ring',sin(Math.atan2(x-P.x,P.z-z)-P.a)*.94,.76)
@@ -2277,26 +2440,6 @@ function createGame(){
        memory.marks.push(phoneMark);charted.add(markID(phoneMark));write(saveKey,memory)
       }
       break
-    }
-   }
-   if(memory.sms&&allFound&&deck!==null&&!lastCar&&lineT<=0&&cos(P.a)>.4){
-     const v=viaduct.replayStart(P)
-     if(v!==null){
-       lastCar={at:time,v}
-       sound.fx('railpass',sin(-P.a-.17))
-     }
-   }
-   if(lastCar&&!lastCar.spoken&&time-lastCar.at>3.32){
-     lastCar.spoken=true
-     if(deck!==null&&time-lastCar.at<5&&lineT<=0)say('По снегу прошёл свет из окон. Целый вагон…',3.8)
-   }
-   if(memory.sms&&allFound&&!events.has('receiver')){
-    const r=dist(callX,callZ)
-    if(r<3&&deck===null)events.add('receiver')
-    else if(r<57&&time-lastRing>4.65){
-      lastRing=time
-      const direction=Math.atan2(callX-P.x,P.z-callZ)-Math.atan2(look[0]-cam[0],cam[2]-look[2])
-      sound.fx('ring',sin(direction)*.86,(.25+.75*smooth((57-r)/50))*(deck===null?1:.78))
     }
    }
    weatherZone=pier!==null?'quayside':deck!==null?'exposed':viaduct.ceiling(P.x,P.z)>P.y+1.6&&viaduct.contains(P.x,P.z)?'arch':'street'
@@ -2317,7 +2460,7 @@ function createGame(){
    }
    // Recheck throughout the delay. Turning away doesn't spend the reaction
    // or leave a one-frame timer to fire in an unrelated part of the city.
-   if(!events.has('exposed')&&!memory.sms&&P.x< -334&&P.z> -701&&dist(-334,-698)<17&&inSight('exposed')){
+   if(!events.has('exposed')&&P.x< -334&&P.z> -701&&dist(-334,-698)<17&&inSight('exposed')){
      if(!events.has('camera')&&lineT<.1){
        photographed=time;events.add('camera')
        sound.fx('servo',cos(P.a)*.742)
@@ -2325,7 +2468,7 @@ function createGame(){
      if(events.has('camera')&&time-photographed>.85)
        humanReaction('exposed',memory.found.includes('police')?'Ещё один кадр. Теперь я знаю, откуда они.':'Она повернулась за мной. А провод оборван.',1,[-334,-698])
    }
-   if(deck===null&&!events.has('motor')&&!memory.sms&&!memory.found.includes('plate')&&
+   if(deck===null&&!events.has('motor')&&!memory.found.includes('plate')&&
       dist(-187,-165)<42&&abs(P.z+165)<27&&inSight('motor')){
      if(!events.has('starter')&&lineT<.13){
        ignition=time;events.add('starter')
@@ -2341,7 +2484,7 @@ function createGame(){
    }
    if(time-printTime>=1.26&&time-printTime-dt<1.26&&lineT<.2)
      say('Стекло запотевает… изнутри.',3.43)
-   if(!memory.sms&&!events.has('knocks')&&dist(-304,-566)<21){
+   if(!events.has('knocks')&&dist(-304,-566)<21){
     events.add('knocks');knocks=time
     const side=cos(P.a)
     sound.fx('knock',side*.83)
@@ -2350,15 +2493,15 @@ function createGame(){
    if(lineT<=0&&dist(-33,-8.6)<9.3)haunt('bell','Часы идут… Ногами?! Чё за хрень здесь происходит?!',4.78)
    if(dist(-167,-386)<9)haunt('wire','Провод под снегом дрожит.',4)
    if(dist(-480,-744)<11)haunt('square','На площади даже эха нет.',4)
-   if(dist(37.45,.19)<10&&!events.has('tram')&&!memory.sms){
+   if(dist(37.45,.19)<10&&!events.has('tram')){
      if(haunt('tram','Что?! Кот-водитель?! Ещё и в фуражке…',4.78)){
        tramLight=time;sound.fx('tram')
      }
    }
-   if(memory.found.length>1&&!events.has('tracks')&&!memory.sms&&abs(P.z-11)<4.4&&(abs(P.x-2)<2||abs(P.x-21)<2)&&sin(P.a)*(11-P.x)>3){
+   if(memory.found.length>1&&!events.has('tracks')&&abs(P.z-11)<4.4&&(abs(P.x-2)<2||abs(P.x-21)<2)&&sin(P.a)*(11-P.x)>3){
      if(haunt('tracks','Слышно две пары шагов…',5.8)){fromEast=P.x>11;traces=time}
    }
-   if(dist(19,9.42)>7&&dist(19,9.42)<17&&time>4)humanReaction('empty','Ни одной машины на ходу. Куда все делись?',-1)
+   if(dist(bridgeCrash.x,bridgeCrash.z)>7&&dist(bridgeCrash.x,bridgeCrash.z)<17&&time>4)humanReaction('empty','Ни одной машины на ходу. Куда все делись?',-1)
    if(!memory.winch&&dist(27.12,-80.6)<18)
     humanReaction('cable',P.z< -81?'Под колёсами трос. Конец тянется к жёлтой лебёдке.':'Под автобусом жёлтый пульт. Рядом два провода с клеммами.',-1)
 
@@ -2681,13 +2824,14 @@ function createGame(){
  }
  // Cut between shots. Only a predefined track can translate within a shot.
  let orbit=null
- function fixedCamera(){
+ function fixedCamera(interest){
    const {x,y,z}=P,previous=cam?.plan
    const dx=previous?x-cam.lastX:0,dz=previous?z-cam.lastZ:0
    const ahead=2.8/max(.001,hypot(dx,dz))
    // Suppress a second discretionary cut within one stride. Framing and
    // actual obstruction still take precedence, even on the first step.
-   const plan=fixedView(inside,P,innerWidth/innerHeight,previous,target,dx*ahead,dz*ahead,room,previous&&cam)
+   if(!interest&&target?.pos&&abs((target.y||0)-y)<.2&&dist(target.x,target.z)<2.2)interest={prior:target.pos}
+   const plan=fixedView(inside,P,innerWidth/innerHeight,previous,interest,dx*ahead,dz*ahead,room,previous&&cam)
    const Z=shotZ(plan,z),moving=previous===plan&&cam[2]!==Z
    if(previous!==plan||moving){
      const base=plan.zone.y
@@ -2849,9 +2993,19 @@ function createGame(){
     camA+=delta(P.a-camA)*(1-Math.exp(-dt*(abs(strideSpeed)>3?5:7)))
     const listen=reaction&&manualT<=0?sin(PI*reaction.t)**2:0
     let a=camA+pan+(reaction?.side||0)*listen*.37,dist=3.76+.18*abs(strideSpeed)-listen*.52
-    let side=.43+.017*sin(phase),vert=max(.45,1.96+pitch*3.65)
+    let side=.43+.017*sin(phase),vert=max(.45,1.96+pitch*3.65),reach=0
+    // Give small objects a clear strip beside the right shoulder.
+    if(!inside&&manualT<=0){
+      for(const s of nearbyObjects){
+        const x=s.x-P.x,z=s.z-P.z
+        if(abs(x)>3.7||abs(z)>3.7||s.kind==='pickup'&&collected(s.id)||s.kind==='relic'&&memory.pocket?.includes(s.id))continue
+        const d=hypot(x,z)
+        reach=max(reach,smooth((3.7-d)/2.31)*smooth((x*sin(a)-z*cos(a)+.11)/max(.4,d*.82)))
+      }
+      side+=reach*1.12;vert+=reach*.68
+    }
     dest=[P.x-sin(a)*dist+cos(a)*side,vert+.024*sin(phase*2)*min(1,abs(strideSpeed)),P.z+cos(a)*dist+sin(a)*side]
-    focus=[P.x+sin(a)*1.47,1.65-pitch*.83,P.z-cos(a)*1.47]
+    focus=[P.x+sin(a)*1.47,1.65-pitch*.83-reach*.39,P.z-cos(a)*1.47]
     if(!room&&manualT<=0){
      if(brink>.005){
        dest[1]+=1.68*brink
@@ -2862,8 +3016,14 @@ function createGame(){
      if(angleZone){
       dest=angleZone.slice(3);focus=[P.x,1.1,P.z];fixed=true
       if(angleZone===shots[0]){
-        dest=[72.04,2.52,max(91.4,P.z+2.25)]
-        focus=[mix(P.x,74.18,.61),1.497,P.z-2.29]
+        const k=smooth((88.34-P.z)/2.69)*smooth((2.46-abs(P.x-73.95))/1.2)
+        dest=[mix(72.04,75.59,k),mix(2.52,2.05,k),mix(max(91.4,P.z+2.25),max(86.32,P.z+1.52),k)]
+        focus=[mix(P.x,74.18,.61),mix(1.497,1.18,k),mix(P.z-2.29,84.34,k)]
+      }
+      if(angleZone===shots[2]){
+        const k=smooth((3.23-hypot(P.x+269.74,P.z+450.356))/2.07)
+        dest=[mix(-267.21,-267.38,k),2.38,mix(-443.06,-447.84,k)]
+        focus=[mix(P.x,-269.74,k),1.1,mix(P.z,-450.1,k)]
       }
       if(angleZone===shots[3]){
         dest=[passageX+1.12,2.96,max(passageZ+3.58,P.z+2.38)]
@@ -3043,47 +3203,6 @@ function createGame(){
   if(gallery&&!gallery.deck)return factor<.78?124:178
   const view=room?0:clamp((P.y-city.grade(P.x,P.z)-1.5)/6)
   return shot?.fog||((factor<.6?53+24*view:factor<.78?63+26*view:80+58*view)-(room?0:vision*32))
- }
- async function startFinal(){
-  if(staging||busy||scene!='play')return
-  const kind=endingOf(memory.pocket||memory.found)
-  staging=busy=true;stop();say('');$('black').style.opacity=1
-  try{
-   const script=kind=='hell'?loadScript('patols'):kind=='sky'?loadScript('sky'):null
-   await Promise.all([script,new Promise(r=>setTimeout(r,390))])
-   setPose(...rendezvous,0);P.lamp=false;vision=echoT=signal=timer=tutorial=0
-   $('torch').classList.remove('active')
-   ending={kind,t:0};scene='ending'
-   $('hud').hidden=true;$('cinema').hidden=false;$('cinema').classList.add('finale')
-   $('black').style.opacity=0
-  }catch(e){problem(e)}
-  staging=busy=false
- }
- function finishFrame(dt){
-  const kind=ending.kind,prev=timer,duration=kind=='sky'?19:kind=='hell'?15.5:16.5
-  timer+=dt;ending.t=timer
-  shot=finaleShot(kind,timer);cam=shot.cam;look=shot.look
-  function line(at,text){if(prev<at&&timer>=at)say(text,2.4)}
-  if(kind=='lost'){line(.4,'Алло?..');line(4.5,'Здесь никого нет.')}
-  if(kind=='sky'){line(.45,'Над проспектом… Такой же круг, как на схеме.');line(13.71,'Трамвай! Слышите?')}
-  if(kind=='hell'){line(.32,'Где ты?..');line(4.05,'Патолс. Я видел его на печати.')}
-  if(timer>=duration-1.6)$('black').style.opacity=smooth((timer-duration+1.6)/1.4)
-  if(timer<duration)return false
-  sound.finale('',0)
-  memory.episodes=[...new Set([...(memory.episodes||[]),kind])];write(saveKey,memory)
-  scene='end';$('cinema').hidden=true;$('cinema').classList.remove('finale')
-  $('black').style.opacity=0
-  if(!preview)resultMenu(kind)
-  return true
- }
- function resultMenu(kind){
-  const [title,description]=endingNames[kind]
-  const choices=[['explore','Вернуться до развязки']]
-  if((memory.pocket||memory.found).some(id=>relics.some(q=>q[0]==id)))choices.push(['rewind','Вернуть реликвии в тайники'])
-  choices.push(['slip-'+kind,'Последняя телеграмма'])
-  if(rehearsal)choices.push(['tools','Другой финал'])
-  choices.push(['home','В главное меню'])
-  simple('end',title,'<p>'+description+'</p><p>'+(rehearsal?'Режим разработчика · без сохранений':'Записи останутся в блокноте.')+'</p><nav>'+navigation(choices)+'</nav>')
  }
  // The fitted socket, not possession of the spare, restores mains power.
  function blackoutHeight(){
@@ -3287,16 +3406,6 @@ function createGame(){
       m.box(0,1.027,0,.58,.007,.044,0x5e9191)
       m.glow(0,1.16,0,.46+.09*sin(time*3),0xc9a069)
     }
-    if(customer>=0&&room==='market'){
-      const t=customer,x=(1.34-t)*1.84
-      // The image drops out with the second burst, in the open aisle.
-      if(t>=.55&&t<1.72){
-        m.at(x,2.993,PI/2,.031)
-        winterWalker(m,2*PI*t*1.84/1.39,1,0x231e21,0x9c2e20,0x291e1a,0x252631,.61,2)
-        m.at()
-      }
-      lights=[[0,2.35,4.51,6.1,0xc0e1e2],...lights]
-    }
     if(vision>.01)lights=lights.map(([x,y,z,r,c],i)=>[x,y,z,r*(1-.62*vision*(.65+.35*sin(time*4+i))),c])
    }
    else{
@@ -3365,12 +3474,12 @@ function createGame(){
      if(pulling>0)woodenRig(m,smooth((pulling-.32)/2.51))
      else cached(memory.winch?'rigOpen':'rig',mesh=>woodenRig(mesh,memory.winch?1:0))
     }
-    if(dist(19,9.42)<fog()){
-     let car=mesh=>{mesh.at(19,9.42,PI/2,.045+city.grade(19,9.42));sedan(mesh,true,door);mesh.shadow(0,.019,0,3.43,6.78)}
+    if(dist(bridgeCrash.x,bridgeCrash.z)<fog()){
+     const car=mesh=>bridgeCrash.draw(mesh,door)
      if(door>0)car(m);else cached('car',car)
     }
     for(let [x,z,a,y] of footprints)if(dist(x,z)<25)m.at(x,z,a,y).shadow(0,.008,0,.19,.38)
-    if(!ending){
+    {
      if(dist(-51,-221)<76)
        houseWindows(m,take?.id==='house'?take.t:time%13)
      flock(m,P,time,(x,y,z)=>{
@@ -3390,8 +3499,14 @@ function createGame(){
      }
      if(time-knocks<9)courtyardLights(m,city.courtWindows,time-knocks,lights)
      drawRelics(m,P,time,memory.pocket||memory.found)
+     if(!memory.found.includes('mirror')&&dist(71.45,85.16)<24){
+       m.at(71.45,85.16,0,city.grade(73,88))
+       m.cone(0,1.135,0,.118,.118,.031,0xbd8343,16)
+       m.cone(0,1.167,0,.104,.104,.008,0xbce8ef,16)
+       m.glow(0,1.214,0,.165+.09*cos(time*3),0xffd686)
+       for(let i=0;i<9;i++)m.box(.09+.016*sin(i),1.147-i*.036,.066,.021,.045,.02,0xc79552)
+     }
      if(echoStreet)replayStreet(m,lights)
-     if(lastCar)viaduct.replay(m,lights,lastCar.v,time-lastCar.at)
      if(time-traces<12)crossingTraces(m,time-traces,fromEast)
      if(time-scarfAt<38&&dist(18,158)<48)schoolTraces(m,time-scarfAt)
      if(time-tramLight<5.2)nightService(m,time-tramLight,lights)
@@ -3412,22 +3527,6 @@ function createGame(){
        lights.unshift([-197.53,h,-420.648,1.3+2.3*pulse,0xff412a])
      }
     }
-    if(memory.sms&&allFound&&dist(-153,-135)<74&&!(shot?.day>.5)){
-     cached('birds',mesh=>{mesh.v=birds.v})
-     if(time-lastRing<1.38&&scene==='play'){
-      const pulse=smooth((lastRing+1.38-time)*1.6)*(.72+.28*sin((time-lastRing)*38))
-      m.at(callX,callZ).glow(0,2.1,.42,.3+1.91*pulse,0xfc4722)
-      lights.unshift([callX,1.83,callZ+.72,1+6*pulse,0xff4821])
-     }
-    }
-    if(ending?.kind=='sky'){
-     m.offsetX=-92;m.offsetZ=-73;drawSkyFinal(m,timer);m.offsetX=m.offsetZ=0
-     if(timer>1&&timer<6.45)lights.unshift([-131,1.4,-147,8*smooth(timer-1)*smooth((6.45-timer)*2),0x83deff])
-    }
-    if(ending?.kind=='hell'){
-     m.offsetX=-92;m.offsetZ=-73;drawGate(m,timer);m.offsetX=m.offsetZ=0
-     lights.unshift([-131,2,-138,11*shot.fire,0xff4815],[-132,.44,-135,5*shot.fire,0xff6a23])
-    }
     const [mallX,mallZ]=district.doors.mall,mallRange=dist(mallX,mallZ)
     if(mallRange>7)rotorStart=null
     if(mallRange<45){
@@ -3443,35 +3542,43 @@ function createGame(){
      }
     }
    }
-   if(!ending)animateThings(m,P,time,room,inside,take?.location)
+   animateThings(m,P,time,room,inside,take?.location)
+   // A dim pulse on the selected object ties the verb to this particular
+   // prop. Like the pickup glints it uses the ordinary scene depth.
+   if(inside&&target?.action&&target.kind!=='pickup'&&scene==='play'&&!take){
+     const {x,y,z}=target.action
+     const f=.07/max(.1,hypot(cam[0]-x,cam[1]-y,cam[2]-z))
+     m.at().glow(mix(x,cam[0],f),mix(y,cam[1],f),mix(z,cam[2],f),.138+.05*sin(time*3),0xffd287)
+   }
    if(take?.id==='tackle'){
      const {x,z}=take
      lights=[[x-.49,1.43,z+.96,2.24,0xffdbac],[x+.37,1.87,z-.18,1.86,0xaac7e6],...lights.slice(0,6)]
    }
-   if(room==='lab'&&!ending)labSpeaker(m,take?.id==='lab'?take.t-2.12:0)
+   if(room==='lab')labSpeaker(m,take?.id==='lab'?take.t-2.12:0)
    if(shot?.detail)closeDetails(m,take)
-   if(shot?.detail||take?.location||take?.id==='basin'&&take.t>=1.38||take?.id==='archCall'||take?.id==='creation'&&take.t>1.59){
+   if(shot?.detail||take?.location||take?.id==='basin'&&take.t>=1.38||take?.id==='creation'&&take.t>1.59){
      // Leave the foreground clear for inserts and first-person shots.
    }else if(take?.id==='rupp'||take?.id==='homlin'&&take.t>=1.13){
      lights.unshift([cam[0],cam[1]+.51,cam[2],1.46,0xf6d8b8])
    }else if(!gallery){
-   let y=room?P.y+.026:scene==="intro"?P.y+.045:max(P.y+.023,city.locate(P.x,P.z,P.y)[2])
+   let y=room?P.y+.026:scene==="intro"?P.y+.052:max(P.y+.023,city.locate(P.x,P.z,P.y)[2])
    if(phone)y=mix(city.surface(phone[0],phone[1])+.026,y,smooth((timer-2.55)/1.39))
    if(room)castFootprint(m,y,lights)
+   const actorStart=m.v.length
    m.at(P.x,P.z,-P.a,y)
    m.shadow(0,.013,.08,1.21,.97)
    if(!room)m.shadow(0,.009,.38,.86,1.98)
-   if(ending?.kind=='hell'&&timer>7.7)m.shadow(0,.017,.94,1.37,2.82)
    // The collision point stays on its usual surface. Move the visual
    // root through the weight transfer instead of snapping at each riser.
    if(flight)m.at(P.x,P.z,-P.a,mix(y,flight.base+.008,flight.blend))
-   const support=(!room||inside?.surface)&&scene==='play'&&!ending?(x,z)=>{
+   const support=(!room||inside?.surface)&&scene==='play'?(x,z)=>{
      const u=P.x+x*m.c+z*m.s,v=P.z-x*m.s+z*m.c
      const h=inside?inside.surface(u,v,P.y):city.stairsAt(u,v)
      return h===null?0:clamp(h-P.y,-.072,.207)
    }:null
    const listening=take?.id==='wireDesk'?1.76*smooth((take.t-.586)/1.33)*(1-smooth((take.t-3.18)/1.186)):-1
-   const head=drawActor(m,phase,scene==="play"||take?strideSpeed:speed,time,turn,crouch,phone?timer:listening,ending,scene==='play'||take?reaction:null,hypot(cam[0]-P.x,cam[2]-P.z),support,support?climbing:0,scene==='play'&&!take?pace:null,listening>=0?deskPose(take.t):undefined,scene==="play"||take?bootPlants:null,scene==="play"&&!take?pivotPose:null,scene==='play'&&!take?idle:null,flight)
+   const head=drawActor(m,phase,scene==="play"||take?strideSpeed:speed,time,turn,crouch,phone?timer:listening,null,scene==='play'||take?reaction:null,hypot(cam[0]-P.x,cam[2]-P.z),support,support?climbing:0,scene==='play'&&!take?pace:null,listening>=0?deskPose(take.t):undefined,scene==="play"||take?bootPlants:null,scene==="play"&&!take?pivotPose:null,scene==='play'&&!take?idle:null,flight)
+   if(scene==='intro')bridgeCrash.drape(m,actorStart)
    if(!room&&scene=='play')frostBreath(m,P,time,head)
    }
    dynamic=gpu.upload(m,dynamic);buffers.push(dynamic)
@@ -3483,7 +3590,7 @@ function createGame(){
  }
  function frame(dt){
    advanceFrame(dt)
-   if(preview&&!waitingForShot&&(scene==='end'||scene==='play'&&!pulling&&!extending&&customer<0))endPreview()
+   if(preview&&!waitingForShot&&(scene==='play'&&!pulling&&!extending))endPreview()
  }
  function advanceFrame(dt){
    if(pref.quality==='auto'&&!document.hidden&&!busy&&(scene==='play'||scene==='intro'))
@@ -3508,14 +3615,13 @@ function createGame(){
      const last=timer;timer+=dt
      const cue=t=>last<t&&timer>=t
      if(cue(1.02))sound.fx('door')
-     if(cue(2.94)){sound.fx('locked');say('Моя машина?..',2.47)}
+     if(cue(2.94)){sound.fx('locked');say('Знакомый мост…',2.47)}
      for(let t=4.199;t<6.87;t+=.462)if(cue(t))sound.step('stone',false)
      if(cue(6.533))sound.fx('door')
      if(cue(7.344))sound.fx('locked')
      signal=.071+.702*smooth((timer-4.414)*.46)*(1-smooth((timer-7.22)*2.617))
      if(timer>=8.19)finishLift()
    }
-   else if(scene=='ending'&&finishFrame(dt))return
    if(scene==='play'&&extending>0){
     extending+=dt
     const t=smooth(extending/3.37),Y=relief.grade(rescue.x,rescue.z)
@@ -3574,22 +3680,8 @@ function createGame(){
       if(take||time>2)waitingForShot=''
       sound.update(dt,'street',0);paint(dt);return
     }
-    if(preview&&customer<0)return
-    // A silent apparition on the first reading of the till slip.
-    // Never force a cut when moving. Keep the final phone message in the queue.
-    if(customer>=0){
-      const t=customer
-      if(room!=='market'||t>2.65){customer=-1;stop();if(preview)return}
-      else{
-       stop();customer+=dt;$('hud').classList.add('sequence')
-       if(!t)buttonHint.hidden=true
-       for(const beat of [.55,1.72])
-        if(t<beat&&customer>=beat)sound.fx('interference',beat<1?.39:-.39,.71)
-       if(t<2.17&&customer>=2.17&&!allFound)say('Шагов не слышно. И вдруг исчез…',2.9)
-       cam=[-.06,1.22,-3.46+.47*t];look=[.36-.26*t,1.11,3.04]
-       sound.update(dt,'market',0);paint(dt);return
-      }
-    }
+    if(preview)return
+    if(delivery()){if(!cam)camera(0);paint(dt);return}
     const oldX=P.x,oldZ=P.z
     if(inside?.doors){
       const d=target?.leaf,held=d?.blocked
@@ -3603,7 +3695,7 @@ function createGame(){
       events.add('blackout')
       if(!P.lamp)say('Темно. Где мой фонарь?  ·  '+($('torch').offsetWidth?'Свет':'F'),4.1)
     }
-    if(!room&&!memory.sms&&!events.has('creation')&&dist(creation.x,creation.z)<1){
+    if(!room&&!events.has('creation')&&dist(creation.x,creation.z)<1){
       const [u,v]=creation.local(P.x,P.z),[,prev]=creation.local(oldX,oldZ)
       if(abs(u)<.781&&prev*v<=0&&prev!==v){
         threshold(prev>0?1:-1)
@@ -3624,21 +3716,15 @@ function createGame(){
       }
     }
     hauntings(dt);tutorial-=dt
-    const waiting=!pace&&!speed&&!strideSpeed&&abs(turn)<.015&&!pivotPose?.step&&!reaction&&!take&&!crouch&&!ending
+    const waiting=!pace&&!speed&&!strideSpeed&&abs(turn)<.015&&!pivotPose?.step&&!reaction&&!take&&!crouch
     idle=idleMotion(idle,dt,waiting,!room)
-    if(!take&&smsDelay>0&&(smsDelay-=dt)<=0){
-     clue(()=>memory.sms=true);write(saveKey,memory);say('');sound.fx('sms');showSMS(false);return
-    }
     discover()
-    if(!take&&memory.sms&&allFound&&!room&&dist(...rendezvous)<1.64)startFinal()
     let help=tutorial>0?(tutorial>7?'W S  —  шаг     ·     A D  —  поворот     ·     Shift  —  бег':'E  —  действие     ·     F  —  свет     ·     J  —  блокнот'):''
     if(help!=lastGuide)guide.textContent=lastGuide=help
    }
-   $('hud').classList.toggle('sequence',!!(pulling||extending||customer>=0))
-   if(memory.sms)sound.story(2,dist(callX,callZ),endingOf(memory.pocket||memory.found))
-   else sound.story(memory.passages.length*.5)
-   sound.update(dt,scene=='intro'?'intro':scene=='ending'?'end':gallery?.deck?'exposed':gallery?'gallery':inside?.acoustics||room||weatherZone,scene=='play'?signal:0)
-   if(ending)sound.finale(ending.kind,timer)
+   $('hud').classList.toggle('sequence',!!(pulling||extending))
+   sound.story(memory.passages.length*.5)
+   sound.update(dt,scene=='intro'?'intro':gallery?.deck?'exposed':gallery?'gallery':inside?.acoustics||room||weatherZone,scene=='play'?signal:0)
    paint(dt)
  }
  return {begin,frame,command,book,stop,key,examine}

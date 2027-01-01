@@ -2,7 +2,7 @@
 const instruments={
  floatKey:['Ключ с поплавком','Пробка от бутылки, выкрашенная суриком. К ней на медном кольце подвешен ключик. На боку поплавка выжжено «13». На бородке мелко нацарапано «Чердак».'],
  sprat:['Килька в томате','Балтийская, в томатном соусе. На донышке нацарапано «02». Банка целая, а пахнет речной тиной.'],
- watch:['Карманные часы','Из-под стекла вытекает вода. Шесть тринадцать. Секундная стрелка идёт назад. На крышке знакомая надпись.'],
+ watch:['Карманные часы','Из-под стекла вытекает вода. Шесть тринадцать. Секундная стрелка идёт назад. На крышке выбито «13 13».'],
  key:['Латунный ключ','Бородка сточена с одной стороны. В навершии — четырёхлистник, как в окне собора. Зубцы разной высоты.'],
  fuse:['Фарфоровая вставка','На глазури две синие полосы и клеймо «6 А». Между колпачками натянута тонкая серебряная нить.'],
  reel:['Магнитная лента','На ракорде видна надпись «Обратная связь». Отверстие со скошенным краем. На коробке штамп «Университетская, 2А».']
@@ -211,7 +211,7 @@ function evidence(gpu){
  }
  function connect(){
    if(!other||!memory.pocket.includes(obj)||!memory.pocket.includes(other))return
-   const hint=$('pairNote'),kind=endingOf([obj,other])
+   const hint=$('pairNote'),kind=relicPair([obj,other])
    const now=performance.now()*.001
    if(contact&&now-contact<1.6)return
    contact=now;resonance=kind
@@ -223,10 +223,10 @@ function evidence(gpu){
    memory.pocket=[...memory.pocket.filter(id=>id!==obj&&id!==other),obj,other]
    memory.heardPair=kind
    const ok=write(saveKey,memory)
-   sound.fx(kind==='hell'?'behind':'traffic',.43)
+   sound.fx(kind==='hell'?'behind':'signal',.43)
    sound.cue(kind==='hell'?'vault':'open',7.4)
-   hint.textContent=(kind==='hell'?'Нитка натянулась. Слышу шаги. Если принесу их вместе, меня встретит тот, кому я должен.':
-     'Трещит стекло. Там, над рекой, снова едут машины. Пока диск в оправе, между нашими улицами есть проход.')+(ok?'':' Только до перезагрузки.')
+   hint.textContent=(kind==='hell'?'Нитка натянулась. Слышу шаги. На печати проступила ещё одна бороздка.':
+     'Трещит стекло. В отверстиях вместо звёзд загорелись окна.')+(ok?'':' Только до перезагрузки.')
  }
  return {draw,show,compare,connect,pair(id){
     if(id!==obj&&memory.pocket.includes(obj)&&memory.pocket.includes(id))show(obj,'bag',id)
@@ -243,20 +243,22 @@ function evidence(gpu){
 }
 function bag(){
  const list=remaining()
- const kind=endingOf(memory.pocket)
+ const kind=relicPair(memory.pocket)
  const signal=memory.pocket.length>1?({
   lost:'Вещи в сумке постукивают. Надо их сопоставить.',
-  hell:'От узла и печати слышны шаги. Линия отвечает на последнюю пару.',
-  sky:'Сквозь линзу и диск слышна улица. Линия отвечает на последнюю пару.'
+  hell:'От узла и печати слышны шаги. ',
+  sky:'В линзе горят окна. '
  })[memory.heardPair===kind?kind:'lost']:''
+ const meter=memory.pager?collection.totals(memory):null
+ const receiver=meter?'<button class="receiverLink" data-act="receiver">Пейджер　'+meter.count+' / '+meter.max+'</button>':''
  const things=list.map(id=>{
    const n=bagPrints.indexOf(id),x=n%bagColumns,y=Math.floor(n/bagColumns)
    return button('inspect-'+id,'<i aria-hidden="true" style="--x:'+(-100*x)+'%;--y:'+(-100*y)+'%"></i><span>'+objectName(id)+'</span>')
  }).join('')
  if(page!=='inspect'&&page!=='pair')sound.fx('satchel')
- overlay('bag','<article class="satchel"><h2>Сумка</h2><div class="leather"><div class="strap" aria-hidden="true"></div>'+
-   '<div class="flap" aria-hidden="true"><i></i><b>СВЯЗЬ</b><i></i></div>'+
-   '<nav aria-label="Содержимое сумки" style="--sheet-width:'+bagColumns*100+'%;--sheet-height:'+bagRows*100+'%">'+(things||'<p>Пусто. Дома я оставил даже часы.</p>')+'</nav>'+
+ overlay('bag','<article class="satchel"><h2>Сумка</h2>'+receiver+'<div class="leather"><div class="strap" aria-hidden="true"></div>'+
+   '<div class="flap" aria-hidden="true"><i></i><b>06·13</b><i></i></div>'+
+   '<nav aria-label="Содержимое сумки" style="--sheet-width:'+bagColumns*100+'%;--sheet-height:'+bagRows*100+'%">'+(things||(receiver?'':'<p>Пока пусто.</p>'))+'</nav>'+
    '<div class="welt" aria-hidden="true"><i></i><i></i></div></div>'+
    (signal?'<p>'+signal+'</p>':'')+'<div class="foot">'+back+'</div></article>')
 }

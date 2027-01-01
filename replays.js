@@ -39,10 +39,8 @@ function replayCatalogue(city){
  ])school(name,{room:'school',pose:[3.423,3.09,PI],use:'lineTest',state:{wireFound:true,...state}})
 
  const inside=section('Внутри зданий')
- inside('Собор · план города',{room:'church',pose:[-2.87,7.16,0],use:'chart'})
  inside('УМВД · камера наблюдения',{room:'police',pose:[-3.1,-7.74,-PI/2],use:'monitor'})
  inside('Европа · лифт на −13',{room:'mall',use:'locked'})
- inside('Супермаркет · у кассы',{room:'market',event:'customer'})
  inside('В пустой палате',{room:'hospital',pose:[0,-.4,0],event:'ward'})
  inside('Вчерашняя дата на доске',{room:'school',pose:[0,-6,0],event:'school'})
  inside('Лаборатория · дыхание',{room:'lab',pose:[0,.8,0],event:'lab'})
@@ -51,7 +49,6 @@ function replayCatalogue(city){
  function face({x,z,a},d){return [x+sin(a)*d,z+cos(a)*d,-a]}
  island('Юлиус Рупп',{pose:face(rupp,1.64),object:'rupp'})
  island('Арка · следы на снегу',{pose:face(creation,1.8),object:'creation'})
- island('Арка · звонок под мостом',{pose:face(creation,1.8),object:'creation',state:{sms:true,found:papers.slice()}})
  for(const s of city.spots.filter(s=>s.homlin)){
   const {x,z,yaw:a,who}=s.homlin
   island(['Дедушка Карл','Витя в кораблике','Папа Лео'][who],{pose:face({x,z,a},1.53),citizen:s})
@@ -83,13 +80,18 @@ function replayCatalogue(city){
  const [from,to]=city.phones
  for(const [name,state] of [
   ['Первый звонок',{lines:[]}],['Второй номер',{lines:[to[2]]}],['Оборванная линия',{}],
-  ['Крылья',{sms:true}],['Запись собственного голоса',{found:['console']}],
+  ['Плёнка',{found:['console']}],
   ['Затвор',{found:['police']}],['Пульс',{found:['hospital']}],['Школьный звонок',{found:['school']}],
   ['Три удара',crossed],['Вода в трубке',{found:['boat']}],['Переход между таксофонами',{lines:[from[2],to[2]]}]
  ])calls(name,{pose:[from[0],from[1]+1,0],call:from,to:state.lines?.length===2?to:null,state:{lines:[from[2]],...state}})
- const story=section('Начало и финалы')
+ const signs=section('Находки и отголоски')
+ for(const [special,name,pose] of [
+  ['message','Пейджер'],['increment','Второе число'],['glass','Зеркальное письмо'],
+  ['keeper','Снеговик',[114,71,1.4]],['scope','Перископ',[-363,18,3]],
+  ['road','Шум дороги'],['checkout','У кассы'],['station','У перрона']
+ ])signs(name,{special,pose,script:mirrorNotes['cellar+'][1]})
+ const story=section('Пробуждение')
  story('Пробуждение на Медовом мосту',{intro:true})
- for(const [ending,[name]] of Object.entries(endingNames))story(name,{ending,pose:[-136,-135,PI/2]})
  return groups
 }
 

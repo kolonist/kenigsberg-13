@@ -475,7 +475,7 @@ function backyards({job,wall,lineWall,spot,light,tree,bench}) {
       m.box(-6.9,2.71,-3.76,.075,5.42,.075,steel);
       m.box(6.65,2.71,-3.42,.075,5.42,.075,steel);
       m.label(.68,2.22,-3.934,1.41,.331,'ПРОЕЗД №  —','#d4e5e2','#32566a');
-      m.label(.72,.343,-3.351,.366,.133,'ИЛЬЕ','#312e21','#ead7ab');
+      m.label(.72,.343,-3.351,.366,.133,'XIII','#312e21','#ead7ab');
       for(let j=0;j<3;j++)m.box(4.33+j*.29,.249+j*.422,-2.081,.38,.098,.067,steel,10);
       for(let i=0;i<19;i++){
         const a=i*14.77;

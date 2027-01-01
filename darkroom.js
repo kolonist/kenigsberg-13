@@ -1,209 +1,15 @@
 'use strict'
-// Orthographic negative. The child has her own depth buffer, lit in the
-// snowy scene before either the emulsion or the developer is evaluated.
-function winterCoat(t,out){
- const {sin,cos,PI,hypot}=Math
- const fade=(a,b)=>{const u=Math.max(0,Math.min(1,(t-a)/(b-a)));return u*u*(3-2*u)}
- const turn=fade(4.09,4.91),walk=fade(5.33,5.98)
- const step=Math.max(0,(t-5.62)/.338),phase=PI*step
- const brush=fade(4.53,4.99)-fade(5.32,5.93)
- const shake=sin(21*(t-4.9))*brush
- const sway=sin(phase)*walk
- const bounce=.013*walk*Math.abs(sin(phase))-.029*brush
- const yaw=3.52-2.19*turn+.51*walk+.094*sway
- const headYaw=3.74-2.62*turn+.86*walk-.052*sway
- const countStart=out.length
- const place=(a,x,y,z)=>[x*cos(a)+z*sin(a),y+bounce,z*cos(a)-x*sin(a)]
- const point=(x,y,z)=>place(yaw,x,y,z)
- const plus=(p,x,y,z)=>[p[0]+x,p[1]+y,p[2]+z]
- function strip(rings,k){
-   for(let j=1;j<rings.length;j++){
-     const a=rings[j-1],b=rings[j]
-     for(let i=1;i<a.length;i++){
-       for(const p of [a[i-1],a[i],b[i],b[i],b[i-1],a[i-1]])out.push(p[0],p[1],p[2],k)
-     }
-   }
- }
- // The profile is a series of elliptical cross sections. Use a little
- // extra fabric at the hem so the pleats swing after the body turns.
- function loft(rows,at,k,n=26){
-   strip(rows.map(([y,w,d,z=0],i)=>Array.from({length:n+1},(_,j)=>{
-     const a=2*PI*j/n
-     return at(w*cos(a),y,z+d*sin(a),a,i)
-   })),k)
- }
- function ball(p,w,h,d,k,n=14){
-   loft(Array.from({length:10},(_,i)=>{
-     const a=PI*(i/9-.5)
-     return [h*sin(a),w*cos(a),d*cos(a)]
-   }),(x,y,z)=>plus(p,x,y,z),k,n)
- }
- function limb(a,b,r,s,k){
-   const [x,y,z]=b.map((v,i)=>v-a[i]),l=hypot(x,y,z)||1
-   const c=hypot(y,x)||1,u=[y/c,-x/c,0],v=[z*x/c/l,z*y/c/l,-c/l]
-   strip([[0,r*.78],[.12,r],[.47,(r+s)*.49],[.74,s],[.83,s*1.04],[1,s*.92]].map(([f,h])=>
-     Array.from({length:15},(_,j)=>a.map((p,i)=>p+(b[i]-p)*f+h*(u[i]*sin(j*PI/7)+v[i]*cos(j*PI/7))))),k)
- }
- for(const s of [-1,1]){
-   // Alternate support feet. While one boot is planted, its companion
-   // travels two half-strides on an arc over the snow.
-   const p=step+(s<0?1:0),i=Math.floor(p/2)*2-(s<0?1:0),u=Math.min(1,p%2)
-   const f=u*u*(3-2*u),lift=Math.sin(PI*u)
-   const x=(Math.max(0,i-.5)*(1-f)+(i+1.5)*f-step)*.2516*walk-.072*s*(1-walk)
-   const z=-s*.065*walk+.012*s-.052*s*turn*(1-walk)
-   const ankle=[x,.068+.079*lift+.022*sin(PI*(s<0?fade(4.01,4.52):fade(4.45,4.95))),z]
-   const hip=point(.069*s,.48,0)
-   const knee=[(hip[0]+x)/2+.023+.076*lift,.263+.032*lift,z-.02]
-   ball(knee,.043,.045,.043,.2)
-   limb(hip,knee,.057,.043,.19)
-   limb(knee,ankle,.042,.032,.205)
-   const angle=s<0?3.5-2.06*fade(4.01,4.52):3.51-2.04*fade(4.45,4.95)
-   const boot=(x,y,z)=>plus(ankle,x*cos(angle)+z*sin(angle),y,z*cos(angle)-x*sin(angle))
-   loft([[-.073,.001,.001,.029],[-.072,.043,.076,.029],[-.06,.044,.08,.029],[-.041,.044,.077,.028],[-.028,.04,.05,.01],[.011,.038,.039],[.092,.047,.046],[.101,.043,.042]],boot,.095,18)
-   loft([[-.074,.042,.078,.029],[-.069,.046,.078,.028],[-.061,.045,.077,.028]],boot,.067)
-   for(let j=0;j<3;j++)ball(boot(0,.026*j-.019,.034),.018,.003,.004,.18,9)
-   loft([[.08,.046,.048],[.084,.051,.05],[.107,.049,.048],[.11,.042,.042]],boot,.34,18)
- }
- loft([[.301,.001,.001],[.303,.195,.144],[.317,.198,.142],[.382,.184,.131],[.49,.157,.117],[.558,.138,.101],[.609,.132,.096],[.683,.148,.111],[.747,.134,.092],[.782,.09,.078],[.79,.038,.041]],
-   (x,y,z,a)=>{
-     const hem=Math.max(0,(.59-y)*3.47),r=1+hem*(.033*cos(12*a)+.019*sin(21*a))
-     return point(x*r,y+hem*.008*cos(6*a),z*r-hem*(.051*walk+.031*sway))
-   },.307,52)
- for(let j=0;j<5;j++){
-   const y=.715-.065*j,z=[.112,.109,.106,.106,.12][j]
-   for(const a of [-1,1]){
-     const p=point(.043*a,y,z-.002)
-     ball(p,.012,.012,.008,.084,9)
-     ball(plus(p,.002,.003,.006),.008,.008,.004,.514,9)
-   }
- }
- for(const s of [-1,1]){
-   limb(point(s*.087,.46,.092),point(s*.133,.426,.068),.01,.01,.435)
-   for(let j=0;j<5;j++)limb(point(.069*s,.3+.03*j,.131-.009*j),point(.069*s,.33+.03*j,.123-.009*j),.003,.003,.387)
- }
- loft([[.545,.14,.104],[.55,.144,.107],[.579,.139,.104],[.584,.134,.1]],point,.191)
- for(const s of [-1,1]){
-   const shoulder=point(.13*s,.712,.002)
-   const elbow=point(s*(.177+.019*brush),.567+.05*brush,.025+s*.072*sway+.059*brush)
-   const hand=point(s*.181-(s>0?.296:.115*s)*brush,.423+brush*(s>0?.235+.042*shake:.165),.04+s*.123*sway+brush*.153)
-   ball(shoulder,.061,.061,.061,.27)
-   limb(shoulder,elbow,.067,.053,.312)
-   for(let i=0;i<5;i++){
-     const a=i/5,at=shoulder.map((v,k)=>v*(1-a)+elbow[k]*a)
-     ball(at,.067-.014*a,.037,.065-.014*a,.299+.018*sin(i*8),11)
-   }
-   ball(elbow,.054,.053,.051,.25)
-   const at=f=>hand.map((v,i)=>elbow[i]+(v-elbow[i])*f)
-   limb(elbow,at(.91),.054,.045,.268)
-   limb(at(.74),at(.91),.049,.048,.45)
-   for(let j=0;j<3;j++)limb(at(.76+.05*j),at(.79+.05*j),.051,.051,.23)
-   // Snow sheds from the nearer sleeve at each flick.
-   if(s<0&&t<5.68)for(let j=0;j<38;j++){
-     const a=.56+.29*sin(51.5*j),b=j*3.93
-     const f=Math.max(0,t-4.91-.34*(j%5)/5)
-     const r=.0026+.0017*Math.cos(j*2.7)
-     if(f<.18+.16*Math.cos(j)*Math.cos(j))
-       ball(plus(at(a),.04*cos(b)-.4*f,.043+.016*sin(b)-3.4*f*f+.34*f,.027+.11*f),r,r,r,.99,5)
-   }
-   ball(hand,.037,.048,.038,.195)
-   ball(plus(hand,-.023*s,.003,.022),.019,.024,.021,.22)
- }
- // Face in profile, hair beneath the hat and two plaits.
- const head=(x,y,z)=>{
-   const a=.05+brush*.373
-   return place(headYaw,x,.812+(y-.812)*cos(a)-z*sin(a),z*cos(a)+(y-.812)*sin(a))
- }
- loft([[.791,.025,.021,.037],[.803,.052,.061,.03],[.84,.077,.085,.014],[.877,.086,.091],[.935,.082,.08],[.965,.01,.01]],head,.735)
- ball(head(0,.848,.099),.009,.011,.013,.68)
- ball(head(0,.828,.096),.018,.003,.004,.225)
- ball(head(0,.874,-.027),.092,.091,.085,.164)
- for(let j=0;j<23;j++){
-   const a=j*.132+.129
-   const r=.092+.004*sin(j*91.)
-   limb(head(r*cos(a),.885,-r*sin(a)-.023),head(.093*cos(a),.797+.014*sin(j*31.),-.098*sin(a)-.027),.012,.016,.138+.04*sin(j*5.1))
- }
- for(const s of [-1,1]){
-   ball(head(.037*s,.864,.091),.012,.006,.003,.368,11)
-   ball(head(.037*s,.862,.095),.009,.003,.002,.148,10)
-
-   ball(head(.038*s,.875,.091),.014,.002,.003,.211)
-
-   ball(head(.073*s,.858,-.023),.027,.058,.068,.134)
-   let a=head(.074*s,.847,-.042)
-   for(let i=1;i<=9;i++){
-     const b=head(s*(.066+.003*i+.005*sin(2*i)),.85-.018*i,-.066-.009*i-.011*sway)
-     limb(a,b,.021-i*.001,.019-i*.001,.168)
-     a=b
-   }
-   ball(a,.016,.011,.014,.61)
- }
- // Scarf, trailing end, tassels and knitted hat.
- loft([[.738,.1,.114],[.753,.127,.123],[.783,.117,.123],[.802,.102,.107],[.813,.083,.086]],point,.47)
- for(let i=0;i<2;i++){
-   let p=point(.068,.776,-.115)
-   for(let j=1;j<14;j++){
-     const k=j/13
-     const q=point(.066+.045*i+.025*sin(4*k+1.4*walk),.77-k*(.243-i*.062)+walk*.039*k,-.121-.041*k-walk*k*(.074+.042*cos(phase-3*k)))
-     limb(p,q,.026,.027,j%4===0?.241:.48)
-     p=q
-   }
- }
- loft([[.887,.088,.096],[.93,.105,.106],[.979,.092,.091,-.008],[1.01,.066,.059,-.012],[1.024,.018,.02,-.023]],head,.53)
- loft([[.886,.091,.099],[.89,.106,.11],[.932,.111,.111],[.937,.099,.098]],(x,y,z,a)=>{
-   const rib=1+.016*sin(39*a)
-   return head(x*rib,y,z*rib)
- },.59,80)
- for(let j=0;j<2;j++)loft([[.895+.019*j,.109,.113],[.9+.019*j,.11,.114]],head,.31,44)
- for(let j=0;j<21;j++){
-   const a=2*PI*j/21
-   ball(head(.108*sin(a),.907,.114*cos(a)),.005,.005,.005,.895,6)
- }
- for(let i=0;i<11;i++)ball(head(.024*sin(i*1.71),1.046+.018*cos(i*2.7),-.026+.02*cos(i*1.71)),.026,.028,.026,.683,9)
- return out.length-countStart
-}
-
 function createDarkroom(gl,program){
  const source=new Image()
  graphics.then(files=>{source.src=files.bridgePrint})
  let paint=null
  function prepare(){
    if(paint)return
-   const figure=program(`
-    layout(location=0) in vec4 vertex;
-    out float wool;
-    out vec3 pos;
-    void main(){
-      pos=vertex.xyz;wool=vertex.w;
-      float stepIndex=max(0.,(t-5.62)/.338);
-      vec2 uv=vec2(.598+.079*stepIndex,.097+.012*stepIndex)+vec2(.314,.471)*(vec2(pos.x,pos.y-.089*pos.z));
-      gl_Position=vec4(uv*2.-1.,-.7*pos.z,1.);
-    }`,`
-    in float wool;
-    in vec3 pos;
-    out vec4 colour;
-    void main(){
-      vec3 n=normalize(cross(dFdx(pos),dFdy(pos)));
-      float v=.048+wool*(.48+.45*max(0.,dot(n,normalize(vec3(-.6,.88,.1))))+.13*n.z);
-      if(pos.y>.887)v+=.036*sin(481.*pos.x+sin(pos.y*61.))+.019*cos(382.*pos.y);
-      if(pos.y>.313&&pos.y<.546)v+=.021*cos(56.*pos.y+91.*pos.x+7.*pos.z);
-      v+=.184*pow(max(0.,1.-abs(n.z)),3.)*max(n.y,0.);
-      v+=.11*(hash(floor(pos.xy*401.))-.5);
-      colour=vec4(vec3(v),1.);
-    }`)
    const surface=program(`
     void main(){
       vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);
       gl_Position=vec4(2.*p-1.,0.,1.);
     }`,darkroomSurface)
-   const vao=gl.createVertexArray(),buf=gl.createBuffer()
-   gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,buf)
-   gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,4,gl.FLOAT,false,16,0)
-   gl.bindVertexArray(null)
-   const frame=gl.createFramebuffer(),depth=gl.createRenderbuffer()
-   gl.bindFramebuffer(gl.FRAMEBUFFER,frame);gl.bindRenderbuffer(gl.RENDERBUFFER,depth)
-   const W=1152,H=768
-   gl.renderbufferStorage(gl.RENDERBUFFER,gl.DEPTH_COMPONENT16,W,H)
-   gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.RENDERBUFFER,depth)
    function texture(slot){
      const tex=gl.createTexture()
      gl.activeTexture(slot);gl.bindTexture(gl.TEXTURE_2D,tex)
@@ -211,34 +17,14 @@ function createDarkroom(gl,program){
      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR)
      return tex
    }
-   const child=texture(gl.TEXTURE2)
-   gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,W,H,0,gl.RGBA,gl.UNSIGNED_BYTE,null)
-   gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,child,0)
-   gl.bindFramebuffer(gl.FRAMEBUFFER,null)
    const plate=texture(gl.TEXTURE1)
    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array([210,210,210,255]))
    gl.useProgram(surface.p)
    gl.uniform1i(gl.getUniformLocation(surface.p,'plate'),1)
-   gl.uniform1i(gl.getUniformLocation(surface.p,'child'),2)
    gl.activeTexture(gl.TEXTURE0)
    let uploaded=false
-   const vertices=[]
-   let data=new Float32Array(240000)
    paint=t=>{
-     gl.disable(gl.BLEND);gl.enable(gl.DEPTH_TEST);gl.depthMask(true)
-     gl.bindFramebuffer(gl.FRAMEBUFFER,frame);gl.viewport(0,0,W,H)
-     gl.clearBufferfv(gl.COLOR,0,[0,0,0,0]);gl.clear(gl.DEPTH_BUFFER_BIT)
-     if(t>1.55&&t<7.91){
-       vertices.length=0
-       winterCoat(t,vertices)
-       gl.useProgram(figure.p);gl.uniform1f(figure.u.t,t)
-       gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,buf)
-       if(data.length<vertices.length)data=new Float32Array(vertices.length*2)
-       data.set(vertices)
-       gl.bufferData(gl.ARRAY_BUFFER,data,gl.STREAM_DRAW,0,vertices.length)
-       gl.drawArrays(gl.TRIANGLES,0,vertices.length/4);gl.bindVertexArray(null)
-     }
-     gl.bindFramebuffer(gl.FRAMEBUFFER,null)
+     gl.disable(gl.BLEND)
      gl.viewport(0,0,gl.drawingBufferWidth,gl.drawingBufferHeight)
      gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,plate)
      if(!uploaded&&source.naturalWidth){
@@ -247,7 +33,6 @@ function createDarkroom(gl,program){
        gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR)
        uploaded=true
      }
-     gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,child)
      gl.activeTexture(gl.TEXTURE0);gl.disable(gl.DEPTH_TEST)
      gl.useProgram(surface.p);gl.uniform1f(surface.u.t,t)
      gl.uniform2f(surface.u.size,gl.drawingBufferWidth,gl.drawingBufferHeight)
@@ -260,7 +45,7 @@ function createDarkroom(gl,program){
 // Table space in units of one half-width of the tray. Trace the water
 // surface and the paper separately so that the reflections stay on top.
 const darkroomSurface=`
-uniform highp sampler2D plate,child;
+uniform highp sampler2D plate;
 out vec4 colour;
 float sat(float v){return clamp(v,0.,1.);}
 float sq(float v){return v*v;}
@@ -311,20 +96,16 @@ vec3 exposure(vec2 uv,vec2 p,float age,float fibres){
  float silver=texture(plate,coord).r;
  float start=smoothstep(3.82,4.56,t);
  float snowTime=max(0.,t-4.);
- vec2 b=vec2(.00067,.00099);
- vec4 girl=(4.*texture(child,uv)+texture(child,uv+b)+texture(child,uv-b)+texture(child,uv+vec2(b.x,-b.y))+texture(child,uv+vec2(-b.x,b.y)))*.125;
- // The shadow and scuffed snow remain on the pavement after she leaves.
- float stepIndex=max(0.,(t-5.62)/.338);
- vec2 foot=vec2(.598+.079*stepIndex,.097+.012*stepIndex);
- vec2 track=vec2((uv.x-.598)/.079,uv.y-.097-.152*(uv.x-.598));
- float j=floor(track.x+.5);
- track=vec2((track.x-j)*3.9,(track.y+.007*cos(3.14159*j))*126.);
- if(j>=0.&&t>5.62&&j<=stepIndex)silver-=.176*exp(-dot(track,track));
- vec2 sh=(uv-foot+vec2(.033,.006))*vec2(10.3,54.);
- silver*=1.-.39*exp(-dot(sh,sh))*smoothstep(2.6,4.,t);
- vec2 feet=(uv-foot)*vec2(16.2,165.);
- silver*=1.-.51*exp(-dot(feet,feet))*smoothstep(2.6,4.,t);
- silver=mix(silver,girl.x/max(.01,girl.a),girl.a*smoothstep(2.56,3.98,t));
+ // Impressions advance by themselves. Each new print stays on the developed paper.
+ for(int i=0;i<10;i++){
+   float step=float(i);
+   vec2 q=uv-vec2(.43+.054*step,.081+.007*step+.008*cos(step*3.14159));
+   q=rot(-.11+.17*cos(step*3.14159))*q;
+   vec2 heel=(q+vec2(.009,0.))*vec2(210.,235.);
+   vec2 toe=(q-vec2(.005,0.))*vec2(99.,190.);
+   float mark=exp(-dot(heel,heel))+exp(-dot(toe,toe))*(.8+.2*cos(q.x*1550.));
+   silver-=.62*mark*smoothstep(3.75+.34*step,3.98+.34*step,t);
+ }
  vec2 drift=vec2(.014,.081)*snowTime;
  silver+=start*(.31*dust(uv+drift,3.)+.45*dust(.53*uv+drift,41.));
  // Dark grains reduce first. A shallow wash of dilute developer moves

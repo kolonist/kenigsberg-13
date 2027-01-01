@@ -22,7 +22,7 @@ function courtLife(city){
      places.every(p=>hypot(p.x-x,p.z-z)>86))add('wind',x,z,a,vane,9,16)
  }
  for(const [x,z,id,pad,a,shape] of city.additions){
-   if(id!=='park'||shape===0||places.some(p=>hypot(p.x-x,p.z-z)<51))continue
+   if(id!=='park'||shape===0||shape===9||places.some(p=>hypot(p.x-x,p.z-z)<51))continue
    add('flash',x,z,a,flash,24,12)
    places[places.length-1].shape=shape
    if(places.filter(p=>p.kind==='flash').length===9)break
@@ -37,9 +37,9 @@ function courtLife(city){
      power+=smooth((t-at)/.065)*(1-smooth((t-at-.22)/.083))
    }
    if(power<=0)return
-   const [W,L,,,H]=coachwork[q.shape],crown=[.186,.144,.171,.227,.098][q.shape]
+   const [W,L,,,H,,,,,,,crown]=coachwork[q.shape]
    for(const s of [-1,1])for(const end of [-1,1]){
-     const u=(W-.166)/W,Y=H-(end>0?.152:.246)+.021
+     const u=(W-.166)/W,Y=H-(end>0?.152:.246)+.011
      const x=s*u*W*.969,z=end*(L+.078-crown*(end>0?.66:1)*u*u)
      const X=q.x+x*cos(q.a)+z*sin(q.a),Z=q.z-x*sin(q.a)+z*cos(q.a)
      const h=Y+city.grade(X,Z)-q.h+.023-clamp((Y-.52)/.31)*(end<0&&q.shape===3?.085:.03)*u*u

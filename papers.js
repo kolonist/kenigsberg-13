@@ -296,22 +296,18 @@ function paperArt(id,canvas) {
         text('ПОСЛЕДНИЙ АВТОБУС',592,17,D,'m');
       }else at(206,512,-.09,()=>{
         rect(-184,-26,368,58,'#b4956577');rect(-182,-29,366,56,'#dac49b');
-        text('Не будите девочку',0,32,D,'i',340,0);text('сзади',56,25,D,'i',100,111)
+        text('Сверить счётчик',0,32,D,'i',340,0);text('у врача',56,25,D,'i',100,111)
       });break;
     }
     case 'car': {
-      page('#d6c6a9');box(21,19,378,594,K,2);box(25,23,370,586,K);
-      rect(33,34,354,84,K);handset(93,80,.48,-.19,C);
-      text('ДЕЖУРНАЯ СВЯЗЬ',65,31,C,'h',217,263);text('К А Л И Н И Н Г Р А Д',96,12,C,'m',217,263);
-      lineText(40,143,'НАРЯД  №  000013',19);text('31.12.25',143,18,R,'m',95,333);
-      rules(164,6,44,'#4e473c9c',34,352);
-      for(const [i,t] of ['УЧАСТОК','МАСТЕР','ЛИНИЯ','РАБОТЫ','АБОНЕНТ'].entries())lineText(42,185+i*44,t,14,K,'m',88);
-      rect(135,164,1,220,K);
-      for(const [i,t] of ['Медовый мост','________','13','отключение','умер в 1945 г.'].entries())lineText(148,185+i*44,t,22,D,'i',232);
-      words(42,407,324,5,11);stamp('НЕ ЗАКРЫТ',278,437,-.16,189,25);
-      ln(K,1,44,503,371,503);lineText(42,486,'ПОДПИСЬ',13);
-      path('M178 498Q221 449 213 480T240 476Q197 536 257 482L249 500L301 480',D,2);
-      at(194,552,-.073,()=>text('СНОВА',0,50,R,'i',284,0));ln(R,2.4,88,589,309,562,144,586);
+      page('#d6c6a9');frame(K);frame(K,1,25)
+      rect(36,38,348,110,K);text('К А Ф Е Д Р А Л Ь Н Ы Й',70,20,C,'m');text('СОБОР',116,54,C)
+      text('ВХОД НА ХОРЫ',193,33,K);disc(210,330,96,K);disc(210,330,91,C)
+      for(let j=0;j<60;j++)at(210,330,j*Math.PI/30,()=>rect(-1.3,-87,2.6,j%5?6:15,K))
+      ln(K,6,205,381,210,330,274,316);disc(210,330,6,R)
+      text('01   ЯНВАРЯ     /     06.13',475,24,K,'m')
+      for(let x=28;x<394;x+=11)ln(K,1,x,511,x+6,511)
+      text('БИЛЕТ   №  000013',555,26,R,'m');stamp('КНАЙПХОФ',210,575,-.09,185,20)
       break;
     }
     case 'tram': {
@@ -606,14 +602,9 @@ function paperArt(id,canvas) {
       text('1 ЯНВАРЯ',514,49,D);text('ЗАНЯТИЯ ОТМЕНЕНЫ',579,28,R);break;
     case 'police+':
       page('#e0d1b3');frame(K);rect(27,25,366,97,R);text('РОЗЫСК',71,67,W);
-      text('ПРОПАЛА ДЕВОЧКА',159,29,K);rect(70,199,280,296,grad(199,498,'#7a7973','#b2ab9a'));
-      path('M85 495L98 431Q113 405 170 393L248 393Q300 399 317 441L342 495Z','#33312e');
-      path('M146 306Q167 193 225 226Q304 237 267 354Q250 392 209 405Q136 382 146 306Z','#ccc1a9');
-      path('M135 373Q82 212 206 215Q326 198 281 396L251 342L250 295L225 272L227 297L189 271L193 295L156 281L155 326Z','#352f2a');
-      rect(118,308,185,24,'#1c1b19');ln('#604d41',2,216,337,211,353,217,354);path('M191 368Q203 361 226 368Q209 375 191 368','#865b52');
-      path('M133 369Q199 407 275 363L292 391L261 418L306 495H252L221 432L147 424L123 411Z',R);
-      for(let i=0;i<8;i++)ln('#cf756866',2,142+15*i,389,157+i*15,421);
-      text('КРАСНЫЙ ШАРФ',535,25,R);text('ДЕЖУРНАЯ ЧАСТЬ    02',578,17,K,'m');break;
+      text('ТАКСОФОН № 13',159,29,K);rect(70,199,280,296,grad(199,498,'#7a7973','#b2ab9a'))
+      rect(184,363,52,132,K);rect(130,226,160,169,R);handset(208,308,.86,-.61,C)
+      text('ВЕС С ТУМБОЙ   180 КГ',535,25,R);text('ДЕЖУРНАЯ ЧАСТЬ    02',578,17,K,'m');break;
     case 'hospital+':
       page('#c2ccb6');rect(0,0,420,96,'#365654');text('ПОЛИКЛИНИКА',46,33,W);
       text('ПАЛАТА  № 13',145,46,D);
@@ -746,6 +737,12 @@ function paperArt(id,canvas) {
       text(archive[id][0],459,31,D,'g');text('Холст, масло',505,20,D,'i')
       stamp('БЕЗ НОМЕРА',244,557,-.14);break
     }
+    case 'mirror':case 'backprint':case 'reverseLab':
+      page(C);frame(K);text('KÖNIGSBERG',84,34,D,'g');text('XIII',151,48,R)
+      disc(210,315,135,K);disc(210,315,128,'#aa8047');disc(210,315,117,grad(210,430,'#acb8b2','#ebefe1'))
+      ln(K,4,210,217,129,367,291,367,210,217)
+      for(let j=0;j<13;j++)at(210,315,j*2*Math.PI/13,()=>rect(-2,-131,4,15,K))
+      text(archive[id][0],514,26,D,'g');text('06  ·  13',576,19,K,'m');break
     default:
       if(typeof neighbourhood!=='undefined'&&neighbourhood[id.replace(/\+$/,'')]){
         const [title,place,type]=archive[id],view=id.replace(/\+$/,'');
@@ -856,12 +853,15 @@ function tapeTransport(canvas){
   }
   tick()
 }
-function paperView(id,foot='') {
+function paperView(id,foot='',atSource=false) {
   const [title,place,type,body]=archive[id];
   const mode=['lab','market','car','medic','bunker'].includes(id)?'type':type==='Тайник'?'relic':'prose';
   const current=id==='cellar'&&memory.items?.includes('reel')
     ?body.replace('В правой нише у входа в усыпальницу осталась бобина.',memory.slots?.includes('lab')?'Я узнал бобину из нижнего зала.':'Вспоминаю бобину, которую забрал у входа.')
     :body;
+  const glass=mirrorNotes[id]
+  const reverse=glass?'<div class="glassNote"><b>'+glass[1]+'</b></div>'+
+    (memory.found.includes(glass[0])?'<p>'+glass[1]+'</p>':memory.found.includes('mirror')?(atSource?button('mirror-'+id,'Поднести зеркальце'):'<p>Нужно поднести зеркальце к оригиналу.</p>'):'<p>«Зеркальное письмо?.. Как это прочитать?»</p><p>К полям прилип обрывок этикетки. «Пудреница. Оставлена на крышке бака во дворе у дежурного по причалу».</p>'):''
   const lines=current.split('\n\n').map(s=>'<p>'+s+'</p>').join('');
   setTimeout(()=>{
     const canvas=document.querySelector('article.paperArt canvas[data-paper]');
@@ -870,9 +870,9 @@ function paperView(id,foot='') {
       if(id==='console')tapeTransport(canvas)
     }
   },0);
-  const exhibit=id==='police'?'<button type="button" class="recorder" data-act="recorder" aria-label="Запись с моста. Пауза или продолжение"><video src="exhibit.mp4?v=92209f6cdcf1076b" muted autoplay playsinline loop></video><span>Ⅱ　·　R</span></button>':'';
+  const exhibit=id==='police'?'<button type="button" class="recorder" data-act="recorder" aria-label="Запись с моста. Пауза или продолжение"><video src="exhibit.mp4?v=8de02a643673e18c" muted autoplay playsinline loop></video><span>Ⅱ　·　R</span></button>':'';
   const tape=id==='console'?'<button type="button" class="tapeReplay" data-act="recorder" aria-label="Перемотать и воспроизвести с начала">↺　·　R</button>':''
   return '<article class="paperArt '+mode+'"><div class="paperImage"><canvas width="720" height="1080" data-paper="'+id+'" aria-label="'+type+' — '+title+'"></canvas>'+exhibit+tape+'</div>'+
     '<div class="paperWords"><div class="paperMeta"><strong>'+type+'</strong><span>'+place+'</span></div><h3>'+title+'</h3>'+
-    lines+foot+(id==='boat'?'<button class="reversePaper" data-act="reverse-paper">Перевернуть афишу　·　R</button>':'')+'</div></article>';
+    lines+reverse+foot+(id==='boat'?'<button class="reversePaper" data-act="reverse-paper">Перевернуть афишу　·　R</button>':'')+'</div></article>';
 }

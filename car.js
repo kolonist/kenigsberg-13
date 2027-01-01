@@ -1,3 +1,25 @@
+// Local -Z points into the northern ironwork. The broken passenger lamp
+// and the buckled span share one world-space point of impact.
+const bridgeCrash=(()=>{
+ const x=17.68,z=7.94,a=.76,c=Math.cos(a),s=Math.sin(a)
+ const at=(u,v)=>[x+c*u+s*v,z-s*u+c*v]
+ const exit=[...at(-1.7,0),-1.47],impact=at(.789,-2.261),bend=.146
+ // The deck crowns in X. Tilt the animated driver and the entire car
+ // together, including the moving door, mirrors and tyre shadows.
+ function drape(m,start){
+   const b=m.v,g=relief.grade(x,z),dx=relief.grade(x+1,z)-g,dz=relief.grade(x,z+1)-g
+   for(let i=start;i<b.length;i+=9)b[i+1]+=(b[i]-x)*dx+(b[i+2]-z)*dz
+ }
+ function draw(m,door){
+   const start=m.v.length
+   m.at(x,z,a,.052+relief.grade(x,z))
+   sedan(m,true,door)
+   m.shadow(0,.019,0,3.43,6.78)
+   drape(m,start)
+ }
+ return {x,z,a,at,impact,bend,exit,drape,draw}
+})()
+
 // Door geometry and the driver's grip are transformed about the same hinge.
 function driverDoor(door,x,y,z) {
   const c=Math.cos(door*1.27),s=Math.sin(door*1.27);
@@ -37,7 +59,7 @@ function leaveCar(t) {
     [8.395,-1.648,.872,-.018,.514],[8.725,-1.795,.91,.053,.051],
     [9.18,-1.924,.9,.345,-.441],[9.557,-1.929,.897,.408,-.876],
     [9.963,-1.859,.892,.305,-.941],[10.509,-1.729,.906,.074,-.551],
-    [10.811,-1.7,.937,0,-.33],[11.711,-1.7,.937,0,1.47-PI/2]);
+    [10.811,-1.7,.937,0,-.33],[11.711,-1.7,.937,0,-bridgeCrash.exit[2]-bridgeCrash.a]);
   const c=cos(yaw),s=sin(yaw);
   const local=([a,b,d])=>[(a-x)*c-(d-z)*s,b,(a-x)*s+(d-z)*c];
   const direction=([a,b,d])=>[a*c-d*s,b,a*s+d*c];
@@ -163,7 +185,7 @@ function motorDisc(m,point,part,colour=0xffffff,n=20,phase=0){
 function motorCabin(m,W,H,T,A,B,C,D,id){
  const h=T-H,rubber=0x1e2228,metal=0xa49780,van=id===4
  const z=van?-.397:id===3?.008:.074,deck=H-.069
- const leather=[0x67554a,0x596068,0x635043,0x413b42,0x56595d,0x554847][id]
+ const leather=[0x67554a,0x596068,0x635043,0x413b42,0x56595d,0x554847,0x9f8465,0x353439,0x746963,0x494958][id]
  const Q=(...p)=>m.quad(...p)
  const line=(a,b,w,c)=>m.beam(a,b,w,c)
  const head=(x,y,d)=>{
@@ -681,24 +703,40 @@ function sedan(m, damage=false, door=0, color=0x433941, plate='К 013 КГ  39')
   }
 }
 
-// Winter traffic. Each shape has its own wheelbase, shoulder line,
-// glazed cabin, A/C pillars and bonnet. Longitudinal profiles are lofted
-// with shared normals. All five silhouettes fit inside the parked bay.
+// Car bodies in game metres. The long W140 is shortened slightly to fit
+// the same 5.57 m parking strip. The last two columns deform all fittings,
+// including the amber lens used in courtLife.
 const coachwork=[
- // width,half length, axle, rolling radius, sill, roof, wind, header, tail, hatch, ride
- [.868,1.954,1.258,.309,.869,1.445,-1.06,-.33,1.57,1.13,.185], // compact
- [.93,2.284,1.417,.329,.963,1.512,-1.18,-.43,2.146,1.751,.194], // estate
- [.952,2.218,1.358,.367,1.041,1.738,-1.23,-.65,2.051,1.718,.264], // crossover
- [.926,2.26,1.39,.326,.936,1.372,-1.14,-.342,1.911,.954,.169], // liftback
- [.943,2.227,1.381,.343,.949,1.933,-1.562,-1.006,2.174,2.073,.217] // delivery
+ // half width,half length,axle,radius,belt,roof,wind,header,tail,hatch,ride,crown,taper
+ [.837,1.994,1.241,.295,.88,1.341,-1.056,-.424,1.904,1.44,.17,.061,.099], // Golf II
+ [.876,2.284,1.313,.311,.934,1.383,-1.18,-.43,2.146,1.751,.189,.093,.083], // Passat Variant
+ [.899,2.382,1.344,.321,.967,1.346,-1.214,-.45,1.681,.922,.175,.132,.096], // Audi 100 C4
+ [.863,2.21,1.304,.30,.904,1.309,-1.18,-.343,1.993,.854,.169,.189,.165], // Sierra
+ [.943,2.227,1.381,.343,.949,1.933,-1.562,-1.006,2.174,2.073,.217,.098,.037], // delivery
+ [.873,2.362,1.4,.318,.924,1.351,-1.135,-.489,1.504,.86,.177,.067,.067], // 200 E W124
+ [.943,2.487,1.506,.34,1.016,1.405,-1.241,-.572,1.563,.975,.185,.092,.058], // S W140
+ [.875,2.36,1.381,.312,.911,1.308,-1.105,-.431,1.494,.833,.155,.069,.081], // BMW E34
+ [.901,2.363,1.415,.321,.956,1.345,-1.16,-.356,1.699,.887,.171,.165,.141], // BMW E39
+ [.852,2.078,1.308,.308,.947,1.384,-1.26,-.418,1.991,1.483,.17,.201,.135] // Focus I
 ]
+// Select only from this bay's seed. Changing the mix must not move any
+// buildings, trees or playgrounds, nor consume the garden generator's RNG.
+function parkedImport(seed,avenue){
+ const fleet=avenue?[5,6,7,8,2,1,7,5,8,9,3,6,2,5,1,8,4,0,9,5]:
+   [0,1,3,5,7,2,9,1,0,5,4,8,3,2,5,7,9,1,3,6]
+ const n=Math.imul(seed,2654435761)>>>0,id=fleet[(n>>>12)%fleet.length]
+ const body=[0x343b42,0x848887,0x681f25,0x232e41,0xaaa79c,0x3a5146,0x537284,0x81342f]
+ const luxury=[0x202126,0x283642,0x2d4643,0x939698,0x2d2731,0x333237,0xb5ab96,0x525b65]
+ return [id,(id>=5&&id<=8?luxury:body)[(n>>>4)%8]]
+}
 function winterCar(m,id,paint,plate,travel=null,raised=false){
-  ;(m.cars??=[]).push([m.x,m.y+(m.streetLevel||0)+1.2,m.z,m.c,m.s])
+ ;(m.cars??=[]).push([m.x,m.y+(m.streetLevel||0)+1.2,m.z,m.c,m.s])
  const start=m.v.length
- const [W,L,axle,R,H,T,A,B,C,D,sill]=coachwork[id]
- const panel=id===4,truck=id===2||panel,sport=id===3
+ const [W,L,axle,R,H,T,A,B,C,D,sill,crown,taper]=coachwork[id]
+ const panel=id===4,sport=id===3,benz=id===5||id===6,bmw=id===7||id===8,focus=id===9
+ const saloon=benz||bmw||id===2
  const rubber=0x17181c,chrome=0x9ca5ab,steel=0x53595d,shadow=tint(paint,.52),chalk=0xc9d2d9
- const h=T-H,top=W-(panel?.073:truck?.118:.159),mat=truck?0x25282b:paint
+ const h=T-H,top=W-(panel?.073:id===6?.101:.159),mat=panel?0x25282b:paint
  const emit=(p,n,k,t)=>{const l=hypot(...n);m.smooth(p,[n[0]/l,n[1]/l,n[2]/l],k,t)},quad=(a,b,c,d,k,t=305)=>{
    for(const [p,n] of [a,b,c,a,c,d])emit(p,n,k,t)
  }
@@ -747,12 +785,12 @@ function winterCar(m,id,paint,plate,travel=null,raised=false){
        strip([.037,.865,.14,.99],[.034,.635,-.24,.97],0x1a191e,306)
        strip([.034,.635,-.24,.97],[.042,.56,-.44,.899],chrome,306)
      }
-     const rim=[351,350,352,352,351][id]
+     const rim=[351,350,352,351,351,350,350,352,352,351][id]
      motorDisc(m,(u,v,d)=>[s*(W+.043-.021*d),R+.57*R*v,z+.57*R*u],rim,0xffffff,24,travel===null?0:travel/R)
      // Wrap the stamped lip into the wheel well and leave the tyre clear.
      for(let j=-7;j<7;j++){
        const arch=(i,r,x)=>abs(i)===7?[s*(W+x),sill,z+Math.sign(i)*(R+r)]:pos(i,W+x,R+r)
-       Q(arch(j,.052,.044),arch(j+1,.052,.044),arch(j+1,.089,.033),arch(j,.089,.033),truck?rubber:tint(paint,1.09),283)
+       Q(arch(j,.052,.044),arch(j+1,.052,.044),arch(j+1,.089,.033),arch(j,.089,.033),panel?rubber:tint(paint,1.09),283)
        Q(arch(j,.052,.044),arch(j+1,.052,.044),arch(j+1,.051,-.23),arch(j,.051,-.23),0x111217)
        m.tri(arch(j,.062,-.228),arch(j+1,.062,-.228),pos(0,W-.228,0),0x0d0f11)
      }
@@ -776,35 +814,47 @@ function winterCar(m,id,paint,plate,travel=null,raised=false){
      for(let j=0;j<3;j++)for(const [i,t] of [[j,0],[j+1,0],[j+1,1],[j,0],[j+1,1],[j,1]])
        m.point(g(mix(l,r,i/3),t?.933:frame),0x263344,-8,i/3,1-t)
    }
-   const pillar=panel?.392:truck?.447:.486
+   const pillar=panel?.392:saloon?.503:.486
    sidePane(0,pillar);sidePane(pillar,.777,panel);sidePane(.777,1,panel)
    bead(p(pillar,0,.046),p(pillar,1,.046),.068,rubber)
-   const sail=panel?.39:sport?.77:id===1?.92:.87
+   const sail=focus?.663:sport?.77:id===1?.92:bmw?.805:.87
    if(!panel){
-     Q(p(sail,.96,.049),p(1,1,.049),p(1,0,.049),p(sail+.062,.024,.049),paint,283)
-     bead(p(sail,.96,.052),p(sail+.062,.024,.052),.027,rubber)
+     const end=p(sail+.062,.024,.049),kink=p(sail+.133,.202,.049),tip=p(sail,.96,.049)
+     Q(tip,p(1,1,.049),p(1,0,.049),bmw?kink:end,paint,283)
+     if(bmw){
+       m.tri(kink,end,p(1,0,.049),paint,283)
+       bead(kink,end,.029,chrome)
+     }
+     bead(tip,bmw?kink:end,.027,bmw?chrome:rubber)
    }
-   for(let u of [0,1])bead(p(u,0,.034),p(u,1,.034),u?truck?.123:.092:.056,paint)
-   bead(p(0,0,.034),p(1,0,.034),.024,sport?chrome:steel)
+   for(let u of [0,1])bead(p(u,0,.034),p(u,1,.034),u?panel?.123:.092:.056,paint)
+   bead(p(0,0,.034),p(1,0,.034),.024,saloon?chrome:steel)
    // Painted shoulder crease, recessed handles and a rocker trim strip.
    const waist=(z,h,x)=>[s*(W+x),H+h,z]
    Q(waist(-axle,-.081,.011),waist(axle,-.081,.011),waist(axle,-.064,.006),waist(-axle,-.064,.006),tint(paint,1.25),283)
    Q(waist(A+.19,-.245,.02),waist(.714,-.245,.02),waist(.693,-.257,.02),waist(A+.217,-.257,.02),shadow,10)
+   // Broad two-tone lower cladding and narrow chrome strip on the
+   // Mercedes saloons. Long black rubbing strips on the older imports.
+   const run=axle-R-.085,mid=.507-H
+   const moulding=(a,b,k)=>Q(waist(-run,mid+a,.027),waist(run,mid+a,.027),waist(run,mid+b,.027),waist(-run,mid+b,.027),k,283)
+   if(benz)moulding(-.217,.006,((paint&0xfefefe)>>1)+0x303030)
+   moulding(.009,.058,focus?shadow:rubber)
+   if(saloon)moulding(.059,.071,chrome)
    if(panel){
      bead([s*(W+.009),H-.207,.185],[s*(W+.009),H-.207,C-.183],.037,steel)
      bead(p(.395,.937,.054),p(.98,.937,.054),.031,shadow)
    }
    for(const u of [pillar,panel?.891:.779]){
      let z=mix(A,C,u)
-     if(u<.5||!sport)soft(s*(W+.016),H-.131,z-.153,.055,.047,.193,truck?rubber:chrome,.016,306)
-     bead([s*(W+.004),H-.09,z],[s*(W+.004),sill+(u>.5?.47:.091),z],.013,shadow)
+     if(u<=pillar||!sport)soft(s*(W+.016),H-.131,z-.153,.055,.047,.193,panel?rubber:chrome,.016,306)
+     bead([s*(W+.004),H-.09,z],[s*(W+.004),sill+(u>pillar?.47:.091),z],.013,shadow)
    }
    bead(p(.044,.1),[s*(W+.103),H+.09,A+.224],.046,rubber)
    soft(s*(W+.14),H+.113,A+.218,.217,.132,.157,paint,.056)
    soft(s*(W+.156),H+.108,A+.297,.174,.091,.022,0x778490,.01,305)
    const light=(x,y)=>[s*(W+x),H+y,A+.137]
    Q(light(.098,.089),light(.218,.093),light(.222,.113),light(.097,.109),0xb0753f,10)
-   if(truck||id===1){
+   if(panel||id===1){
      bead([s*(top-.09),T+.02,B+.06],[s*(top-.09),T+.112,B+.251],.048,steel)
      bead([s*(top-.09),T+.112,B+.251],[s*(top-.09),T+.112,D-.16],.05,rubber)
      bead([s*(top-.09),T+.112,D-.16],[s*(top-.09),T+.02,D-.019],.048,steel)
@@ -850,72 +900,142 @@ function winterCar(m,id,paint,plate,travel=null,raised=false){
      if(back||!raised)for(let j=0;j<3;j++)quad(hood(x,j/3),hood(w,j/3),hood(w,(j+1)/3),hood(x,(j+1)/3),paint)
    }
    if(!back)for(let a of [-.88,.08])bead(glass(a,.126,.025),glass(a+.78,.068,.025),.018,rubber)
-   else if(!sport)bead(glass(-.9,.09,.028),glass(.03,.113,.028),.02,rubber)
+   else if(!saloon)bead(glass(-.9,.09,.028),glass(.03,.113,.028),.02,rubber)
    const Y=H-(back?.031:.125)
    soft(0,(Y+sill)*.5,s*(L-.074),2*(W-.117),Y-sill,.153,paint,.054)
    soft(0,sill+.134,s*(L-.084),2*W-.095,.224,.265,mat,.085)
    soft(0,sill+.165,s*(L+.046),2*W-.25,.054,.021,rubber,.009)
    const y=Y-.121
+   // All lenses, grille edges and indicators share the curved end panel.
+   // Split long details at the centre so the bonnet crown remains visible.
+   const face=(x,h,d)=>[x,y+h,s*(L+d)]
+   const bar=(x,X,u,v,d,k,t=10)=>Q(face(x,u,d),face(X,u,d),face(X,v,d),face(x,v,d),k,t)
+   const disc=(x,v,r,b,d,k,t)=>motorDisc(m,(u,w,q)=>face(x+u*r,v+w*b,d+.008*q),t,k,16)
+   const ring=(x,v,r,b,d,w,k,n=12)=>{
+     const p=(j,l)=>face(x+(r-l)*cos(2*PI*j/n),v+(b-l)*sin(2*PI*j/n),d)
+     for(let j=0;j<n;j++)Q(p(j,0),p(j+1,0),p(j+1,w),p(j,w),k)
+   }
+   const on=travel===null?0:6
    if(!back){
-     const grille=(x,v,d)=>[x,v,-L-d]
-     Q(grille(-.623,sill+.064,.076),grille(.623,sill+.064,.076),grille(.572,sill+.169,.076),grille(-.572,sill+.169,.076),0xa7a8a9,357)
-     const width=truck?.802:id===0?.524:.689,Hg=sport?.12:truck?.266:.194
-     soft(0,y,-L-.007,width,Hg,.058,rubber)
-     const edge=width*.47
-     Q(grille(-edge*.92,y-Hg*.437,.042),grille(edge*.92,y-Hg*.437,.042),grille(edge,y+Hg*.432,.042),grille(-edge,y+Hg*.432,.042),id===1?0xf9fafa:0xc2c3c4,357)
-     bead(grille(-edge,y+Hg*.45,.042),grille(edge,y+Hg*.45,.042),.014,chrome)
-     m.box(0,y,-L-.056,.081,.071,.028,chrome)
-     if(id===0||sport)soft(0,y-.215,-L-.011,.887,.148,.053,rubber,.023,306)
+     bar(-.482,.482,sill+.04-y,sill+.126-y,.066,0x565a61,357)
+     if(benz){
+       const w=id===6?.378:.319
+       for(const a of [-1,1]){
+         bar(0,w*a,-.153,.139,.032,chrome)
+         bar(.009*a,(w-.023)*a,-.134,.118,.043,0x292d32)
+         for(let j=-2;j<=2;j++)bar(.008*a,(w-.023)*a,.047*j-.015,.047*j-.004,.049,chrome)
+       }
+       bar(-.009,.009,-.15,.21,.057,chrome)
+       // Upright bonnet sight.
+       ring(0,.222,.049,.049,.057,.009,0xc0c6c6)
+       for(let j of [-1,1])Q(face(0,.229,.057),face(j*.041,.198,.057),face(j*.042,.193,.057),face(0,.218,.057),chrome)
+     }else if(bmw){
+       const w=id===7?.179:.225
+       for(const a of [-1,1]){
+         const lip=(u,v,d)=>face(a*u,v,d)
+         Q(lip(.021,-.114,.035),lip(w,-.094,.035),lip(w+.027,.106,.035),lip(.014,.092,.035),chrome)
+         Q(lip(.034,-.094,.051),lip(w-.014,-.079,.051),lip(w+.009,.087,.051),lip(.031,.077,.051),rubber)
+         for(let j=1;j<=5;j++){
+           const u=.026+j*(w-.036)/6
+           bar(a*u,a*(u+.009),-.083,.081,.055,steel)
+         }
+       }
+       ring(0,.121,.037,.021,.063,.01,chrome)
+     }else{
+       const w=panel?.378:sport?.296:focus?.318:id===2?.352:id===1?.327:.662,r=sport?.043:focus?.065:.104
+       bar(-w,w,-r,r,.024,rubber)
+       for(let i=-1;i<=1;i++)bar(-w,w,i*r*.6-.007,i*r*.6+.005,.029,id===2?steel:0x41464a)
+       if(id===2)for(let j of [-3,-1,1,3])ring(j*.03,0,.037,.037,.043,.009,chrome)
+       else if(sport||focus){
+         ring(0,0,.081,.037,.046,.008,chrome)
+         bar(-.058,.058,-.017,.017,.049,0x315897)
+       }else{
+         ring(0,0,.079,.079,.045,.012,chrome)
+         for(const a of [-1,1])Q(face(0,-.013,.051),face(a*.028,.059,.051),face(a*.044,.054,.051),face(0,-.043,.051),chrome)
+       }
+     }
+   }else if(sport){
+     // Sierra hatch lip and full-width black inset.
+     for(const a of [-1,1]){
+       bar(0,a*(W-.15),.145,.187,.041,tint(paint,.77))
+       bar(0,a*.394,-.099,.075,.022,rubber)
+     }
    }
    for(const a of [-1,1]){
      const x=a*(W-.32)
-     const trim=(u,h,t)=>[a*u,h,s*(L+t)]
-     Q(trim(W-.397,sill+.183,.057),trim(W-.215,sill+.183,.057),
-       trim(W-.209,sill+.21,.059),trim(W-.404,sill+.21,.059),back?0x87251d:0x96948e,10)
-     if(id===0&&!back){
-       const disc=(j,r,d)=>[x+r*cos(j*PI/9),y+r*sin(j*PI/9),-L-d]
-       for(let j=0;j<18;j++){
-         Q(disc(j,.146,.039),disc(j+1,.146,.039),disc(j+1,.121,.068),disc(j,.121,.068),chrome,10)
+     const band=(l,r,u,v,d,k,t)=>bar(a*l,a*r,u,v,d,k,t)
+     // Continue the bumper and rub strip around the wing. A narrow
+     // chrome blade separates paint and rubber on the saloons.
+     const wrap=(h,X,d)=>[a*X,h,s*(L-d)]
+     for(const [low,high,k] of [[.274,.431,benz?0x515459:mat],[.431,.493,rubber],[.493,.507,saloon?chrome:shadow]]){
+       const end=axle+R+.081
+       const edge=[[W-.148,-.078],[W-.044,.063],[W+.006,.218],[W+.021,L-end]]
+       for(let j=0;j<edge.length-1;j++){
+         const l=edge[j],r=edge[j+1]
+         Q(wrap(low,...l),wrap(low,...r),wrap(high,...r),wrap(high,...l),k,283)
        }
-       motorDisc(m,(u,v,d)=>[x+.122*u,y+.122*v,-L-.068-.017*d],353,0xe9e9d8,18)
+       band(0,W-.148,low-y,high-y,.078,k,283)
+     }
+     const amber=W-.166
+     if(back&&focus){
+       // Focus I carries the tail lamp high up the rear pillar.
+       const tail=(t,f,d)=>[a*(mix(W-.052,top,t)-f),H-.024+t*h,mix(C,D,t)+d]
+       const patch=(l,r,d,k)=>Q(tail(l,-.039,d),tail(l,.143-l*.093,d),tail(r,.143-r*.093,d),tail(r,-.039,d),k,10)
+       patch(.021,.936,.091,0x7d231c)
+       patch(.112,.739,.099,0xb73b29)
+       patch(.246,.383,.105,0xe68c47)
+       patch(.065,.151,.105,0xdfd7bd)
+     }else if(back){
+       const l=benz?.343:bmw?.338:sport?.371:.413,r=W-.087
+       band(l,r,-.118,.103,.029,0x49191a)
+       band(l+.009,r-.013,-.106,.094,.044,0x9a211d)
+       for(const p of [l+.091,r-.162])disc(a*p,-.039,.061,.048,.048,0xe85a46,355+on)
+       band(l+.013,r-.087,.014,.078,.062,id===8?0xd4cdc1:0xaa6951)
+       if(benz)for(const h of [-.091,-.054,-.017,.022,.059])band(l+.009,r-.008,h,h+.012,.066,0x63201b)
+       Q(face(a*(r-.006),-.096,.049),[a*(W-.02),y-.094,L-.156],[a*(W-.02),y+.086,L-.156],face(a*(r-.006),.09,.049),0x982419)
+     }else if(!id||bmw){
+       if(bmw)band(id===7?.208:.261,W-.087,-.105,.106,.033,rubber)
+       const r=!id?.132:id===7?.096:.089
+       for(const p of !id?[W-.266]:[W-.507,W-.294]){
+         ring(a*p,0,r,r,.061,.016,id===7?steel:chrome,16)
+         disc(a*p,0,r-.014,r-.014,.064,0xf5ebd7,353+on)
+       }
+       if(id===8)band(.285,W-.134,.083,.097,.069,chrome)
+     }else if(focus){
+       const lens=(u,v)=>face(a*u,v,.052)
+       Q(lens(.308,-.08),lens(.668,-.097),lens(.769,.108),lens(.572,.091),0xadb4b5,10)
+       disc(a*.529,-.007,.119,.074,.061,0xffefd7,353+on)
+       disc(a*.664,.041,.067,.053,.061,0xb4c3cd,354+on)
+       Q(lens(.668,-.097),lens(.769,.108),[a*(W-.015),y+.173,-L+.369],[a*(W-.023),y+.031,-L+.253],0x9ca9af,10)
      }else{
-       const height=sport?.108:panel?.195:truck?.177:.144
-       const lens=(u,v,d)=>[x+a*u,y+v*height+.14*u,s*(L+d-.053*max(0,u))]
-       const outline=[[-.206,-.29],[-.165,-.47],[.151,-.46],[.216,-.14],[.193,.46],[-.17,.48],[-.213,.29]]
-       for(let i=0;i<outline.length;i++){
-         const point=(j,f,d)=>{let [u,v]=outline[j%outline.length];return lens(u*f,v*f,d)}
-         Q(point(i,1,.018),point(i+1,1,.018),point(i+1,.91,.049),point(i,.91,.049),back?0x64231f:chrome,283)
-         m.tri(point(i,.91,.049),point(i+1,.91,.049),lens(0,0,.054),back?0x982e1c:0x374555)
+       const l=id===6?.389:benz?.325:id===2?.366:.338,r=W-.058,b=benz?.116:.086
+       band(l,r,-b,b,.028,0x3e444d)
+       band(l+.013,r-.01,-b+.009,b-.01,.037,0xbec5ba)
+       for(const t of [.235,.666])disc(a*mix(l,r,t),0,.085,b*.83,.045,0xfff9ea,354+on)
+       for(let i=1;i<10;i++){
+         const u=mix(l,r,i/10)
+         band(u,u+.006,-b+.009,b-.01,.058,0x959b99)
        }
-       for(let u of [-.107,.046]){
-         const ring=(j,r,d)=>lens(u+cos(j*PI/8)*r*height,sin(j*PI/8)*r,d)
-         for(let j=0;j<16;j++){
-           Q(ring(j,.395,.055),ring(j+1,.395,.055),ring(j+1,.255,.065),ring(j,.255,.065),
-             back?(j<8?0xcd321a:0x872316):(j<8?0x93a4b8:0xe9e5d7),283)
-         }
-         const lamp=back?355:u<0?354:353
-         motorDisc(m,(X,Y,d)=>lens(u+X*.342*height,Y*.342,.067+.01*d),travel===null?lamp:lamp+6,back?0xff664a:0xfff0d7,16)
-       }
-       Q(lens(.136,-.3,.061),lens(.168,-.25,.061),lens(.172,.35,.061),lens(.141,.32,.061),0xd97a22)
-       bead(lens(-.155,.32,.07),lens(.125,.31,.07),.011,back?0xfa6b45:0xfff4dd)
-       if(back&&(truck||!id)){
-         const t=panel?.74:.39
-         const rear=(k,e)=>[a*(mix(W-.055,top,k)+e),H-.024+(h+.001)*k,mix(C,D,k)]
-         for(const [u,v,c] of [[0,t,0x87251d],[t*.61,t*.78,0xc0ad99]]){
-           const f=u===0?.032:.041
-           Q(rear(u,f),rear(v,f),rear(v,-.075),rear(u,-.075),c,10)
-         }
+       band(l,r,b-.022,b-.007,.061,chrome)
+     }
+     if(!back||!focus){
+       const indicator=id===8?0xa9aba8:0xc5792f
+       band(amber-.021,amber+.099,-.078,.074,.069,indicator)
+       if(!back){
+         Q(face(a*(amber+.099),-.078,.069),face(a*(W-.028),-.051,-.131),
+           face(a*(W-.028),.036,-.131),face(a*(amber+.099),.074,.069),indicator)
+         band(amber-.021,amber+.098,.032,.048,.071,0xf1c77f)
        }
      }
      if(!back){
-       m.box(x,sill+.14,-L-.072,.147,.079,.044,0x252629)
-       motorDisc(m,(u,v,d)=>[x+.056*u,sill+.14+.033*v,-L-.096-.01*d],353,0xa0a6ae,12)
+       band(W-.45,W-.229,sill+.093-y,sill+.17-y,.088,rubber)
+       disc(x,sill+.133-y,.076,.032,.093,0xb4b0a7,353)
      }
    }
-   const Yp=back?Y-.21:sill+.143
-   soft(0,Yp,s*(L+.045),.587,.148,.106,rubber,.013)
-   if(typeof plate==='number')m.decal(0,Yp,s*(L+.101),.544,.12,plate,!back,true)
-   else m.label(0,Yp,s*(L+.101),.544,.12,plate,'#161c22','#c8cacc',back?0:PI,'plate')
+   const Yp=back?Y-.21:.391
+   soft(0,Yp,s*(L+.063),.587,.148,.106,rubber,.013)
+   if(typeof plate==='number')m.decal(0,Yp,s*(L+.125),.544,.12,plate,!back,true)
+   else m.label(0,Yp,s*(L+.125),.544,.12,plate,'#161c22','#c8cacc',back?0:PI,'plate')
  }
  if(panel){
    bead([0,.398,L+.014],[0,T-.024,D+.08],.023,rubber)
@@ -927,7 +1047,6 @@ function winterCar(m,id,paint,plate,travel=null,raised=false){
  }
  // Crown the bonnet and round all fittings together with the shell. The
  // deformed rim must meet the lamps, registration surround and shut lines.
- const crown=[.186,.144,.171,.227,.098][id],taper=[.151,.083,.086,.165,.037][id]
  const buf=m.v,baseGrade=relief.grade(m.x+(m.offsetX||0),m.z+(m.offsetZ||0))
  for(let j=start;j<buf.length;j+=9){
    const marker=buf[j+8]===-3
@@ -937,7 +1056,7 @@ function winterCar(m,id,paint,plate,travel=null,raised=false){
    if(marker)continue
    const x=(buf[j]-m.x-(m.offsetX||0))*m.c-(buf[j+2]-m.z-(m.offsetZ||0))*m.s
    const z=(buf[j+2]-m.z-(m.offsetZ||0))*m.c+(buf[j]-m.x-(m.offsetX||0))*m.s
-   const y=buf[j+1]-m.y,u=x/W,p=Math.min(1,Math.max(0,(Math.abs(z)-L+.63)/.63))
+   const y=buf[j+1]-m.y-ground-.023,u=x/W,p=Math.min(1,Math.max(0,(Math.abs(z)-L+.63)/.63))
    const upper=Math.min(1,Math.max(0,(y-H)/h))
    const front=z<0
    const dx=-x*(.027*(z/L)**4+taper*upper**2*.34)
