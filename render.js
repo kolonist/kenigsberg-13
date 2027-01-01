@@ -802,6 +802,68 @@ function packMesh(a,out){
  }
  return {n:solid/9,ns:ns/9,ng:ng/9}
 }
+// The collision boxes omit trim, railings and objects mounted above the
+// floor. Test sight lines against the actual opaque triangles as well.
+// Adjacent faces usually belong to the same prop. Bound small runs and
+// their parents once per visit, retaining only positions and bounds.
+function roomSight(vertices){
+ const points=new Float32Array(vertices.length/3)
+ let size=0
+ for(let i=0;i<vertices.length;i+=27){
+   const t=vertices[i+8]
+   if(Math.round(t)===-2||t===-3||t===-8||t===-9)continue
+   for(let j=i;j<i+27;j+=9){
+     points[size++]=vertices[j];points[size++]=vertices[j+1];points[size++]=vertices[j+2]
+   }
+ }
+ const group=9*8,leaves=Math.ceil(size/group),box=new Float32Array(leaves*12)
+ for(let i=leaves*2-1;i>0;i--){
+   const k=i*6
+   if(i>=leaves){
+     const start=(i-leaves)*group,end=min(size,start+group)
+     for(let axis=0;axis<3;axis++){
+       let lo=Infinity,hi=-Infinity
+       for(let j=start+axis;j<end;j+=3){lo=min(lo,points[j]);hi=max(hi,points[j])}
+       box[k+axis]=lo;box[k+3+axis]=hi
+     }
+   }else for(let axis=0;axis<3;axis++){
+     const j=2*k+axis
+     box[k+axis]=min(box[j],box[j+6]);box[k+3+axis]=max(box[j+3],box[j+9])
+   }
+ }
+ return function blocked(x,y,z,X,Y,Z){
+   const dx=X-x,dy=Y-y,dz=Z-z,ix=1/(dx||1e-10),iy=1/(dy||1e-10),iz=1/(dz||1e-10)
+   const length=hypot(dx,dy,dz),near=.065/length,far=1-.12/length
+   function hit(i){
+     const k=i*6
+     const a=(box[k]-x)*ix,b=(box[k+3]-x)*ix,c=(box[k+1]-y)*iy,d=(box[k+4]-y)*iy
+     if(max(0,min(a,b),min(c,d))>min(1,max(a,b),max(c,d)))return false
+     const e=(box[k+2]-z)*iz,f=(box[k+5]-z)*iz
+     if(max(0,min(a,b),min(c,d),min(e,f))>min(1,max(a,b),max(c,d),max(e,f)))return false
+     if(i<leaves)return hit(i*2)||hit(i*2+1)
+     // Two-sided segment/triangle intersection (Möller–Trumbore).
+     const start=(i-leaves)*group,end=min(size,start+group)
+     for(let j=start;j<end;j+=9){
+       const ax=points[j],ay=points[j+1],az=points[j+2]
+       const ux=points[j+3]-ax,uy=points[j+4]-ay,uz=points[j+5]-az
+       const vx=points[j+6]-ax,vy=points[j+7]-ay,vz=points[j+8]-az
+       const px=dy*vz-dz*vy,py=dz*vx-dx*vz,pz=dx*vy-dy*vx
+       const det=ux*px+uy*py+uz*pz
+       if(abs(det)<1e-10)continue
+       const tx=x-ax,ty=y-ay,tz=z-az,u=(tx*px+ty*py+tz*pz)/det
+       if(u<0||u>1)continue
+       const qx=ty*uz-tz*uy,qy=tz*ux-tx*uz,qz=tx*uy-ty*ux
+       const v=(dx*qx+dy*qy+dz*qz)/det
+       if(v<0||u+v>1)continue
+       const t=(vx*qx+vy*qy+vz*qz)/det
+       if(t>near&&t<far)return true
+     }
+     return false
+   }
+   return leaves>0&&hit(1)
+ }
+}
+
 // The offline baker and room upload walk the same packed rectangles. Leave
 // four texels between charts so bilinear filtering and WebP chroma stay local.
 function roomCharts(a,n){

@@ -57,9 +57,10 @@ function roomFrames(room,id){
    return c
  }
  if(id==='church'){
-   wide(3.42,5.25,7.1,0,2.4,1.33)
+   wide(3.42,5.25,7.1,0,2.4,1.48)
    wide(-.58,4.35,-.67,1,-7.85,1.43)
    wide(1.68,2.18,-7.87,8.5,-7.87,1.6)
+   wide(10.6,2.38,-12.19,9.96,-7.4,1.36)
    wide(10.61,3.54,3.41,10.6,-1.2)
  }else if(id==='mall'){
    // Look through the whole arcade on entry. The second tripod looks
@@ -92,7 +93,8 @@ function roomFrames(room,id){
    for(let floor=room.lowest;floor<=2;floor++){
      const y=floor*room.storey
      wide(7.92,2.88,-.36,7.92,4.32,1.25,y)
-     wide(-6.31,2.67,7.22,0,4.56,1.32,y)
+     wide(-6.31,2.67,7.22,0,4.56,1.43,y)
+     wide(.15,2.38,7.23,0,2.75,1.38,y)
      wide(10.92,2.46,6.87,5.1,5.93,1.38,y)
    }
    for(const {views,y} of room.frames){
@@ -126,9 +128,24 @@ function roomFrames(room,id){
  }
  return frames
 }
-function fixedView(room,{x,y,z},aspect,previous,interest,travelX=0,travelZ=0,id){
+function fixedView(room,{x,y,z},aspect,previous,interest,travelX=0,travelZ=0,id,settled=true){
  const {occluders,overhead}=room.lensSpace(y)
  const prop=interest?.pos&&abs((interest.y||0)-y)<.2&&hypot(interest.x-x,interest.z-z)<2.2?interest.pos:null
+ // Compare the lens with the player's side of each real doorway. Leave
+ // a small overlap so a stop or a single step back won't reverse the cut.
+ function throughDoor(X,Z,step){
+   if(!room.passages)return false
+   const u=x+travelX*step,v=z+travelZ*step
+   for(const p of room.passages){
+     if(p.y!==y)continue
+     const a=p.across?u-p.x:v-p.z,b=p.across?X-p.x:Z-p.z
+     if(abs(a)<.16||a*b>=0)continue
+     const side=p.across?mix(v,Z,a/(a-b))-p.z:mix(u,X,a/(a-b))-p.x
+     if(abs(side)<=p.half)return true
+   }
+   return false
+ }
+ const moving=travelX||travelZ
  let best=null,score=Infinity
  function consider(c,hold){
    const [X,H]=c,Z=shotZ(c,z),h=H+c.zone.y-y,dx=X-x,dz=Z-z,d=hypot(dx,dz)
@@ -148,7 +165,7 @@ function fixedView(room,{x,y,z},aspect,previous,interest,travelX=0,travelZ=0,id)
        fits(u-.18*ax/r,1.94-h,v-.18*az/r,0,pad)
    }
    if(!framed(-dx,-dz,hold?.98:c.track?.89:tight?.88:.81))return false
-   if(hold&&c.recess)return true
+   if(hold&&c.recess)return !room.sight(X,y+h,Z,x,y+1.4,z)||!moving
    const ix=1/(dx||1e-8),iz=1/(dz||1e-8)
    function clear(u,v,k){
      const a=1/(u-X||1e-8),b=1/(v-Z||1e-8)
@@ -167,12 +184,27 @@ function fixedView(room,{x,y,z},aspect,previous,interest,travelX=0,travelZ=0,id)
      if(end>=max(min(a,b),min(u,v),0)&&mix(1.86,h,end)>top-.11)return false
    }
    if(room.stairView&&!room.stairView(x,z,y,[X,h,Z]))return false
-   // Once composed, a shot survives turns, changes of target and stops.
-   // Walking direction only affects the choice of the NEXT shot.
-   if(hold)return true
-   let cost=abs(d-5.3)*.23+abs(dx*az-dz*ax)/(r*d)
+   // Check chest and head against real geometry, including the next
+   // short step. Low furniture may cover the boots without forcing a cut.
+   function hidden(u,v){
+     return room.sight(X,y+h,Z,u,y+1.4,v)&&room.sight(X,y+h,Z,u,y+1.68,v)
+   }
+   if(hidden(x,z))return false
+   if(hold&&(!moving||!settled))return true
+   const blocked=moving&&hidden(x+travelX*.065,z+travelZ*.065)
+   const remote=!c.track&&throughDoor(X,Z,hold?0:.22)
+   const depth=((-dx*ax-dz*az)+(1.05-h)*ay)/len
+   const small=max(0,depth/(c.fov||1.27)-(c.main&&!room.storey?7.4:6.25))
+   if(hold&&!blocked&&!remote&&(c.track||!small))return true
+   // A good held shot wins ties. Reconsider distant views and shots
+   // through a doorway even while Ilya is still inside the old frame.
+   let cost=abs(d-4.8)*.26+abs(dx*az-dz*ax)/(r*d)
    if(c.main)cost-=c.track?6:3
-   if(previous){
+   if(!c.track)cost+=small*1.6
+   if(remote)cost+=14
+   if(blocked)cost+=24
+   if(hold)cost-=1.7
+   if(previous&&!remote){
      const prevZ=shotZ(previous,z)
      const turn=(dx*(previous[0]-x)+dz*(prevZ-z))/(d*max(.1,hypot(previous[0]-x,prevZ-z)))
      cost+=.83*(1-turn)
@@ -184,20 +216,20 @@ function fixedView(room,{x,y,z},aspect,previous,interest,travelX=0,travelZ=0,id)
      const t=max(0,min(a,b),min(f,g))
      if(t<=min(1,max(a,b),max(f,g))&&mix(.09,h,t)<height){cost+=2;break}
    }
-   if(travelX||travelZ){
-     for(const t of [.28,.5,1]){
+   if(moving){
+     for(const t of [.21,.5,1]){
        const u=travelX*t,v=travelZ*t
-       if(!framed(u-dx,v-dz,.94)||!clear(x+u,z+v,.12))cost+=t<.4?8:4
+       if(!framed(u-dx,v-dz,.94)||!clear(x+u,z+v,.12)||t<.4&&hidden(x+u,z+v))cost+=t<.4?10:4
      }
    }
    if(cost<score){score=cost;best=c}
-   return true
+   return false
  }
  if(previous&&consider(previous,true))return previous
  for(const zone of room.plans??=roomFrames(room,id)){
    if(zone.y!==y&&!(zone.flight&&room.onStairs(x,z)))continue
    if(abs(zone.x-x)>zone.w+.45||abs(zone.z-z)>zone.d+.45)continue
-   for(const c of zone.angles)consider(c,false)
+   for(const c of zone.angles)if(c!==previous)consider(c,false)
  }
  if(best&&score<3)return best
  // Between authored zones (especially stairs and doorways), compose a
@@ -2408,11 +2440,16 @@ function createGame(){
    const {x,y,z}=P,previous=cam?.plan
    const dx=previous?x-cam.lastX:0,dz=previous?z-cam.lastZ:0
    const ahead=2.8/max(.001,hypot(dx,dz))
-   const plan=fixedView(inside,P,innerWidth/innerHeight,previous,target,dx*ahead,dz*ahead,room)
+   // Suppress a second discretionary cut within one stride. Framing and
+   // actual obstruction still take precedence, even on the first step.
+   const settled=previous&&hypot(x-cam.cutX,z-cam.cutZ)>.56
+   const plan=fixedView(inside,P,innerWidth/innerHeight,previous,target,dx*ahead,dz*ahead,room,settled)
    const Z=shotZ(plan,z),moving=previous===plan&&cam[2]!==Z
    if(previous!==plan||moving){
      const base=plan.zone.y
+     const cutX=moving?cam.cutX:x,cutZ=moving?cam.cutZ:z
      cam=[plan[0],base+plan[1],Z]
+     cam.cutX=cutX;cam.cutZ=cutZ
      cam.plan=plan;cam.fov=plan.fov||1.27
      look=[plan.frame[0],base+plan.frame[1],plan.frame[2]+(Z-plan[2])]
      cam.lightOrigin={x:look[0],y:base,z:look[2]}

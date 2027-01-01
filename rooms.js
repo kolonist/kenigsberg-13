@@ -138,7 +138,7 @@ function makeRoom(m,id,items={},saved={}){
   const storey=3.5,levels=[],residential=roomsWithFlats.has(id);
   const doors=residential?apartmentDoors():null,lostKeys=[];
   let gallery=null,base=0,occluders=[],overhead=[];
-  const frames=[];
+  const frames=[],passages=[];
   const cameraZone=(l,r,n,s,...views)=>frames.push({l,r,n,s,y:base,views});
   function level(i){
     base=i*storey;
@@ -593,6 +593,7 @@ function makeRoom(m,id,items={},saved={}){
   }
   const wallHalf=visits[id] ? .085 : .10, jambFace=wallHalf+.021;
   function opening(x,z,width,h=2.46,across=false,c=iron,tex=10){
+    passages.push({x,z,y:base,across,half:width/2});
     const U=(x1,y,w,d,k,mat=c)=>b(x+(across?0:x1),y,z+(across?x1:0),across?d:w,k,across?w:d,mat,tex);
     if(id!=='cellar'){
       // A single mitred profile follows both faces of the actual wall.
@@ -5724,7 +5725,7 @@ function makeRoom(m,id,items={},saved={}){
     return latest=lights.slice().sort((a,b)=>dist(a)-dist(b)).slice(0,8);
   }
   const acoustics=visits[id]?(roomsWithFlats.has(id)?'study':id==='berth'||id==='trains'?'hall':id==='beacon'?'tower':id==='gilding'?'cellar':'school'):id;
-  return {walls,mirrors,powerRow,frames:frames.concat(featured,shots),acoustics,doors,lostKeys,...(residential?{surface,onStairs,stairView,storey,lowest}:gallery||{}),sources:lights,lights:lightsAt({x:0,z:5}),lightsAt,spots,camera,lensSpace,tread,visible};
+  return {walls,mirrors,powerRow,passages,sight:roomSight(m.v),frames:frames.concat(featured,shots),acoustics,doors,lostKeys,...(residential?{surface,onStairs,stairView,storey,lowest}:gallery||{}),sources:lights,lights:lightsAt({x:0,z:5}),lightsAt,spots,camera,lensSpace,tread,visible};
 }
 
 
