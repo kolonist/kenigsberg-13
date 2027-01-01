@@ -324,7 +324,7 @@ const centre=(()=>{
  const shops={
   138936591:['copper',140,4,0x307478,''],
   138936604:['copper',113,2,0x395d5f,''],
-  105154968:['drum',-68,5,0xd1d4d7,'Центр'],
+  105154968:['drum',-68,5,0xd1d4d7,'Европа'],
   102611494:['ribs',126,4,0xe8dfce,''],
   175963318:['phone',80,9,0xc1c7ce,'Ростелеком'],
   435401094:['ibis',172,5,0xc1aa83,'ibis'],
@@ -355,6 +355,64 @@ const centre=(()=>{
     m.tri(pt(j-1,y),pt(j,y),[u,y,0],mortar,10)
   }
  }
+ // Leninsky 7/9, the separate Europa department store across the avenue.
+ function departmentStore(m,w,h,base){
+   const left=-w/2,right=w/2,ceramic=0xe0e3e5,frame=0x46525b
+   glazedCorner(m,left+1.29,.17,1.295,h+.66)
+   m.box(left+1.237,h+.433,-.443,2.489,.919,1.107,coal,11)
+   m.box(right-1.727,h+.219,-1.47,3.148,.523,2.814,coal,11)
+   m.flat(right-1.727,h+.508,-1.47,3.231,2.869,snow,3)
+   // Four narrow window ribbons wrap the two sides of the deeper centre bay.
+   for(let j=0;j<4;j++){
+    const y=3.31+j*2.821
+    bars(m,.54,y+.477,.079,2.681,1.966,3,0x6994a6,17)
+    m.box(.54,y+.198,.177,2.826,.436,.371,ceramic)
+    for(const [a,b] of [[left+1.689,-.762],[1.832,right]]){
+     const x=(a+b)/2,L=b-a
+     bars(m,x,y+.781,.121,L-.244,1.041,6,0x64879a,17)
+     for(const [v,H] of [[.364,.841],[2.312,.981]])m.box(x,y+v,.362,L,H,.496,ceramic)
+     for(let i=1;i<5;i++){
+      const X=a+i*L/5
+      for(const [v,H] of [[-.041,.819],[1.839,.955]])pane(m,X,y+v,.614,.016,H,0xa3afb2)
+     }
+    }
+   }
+   m.box(-.843,8.981,.409,.281,11.337,.443,ceramic)
+   m.box(2.488,8.981,.396,1.523,11.343,.487,ceramic)
+   m.box(.844,h-.056,.271,w-1.684,.498,.777,ceramic)
+   m.flat(.844,h+.205,.264,w-1.626,.829,snow,3)
+   for(let j=0;j<6;j++){
+    const x=left+2.622+j*2.533
+    bars(m,x,base+.159,.094,2.501,2.469,3,0x84959a,17)
+    m.box(x+1.254,1.369,.184,.087,2.74,.284,frame)
+   }
+   m.box(.838,2.958,.221,w-1.627,.674,.454,coal,11)
+   m.label(5.842,2.951,.464,4.745,.563,'Буквоед','#eeeeec','#333942',0,'glass')
+   m.label(-4.362,2.951,.464,4.73,.442,'ОПТИКА','#eeeae2','#333942',0,'glass')
+   // Individually mounted red letters with a full-height initial Е.
+   function stroke(x,y,X,Y){
+    const p=(u,v,d)=>[-6.031+u*.957,8.133+v,d]
+    m.beam(p(x,y,.747),p(X,Y,.747),.143,0x832330)
+    m.beam(p(x,y,.822),p(X,Y,.822),.107,0xea3c43,-1)
+   }
+   function curve(x,y,w,h,steps=14){
+    const point=i=>[x+w*cos(2*PI*i/steps),y+h*sin(2*PI*i/steps)]
+    for(let i=0;i<steps;i++)stroke(...point(i),...point(i+1))
+   }
+   stroke(0,0,0,1.149)
+   for(const y of [0,.57,1.149])stroke(0,y,y===.57?.719:.879,y)
+   stroke(1.122,0,1.122,.721)
+   for(const y of [.178,.539])curve(1.357,y,.234,.178,10)
+   stroke(1.874,-.279,1.874,.71)
+   curve(2.195,.372,.321,.342)
+   curve(3.018,.372,.321,.342)
+   for(const x of [3.58,4.132])stroke(x,0,x,.716)
+   stroke(3.58,.716,4.132,.716)
+   curve(4.671,.367,.308,.342)
+   stroke(4.979,0,4.979,.716)
+   m.label(-3.645,7.455,.674,4.995,.588,'УНИВЕРСАЛЬНЫЙ','#2a4278','#e0e3e5',0,'glass')
+   m.label(-4.62,6.834,.674,3.045,.528,'МАГАЗИН','#2a4278','#e0e3e5',0,'glass')
+ }
  function block(ctx,osm,p,t,[kind,direction,n,c,name]){
    const H=kind==='uni'?3.45:kind==='phone'?2.78:kind==='garage'?2.56:2.86,h=n*H+.41
    const hotel=kind==='hugo',sports=kind==='swim'||kind==='rink'
@@ -365,7 +423,7 @@ const centre=(()=>{
     const long=cos(a-rad*direction)>.91
     const count=Math.ceil(L/17.8),W=L/count
     const entranceHere=front&&name&&kind!=='park'&&kind!=='garage'
-    const actualDoor=kind==='drum'?-L*.161:kind==='swim'?L*.157:0
+    const actualDoor=kind==='drum'?.54:kind==='swim'?L*.157:0
     const delta=grade(actualDoor)
     if(entranceHere){
       const base=at(actualDoor),step=at(actualDoor,.622)
@@ -505,6 +563,7 @@ const centre=(()=>{
         }
       }else{
         const drum=kind==='drum',ibis=kind==='ibis',ribs=kind==='ribs',phone=kind==='phone'
+        if(front&&drum)return departmentStore(m,W,h,base)
         for(let j=1;j<n;j++){
           const Y=j*H
           if(drum){
@@ -531,11 +590,6 @@ const centre=(()=>{
           m.label(W*.204,h+.312,.313,2.395,1.154,'ibis','#f6f6ef','#ca2631',0,'shop')
         }
         if(front&&phone&&q===count-1)m.label(.462,4.995,.447,6.1,.865,name,'#db562e','#d1d1cb',0,'glass')
-        if(front&&drum){
-          glazedCorner(m,-C+1.29,2.826,1.295,h-2.54)
-          for(let i=0;i<3;i++)B(W*.129+i*1.128,h*.55,.26,1.062,h*.839,.235,0xb2b9c3,11)
-          m.label(-W*.208,h*.521,.537,5.638,1.226,name,'#b7202a','#e2e8e7',0,'shop')
-        }
       }
      },false,a,g)
     }

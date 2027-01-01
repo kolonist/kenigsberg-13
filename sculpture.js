@@ -661,3 +661,61 @@ function castMother(m,base){
  cord([[-.087,4.149,.308,.005],[0,4.157,.344,.019],[.087,4.149,.308,.005]],fold,7)
  egg(0,4.125,.321,.066,.013,.024,face,8)
 }
+
+// August Gaul's two bison. The withers, rump, neck and lowered forehead
+// are cross sections of one casting. The left animal reaches farther up
+// the slope of the other's brow and takes its weight on a bent foreleg.
+function castBison(m,side,base){
+ const {egg,loft,cord}=carving(m,313,base)
+ const hide=0x51665a,crest=0x61776a,shadow=0x374940,horn=0x8e8b6b
+ const s=side,k=s<0?1:.936,offset=s*.052
+ const X=x=>s*x,Z=(x,z)=>z+offset*(1-x)
+ const muscle=(x,y,z,w,h,d,c=hide,n=10)=>egg(X(x),y*k,Z(x,z),w,h*k,d,c,n)
+ const tendon=(nodes,col,n=7)=>cord(nodes.map(([x,y,z,r])=>[X(x),y*k,Z(x,z),r]),col,n,2)
+ // Long axis of the body is horizontal. Rotate the sections about Z.
+ loft([
+  [-.013,.051,.056,.581,0],[.052,.204,.188,.573,0],[.182,.291,.257,.607,0],
+  [.359,.292,.283,.618,0],[.482,.278,.284,.719,0],[.539,.408,.306,.963,0],
+  [.68,.539,.359,1.119,0],[.873,.646,.443,1.295,0],[1.139,.673,.488,1.388,0],
+  [1.357,.623,.489,1.406,0],[1.668,.523,.416,1.367,0],[1.987,.468,.378,1.381,0],
+  [2.222,.447,.371,1.408,0],[2.446,.418,.367,1.416,0],[2.623,.306,.287,1.443,0],
+  [2.704,.104,.123,1.457,0],[2.716,.004,.004,1.456,0]
+ ].map(([x,h,d,y,z])=>[x,h,d,-s*y,z]),hide,20,2,([r,x,z],a)=>[X(x),(-s*r+.012*sin(6*a+4*x))*k,Z(x,z)])
+ // The muzzle curls back underneath the brow.
+ muscle(.294,.463,0,.231,.201,.242,shadow)
+ muscle(.385,.336,0,.164,.112,.215,hide)
+ tendon([[.454,.61,0,.129],[.542,.42,0,.104],[.526,.22,0,.009]],shadow)
+ for(const q of [-1,1]){
+  const lead=s*q>0,z=q*.278
+  muscle(1.047,1.249,z,.428,.541,.238,hide,14)
+  muscle(.944,.946,z,.256,.318,.177)
+  muscle(1.235,1.539,z,.236,.361,.196,hide)
+  muscle(.854,1.467,z,.184,.314,.161,hide)
+  muscle(2.323,1.263,z*.89,.342,.473,.199,hide,12)
+  muscle(2.178,1.043,z,.213,.236,.135)
+  // Braced pasterns and cloven hooves. One forefoot is off the bronze.
+  const raised=lead&&s<0,fx=lead?.778:1.227,hx=lead?2.798:2.021
+  const toe=(x,y,depth)=>{
+   for(const v of [-1,1])muscle(x-.023,y+.053,depth+v*.039,.109,.066,.047,shadow,7)
+  }
+  tendon([[1.029,1.123,z,.163],[1.134,.814,z,.142],[lead?.921:1.197,.534,z,.096],
+   [raised?1.324:fx+.067,raised?.318:.218,z,.058],[raised?1.327:fx,raised?.278:.124,z,.078],
+   [raised?1.292:fx,raised?.223:.067,z,.061]],hide)
+  toe(raised?1.292:fx,raised?.165:0,z)
+  tendon([[2.395,1.387,z,.196],[2.239,1.047,z,.167],[lead?2.573:2.332,.622,z,.093],
+   [hx+.014,.211,z,.052],[hx,.119,z,.071],[hx,.068,z,.048]],hide)
+  toe(hx,0,z)
+  muscle(.199,.642,.208*q,.086,.061,.041,shadow,8)
+  muscle(.184,.637,.243*q,.027,.02,.018,horn,6)
+  muscle(.397,.326,.153*q,.044,.023,.047,shadow,7)
+  tendon([[.448,.726,.196*q,.062],[.533,.741,.342*q,.074],[.618,.81,.389*q,.008]],crest)
+  tendon([[.218,.736,.153*q,.086],[.222,.769,.322*q,.063],[.136,.782,.422*q,.046],
+   [.037,.833,.446*q,.026],[-.046,.939,.419*q,.002]],horn,9)
+  for(let j=0;j<4;j++)tendon([[.635+j*.059,1.19,.281*q,.032],[.565+j*.072,.963,.321*q,.051],
+    [.551+j*.042,.628,.275*q,.002]],shadow,5)
+ }
+ for(let i=0;i<7;i++)tendon([[.791+i*.089,1.844,0,.053],[.686+i*.105,1.934+.083*sin(i*.5),0,.071],
+   [.603+i*.109,1.849+.127*sin(i*.48),0,.031]],crest,5)
+ tendon([[2.538,1.697,0,.062],[2.784,1.742,.028,.031],[3.139,1.913,.067,.022],
+   [3.291,1.945,.08,.048],[3.531,1.882,.101,.002]],crest)
+}

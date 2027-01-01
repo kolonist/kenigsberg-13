@@ -174,31 +174,31 @@ const westend=(()=>{
    ctx.job(x,z,lightsOfVictory,false,a,base)
   }
  }
- // The central elevation with the three working doors is in entrances.js.
+ // The central elevation with the glazed vestibule is in entrances.js.
  // At New Year the main volume reads blue, with narrow curtains of white
  // lights, a warm coat of arms above the cornice and three flags on poles.
  function lightsOfVictory(m){
   for(const s of [-1,1]){
-   const X=.788+10.87*s
-   panel(m,X,12.81,.661,10.031,.109,0x93dfff,-1)
-   panel(m,X,2.994,.55,10.021,.067,0x84b9ee,-1)
-   for(let i=0;i<5;i++){
-    const x=i<2?s*(3.92+i*1.575):.788+s*(7.875+(i-2)*1.575),z=i<2?.754:.576
-    panel(m,x,3.722,z,.33,9.037,0x83a6cb)
+   const X=11.437*s
+   panel(m,X,12.81,.661,7.74,.109,0x93dfff,-1)
+   panel(m,X,4.939,.579,7.74,.067,0x84b9ee,-1)
+   for(let i=0;i<6;i++){
+    const x=s*(i<3?(3.5+i)*1.263:10.535+(i-4)*1.43),z=i<3?.754:.443
+    panel(m,x,5.093,z,.33,7.473,0x83a6cb)
     for(let j=0;j<3;j++){
      const U=x+(j-1)*.142
-     panel(m,U,3.782,z+.012,.021,8.964,0x80b9e8,-1)
+     panel(m,U,5.113,z+.012,.021,7.421,0x80b9e8,-1)
      for(let q=0;q<29;q++){
-      const y=3.797+q*.306+.055*sin(q*34+j*3)
+      const y=5.137+q*.255+.055*sin(q*34+j*3)
       panel(m,U,y,z+.035,.064,.071,(q+j)%3?0xc1ebff:0x79b1f8,-1)
      }
     }
     m.glow(x,7.235,z+.097,1.56,0x5290d8)
    }
   }
-  signed(m,0,8.18,.913,6.42,.911,'С НОВЫМ ГОДОМ!','#40536e','#c5f3ff')
-  cap(m,0,14.018,.33,13.153,.286,stone,.258)
-  panel(m,0,13.726,.812,13.078,.047,0x93daff,-1)
+  signed(m,0,9.18,.913,6.42,.911,'С НОВЫМ ГОДОМ!','#40536e','#c5f3ff')
+  cap(m,0,13.86,.33,15.153,.286,stone,.258)
+  panel(m,0,13.726,.812,15.078,.047,0x93daff,-1)
   m.box(0,12.901,1.057,1.831,2.134,.197,brass,23)
   panel(m,0,11.917,1.168,1.644,1.946,0xe7d197)
   // Simplified ship and the wavy base on the shield.

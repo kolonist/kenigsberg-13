@@ -420,7 +420,13 @@ function buildCity(){
  // Run the seeded layout once. Reserve its footprint while planning, then
  // replace generic planting and furniture only inside hand-built parks.
  let planning=true
- const landscaped=(x,z)=>exchange.plaza(x,z)||planning&&(islandGarden(x,z)||memorialGarden(x,z))
+ const parisStairs=(x,z)=>{
+  const [u,v,a]=district.doors.mall
+  if(abs(x-u)>12||abs(z-v)>12)return false
+  const d=(x-u)*sin(a)+(z-v)*cos(a)
+  return d>0&&d<9&&abs((x-u)*cos(a)-(z-v)*sin(a))<4.2
+ }
+ const landscaped=(x,z)=>exchange.plaza(x,z)||planning&&(islandGarden(x,z)||memorialGarden(x,z)||bisonGarden(x,z)||parisStairs(x,z))
  const placeholders=new Set()
  function tree(x,z,size=1){
   if(!plant(x,z,.21*size))return
@@ -819,6 +825,7 @@ function buildCity(){
    if(landscaped(list[i][0],list[i][1]))list.splice(i,1)
  for(let i=walls.length-1;i>=0;i--)if(placeholders.has(walls[i]))walls.splice(i,1)
  planning=false
+ fightingBison(ctx)
  const memorialHeight=motherRussia(ctx)
  exchange.square(ctx)
  islandWalk(ctx,nearby)

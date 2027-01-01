@@ -943,29 +943,27 @@ const {north,victorySquare,motherRussia,memorialGarden}=(()=>{
     m.box(0,H-.084,.019,w+.089,.177,.289,0x8e7155)
     m.box(0,H+.05,.024,w+.095,.091,.314,snow,3)
     if(i===5||i===6){
-     const s=i===6?-1:1,span=i===6?6.539:6.968
-     curtain(m,s*(w-span)/2,.144,.069,span,8.314,5,5,0x8dd6ef,0x354647)
-     band(m,s*(w*.5-span),.091,0,.229,8.664,nickel,.228)
-     const width=w-span,x=-(span/2)*s
-     pane(m,x,-.16,.037,width,8.723,0x6a4840,10,2,4)
-     curtain(m,x,.052,.082,width,3.126,4,2,0x667376,steel)
-     glassDoor(m,x,.088,.149,2.117,2.426,0x777e7a,pale)
-     pane(m,x,3.26,.092,width,5.32,0x574843)
-     for(const side of [-1,1]){
-      const u=x+side*(width*.226)
-      const tone=i===6?(side===1?0x543a47:0x253342):(side===1?0x8d734d:0x333333)
-      band(m,u,3.621,.126,width*.437,3.887,tone,.069)
-      pane(m,u,3.681,.206,width*.404,.036,nickel)
-      pane(m,u,7.414,.206,width*.404,.031,nickel)
-      // Independent, faded winter campaign prints inside each bay.
-      disc(m,u,5.844,.218,.648,side===1?0xc7b68d:0x776451)
-      disc(m,u+side*.121,5.998,.233,.582,tone)
-      for(let j=0;j<6;j++)pane(m,u,4.114+j*.127,.229,(j%2?.162:.213)*width,.041,0xc0ad95)
-     }
+     // The two glazed shop walls turn slightly at the open portico.
+     const s=i===6?-1:1,span=w-4.32,x=s*(w-span)/2
+     curtain(m,x,.13,.073,span,8.52,6,6,0x93c5db,0x506365)
+     band(m,s*(w/2-.117),0,.113,.253,8.786,nickel,.217)
+     const u=-s*span/2
+     pane(m,u,-.12,.045,4.32,8.872,0x283335)
+     curtain(m,u,.078,.073,4.29,8.656,4,4,0x567685,steel)
+     glassDoor(m,u,.058,.162,2.369,2.568,0x364548,pale)
      if(i===6){
-      disc(m,-2.631,5.086,.126,.583,0xdfbb6d)
-      disc(m,-2.631,5.086,.143,.394,0x654832)
-      m.label(-.564,5.101,.15,3.32,.618,'Британника','#e2c99b','#483429',0,'glass')
+      disc(m,x-1.837,4.247,.167,.479,0xd78e33)
+      disc(m,x-1.837,4.247,.181,.324,0x674529)
+      m.label(x+.272,4.241,.183,3.126,.583,'ЯНТАРЬ','#e2c99b','#483429',0,'glass')
+     }else{
+      m.label(x-.82,2.947,.164,3.718,.737,'Борщ & Сало','#9d392b','#efe2cc',0,'glass')
+      m.label(x-.82,5.235,.162,3.84,.722,'Британника','#e2c99b','#483429',0,'glass')
+      const X=w/2-1.365
+      for(let j=0;j<7;j++){
+       const y=1.42+j*.932
+       band(m,X,y,.13,2.452,.905,[0x722e2c,0xb6923f,0x3e6579,0x45535d,0x533644,0x404465,0x724641][j],.07)
+       for(let r=0;r<3;r++)pane(m,X,y+.237+r*.181,.213,r===1?1.933:1.04,.057,pale)
+      }
      }
     }else if(i===0){
      curtain(m,w*.5-1.144,.311,.044,2.298,8.12,2,5,0x92bece,steel)
@@ -1011,7 +1009,7 @@ const {north,victorySquare,motherRussia,memorialGarden}=(()=>{
      }
     }
    })
-   if(i===5||i===6)latch(ctx,f,i===5?-3.484:3.2695,.216,i===6)
+   if(i===5||i===6)latch(ctx,f,(i===5?-1:1)*(w-4.32)/2,.216,i===6)
    if(i===0){
     latch(ctx,f,-7.562,.19)
     latch(ctx,f,24.234,.234,false)
@@ -1034,25 +1032,45 @@ const {north,victorySquare,motherRussia,memorialGarden}=(()=>{
     }
    }
   })
-  // Main marquee spans both facets of the western nose.
+  // Four open bays below the signs, with the doors behind the banners.
   face(ctx,corner,base,m=>{
-   m.box(.912,9.383,.24,24.226,.215,5.512,0x6b7974,10)
-   m.box(.912,9.513,.263,24.338,.065,5.593,snow,3)
-   for(let j=-10;j<=11;j++)m.box(j*1.073+.356,9.198,.61,.112,.265,5.334,steel,10)
-   for(let j=0;j<6;j++){
-    const x=(j-2.5)*2.113+.612,z=1.473
-    m.cone(x,.073,z,.159,.159,9.141,nickel,12,10)
-    m.cone(x,-.071,z,.209,.198,.518,grit,12)
-    m.cone(x,8.854,z,.197,.238,.295,steel,12)
+   const tile=0xd4bea6,red=0x9b6554
+   for(let j=-2;j<=2;j++){
+    const x=j*2.159
+    m.box(x,4.299,1.569,.441,8.789,1.86,tile,11)
+    m.box(x,.237,1.569,.462,.538,1.905,grit,21)
+    for(let i=0;i<7;i++)m.box(x,.944+i*1.188,1.569,.449,.294,1.875,red,11)
+    for(const s of [-1,1])pane(m,x+s*.175,.549,2.519,.041,8.072,steel)
+    m.guard(x,1.57,.441,1.86,8.8)
    }
-   m.box(.612,8.767,1.568,11.081,.987,.426,steel,10)
-   m.label(.612,8.751,1.793,10.869,.855,'КЛОВЕР СИТИЦЕНТР','#9dbad9','#26303b',0,'glass')
-   for(let j=0;j<3;j++){
-    const x=-2.816+j*3.431
-    m.box(x,9.014,2.262,.284,.11,.286,j===1?warm:ivory,j===1?-1:0)
+   for(let j=-2;j<2;j++){
+    const x=(j+.5)*2.159,c=j%2?0x493548:0xcec4af,k=j%2?0xd4b592:0x564647
+    for(const s of [-1,1])m.beam([x+s*.711,6.359,2.188],[x+s*.711,8.787,2.188],.023,steel)
+    m.box(x,4.968,2.188,1.628,3.052,.049,c,5)
+    for(let i=0;i<2;i++)m.box(x,3.439+i*3.052,2.189,1.667,.041,.064,nickel)
+    disc(m,x,5.338,2.222,.464,k)
+    disc(m,x+.104,5.442,2.229,.387,c)
+    for(let i=0;i<4;i++)pane(m,x,4.007+i*.122,2.223,i===3?1.185:.783,.042,k)
+    m.box(x,3.187,1.227,1.762,.099,2.326,steel,10)
+    m.box(x,3.118,1.693,.313,.056,.195,warm,-1)
+    m.glow(x,3.041,1.693,.515,0xffdb91)
+   }
+   m.box(.984,8.974,1.075,24.181,.774,3.169,tile,11)
+   for(let i=-9;i<=11;i++)pane(m,i*1.131,8.594,2.664,.019,.743,slate)
+   for(let i=-14;i<=16;i++){
+    const x=i*.789
+    m.box(x,9.506,1.55,.064,.17,4.427,steel,10)
+    if(i<16)m.flat(x+.394,9.57,1.55,.735,4.382,0x95afb2,17)
+   }
+   for(let j=0;j<5;j++)m.box(.798,9.581,.312+j*.863,23.827,.073,.06,nickel)
+   m.box(.798,9.64,3.781,23.931,.077,.106,snow,3)
+   m.label(0,8.956,2.697,6.879,.699,'ТОРГОВЫЙ ЦЕНТР','#244c83','#dbcbb0',0,'glass')
+   for(const s of [-1,1]){
+    const x=s*7.818
+    m.label(x,8.959,2.698,4.181,.702,'Кловер Сити-центр','#224d3b','#dbcbb0',0,'glass')
+    for(let j=0;j<4;j++)disc(m,s*3.911+.118*sin(j*PI/2),8.946+.118*cos(j*PI/2),2.71,.132,j%2?0x458155:0x92ad4d,9)
    }
   })
-  for(let j=0;j<6;j++)ctx.wall(...corner.at((j-2.5)*2.113+.612,1.473),.295,.31,9.237)
   face(ctx,street,base,m=>hotelWing(m,-29.912,7.664,6.895,1.774,-.487,14.957,H,true),false)
   face(ctx,street,base,m=>hotelWing(m,9.469,35.42,1.271,1.281,-.441,12.663,H,false),false)
  }
@@ -1151,8 +1169,7 @@ const {north,victorySquare,motherRussia,memorialGarden}=(()=>{
  }
 
 
- // Teatralnaya 30. Each wing has its own street elevation. The rounded
- // "ЕВРОПА" entrance is retained as the exact origin of the level transition.
+ // Teatralnaya 30. The Paris stair is centred on the OSM entrance.
  function screen(m,w,h,top,k=0x57595b){
   pane(m,0,h,.031,w,top,k,5,w/5,top/4)
   for(let i=0,n=Math.ceil(w/4);i<=n;i++)pane(m,w*(i/n-.5),h,.068,.071,top,pale)
@@ -1210,6 +1227,7 @@ const {north,victorySquare,motherRussia,memorialGarden}=(()=>{
   pane(m,x,4.049,.161,wa*.769,5.156,paper)
   for(const yy of [4.17,8.996])pane(m,x,yy,.172,wa*.689,.049,ink)
   for(let j=0;j<4;j++)pane(m,x,4.551+j*.23,.176,wa*(j===1?.543:.333),j===3?.147:.042,ink)
+  m.label(x,8.633,.205,wa*.686,.404,'ЕВРОПА','#faf2d8','#342e33',0,'glass')
   switch(variant%4){
    case 0:
     disc(m,x,7.107,.179,A*.643,ink)
@@ -1302,9 +1320,10 @@ const {north,victorySquare,motherRussia,memorialGarden}=(()=>{
     }
     wall(m,w,H,0x935448,11)
     if(i===0){
-     // The existing entrance supplies the lower bays and rounded canopy.
-     curtain(m,-5.319,3.272,.486,13.763,5.081,9,3,0x82a8ab,steel)
-     curtain(m,-5.319,11.616,.485,13.763,2.572,9,1,0x91abae,steel)
+     // Four brick advertising arches beside the Paris curtain wall.
+     for(let j=0;j<4;j++)mallBay(m,-w/2+2.057+j*4.108,4.108,relief.grade(...f.at(-w/2+2.057+j*4.108))-base,j)
+     screen(m,w,H,1.724)
+     m.label(-4.091,H+.942,.145,8.762,1.154,'ЕВРОПА','#f6eedc','#474546',0,'glass')
      pane(m,0,14.804,.072,w,.185,ivory)
     }else if(i===1||i===10){
      curtain(m,0,.484,.038,w-.345,13.862,3,8,0x7ca7b4,steel)
@@ -1319,10 +1338,9 @@ const {north,victorySquare,motherRussia,memorialGarden}=(()=>{
    if(i===9)latch(ctx,f,-w*.2,.211,false)
   })
   ctx.lineWall(...entry.at(-4,.68),...entry.at(4,.68),.15,3.8)
-  ctx.lineWall(...entry.at(-20.5,.58),...entry.at(-4,.58),.109,3.1)
   face(ctx,entry,base,m=>entranceModel(m,'mall'))
   ctx.spot(...entry.at(0,.56),'enter','mall',a)
-  ctx.light(x+sin(a),2.5,z+cos(a),7,0xffcf96)
+  ctx.light(x+sin(a)*2.18,3.82,z+cos(a)*2.18,8,0xffcf96)
   const side=edge(p,3),u=side.L*(.497*.125-.503*.5)
   const [sx,sz]=side.at(u)
   ctx.spot(...side.at(u,.603),'enter','mall',side.a)
