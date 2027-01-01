@@ -1030,7 +1030,16 @@ function createGame(){
  const bookPages=()=>memory.found.filter(id=>archive[id]&&posted(id)).reverse()
  function pinAddress(id){
    const directions=memory.directions??=[]
-   if(!directions.includes(id)){clue(()=>directions.push(id));write(saveKey,memory)}
+   if(directions.includes(id))return
+   clue(()=>directions.push(id))
+   return write(saveKey,memory)
+ }
+ function readSlip(note,saved){
+   const [title,kind,body]=note,bag=saved===undefined
+   const status=bag?'':saved?' · В сумке':' · Только до перезагрузки'
+   sound.fx('paper')
+   overlay(bag?'bagSlip':'doorSlip','<article class="shift letter"><header>'+kind+status+'</header><h2>'+title+'</h2><p>'+body+'</p><nav>'+
+     button('back',bag?'В сумку':freshInk.length?'На карту':'Закрыть')+'</nav></article>')
  }
  function book(){
   sound.fx('paper')
@@ -2414,6 +2423,8 @@ function createGame(){
    reading=null;caption.classList.remove('reading')
  }
  function study(s,text,seconds){
+   // A held walking key must not dismiss a new address on its first frame.
+   if(freshInk.length)stop()
    say(text,seconds)
    reading={spot:s,text,x:P.x,z:P.z,a:P.a,room}
    caption.classList.add('reading')
@@ -2495,7 +2506,7 @@ function createGame(){
    if(reading){
      const same=target===reading.spot
      endReading()
-     if(same)return
+     if(showInk()||same)return
    }
    if(gallery?.deck||target?.kind==='overlook'){
     stop();sound.fx('click')
@@ -2532,8 +2543,10 @@ function createGame(){
      if(d.key&&memory.flatDoors?.[d.code]===undefined&&!collected(d.key)){
        sound.fx('locked')
        const seen=memory.triedLocks??=[]
-       if(!seen.includes(d.key)){clue(()=>seen.push(d.key));write(saveKey,memory)}
-       say(apartmentKeys[d.key].hint,7.4);showInk()
+       if(!seen.includes(d.key)){
+         clue(()=>seen.push(d.key))
+         readSlip(addressSlips().get('lock-'+d.key),write(saveKey,memory))
+       }else say(apartmentKeys[d.key].hint,7.4)
        return
      }
      if(d.key&&memory.flatDoors?.[d.code]===undefined){
@@ -2596,9 +2609,13 @@ function createGame(){
        write(saveKey,memory)
        flashPlace('Обратный билет · '+marks.length+' / 4 · '+(marks.length===4?'К шкафчикам в «Париже»':'В блокноте'))
      }
+     if(target.forward){
+       const saved=pinAddress(target.forward)
+       if(saved!==undefined)readSlip(addressSlips().get('forward-'+target.forward),saved)
+       return
+     }
      study(target,target.line,4.4);sound.fx(target.effect||'paper',.14,.53)
-     if(target.forward)pinAddress(target.forward)
-     showInk();return
+     return
    }
    if(kind==='story'){
      if(id==='loft'&&!memory.modelLit&&Object.keys(errands).every(k=>memory.found.includes(k+'+'))){
@@ -2696,7 +2713,6 @@ function createGame(){
        scarfAt=time;scarfTick=-1;sound.fx('hinge')
        study(target,'На бирке штамп школы искусств. Эпроновская, 31.',3.1)
      }else study(target,'На бирке ещё видно «Эпроновская, 31».',3.3)
-     showInk()
    }
    else if(kind=='yard')study(target,({'Шкаф на причале':'Мокрая полка. Пахнет речной тиной.','Котельная':'Стрелка зашкалила. А труба холодная.','Проезд без номера':'На бирке номер станции. Последние цифры потёрты.'})[id],4)
    else if(kind==='blocked'&&id==='river'&&target.x<0){
@@ -2848,7 +2864,11 @@ function createGame(){
   }catch(e){console.error(e);busy=false;endPreview();$('replayList').before('Не удалось открыть сцену. Попробуйте ещё раз.')}
  }
  function command(a){
-  if(a==='draw-addresses')return showInk()
+  if(a==='draw-addresses')return !reading&&showInk()
+  if(a==='map'&&reading&&freshInk.length){
+    endReading()
+    if(showInk())return
+  }
   if(rehearsal){
    if(page==='tools'&&a==='clips'){clips();return}
    if(page==='replays'){
@@ -2891,11 +2911,7 @@ function createGame(){
       return
     }
     const note=a==='cloak-slip'&&memory.cloakNote?['Шкафчик № 13','Школа искусств',transmission]:addressSlips().get(a)
-    if(note){
-      sound.fx('paper')
-      overlay('bagSlip','<article class="shift letter"><header>'+note[1]+'</header><h2>'+note[0]+'</h2><p>'+note[2]+'</p><nav>'+button('back','В сумку')+'</nav></article>')
-      return
-    }
+    if(note){readSlip(note);return}
     if(a.startsWith('inspect-')){
       const id=a.slice(8)
       if(memory.found.includes(id)&&bagPaper(id)&&!memory.pocket.includes(id)){readItem(id,'bag');return}
@@ -4962,7 +4978,10 @@ function createGame(){
     if(reading){
       if(lineT<=0||caption.textContent!==reading.text||room!==reading.room||
         hypot(P.x-reading.x,P.z-reading.z)>.22||abs(P.a-reading.a)>.1||drag||
-        abs(mx)+abs(my)>.12||['KeyW','KeyS','KeyA','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].some(k=>keys.has(k)))endReading()
+        abs(mx)+abs(my)>.12||['KeyW','KeyS','KeyA','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].some(k=>keys.has(k))){
+          endReading()
+          if(showInk())return
+        }
       else{
         buttonHint.hidden=true
         sound.update(dt,inside?.acoustics||room||weatherZone,signal,room)

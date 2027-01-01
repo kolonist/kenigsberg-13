@@ -152,11 +152,14 @@ function drawStreetPapers(m,P,city){
 }
 function drawPapers(m,inside,room){
  for(const s of inside.spots){
-   if(!(s.loose||s.kind==='slip')||removed(s,room))continue
-   if(s.loose){
-     if(m.reserve){m.reserve(s.loose.length);m.data.set(s.loose,m.used);m.used+=s.loose.length}
-     else m.v.push(...s.loose)
-     m.at().glint(...s.anchor)
+   // The note under the bell can be collected without removing the door.
+   const sheet=s.leaf?.loose?s.leaf:s
+   if(sheet!==s&&(memory.triedLocks?.includes(sheet.key)||collected(sheet.key)))continue
+   if(!(sheet.loose||s.kind==='slip')||removed(s,room))continue
+   if(sheet.loose){
+     if(m.reserve){m.reserve(sheet.loose.length);m.data.set(sheet.loose,m.used);m.used+=sheet.loose.length}
+     else m.v.push(...sheet.loose)
+     m.at().glint(...sheet.anchor)
    }else{
      const [x,y,z]=s.pos
      m.at(x,z,s.yaw,y)

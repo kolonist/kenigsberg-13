@@ -1785,8 +1785,10 @@ function makeRoom(m,id,items={},saved={}){
           const X=x-dir*(w/2+.24);
           b(X,1.451,z+.142,.12,.19,.075,iron);
           disc(X,1.46,z+.188,.039,bone);
+          const start=m.v.length;
           face(X,1.204,z+.156,.254,.222,cream,14);
           face(X,1.31,z+.161,.079,.053,0xb1996e);
+          looseSheet(start,spots.at(-1).leaf,[X,base+1.204,z+.168]);
         }
         flat(x,.021,z,vertical?.54:w,vertical?w:.54,0xc5985c,8);
       }
@@ -2368,15 +2370,19 @@ function makeRoom(m,id,items={},saved={}){
           continue;
         }
         const Z=j?turn:start,h=j*storey/2,R=spine+dir*.083;
+        // The hall partition occupies W through W+.2. Seat the flight
+        // against its stair face, leaving the first tread full at the opening.
+        const wallFace=W+.2;
         for(let i=0;i<10;i++){
           const z=Z+dir*(i+.5)*run,y=h+(i+1)*rise;
-          b(X,y-.146,z,half,.292,run+.002,stone,21);
-          b(X,y-.016,z-dir*(run/2-.022),half,.032,.066,0x766650,10);
+          const inset=!j&&i?wallFace-W:0;
+          b(X+inset/2,y-.146,z,half-inset,.292,run+.002,stone,21);
+          b(X+inset/2,y-.016,z-dir*(run/2-.022),half-inset,.032,.066,0x766650,10);
           line([R,y-.06,z],[R,y+.92,z],.033,iron);
           if(i%3===0)line([R,y+.27,z],[R,y+.73,z+dir*.33],.022,tone);
         }
         for(const a of [-1,1]){
-          const x=X+a*(half/2-.059);
+          const x=!j&&a<0?wallFace+.09:X+a*(half/2-.059);
           line([x,h-.168,Z],[x,h+1.582,Z+dir*10*run],.18,iron);
           line([x,h+1.01,Z],[x,h+2.76,Z+dir*10*run],.08,walnut,8);
         }

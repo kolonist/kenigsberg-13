@@ -113,7 +113,7 @@ function resume(){
 }
 function goBack(){
  if(page==='read')sound.eject()
- if(['read','exhibit','cloakNote'].includes(page)&&game?.command('draw-addresses'))return
+ if(['read','exhibit','cloakNote','doorSlip'].includes(page)&&game?.command('draw-addresses'))return
  if(page=='home')return
  if(page==='receiver'){bag();return}
  if(page==='replays'){game.command('tools');return}
@@ -124,7 +124,7 @@ function goBack(){
  if(page=='inspect')game.examine.back()
  else if(page==='pair')game.command('bag')
  else if(page==='tripNotes'||page==='score'&&returnPage==='book')game.book()
- else if(['errand','cloakNote','piano','score','fit','bag','passage','exhibit','directory','west','supper'].includes(page))resume()
+ else if(['errand','cloakNote','doorSlip','piano','score','fit','bag','passage','exhibit','directory','west','supper'].includes(page))resume()
  else if(page=='error')mainMenu()
  else if(page=='pause'||page==='tools')resume()
  else if((page=='read')&&returnPage=='book')game.book()
