@@ -325,8 +325,11 @@ function entranceModel(m,id,portalOnly=false){
     for(let i=0;i<7;i++)panel(-1.593,1.469+i*.026,.114,i%3===0?.282:.417,.011,brown);
     arc(-1.593,1.692,.121,0,.038,1.26,0x704830,10,tau);
     for(const s of [-1,1])for(const q of [-1,1])arc(-1.593+.235*s,1.594+q*.152,.117,0,.009,1,black,6,tau);
-    box(1.72,2.412,.084,.328,.315,.084,iron);
-    m.label(1.72,2.412,.132,.312,.294,'31','#eff1eb','#1e3755');
+    // Separate street and number plaques, on the left end of the brick wing.
+    box(-5.14,2.721,.119,1.04,.21,.079,iron);
+    m.label(-5.14,2.721,.164,1.02,.191,'ЭПРОНОВСКАЯ','#eff1eb','#1e3755');
+    arc(-5.14,2.424,.166,0,.163,1.36,0x183950,16,tau);
+    m.label(-5.14,2.424,.171,.268,.212,'31','#eff1eb','#1e3755');
     access(1.146,1.27,.11);
     return;
   }

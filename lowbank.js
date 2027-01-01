@@ -134,6 +134,10 @@ const lowbank=(()=>{
      for(let q=-2;q<=2;q++)panel(m,u+q*.134,.081,.052,.026,.325-.021*q*q,zinc)
      panel(m,u,.19,.055,.738,.024,zinc)
     }
+    // Three courses of stepped corbelling at the edge of each recessed bay.
+    for(let k=0;k<3;k++){
+      lip(m,x-w*.5,5.973-.099*k,.151,.323-.035*k,.077,.066,clay,7)
+    }
     const a=top-.443
     panel(m,x,3.124,.016,w-.271,a-3.116,clay,7,.38,2.1)
     roundhead(m,x,a,.018,w-.278,.395,0x803926)

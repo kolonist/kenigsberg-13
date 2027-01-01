@@ -388,6 +388,10 @@ function gardens(ctx,nearby,safe){
    lineWall(x-b*c,z+b*s,x+b*c,z-b*s,type==='rail'?.067:type==='bed'?.84:.74,type==='cycle'?1.1:.88)
    job(x,z,m=>streetKit(m,type,0,.013,0,seed),true,a)
  }
+ // The old roundabout straddled the east goal on way 1307913680.
+ // Refit it after the seeded passes to keep the other yards unchanged.
+ const move=additions.find(([x,z,k])=>k==='play'&&ctx.landscaped(x,z)&&hypot(x+157.27,z-257.76)<.1)
+ if(move)furnish(-152,259,move[4],'play',move[3])
  ctx.parking=parking
  return {additions,clues,fixtures}
 }
@@ -642,4 +646,432 @@ function pigeons(city){
      }
    }
  }
+}
+
+// Mapped equipment replaces seeded filler only within its footprint.
+// Locals are metres along the short (X) and long (Z) edges of each court.
+gardens.survey=function(){
+ const radii={seat:1.13,basket:.37,rack:1.15,bins:2.1,bars:1.72,slide:2.15,play:2.12}
+ const sites=district.courts.filter(([,k])=>k!=='most')
+ const reserved=(x,z)=>sites.some(([,k,X,Z,a,w,l])=>{
+   const dx=x-X,dz=z-Z
+   if(!w)return abs(dx)<3&&hypot(dx,dz)<radii[k]+.48
+   if(abs(dx)+abs(dz)>l+w+4)return false
+   return abs(dx*cos(a)-dz*sin(a))<w/2+.92&&abs(dz*cos(a)+dx*sin(a))<l/2+.92
+ })
+ function install(ctx,nearby,safe,commit){
+  const {job,projected,lineWall,light,tree,bench,corners}=ctx
+  const road=roadIndex(ctx.roads.concat(ctx.paths,ctx.tracks))
+  const steel=0x30414a,snow=0xdde1e0,teal=0x32736c,rust=0xaa5038,oak=0xab7541,cream=0xe0d5bf
+  function nearest(x,z){
+   let gap=Infinity,angle=0
+   for(const [u,v,U,V,,,w] of road(x,z)){
+    const a=U-u,b=V-v,f=clamp(((x-u)*a+(z-v)*b)/(a*a+b*b||1))
+    const dx=u+a*f-x,dz=v+b*f-z,d=hypot(dx,dz)-w/2
+    if(d<gap){gap=d;angle=Math.atan2(dx,dz)}
+   }
+   return [gap,angle]
+  }
+  const free=(x,z,r)=>!nearby(x,z).some(([u,v,w,d,h,b=0])=>b<2&&abs(x-u)<w*.5+r&&abs(z-v)<d*.5+r)
+  function frame(x,z,a){
+   const at=(u,v)=>[x+u*cos(a)+v*sin(a),z-u*sin(a)+v*cos(a)]
+   const bar=(u,v,U,V,d,h)=>lineWall(...at(u,v),...at(U,V),d,h)
+   const draw=(fn,detail=false)=>job(x,z,fn,detail,a)
+   const paint=fn=>projected(x,z,fn,false,a)
+   return {at,bar,draw,paint}
+  }
+  function fence(x,z,a,L,style){
+   const mesh=style==='mesh',h=mesh?2.36:style==='low'?.73:1.53
+   const c=mesh?teal:steel,N=Math.ceil(L/2.36)
+   const {bar,paint}=frame(x,z,a)
+   bar(-L/2,0,L/2,0,.097,h)
+   paint(m=>{
+    for(let i=0;i<=N;i++){
+     const u=L*(i/N-.5)
+     m.box(u,h/2,0,.086,h,.086,c)
+     m.box(u,.098,0,.157,.211,.157,0x777368,21)
+     m.box(u,h+.015,0,.123,.046,.128,snow,3)
+    }
+    for(const y of [.18,h-.159])m.box(0,y,0,L,.051,.041,c)
+    if(mesh){
+     for(const s of [-1,1])for(let t=-h;t<L;t+=.244){
+      const p=max(t,0),q=min(t+h,L),at=(u,y)=>[u-L*.5,s>0?u-t+y:h-u+t+y,0]
+      if(p<q)m.quad(at(p,0),at(q,0),at(q,.016),at(p,.016),0x466459)
+     }
+    }else{
+     const n=Math.ceil(L/.179)
+     for(let j=1;j<n;j++){
+      const u=L*(j/n-.5)
+      m.quad([u-.018,.105,0],[u+.018,.105,0],[u+.018,h-.073,0],[u-.018,h-.073,0],c)
+      m.quad([u,.105,-.017],[u,.105,.017],[u,h-.073,.017],[u,h-.073,-.017],c)
+     }
+    }
+   })
+  }
+  // The unmarked pitches share a small-sided football layout. Netting
+  // is recessed so the front of either goal stays completely open.
+  function field(x,z,a,W,L,tennis,half){
+   const {at,bar,paint}=frame(x,z,a),w=W/2-.46,d=L/2-(tennis?.44:1.2)
+   paint(m=>{
+    m.flat(0,.033,0,W,L,tennis?0xa66652:0x688577,1,1.32)
+    const mark=(x,z,w,d)=>m.flat(x,.046,z,w,d,cream)
+    mark(0,0,2*w,.059)
+    if(!tennis)for(let i=0;i<32;i++){
+     const P=(j,r)=>[r*cos(j*PI/16),.046,r*sin(j*PI/16)]
+     m.quad(P(i,1.46),P(i,1.52),P(i+1,1.52),P(i+1,1.46),cream)
+    }
+    for(const s of [-1,1]){
+     mark(s*w,0,.06,2*d);mark(0,s*d,2*w,.06)
+     if(tennis){mark(s*(w-.38),0,.05,2*d);mark(0,s*d*.56,2*w-.76,.056);mark(0,0,.05,d*1.12)}
+     else{
+      const k=min(2.4,w-.54)
+      mark(0,s*(d-2),2*k,.058)
+      for(const q of [-1,1])mark(k*q,s*(d-1),.061,2)
+     }
+     m.flat(s*(W*.5-.133),.044,0,.244,L,snow,3)
+    }
+   })
+   if(tennis){
+    bar(-w,0,w,0,.08,.91)
+    paint(m=>{
+     for(const s of [-1,1])m.box(w*s,.482,0,.09,.96,.092,teal)
+     for(let i=1;i<=8;i++)m.box(0,.109*i,0,2*w,i===8?.049:.012,.015,i===8?cream:steel)
+     for(let j=1;j<29;j++)m.box(w*(j/15-1),.467,0,.012,.82,.014,steel)
+    })
+    return
+   }
+   for(const s of [-1,1]){
+    if(half&&s<0)continue // North end of the school pitch falls behind the boundary.
+    const F=frame(...at(0,s*d),s<0?a+PI:a)
+    for(const t of [-1,1])F.bar(1.43*t,0,1.43*t,.92,.097,1.99)
+    F.bar(-1.43,.92,1.43,.92,.067,1.91)
+    F.paint(m=>{
+     for(const t of [-1,1]){
+      const u=t*1.43
+      m.box(u,1,0,.091,2,.096,cream)
+      for(let j=0;j<4;j++)m.box(u,.22+.49*j,0,.094,.24,.1,rust)
+      m.beam([u,.071,.92],[u,1.964,.37],.044,steel)
+      for(const [h,v] of [[.071,.92],[1.964,.37]])m.box(u,h,v*.5,.046,.043,v,steel)
+      for(let j=0;j<11;j++)m.box(u,.146+j*.171,.44-.025*j,.021,.015,.88-.05*j,cream)
+     }
+     m.box(0,1.97,0,2.921,.104,.104,cream)
+     m.box(0,2.032,0,2.95,.036,.113,snow,3)
+     for(let i=-9;i<=9;i++){
+      const u=1.43*i/9
+      m.beam([u,.071,.92],[u,1.964,.37],.014,cream)
+      m.box(u,1.96,.19,.014,.017,.38,cream)
+     }
+     for(let j=0;j<=12;j++)m.box(0,.071+j*.157,.92-j*.0458,2.86,.017,.016,cream)
+     m.shadow(0,.055,.34,4.24,1.34)
+    })
+   }
+  }
+  // Slots between the paired piers of the viaduct. The old stairs and
+  // the transverse walks pass through the gaps between the courts.
+  function arena(x,z,a){
+   const {at}=frame(x,z,a)
+   for(const v of [-18.1,7.6,22.58]){
+    const [X,Z]=at(0,v),F=frame(X,Z,a)
+    F.paint(m=>{
+     m.flat(0,.034,0,9.98,12.58,0x487881,1,1.7)
+     m.flat(0,.038,-3.93,3.54,3.85,0xb36a43,1,1.7)
+     for(const t of [-1,1]){
+      m.flat(4.65*t,.048,0,.069,11.76,cream)
+      m.flat(0,.048,5.88*t,9.34,.067,cream)
+      m.flat(1.76*t,.048,-3.93,.069,3.85,cream)
+     }
+     m.flat(0,.048,-2,3.57,.066,cream)
+     for(const [z,r] of [[-2,1.74],[-5.22,4.57]])for(let i=0;i<24;i++){
+      const p=(j,d)=>[d*cos(j*PI/24),.049,z+d*sin(j*PI/24)]
+      m.quad(p(i,r),p(i,r+.062),p(i+1,r+.062),p(i+1,r),cream)
+     }
+    })
+    F.bar(-.21,-6.12,.21,-6.12,.39,3.44)
+    F.draw(m=>{
+     m.box(0,1.592,-6.12,.168,3.17,.169,steel)
+     m.box(0,.96,-6.12,.522,1.92,.39,0x29435c,6)
+     m.beam([0,2.07,-6.1],[0,3.11,-4.96],.106,steel)
+     m.box(0,3.147,-5.56,.146,.119,1.28,steel)
+     m.box(0,3.167,-4.91,1.783,1.129,.098,cream,6)
+     for(const s of [-1,1]){
+      m.box(.302*s,3.082,-4.852,.049,.46,.023,rust)
+      m.box(0,3.082+s*.21,-4.852,.63,.047,.021,rust)
+     }
+     const ring=(j,t=0)=>[(.231-.071*t)*cos(j*PI/7),2.886-t*.329,-4.561+(.231-.071*t)*sin(j*PI/7)]
+     m.box(0,2.886,-4.787,.131,.056,.166,rust)
+     for(let j=0;j<14;j++){
+      m.beam(ring(j),ring(j+1),.029,rust)
+      for(const s of [-1,1])m.beam(ring(j),ring(j+s*2,1),.009,cream)
+     }
+     for(const s of [-1,1])m.box(.739*s,6.248,0,.039,.873,.035,steel)
+     m.box(0,5.845,0,1.82,.149,.38,steel)
+     m.flat(0,5.762,0,1.746,.34,0xdafbff,-1)
+     m.glow(0,5.681,0,1.69,0xbde8f7)
+    })
+    light(X,5.42,Z,8.6,0xc3ebff)
+    for(const s of [-1,1])fence(...at(s*5.25,v>20?v+1.23:v-2.2),a+PI/2,v>20?3.48:5.37,'mesh')
+   }
+  }
+  function ladder(F,slide=false){
+   const z=slide?-.72:0
+   F.bar(-1.09,z,1.09,z,.14,2.24)
+   if(slide)F.bar(.58,-1.23,.58,1.49,.7,1.26)
+   else F.bar(.63,-.69,.63,.69,.97,1.17)
+   F.paint(m=>{
+    for(const x of [-1.09,-.015,1.09]){
+     m.box(x,1.106,z,.085,2.218,.085,teal)
+     m.box(x,2.231,z,.108,.042,.105,snow,3)
+     m.box(x,.123,z,.168,.218,.172,steel)
+    }
+    for(let i=1;i<=9;i++)m.box(-.55,i*.23,z,1.097,.043,.041,i%3?oak:rust)
+    m.box(.54,2.097,z,1.12,.076,.077,steel)
+    for(const s of [-1,1]){
+     const x=.56+s*.397
+     if(slide){
+      m.box(x,.731,-1.24,.07,1.481,.068,rust)
+      m.box(x,1.366,-.94,.085,.607,.681,oak,8)
+      m.beam([x,1.319,-.609],[x,.339,1.229],.113,rust)
+      m.beam([x,.339,1.229],[x,.298,1.673],.098,rust)
+      m.beam([x,.04,-1.699],[x,1.109,-1.184],.083,teal)
+      m.box(x,.144,1.25,.072,.296,.073,steel)
+     }else{
+      for(const v of [-.511,.511])m.box(x,.598,v,.064,1.218,.07,teal)
+      m.box(x,1.18,0,.074,.071,1.44,oak)
+     }
+    }
+    if(slide){
+     for(let i=1;i<=5;i++)m.box(.56,i*.217,-1.702+i*.103,.79,.047,.124,oak,8)
+     m.box(.56,1.081,-.861,.793,.065,.72,teal)
+     m.quad([.155,1.112,-.543],[.961,1.112,-.543],[.961,.194,1.221],[.155,.194,1.221],0xabb7bb,10)
+     m.flat(.56,.198,1.443,.784,.461,snow,3)
+    }
+    m.shadow(0,.067,0,3.98,slide?3.7:1.88)
+   })
+  }
+  function cradle(F,wood){
+   const body=wood?0x936643:teal
+   F.bar(-1.16,-.51,-1.16,.51,.127,2.49)
+   F.bar(1.16,-.51,1.16,.51,.127,2.49)
+   F.bar(-.52,0,.52,0,.39,.61)
+   F.paint(m=>{
+    for(const s of [-1,1]){
+     for(const q of [-1,1])m.beam([s*1.16,0,q*.517],[s*1.16,2.52,0],.124,body)
+     m.box(s*1.16,.867,0,.097,.083,.695,body)
+     m.box(.583*s,2.406,0,.13,.177,.169,steel)
+     for(const q of [-1,1])m.beam([s*.584,2.41,0],[s*.518,.506,q*.161],.021,steel)
+    }
+    m.box(0,2.493,0,2.658,.129,.15,body)
+    m.box(0,2.584,0,2.533,.055,.148,snow,3)
+    m.box(0,.474,0,1.08,.089,.42,wood?oak:rust,8)
+    m.flat(0,.524,.029,1.01,.336,snow,3)
+    m.shadow(0,.066,0,2.53,1.42)
+   })
+  }
+  function sandbox(F){
+   for(const s of [-1,1])F.bar(-1.15,.356*s,1.15,.356*s,.797,.34)
+   F.paint(m=>{
+    m.box(0,.134,0,2.96,.237,1.52,0xc0ad8e,1)
+    for(const s of [-1,1]){
+     m.box(0,.154,s*.805,3.09,.314,.11,teal,8)
+     m.box(s*1.51,.154,0,.11,.314,1.61,rust,8)
+     m.box(0,.351,s*.824,3.25,.081,.234,oak,8)
+     m.flat(0,.396,s*.85,3.22,.169,snow,3)
+    }
+    for(let i=0;i<15;i++){
+     const x=1.09*cos(i*2.39),z=.53*sin(i*1.21)
+     m.cone(x,.226,z,.34,.115,.049+.083*cos(i*.77)**2,0xd9d3c4,6,3)
+    }
+    m.cone(.318,.252,.263,.102,.136,.213,rust,9,10)
+    m.cone(.318,.466,.263,.121,.121,.01,0x552a1a,9)
+    m.shadow(0,.055,0,4.52,2.7)
+   })
+  }
+  // An open timber frame around the mapped ring. Several empty bays
+  // connect the centre of the swing to the surrounding park.
+  function carousel(x,z,r){
+   const pt=i=>[x+sin(i*PI/6)*r,z+cos(i*PI/6)*r]
+   for(let j=0;j<12;j++){
+    const [u,v]=pt(j),a=(j+.5)*PI/6,L=2*r*sin(PI/12)
+    const F=frame(...pt(j+.5).map((w,k)=>mix(k?z:x,w,cos(PI/12))),a)
+    ctx.wall(u,v,.161,.161,2.71)
+    const occupied=j%3!==0
+    if(occupied)F.bar(-.42,0,.42,0,.39,.69)
+    F.paint(m=>{
+     m.box(-L/2,1.342,0,.153,2.693,.153,oak,8)
+     m.box(-L/2,.154,0,.19,.3,.19,steel)
+     m.box(0,2.648,0,L+.084,.185,.172,oak,8)
+     m.flat(0,2.75,0,L,.168,snow,3)
+     for(const s of [-1,1])m.beam([s*L/2,2.08,0],[s*(L/2-.49),2.643,0],.088,oak)
+     if(!occupied)return
+     for(const s of [-1,1])m.beam([s*.517,2.63,0],[s*.44,.495,0],.021,steel)
+     m.box(0,.497,0,.977,.083,.406,oak,8)
+     m.flat(0,.541,.04,.964,.316,snow,3)
+     m.shadow(0,.058,0,1.824,.99)
+    })
+   }
+  }
+  function courtLight(x,z,a,tall){
+   const H=tall?5.84:3.58,c=tall?0xcde3f7:0xffcf84
+   ctx.wall(x,z,.21,.21,H)
+   job(x,z,m=>{
+    m.cone(0,-.041,0,.138,.101,.48,steel,8,10)
+    m.cone(0,.381,0,.086,.061,H-.39,steel,8,10)
+    m.box(0,H,.31,.069,.077,.747,steel)
+    m.beam([0,H-.54,0],[0,H,.53],.047,steel)
+    if(tall){
+     m.box(0,H,.64,1.169,.065,.076,steel)
+     for(const s of [-1,1]){
+      m.box(s*.35,H-.09,.64,.553,.168,.417,steel,10)
+      m.box(s*.35,H-.18,.64,.485,.042,.353,c,-1)
+      m.box(s*.35,H+.016,.64,.546,.033,.42,snow,3)
+     }
+    }else{
+     m.cone(0,H-.42,.63,.159,.217,.351,c,9,-1)
+     m.cone(0,H-.106,.63,.311,.071,.142,teal,9,10)
+     m.cone(0,H-.072,.63,.282,.069,.126,snow,9,3)
+     m.cone(0,H-.451,.63,.133,.188,.052,steel,9)
+    }
+    m.glow(0,H-.292,.63,1.37,c)
+   },false,a)
+   light(x+.63*sin(a),H-.43,z+.63*cos(a),tall?9:6.8,c)
+  }
+  // Timber table with two fixed benches and a patch of snow brushed
+  // away from the chequerboard. Keep the end of each plank supported.
+  function table(F){
+   for(const v of [-.69,0,.69])F.bar(-.94,v,.94,v,v?.358:.682,v?.46:.788)
+   F.paint(m=>{
+    for(const s of [-1,1]){
+     const u=s*.755
+     m.box(u,.335,0,.094,.1,1.654,steel)
+     for(const t of [-1,1]){
+      m.beam([u,0,t*.53],[u,.717,t*.192],.096,teal)
+      m.box(u,.67,t*.284,.105,.093,.173,teal)
+      m.box(0,.443,t*.698+s*.088,2.179,.093,.166,oak,8)
+      m.flat(s*.862,.495,t*.699,.418,.319,snow,3)
+     }
+    }
+    for(let i=-2;i<=2;i++)m.box(0,.746,i*.151,2.2,.085,.146,oak,8)
+    for(const s of [-1,1])m.flat(s*.767,.794,0,.646,.719,snow,3)
+    for(let i=0;i<8;i++)for(let j=0;j<8;j++)
+     m.flat((i-3.5)*.069,.795,(j-3.5)*.069,.069,.069,(i+j)%2?steel:cream)
+    m.shadow(0,.05,0,3.54,2.6)
+   })
+  }
+  function bins(F,separate){
+   const n=separate?4:3,d=separate?.86:1.05,w=n*d+.27
+   F.bar(-(w-1)/2,0,(w-1)/2,0,1.09,1.23)
+   F.bar(-w/2,-.54,w/2,-.54,.112,1.54)
+   F.paint(m=>{
+    m.flat(0,.037,0,w+.39,1.87,0x9b9792,21)
+    m.box(0,.781,-.543,w,1.53,.088,0x456259,10)
+    m.box(0,1.566,-.543,w+.13,.069,.156,snow,3)
+    for(let j=0;j<=n*5;j++)m.box(w*(j/(n*5)-.5),.78,-.544,.047,1.52,.118,teal)
+    for(let i=0;i<n;i++){
+     const u=(i-(n-1)/2)*d,c=separate?[0xb2943a,0x2a7660,0x325d81,0x55595a][i]:[teal,steel,teal][i]
+     for(const s of [-1,1]){
+      for(const t of [-1,1])m.box(u+s*d*.31,.14,t*.249,.124,.181,.158,steel)
+      m.box(u+s*d*.316,.642,.403,.043,.837,.053,c)
+     }
+     m.box(u,.619,0,d*.831,.846,.766,c,10)
+     m.box(u,.759,.395,.306,.197,.025,cream,21)
+     m.box(u,1.107,0,d*.932,.143,.866,steel)
+     m.box(u,1.181,0,d*.911,.065,.852,c)
+     m.flat(u,1.218,-.09,d*.897,.597,snow,3)
+     m.shadow(u,.056,.031,1.74,1.62)
+    }
+   })
+  }
+  for(const [id,k,x,z,heading,W,L,tiles] of sites){
+   const [gap,angle]=nearest(x,z)
+   const a=heading??angle,F=frame(x,z,a)
+   if(k==='field'||k==='tennis')field(x,z,a,W,L,k==='tennis',id===1163322795)
+   if(k==='arena')arena(x,z,a)
+   if(k==='field'&&id!==1163322795){
+    for(const s of [-1,1]){
+     const [u,v]=F.at(s*(W*.5-.19),s*L*.294)
+     if(free(u,v,.58))courtLight(u,v,a-s*PI/2,true)
+    }
+   }
+   if(k==='bars')ladder(id===8851164217?frame(x,z,a+PI):F)
+   if(k==='slide')ladder(F,true)
+   if(k==='swing')carousel(x,z,W/2)
+   if(k==='bins')bins(id===11243532242?frame(x,z,-1.31):F,id===11243532242)
+   if(k==='play'){
+    const under=id===1088943359
+    if(id===1275336296)table(frame(...F.at(3.21,0),a+PI/2))
+    if(!under&&W&&id!==1312010056){
+     const [u,v]=F.at(-W*.44,L*.31)
+     if(free(u,v,.62)&&nearest(u,v)[0]>.46)courtLight(u,v,a+PI/2,false)
+    }
+    if(tiles)projected(x,z,m=>{
+     m.at()
+     for(let i=0;i<tiles.length;i+=2)m.point([tiles[i],.034,tiles[i+1]],under?0x50767b:0xab926c,1,tiles[i]/1.48,tiles[i+1]/1.48)
+    })
+    if(under){
+     // The stair axes through this short bay must remain usable below.
+     cradle(frame(...F.at(0,1.73),a),true)
+     ladder(frame(...F.at(0,-.89),a))
+    }else if(id===1312010056)cradle(frame(...F.at(-2.31,-.34),a),false)
+    else if(L>12){
+     ladder(frame(...F.at(0,-L*.261),a),true)
+     cradle(frame(...F.at(0,L*.267),a),true)
+     sandbox(frame(x,z,a+PI/2))
+    }else if(id===1085817456||id===12131460220)sandbox(F)
+    else if(id===1567260994||id===12131460219)cradle(F,false)
+    else ladder(F,true)
+   }
+   if(k==='seat'){
+    const alley=id>=9211131381&&id<=9211131388
+    if(free(x,z,.59)&&!safe(x,z))bench(x,z,alley?-.162+(id>=9211131385?PI:0):id>=6945583736&&id<=6945583739?.188+(x<91?1:-1)*PI/2:a)
+   }
+   if(k==='basket'&&free(x,z,.27)){
+    ctx.wall(x,z,.41,.41,.75)
+    F.draw(m=>{
+     m.cone(0,0,0,.206,.245,.691,teal,10,10)
+     m.cone(0,.663,0,.251,.254,.067,steel,10)
+     m.cone(0,.731,0,.207,.207,.007,0x181921,10)
+     m.tri([-.128,.744,.076],[.09,.712,-.132],[.061,.841,.11],cream)
+     m.shadow(0,.041,0,1.21,1)
+    })
+   }
+   if(k==='rack'&&free(x,z,.68)&&(id===6989874486||gap>.43&&!safe(x,z))){
+    F.bar(-.925,0,.925,0,.423,1.08)
+    F.draw(m=>streetKit(m,'cycle',0,0,0,id))
+   }
+   commit()
+  }
+  for(const [id,style,p] of district.fences)corners(p,(x,z,u,v,L,a)=>{
+   // Limit continuous runs and leave openings for informal shortcuts.
+   const n=Math.ceil(L/13),len=L/n-(n>1?2.19:0)
+   if(len<1.53)return
+   for(let j=0;j<n;j++){
+    const X=mix(x,u,(j+.5)/n),Z=mix(z,v,(j+.5)/n)
+    const clear=t=>{
+     const x=X+t*cos(a),z=Z-t*sin(a)
+     return !safe(x,z)&&free(x,z,.68)&&!reserved(x,z)&&nearest(x,z)[0]>.53
+    }
+    let start=null
+    const count=Math.ceil(len/.59)
+    for(let i=0;i<=count;i++){
+     const t=(i/count-.5)*len,ok=clear(t)
+     if(ok&&start===null)start=t
+     if((!ok||i===count)&&start!==null){
+      const end=ok?t:t-len/count,s=(start+end)/2
+      if(end-start>1.52)fence(X+s*cos(a),Z-s*sin(a),a,end-start,style)
+      start=null
+     }
+    }
+   }
+   commit()
+  })
+  for(const [id,p] of district.treeRows)corners(p,(x,z,u,v,L)=>{
+   const count=Math.round(L/6.85)
+   for(let i=0;i<count;i++){
+    const f=(i+.5)/count,X=mix(x,u,f),Z=mix(z,v,f)
+    if(!safe(X,Z)&&!reserved(X,Z)&&free(X,Z,1.04))tree(X,Z,1.27+.16*sin(id+i))
+   }
+   commit()
+  })
+ }
+ return {reserved,install}
 }

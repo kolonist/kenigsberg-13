@@ -907,44 +907,68 @@ const centre=(()=>{
      const B=(...v)=>m.box(...v),r=rng(floor((L+z)*17+354.72))
      if(L<5){pane(m,0,.4,.041,L,h-.4,0x897460,7,L/3.5,h/4);return}
      if(orange){
-      const w=L/12,face=0xe99168,pale=0xe6e1cc,hearth=0xcf6a42
-      if(L<11){
-       for(let j=0;j<N;j++){
-        pane(m,0,.46+H*j,.05,L-.031,H-.056,j<2?0xebe6d3:0xdddcd5,11,L/3,.5)
-        for(let i=0;i<2;i++)pane(m,(i?1:-1)*1.69,.975+H*j,.068,1.14,1.412,0xf2eee4,29+j%4)
+      // Epronovskaya 33. Two open stair towers. The little slot lights
+      // belong to intermediate landings, not to the apartments behind them.
+      const salmon=0xda7c60, plaster=0xe6e5db, moss=0xc9c5a6
+      const window=(x,y,w,h,z,small=false)=>{
+       pane(m,x,y,z,w,h,0xf0f0e9)
+       pane(m,x,y+.047,z+.012,w-.086,h-.091,r()<.032?0xeabc84:0x435768,small?10:29+floor(4*r()))
+       if(!small){
+         pane(m,x-w*.127,y+.047,z+.027,.04,h-.086,plaster)
+         pane(m,x,y+h*.762,z+.029,w-.066,.041,plaster)
        }
-       B(0,.718,.113,L,.319,.117,0xc67355,11);return
+       B(x,y-.025,z+.041,w+.068,.047,.145,mortar)
       }
       for(let j=0;j<N;j++){
-       const Y=j*H+.419
-       pane(m,0,Y,.048,L-.014,H-.029,j<2?0xf0dfbb:j<8?0xe1e1d0:0xc2c9bd,11,L/4,.61)
-       for(let i=0;i<12;i++){
-        const X=(i-5.5)*w
-        const stripe=[1,3,8,10].includes(i),bay=i===2||i===9
-        if(stripe)pane(m,X,Y,.06,w,H,j<1?hearth:face,6,.47,.63)
-        if(door&&!j&&(i===6||i===5))continue
-        if(bay){
-         B(X,Y+H/2,.132,w-.025,H,.15,0x333339,10)
-         B(X,Y+.065,.47,w,.151,.992,0xd3cbb6,11)
-         for(let l of [-1,1])B(X+l*w*.465,Y+H/2,.41,.122,H,.887,face,6)
-         if(!publicSide||r()<.32){
-          B(X,Y+.496,.851,w*.935,.931,.073,0xb5b6b3,11)
-          pane(m,X,Y+.924,.836,w*.942,1.54,0xc8cac4,31)
-          B(X,Y+1.723,.859,.035,1.41,.054,0xf2eee4)
-         }else{
-          for(let l=0;l<=10;l++)B(X+(l-5)*w*.09,Y+.58,.93,.022,.86,.021,coal)
-          B(X,Y+1.01,.93,w-.095,.067,.067,coal)
-         }
-        }else{
-         const W=stripe?.83:1.415
-         pane(m,X,Y+.592,.093,W,1.365,0xf4f5ea,r()<.032?12:29+floor(4*r()))
-         B(X,Y+.56,.169,W+.131,.052,.23,mortar)
-         if(stripe&&j>0&&r()<.33){
-          B(X+.528,Y+.161,.194,.529,.296,.329,0xf5ebd7)
-          B(X+.57,Y+.176,.365,.366,.201,.026,0x757172)
-         }
+        const Y=j*H+.419
+        pane(m,0,Y,.047,L-.011,H-.021,j?j>7?0xcbd1ce:plaster:0xd9d3bb)
+        if(L<11){
+          window(-L*.287,Y+.542,1.05,1.398,.086)
+          if(!j)for(const x of [-.21,1.5]){
+            B(x,Y+1.98,.239,.81,.466,.37,plaster)
+            for(let v=-2;v<=2;v++)pane(m,x,Y+1.96+v*.061,.432,.58,.02,0x665c53)
+          }
+          continue
         }
-       }
+        const w=L/13
+        pane(m,0,Y,.058,w*3.07,H-.026,moss)
+        for(const u of [-2.49,-1.535,0,1.535,2.49])pane(m,u*w,Y,.064,.021,H,0xb7b9ac)
+        if(!j)for(let k=1;k<6;k++)pane(m,0,Y+k*.408,.073,L,.022,0xf4eee0)
+        // The large end panels are blind. A narrow return window sits just
+        // inside each of them. Preserve the centred playable entrance.
+        for(const side of [-1,1]){
+          const x=side*3.36*w
+          window(side*4.68*w,Y+.497,.966,1.511,.089)
+          if(!door||j)window(side*.776*w,Y+.562,1.319,1.34,.089)
+          const out=x+side*w*.851,inner=x-side*w*.88
+          for(const [u,z] of [[out,.55],[inner,.383]]){
+            B(u,Y+H/2,z*.5,w*.704,H,z,salmon,11)
+            B(u,Y+H/2,z+.029,w*.705,H-.012,.062,salmon)
+          }
+          window(out,Y+.518,w*.436,1.424,.628)
+          window(inner,Y+1.263,w*.422,.428,.463,true)
+          const bw=w*1.066
+          pane(m,x,Y,.069,bw,H,0x56352f,7)
+          pane(m,x-side*.21,Y+.072,.079,.782,1.895,0x342f30,10)
+          B(x,Y+.05,.576,bw+.031,.158,1.095,0xe5e5dd,11)
+          B(x,Y+.918,1.063,bw,.054,.06,coal)
+          for(let k=-6;k<=6;k++)pane(m,x+k*(bw-.058)/12,Y+.121,1.064,.026,.81,coal)
+          for(const [u,z] of [[out-side*w*.35,.589],[inner+side*w*.35,.426]]){
+            B(u,Y+.917,(1.09+z)/2,.046,.054,1.09-z,coal)
+            for(let v=1;v<4;v++)B(u,Y+.525,z+v*(1.09-z)/4,.022,.78,.024,coal)
+          }
+          if(!publicSide&&r()<.32)pane(m,x,Y+.938,.947,bw,1.461,0x9ca6a3,31)
+        }
+      }
+      if(L>11&&door){
+        // External notice board and telephone entry panel, clear of the sill.
+        B(-1.72,d+1.542,.143,.856,.792,.084,0x493f3b)
+        for(let q=0;q<5;q++)pane(m,-1.991+q%3*.244,d+1.233+floor(q/3)*.338,.193,.206,.28,q===3?0xe7da9a:0xdfdbd0)
+        B(1.084,d+1.285,.389,.15,.307,.054,coal)
+        for(let k=0;k<12;k++)pane(m,1.046+k%3*.036,d+1.151+floor(k/3)*.038,.422,.023,.021,mortar)
+        B(L*.457,d+1.349,.15,1.151,1.414,.102,0xe9ce32)
+        m.label(L*.457,d+1.856,.213,1.05,.27,'РЕМОНТ','#262219','#e9ce32')
+        for(let i=0;i<6;i++)pane(m,L*.457,d+.832+i*.139,.214,i%2?.684:.867,.038,coal)
       }
      }else{
       const bays=L>14?Math.round(L/5.23):1,step=L/bays

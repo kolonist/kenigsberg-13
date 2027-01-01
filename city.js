@@ -485,7 +485,8 @@ function buildCity(){
   const d=(x-u)*sin(a)+(z-v)*cos(a)
   return d>0&&d<9&&abs((x-u)*cos(a)-(z-v)*sin(a))<4.2
  }
- const landscaped=(x,z)=>exchange.plaza(x,z)||planning&&(islandGarden(x,z)||memorialGarden(x,z)||bisonGarden(x,z)||parisStairs(x,z)||squareGround(x,z))
+ const grounds=gardens.survey()
+ const landscaped=(x,z)=>exchange.plaza(x,z)||planning&&(grounds.reserved(x,z)||islandGarden(x,z)||memorialGarden(x,z)||bisonGarden(x,z)||parisStairs(x,z)||squareGround(x,z))
  const placeholders=new Set()
  function tree(x,z,size=1){
   if(!plant(x,z,.21*size))return
@@ -928,6 +929,10 @@ function buildCity(){
  winterStreets({...ctx,job:projected,roads,near:roadsAt,railsAt})
  table.clear()
  for(const b of walls)indexWall(b)
+ let indexed=walls.length
+ grounds.install(ctx,nearby,safe,()=>{
+   for(;indexed<walls.length;indexed++)indexWall(walls[indexed])
+ })
  tramWires({railPaths,absolute,nearby,roadsAt,railsAt,safe,post(x,z,h){
    wall(x,z,.173,.173,h)
    indexWall(walls.at(-1))

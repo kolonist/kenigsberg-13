@@ -17,7 +17,13 @@ const square=(()=>{
    ctx.lineWall(x,z,u,v,.063,H)
   },true)
   const base=relief.grade(front.x,front.z)
-  const face=(f,fn)=>ctx.job(f.x,f.z,fn,false,f.a,base)
+  const campus=design===technical||design===faculty||design===arena||design===gymnasium
+  const face=(f,fn)=>ctx.job(f.x,f.z,m=>{
+   const office=m.office
+   if(campus)m.office=true
+   fn(m)
+   m.office=office
+  },false,f.a,base)
   function roof(h=H){
    ctx.job(front.x,front.z,m=>{
     m.at()
@@ -43,8 +49,16 @@ const square=(()=>{
    m.box(x+s*.104,g+1.086,z+.167,.039,.368,.043,gilt)
   }
  }
- function strip(m,x,y,z,w,h,k,depth=.159){
-  m.box(x,y+h/2,z+depth*.5,w,h,depth,k)
+ function strip(m,x,y,z,w,h,k,depth=.159,covered=false){
+  if(z>0)return m.box(x,y+h/2,z+depth*.5,w,h,depth,k)
+  // Omit the back buried inside the wall. Keep the two returns so the
+  // reveals cast shadows and still register as solid near the pavement.
+  const a=x-w/2,b=x+w/2,d=z+depth
+  pane(m,x,y,d,w,h,k)
+  m.quad([b,y,d],[b,y,z],[b,y+h,z],[b,y+h,d],tint(k,.67))
+  m.quad([a,y,z],[a,y,d],[a,y+h,d],[a,y+h,z],tint(k,.82))
+  if(!covered)m.flat(x,y+h,z+depth*.5,w,depth,tint(k,1.18))
+  if(y>.06)m.flat(x,y,z+depth*.5,w,depth,tint(k,.67))
  }
  function glazing(m,x,y,z,w,h,k=0x98b3b7,count=4){
   pane(m,x,y,z,w,h,k,17,1,1)
@@ -61,7 +75,7 @@ const square=(()=>{
  function wall(m,w,H,k,t=11,foot=0x5c5b59,b=.54){
   pane(m,0,-2.018,0,w+.006,H+2.018,k,t,w/6,H/6)
   pane(m,0,-2.016,.012,w,b+2.016,foot,21,w/4,.46)
-  strip(m,0,H-.139,-.143,w+.03,.141,steel,.31)
+  strip(m,0,H-.139,-.143,w+.03,.141,steel,.31,true)
   m.flat(0,H+.005,.012,w+.06,.344,fog,3)
  }
  function steps(m,x,g,w,n=2){
@@ -76,9 +90,10 @@ const square=(()=>{
 
  // Arched frame in front of a window with a separate transom.
  function arch(m,x,y,d,w,h,b=.49,k=ecru){
-  const pt=(i,r,z)=>[x+w*.5*r*cos(i*PI/8),y+h+b*r*sin(i*PI/8),z]
+  const n=w<1.2?6:8
+  const pt=(i,r,z)=>[x+w*.5*r*cos(i*PI/n),y+h+b*r*sin(i*PI/n),z]
   pane(m,x,y,d,w,h,0x93a5b2,17)
-  for(let i=0;i<8;i++){
+  for(let i=0;i<n;i++){
    m.tri([x,y+h,d],pt(i,1,d),pt(i+1,1,d),0x526372)
    m.quad(pt(i,1,d+.034),pt(i+1,1,d+.034),pt(i+1,1.139,d+.034),pt(i,1.139,d+.034),k)
   }
@@ -402,6 +417,11 @@ const square=(()=>{
   for(let j=0;j<3;j++)pane(m,0,.652+j*.107,.321,1.18-j*.112,.031,0x665c4d)
   steps(m,0,-.061,11.825,3)
  }
+ // Black iron bars, with a shallower fan above the basement transom.
+ function grille(m,x,y,w,h,d,count){
+  for(let j=1;j<=count;j++)pane(m,x+w*(j/(count+1)-.5),y,d,.026,h,dark)
+  for(const u of [.16,.83])pane(m,x,y+h*u,d+.009,w,.046,dark)
+ }
  function technical({face,frames,front,roof,base}){
   const h=12.801,roofTile=0xb65e40,granite=0x938b80
   roof(h)
@@ -416,10 +436,27 @@ const square=(()=>{
    strip(m,0,h-.576,-.033,w,.263,pale,.251)
    for(let j=0;j<6;j++)pane(m,0,j*.511,.034,w,.034,0x514f4a)
    if(w<3)return
+   const park=i===18||i===22,apron=park?relief.grade(f.x,f.z)-base:0
+   if(park){
+    strip(m,0,2.994,-.02,w,.136,granite,.358)
+    for(const sign of [-1,1]){
+     const x=sign*(w/2-.241)
+     strip(m,x,apron-.31,-.016,.134,h-apron+.275,0x645749,.201)
+     for(let j=0;j<4;j++)pane(m,x,apron+.59+j*2.997,.193,.196,.083,steel)
+    }
+   }
    let count=Math.round(w/2.661),b=w/count
    for(let j=0;j<count;j++){
     const x=(j-(count-1)*.5)*b
-    lightwell(m,x,.926,1.171,1.483,16,.037)
+    // The fountain court stands above the square. A sill at .926 was
+    // below ground around the corner from the main university entrance.
+    const bottom=relief.grade(...f.at(x))-base+.399
+    lightwell(m,x,bottom,1.171,Math.min(1.571,2.616-bottom),16,.037)
+    if(park){
+     grille(m,x,bottom,1.171,2.616-bottom,.121,5)
+     pane(m,x,2.616,.091,1.419,.117,granite)
+     for(const sign of [-1,1])pane(m,x+sign*.807,apron,.036,.027,2.859-apron,0x584e45)
+    }
     for(let j=0;j<3;j++){
      let y=3.649+j*2.965
      lightwell(m,x,y,1.262,1.934,29,.018)
@@ -456,8 +493,15 @@ const square=(()=>{
    for(let j=-2;j<=2;j++){
     const x=j*2.438
     if(!j)continue
-    if(Math.abs(j)===1)arch(m,x,.854,.068,1.218,1.683,.663,granite)
-    else lightwell(m,x,.868,1.128,1.718,30,.046)
+    arch(m,x,.543,.068,1.213,1.397,.588,granite)
+    grille(m,x,.543,1.212,1.397,.131,7)
+    for(let i=-2;i<=2;i++){
+     const a=i*.492
+     m.quad([x-.017,1.948,.135],[x+.017,1.948,.135],[x+.587*sin(a)+.016,1.948+.569*cos(a),.135],[x+.587*sin(a)-.016,1.948+.569*cos(a),.135],dark)
+    }
+    strip(m,x,.437,-.025,1.489,.106,granite,.282)
+    m.flat(x,.545,.181,1.479,.145,fog,3)
+    pane(m,x,2.486,.156,.226,.237,0xbdb09b)
    }
    for(let j=-2;j<=2;j++){
     const x=j*2.438
@@ -484,6 +528,18 @@ const square=(()=>{
    pane(m,0,.13,.184,3.349,4.413,0x665b50,21)
    arch(m,0,.334,.203,1.999,2.403,.863,0xcac0a6)
    gate(m,0,.247,.245,1.741,0x583929,false)
+   // Double panelled leaves and a segmented fanlight over the doors.
+   for(const s of [-1,1]){
+    for(const y of [.491,1.471]){
+     pane(m,s*.438,y,.306,.679,.761,0x361f16)
+     pane(m,s*.438,y+.043,.317,.598,.676,0x614331,26)
+    }
+    pane(m,s*.438,2.245,.309,.711,.098,0x382419)
+    for(const a of [.509,1.022])m.beam([s*.052,2.764,.271],[s*.981*sin(a),2.743+.827*cos(a),.271],.043,0x624536)
+    pane(m,s*1.801,1.556,.07,.309,.442,0x4c4944)
+    pane(m,s*1.801,1.577,.091,.272,.391,0xe0ceac)
+   }
+   strip(m,0,2.582,-.044,2.064,.138,0x483729,.438)
    steps(m,0,0,2.928,3)
    for(let s of [-1,1]){
     let x=s*1.358
@@ -528,25 +584,60 @@ const square=(()=>{
  }
  // The yellow and ivory faculty building has a five-bay central hall
  // with tall windows and an attic panel. The courtyard steps back twice.
- function faculty({frames,face,front,roof}){
+ function faculty({frames,face,front,roof,base}){
   const h=12.837
   roof(h)
   for(let [i,f] of frames.entries())face(f,m=>{
-   const w=f.L,main=i===1
-   wall(m,w,h,main?0xeadbb2:0xe1d5bc,0,0x928568,2.865)
+   const w=f.L,main=i===1,yard=i>=5
+   wall(m,w,h,main?0xeee1c5:0xe1d5bc,0,yard?0x918776:0xb8a489,2.865)
    slope(m,frames,i,h,2.61,2.695,0xb85838)
    if(w<2.5)return
    strip(m,0,2.898,-.063,w,.207,pale,.276)
    strip(m,0,9.676,-.064,w,.239,pale,.307)
    strip(m,0,h-.423,-.052,w,.214,pale,.21)
+   if(yard){
+    // Recessed back court towards Chernyakhovskogo. Keep drainage and
+    // service fittings against the walls, clear of the narrow return.
+    strip(m,0,-.181,-.027,w,.617,0x625e58,.111)
+    for(let j=1;j<6;j++)pane(m,0,.423+j*.398,.026,w,.022,0x625c53)
+    if(i===7||i===9||i===10){
+     const x=(i===9?-1:1)*(w/2-.304)
+     strip(m,x,-.222,-.048,.136,h+.206,0x7d7771,.284)
+     for(const y of [.464,1.874,3.187,6.422,9.712])pane(m,x,y,.245,.224,.069,0x474542)
+     m.beam([x,.624,.154],[x,.327,.323],.149,steel)
+    }
+    if(i===8){
+     const g=relief.grade(f.x,f.z)-base
+     strip(m,0,g-.119,-.014,1.817,2.452,0x6a6153,.127)
+     pane(m,0,g,.124,1.586,2.246,dark)
+     for(const s of [-1,1]){
+      pane(m,s*.379,g+.013,.142,.736,2.161,0x576369,10)
+      pane(m,s*.379,g+1.548,.156,.613,.482,dark)
+      for(let j=0;j<6;j++)pane(m,s*.379,g+1.589+j*.075,.167,.604,.044,steel)
+      pane(m,s*.379,g+.081,.167,.728,.136,steel)
+      m.beam([s*.799,g+2.039,.094],[s*.799,g+2.386,.641],.052,steel)
+     }
+     m.box(.126,g+1.127,.211,.047,.307,.092,0xab9e81)
+     strip(m,0,g+2.373,-.046,2.118,.128,steel,.842)
+     m.flat(0,g+2.505,.369,2.144,.896,fog,3)
+     pane(m,-1.167,g+1.158,.058,.331,.546,0xcac1aa)
+     pane(m,-1.167,g+1.224,.073,.262,.312,0x886553)
+    }
+   }else{
+    for(let j=1;j<7;j++)pane(m,0,j*.422,.033,w,.029,0x847361)
+    strip(m,0,.047,-.044,w,.306,0x72685d,.194)
+   }
    for(let j=0,n=Math.round(w/2.647);j<n;j++){
     const b=w/n,x=(j-(n-1)*.5)*b
     if(main&&Math.abs(x)<7.46)continue
     for(let q=0;q<4;q++){
+     if(!q&&i===8&&Math.abs(x)<.1)continue
      const y=q?3.974+(q-1)*3.193:.746
-     lightwell(m,x,y,1.34,1.731,29+(j+q)%3,.018)
-     pane(m,x,y+1.221,.084,1.343,.067,ecru)
-     if(q===1){
+     lightwell(m,x,y,1.34,1.731,27,.037)
+     pane(m,x,y+1.221,.096,1.343,.067,ecru)
+     pane(m,x,y,.099,.063,1.734,ecru)
+     if(!q&&yard)grille(m,x,y,1.34,1.731,.112,5)
+     if(q===1&&!yard){
       strip(m,x,y+1.771,-.014,1.481,.148,pale)
       for(let a=0;a<8;a++){
        const pt=r=>[x+.657*cos(PI*r/8),y+1.914+.453*sin(PI*r/8),.049]
@@ -567,7 +658,13 @@ const square=(()=>{
     for(let i=0;i<5;i++)pane(m,x,4.363+i*.811,.244,1.751,.054,pale)
     for(let s of [-1,1])pane(m,x+s*.412,3.452,.247,.045,4.91,ecru)
     lightwell(m,x,10.367,1.288,1.536,30,.014)
-    if(j)lightwell(m,x,.689,1.541,1.423,16,.129)
+    if(j){
+     // Shallow, rusticated window heads in the base of the great hall.
+     arch(m,x,.548,.123,1.561,1.417,.476,pale)
+     for(const s of [-1,1])pane(m,x+s*.413,.548,.196,.052,1.415,pale)
+     strip(m,x,.41,-.042,1.822,.143,ecru,.341)
+     pane(m,x,2.399,.194,.231,.272,pale)
+    }
     m.box(x,9.868,.068,.613,.568,.418,ecru)
    }
    for(let j=-3;j<3;j++){
@@ -594,9 +691,15 @@ const square=(()=>{
     m.cone(x,11.284,.126,.102,.168,.184,pale,6)
     m.cone(x,11.468,.126,.168,.106,.183,pale,6)
    }
+   for(const s of [-1,1]){
+    strip(m,s*1.064,.19,-.015,.207,2.496,ecru,.351)
+    strip(m,s*1.064,2.469,-.048,.388,.168,pale,.473)
+    pane(m,s*1.466,1.242,.058,.364,.471,0x594a35)
+    pane(m,s*1.466,1.268,.072,.319,.414,0xc39f63)
+   }
    gate(m,0,.21,.093,1.729,0x5f4b39,false)
    steps(m,0,0,2.348,3)
-   eave(m,0,2.673,2.424,.617,0x776a55)
+   eave(m,0,2.673,2.594,.617,0x776a55)
   })
  }
  // The circular Dynamo sports hall has a polygonal shell with a lantern.
@@ -621,6 +724,11 @@ const square=(()=>{
   for(let [i,f] of frames.entries())face(f,m=>{
    const w=f.L,entrance=i===6
    wall(m,w,h,wallTint,0,0x746750,.468)
+   const jamb=entrance?1.294:f===front?.892:0
+   if(jamb){
+    const span=w*.5-jamb
+    for(const s of [-1,1])strip(m,s*(jamb+span*.5),.459,-.032,span,.089,0xb09769,.169)
+   }else strip(m,0,.459,-.032,w,.089,0xb09769,.169)
    strip(m,0,h-.426,-.064,w+.098,.192,ecru,.241)
    if(f===front){
     gate(m,0,.076,.06,1.52,0x526862,false)
@@ -629,21 +737,32 @@ const square=(()=>{
    }
    if(entrance){
     for(let s of [-1,1]){
-     arch(m,s*2.114,3.124,.047,.921,1.063,.513)
-     lightwell(m,s*2.124,.769,.829,1.493,29,.017)
-     strip(m,s*1.299,.17,-.061,.167,2.786,ecru,.322)
-     strip(m,s*1.299,2.646,.063,.364,.189,pale,.251)
+     strip(m,s*1.427,.444,-.061,.234,2.39,ecru,.322)
+     strip(m,s*1.427,2.536,-.014,.397,.189,pale,.346)
+     pane(m,s*1.94,1.222,.059,.644,.759,dark)
+     pane(m,s*1.94,1.273,.069,.551,.656,s<0?0x1c4662:0x904933)
+     for(let j=0;j<4;j++)pane(m,s*1.94,1.403+j*.108,.082,.406,.032,ecru)
+     strip(m,s*2.417,.477,-.068,.117,2.287,ecru,.241)
     }
-    gate(m,0,.148,.083,1.886,ecru)
+    gate(m,0,.148,.083,2.367,ecru)
     steps(m,0,0,2.487)
     m.approach(0,.065,.827,2.487,0x888481)
     eave(m,0,2.803,w+.068,.593,0xd7d1b4)
-    for(let j=-1;j<2;j++)roundel(m,j*.943,3.747,.067,.349,ecru)
+    for(let j=-1;j<2;j++)roundel(m,j*1.493,3.947,.067,.445,ecru)
+    strip(m,0,4.981,-.07,w,.103,pale,.346)
    }else{
-    for(let s of [-1,1]){
-     let x=w*.236*s
-     lightwell(m,x,.592,1.047,1.681,s<0?29:32,.029)
-     arch(m,x,3.061,.047,1.108,1.212,.589)
+    // One tall sash per facet, with a lower segmental opening. The
+    // locked service door replaces the lower sash on the north side.
+    if(front!==f){
+     arch(m,0,3.023,.047,1.384,1.206,.687)
+     for(const s of [-1,1])pane(m,s*.345,3.023,.111,.048,1.206,ecru)
+     arch(m,0,.739,.047,1.292,1.339,.271)
+     grille(m,0,.739,1.292,1.339,.132,5)
+    }
+    for(const s of [-1,1]){
+     const x=s*(w/2-.466)
+     strip(m,x,.549,-.011,.372,4.877,0xdfbf84,.168)
+     strip(m,x,4.929,-.032,.529,.172,ecru,.302)
     }
     strip(m,0,2.678,-.047,w+.019,.136,ecru,.226)
    }
@@ -653,16 +772,28 @@ const square=(()=>{
  }
  // A curved school footprint behind the cathedral. Only the public exterior
  // is represented. The window count is compressed along the short returns.
- function gymnasium({frames,face,front,roof}){
+ function gymnasium({frames,face,front,roof,base}){
   const h=8.179,teal=0x5b7972
   roof(h)
   for(let [i,f] of frames.entries())face(f,m=>{
    const w=f.L,wide=w>6.36,riser=i===4||i===23
-   wall(m,w,h,0xe5e4d8,0,0x787970,.504)
+   const court=i<=9
+   wall(m,w,h,0xe5e4d8,0,0x787970,court?-.426:.504)
    if(w<2.1)return
    slope(m,frames,i,h,1.933,1.711,teal)
    strip(m,0,2.723,-.05,w+.025,.149,teal,.187)
    strip(m,0,h-.462,-.066,w,.219,ecru,.258)
+   if(court){
+    // The inside of the arc faces the lower cathedral yard. Green drain
+    // stacks sit in the joints, so the white piers stay uninterrupted.
+    strip(m,0,-.483,-.052,w,.102,teal,.197)
+    if(wide){
+     const x=w/2-.421,g=relief.grade(...f.at(x))-base
+     strip(m,x,g+.269,-.031,.157,h-g-.317,0x365450,.267)
+     m.beam([x,g+.386,.144],[x,g+.164,.339],.169,teal)
+     for(const y of [.288,2.799,5.416,7.526])pane(m,x,y,.245,.235,.061,0x2d423f)
+    }
+   }
    if(riser){
     const W=w*.474
     strip(m,0,.148,-.046,W*2,h-.084,ecru,.185)
@@ -675,17 +806,40 @@ const square=(()=>{
     roundel(m,0,h-.962,.237,.364,pale)
     arch(m,0,.477,.194,1.97,4.724,.964)
     for(let j of [1.731,3.315,4.891])pane(m,0,j,.257,1.982,.082,pale)
+    if(court)for(const s of [-1,1]){
+     pane(m,s*.494,.477,.263,.056,4.707,pale)
+     strip(m,s*1.641,-.193,-.043,.288,7.888,pale,.361)
+     strip(m,s*1.641,2.576,-.033,.538,.259,ecru,.412)
+     strip(m,s*1.641,-.296,-.043,.486,.451,teal,.397)
+    }
     return
    }
-   for(let j=0,n=Math.round(w/2.188);j<n;j++){
+   for(let j=0,n=Math.round(w/(wide?2.672:2.188));j<n;j++){
     const x=(j-(n-1)*.5)*w/n
-    if(f!==front||Math.abs(x)>1.063)lightwell(m,x,.663,1.286,1.684,29,.018)
+    if(court){
+     // White two-light classroom windows below continuous, tall arched
+     // recesses. The spandrel sits behind the projecting horizontal bar.
+     const bottom=relief.grade(...f.at(x))-base+.976
+     lightwell(m,x,bottom,1.413,2.265-bottom,27,.028,pale,teal)
+     pane(m,x,bottom,.096,.073,2.265-bottom,pale)
+     pane(m,x,1.674,.097,1.411,.075,pale)
+     pane(m,x,3.112,.037,1.094,1.823,0xb7c7cc,27)
+     arch(m,x,4.892,.047,1.094,1.789,.558,pale)
+     pane(m,x,3.112,.086,.061,1.798,pale)
+     for(const y of [4.354,6.087])pane(m,x,y,.096,1.094,.059,pale)
+     for(const s of [-1,1])pane(m,x+s*.611,3.081,.099,.108,3.619,pale)
+     strip(m,x,4.736,-.052,1.367,.259,ecru,.253)
+     m.flat(x,3.081,.123,1.313,.291,teal)
+     continue
+    }
+    if(f!==front||Math.abs(x)>1.583)lightwell(m,x,.663,1.286,1.684,27,.018)
     pane(m,x,3.245,.023,.839,3.899,0x7d8c8a)
     lightwell(m,x,3.134,.917,1.473,j%2?32:29,.033)
     arch(m,x,5.307,.043,.94,1.409,.424)
    }
    if(wide){
-    for(let s of [-1,1])strip(m,s*(w/2-.147),.432,-.054,.253,h-.698,pale,.239)
+    const foot=court?-.421:.432
+    for(let s of [-1,1])strip(m,s*(w/2-.147),foot,-.054,.253,h-foot-.266,pale,.239)
     m.box(w*.211,h+.579,-1.543,.751,2.627,.781,0xb76742,7)
     m.box(w*.211,h+1.922,-1.543,.861,.124,.882,0x975538)
    }
