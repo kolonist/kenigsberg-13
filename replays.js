@@ -86,7 +86,7 @@ function replayCatalogue(city){
  ])calls(name,{pose:[from[0],from[1]+1,0],call:from,to:state.lines?.length===2?to:null,state:{lines:[from[2]],...state}})
  const signs=section('Находки и отголоски')
  for(const [special,name,pose] of [
-  ['message','Пейджер'],['increment','Второе число'],['glass','Зеркальное письмо'],
+  ['mobile','Тринадцатая находка'],['glass','Зеркальное письмо'],
   ['gust','Зонт над мостом',[5,11,1.57]],['gulls','Улов',[41,61,-.58]],
   ['keeper','Снеговик',[114,71,1.4]],['scope','Перископ',[-363,18,3]],
   ['road','Шум дороги'],['checkout','У кассы'],['station','У перрона']

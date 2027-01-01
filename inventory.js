@@ -39,7 +39,7 @@ const keepsakes={
  film:{key:'flat6',digit:'3',title:'Шестой отпечаток',note:'Вокзал тонет в молоке. Под лупой различимы шерстинки на чужом пальто. К обороту приклеен кусочек латуни.'}
 }
 for(const [id,k] of Object.entries(keepsakes))instruments[id]=[k.title,k.note]
-const bagPrints=['key','reel','fuse','lens','orbit','veil','bone','sprat','watch',...Object.keys(apartmentKeys),...Object.keys(keepsakes),'floatKey']
+const bagPrints=['key','reel','fuse','lens','orbit','veil','bone','sprat','watch',...Object.keys(apartmentKeys),...Object.keys(keepsakes),'floatKey','mobile']
 // Shared with tests/satchel.cjs. Keep the print sheet compact on high-DPI screens.
 const bagColumns=5,bagRows=Math.ceil(bagPrints.length/bagColumns)
 function keyThreads(){
@@ -64,7 +64,7 @@ const things=[
  {id:'fuse',site:'',x:-269.74,z:-449.92,pos:[-269.74,1.074,-450.356],scale:.34},
  {id:'reel',site:'cellar',x:2.31,z:-1.6,pos:[2.44,1.018,-1.873],scale:.47}
 ]
-const objectName=id=>instruments[id]?.[0]||archive[id]?.[0]
+const objectName=id=>id==='mobile'?'Мобильник':instruments[id]?.[0]||archive[id]?.[0]
 function pockets(){
  memory.items??=[]
  memory.slots??=[]
@@ -248,23 +248,21 @@ function evidence(gpu){
    },zoom(){zoom=zoom>1?1:1.39;panel.querySelector('[data-act=zoom]').textContent=zoom>1?'Отдалить':'Приблизить'}}
 }
 function bag(){
- const list=remaining()
+ const list=['mobile',...remaining()]
  const kind=relicPair(memory.pocket)
  const signal=memory.pocket.length>1?({
   lost:'Вещи в сумке постукивают. Надо их сопоставить.',
   hell:'От узла и печати слышны шаги. ',
   sky:'В линзе горят окна. '
  })[memory.heardPair===kind?kind:'lost']:''
- const meter=memory.pager?collection.totals(memory):null
- const receiver=meter?'<button class="receiverLink" data-act="receiver">Пейджер　'+meter.count+' / '+meter.max+'</button>':''
  const things=list.map(id=>{
    const n=bagPrints.indexOf(id),x=n%bagColumns,y=Math.floor(n/bagColumns)
    return button('inspect-'+id,'<i aria-hidden="true" style="--x:'+(-100*x)+'%;--y:'+(-100*y)+'%"></i><span>'+objectName(id)+'</span>')
  }).join('')
  if(page!=='inspect'&&page!=='pair')sound.fx('satchel')
- overlay('bag','<article class="satchel"><h2>Сумка</h2>'+receiver+'<div class="leather"><div class="strap" aria-hidden="true"></div>'+
+ overlay('bag','<article class="satchel"><h2>Сумка</h2><div class="leather"><div class="strap" aria-hidden="true"></div>'+
    '<div class="flap" aria-hidden="true"><i></i><b>06·13</b><i></i></div>'+
-   '<nav aria-label="Содержимое сумки" style="--sheet-width:'+bagColumns*100+'%;--sheet-height:'+bagRows*100+'%">'+(things||(receiver?'':'<p>Пока пусто.</p>'))+'</nav>'+
+   '<nav aria-label="Содержимое сумки" style="--sheet-width:'+bagColumns*100+'%;--sheet-height:'+bagRows*100+'%">'+things+'</nav>'+
    '<div class="welt" aria-hidden="true"><i></i><i></i></div></div>'+
    (signal?'<p>'+signal+'</p>':'')+'<div class="foot">'+back+'</div></article>')
 }

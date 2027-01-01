@@ -75,7 +75,7 @@ function weather(t,dt){
  }
 }
 function selectIndex(i){
- let list=Array.from((panel.hidden?home:panel).querySelectorAll('nav button, .foot button,.booklist button,.receiverLink'))
+ let list=Array.from((panel.hidden?home:panel).querySelectorAll('nav button, .foot button,.booklist button'))
  activeIndex=(i+list.length)%list.length||0
  list.forEach((b,j)=>b.classList.toggle('chosen',j==activeIndex))
  if(page==='replays'||page==='tools'||page=='book'||page==='directory'||page==='bag'||page==='tenant')list[activeIndex]?.scrollIntoView({block:'nearest'})

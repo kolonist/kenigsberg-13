@@ -498,7 +498,7 @@ function createGame(){
  function key(k,down){
   if(!down){keys.delete(k);return}
   if(preview){if(!busy&&['Space','Enter','KeyE'].includes(k))endPreview();return}
-  if(take){if(k==='Space')command('skip');return}
+  if(take){if(k==='Space'||take.id==='mobile'&&['Enter','KeyE'].includes(k))command('skip');return}
   if(scene!='play'){if(['Space','Enter','KeyE'].includes(k))command('skip');return}
   if(busy||pulling>0||extending>0||page!='world')return
   keys.add(k)
@@ -1195,12 +1195,10 @@ function createGame(){
    }
    m.at()
  }
- // A pager update is delivered only after the current interaction (and any map
- // animation) has closed. Counts come from the save, never from button presses.
+ // Deliver the call only after the current interaction and map have closed.
  let checked=-1,heardCount=0
  const specialLines={
-  message:'Пейджер?.. Мне надо что-то найти? Что это за числа?',
-  increment:'Первое число выросло. А когда они сравняются?',
+  mobile:'Мобильник',
   glass:'А если поднести зеркальце… Вот! Теперь можно прочитать.',
   road:'Машины! Совсем рядом… Нет, это из приёмника.',
   station:'Колёса стучат… Откуда здесь поезд?',
@@ -1213,16 +1211,17 @@ function createGame(){
  function special(id,script=''){
    if(!specialLines[id])return
    const [x,y,z]=sights[id]||[P.x,P.y,P.z]
-   direct(id,x,z,specialLines[id],({message:9.6,increment:5.5,glass:5,gust:4.2,gulls:4.3,keeper:4.7,scope:6.7,station:7.5})[id]||5.9)
+   direct(id,x,z,specialLines[id],({mobile:Infinity,glass:5,gust:4.2,gulls:4.3,keeper:4.7,scope:6.7,station:7.5})[id]||5.9)
    if(!take)return
    take.special=true;take.script=script
    $('cinema').hidden=false;$('hud').hidden=true
    if(['keeper','scope','gust','gulls'].includes(id))street.focus(id,time,P.x>10?1:-1)
-   else if(id==='message'||id==='increment'||id==='glass'){
+   else if(id==='mobile')sound.fx('mobile')
+   else if(id==='glass'){
      const display=$('handheld')
-     display.innerHTML=id==='glass'?'<div class="glassNote"><b>'+script+'</b></div>':collection.screen(memory,id==='message')
+     display.innerHTML='<div class="glassNote"><b>'+script+'</b></div>'
      display.hidden=false
-     sound.fx(id==='glass'?'click':'sms')
+     sound.fx('click')
    }else sound.fx('interference',0,.54)
  }
  function clearDisplay(){
@@ -1238,6 +1237,14 @@ function createGame(){
  }
  function specialFrame(q,t,cue){
    const {id}=q
+   if(id==='mobile'){
+     if(cue(1.95)){
+       const display=$('handheld')
+       display.innerHTML=collection.screen(memory,true)
+       display.hidden=false
+     }
+     return
+   }
    if(id==='keeper'){
      const h=city.grade(q.x,q.z),wide=max(1,1.22*innerHeight/innerWidth),f=smooth((t-.35)/1.48)
      cam=[q.x-(6.85-2.37*f)*wide,h+2.38,q.z+(.65+1.6*f)*wide]
@@ -1266,29 +1273,20 @@ function createGame(){
      if(id==='road'&&cue(2.06))sound.fx('flyby',-.45,.77)
      if(cue(q.duration-.6))sound.fx('interference',-.25,.57)
    }
-   if(cue(id==='message'?5.15:id==='increment'?.72:id==='glass'?.53:2.27))say(q.line,q.duration)
+   if(cue(id==='glass'?.53:2.27))say(q.line,q.duration)
    if(t>=q.duration)endSpecial()
  }
  function delivery(){
    if(busy||take||preview||gallery||page!=='world'||scene!=='play')return
    if(checked!==saveRevision){
      checked=saveRevision
-     const {count,max}=collection.totals(memory)
+     const {count}=collection.totals(memory)
      if(count>heardCount)sound.found(count)
      heardCount=count
-     const first=memory.found.includes('car')||memory.found.includes('medic')
-     const p=memory.pager
-     if(!p&&first){
-       memory.pager={count,first:false};write(saveKey,memory)
-       special('message');return true
-     }
-     if(p&&count>p.count){
-       const cut=!p.first
-       p.count=count;p.first=true;write(saveKey,memory)
-       if(cut){special('increment');return true}
-       sound.fx('sms',0,.55)
-       say((count===max?'Оба числа на пейджере совпали.':'Первое число на пейджере увеличилось.')+'  '+count+' / '+max,3.8)
-       thought=null
+     if(count===13&&!memory.mobileRead){
+       memory.mobileRead=true
+       write(saveKey,memory)
+       special('mobile');return true
      }
    }
    if(!room&&memory.broadcast){
@@ -1941,7 +1939,7 @@ function createGame(){
     if(a==='skip'&&take.t>.15)endSpecial()
     return
   }
-  if(a==='receiver'&&page==='bag'&&memory.pager){collection.open(memory);return}
+  if(a==='inspect-mobile'&&page==='bag'){collection.open(memory);return}
   if(a.startsWith('mirror-')&&page==='read'&&scene==='play'){
     const id=a.slice(7),note=mirrorNotes[id]
     if(!note||!memory.found.includes(id)||!memory.found.includes('mirror'))return
@@ -3380,6 +3378,22 @@ function createGame(){
      else fpsMeter.reset()
    }
    let buffers=[],casters=[],m=frameMesh.reset(),lights,horizon
+   if(take?.id==='mobile'){
+     // Isolated close-up so that a wall, shelf or stair cannot hide his hand.
+     const t=min(2,take.t),reach=smooth(t/.52),lift=smooth((t-.52)/1.16)
+     const x=.31-.209*lift,y=.953+.493*lift,z=-.17-.245*lift-.063*sin(PI*lift)
+     const a=1.38-.36*lift,b=cos(a),c=sin(a)
+     const wrist=[x+.064,y-.043*b-.037*c,z-.043*c+.037*b]
+     const contact={weight:reach,wrist,target:[wrist[0]-.1,wrist[1],wrist[2]],back:[0,-b,-c],pole:[.55,-1,.27],curl:.92}
+     drawActor(m.at(),0,0,t,0,0,-1,null,{t:0,contact,nod:-.29*reach,glance:-.13*reach},1)
+     if(t>=.51)placeModel(m,'mobile',x,y,z,.139,t,0,a)
+     dynamic=gpu.upload(m,dynamic)
+     const aim=[.075,1.31+.164*lift,-.119]
+     gpu.draw([dynamic],[.79,1.51,-1.022],aim,{x:0,z:0,a:0,lamp:false},time,true,
+       [[.46,2,-.92,1.82,0xeccba8],[-.37,1.66,.35,1.36,0x7197bb],[x,y+.042,z+.066,.37*lift+.01,0xaabf74]],
+       {fov:(1.89+.65*lift)*min(1,w/h*1.65),post,radio:0,snow:0,snowTime:0,interiorRange:29})
+     return
+   }
    if(take?.id==='mechanism'&&!take.location){
      if(take.kind==='redroom'){gpu.develop(take.t);return}
      const view=mechanisms.draw(m,take)

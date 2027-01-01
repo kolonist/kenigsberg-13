@@ -1097,6 +1097,14 @@ const sound = (() => {
         hit(340,76,1.3,.14,-.28,.003,0,1.65);
         hit(180,67,3.8,.12,.45,.69,2.46,2.4);
         break;
+      case 'mobile':
+        // Two bursts of a small piezo ringer over the motor's buzz.
+        for(const start of [0,.48])for(let i=0;i<6;i++){
+          const f=i%2?1750:1390;
+          hit(f,f,.067,.067,.12,.003,start+i*.058);
+          hit(2*f,2*f,.059,.012,.12,.002,start+i*.058);
+        }
+        // fall through
       case 'sms':
         // Two short, muffled spins of a vibration motor in a coat pocket.
         for (const delay of [0,.225]) {
