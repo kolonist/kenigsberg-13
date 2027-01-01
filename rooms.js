@@ -391,7 +391,7 @@ function makeRoom(m,id,items={},saved={}){
   function door(x,kind,text,metal=false,z=kind==='exit'?S:N,width=1.73,sideExit=false){
     // Turn the whole portal, including its sign, hardware and spill of light.
     const X=x,Z=z;
-    if(sideExit){m.at(X,Z,pi/2);x=z=0}
+    if(sideExit){m.at(X,Z,kind==='exit'?pi/2:-pi/2);x=z=0}
     const exit=kind==='exit',v=exit?-1:1;
     const elevator=id==='mall'&&!exit;
     const sealed=id==='bunker'||id==='lab';
@@ -537,7 +537,7 @@ function makeRoom(m,id,items={},saved={}){
     if(sideExit){
       m.at();
       wall(X-.167,Z,.313,width+.27,h);
-      return spot(kind,X-.46,Z,[X+pos[2],pos[1],Z-pos[0]],-pi/2);
+      return spot(kind,X-.46,Z,[X-v*pos[2],pos[1],Z+v*pos[0]],-pi/2);
     }
     wall(x,dz(.167),width+.27,.313,h);
     const extra=kind==='locked'&&annexes[id];
@@ -6024,7 +6024,7 @@ function makeRoom(m,id,items={},saved={}){
       b(mid,2.72,.079,w,.054,.072,0xffdbac,-1);
       b(mid,.204,.091,w,.113,.113,zinc,10);
     }
-    const shops=[];
+    const shops=[],londonStairs=[];
     function shop([key,title,kind,p,front,cx,cz,r,panes],y,index){
       const mango=key==='1-42',optics=key==='2-52';
       const open=mango||optics;
@@ -6080,6 +6080,11 @@ function makeRoom(m,id,items={},saved={}){
           }
           if(key!=='1-50')fascia(mango?'MANGO':title,w,bg,3.53,.174);
           light(X-sin(a),y+2.67,Z-cos(a),4.9,kind==='15'?0xffbf94:0xffe6bc,0);
+        }else if(j===0&&(key==='1-37'||key==='2-29')){
+          // The stair lobby replaces only the side glazing on the London
+          // corner. Both shop entrances still face the Paris gallery.
+          b(0,H/2,0,w+.022,H,.2,0xa6684e,7);
+          londonStairs.push([X+.1*m.s,Z+.1*m.c,a+pi]);
         }else if(panes.includes(j)){
           b(0,1.53,0,w+.022,3.06,.15,0x42636c,17,2.1);
           b(0,3.61,0,w+.028,1.1,.24,paint,10);
@@ -6623,8 +6628,6 @@ function makeRoom(m,id,items={},saved={}){
       }
     }
     b(0,3.32,S,2.76,1.68,.22,iron);
-    const liftZ=-16.37;
-    block(4.32,liftZ,4.91,H,.22,trim,8);
     const mx=-72.96,mz=-51.5,ma=2.11;
     m.at(mx,mz,ma);
     for(let i=-2;i<=2;i++){
@@ -6699,14 +6702,19 @@ function makeRoom(m,id,items={},saved={}){
     Object.assign(spot('inspect',-3.76,2.527,[-3.76,1.38,2.59],pi),
       {id:'claimPanel',label:'Бюро находок · Обратный билет'});
     light(-3.82,1.92,2.12,2.2,0xffcd86,0);
-    door(4.32,'locked','ЛИФТ',true,liftZ,2.218);
+    // Fit the lift into the blank workshop wall between the café and Mango.
+    const liftX=W-.09,liftZ=-11.54;
+    const lift=door(liftX,'locked','ЛИФТ',true,liftZ,2.218,true);
+    lift.action={x:liftX-.38,y:1.38,z:liftZ,nx:-1,nz:0,upright:true};
+    m.at(liftX,liftZ,-pi/2);
+    b(0,H/2,-.045,3.12,H,.136,trim,8);
     for(let s of [-1,1]){
-      wall(4.32+1.878*s,liftZ+.148,1.03,.28,3.28);
-      b(4.32+1.878*s,1.642,liftZ+.148,1.03,3.28,.24,0xb1a894,10);
-      for(let j=1;j<=6;j++)face(4.32+1.879*s,j*.464,liftZ+.283,1.022,.025,iron);
-      b(4.32+1.277*s,1.673,liftZ+.217,.042,3.128,.074,0xc8d4c6,-1);
+      b(1.425*s,1.642,.046,.265,3.28,.074,0xb1a894,10);
+      b(1.277*s,1.673,.129,.042,3.128,.074,0xc8d4c6,-1);
     }
-    b(4.32,3.132,liftZ+.166,2.86,.133,.326,0x665954,10);
+    b(0,3.132,.166,2.86,.133,.326,0x665954,10);
+    m.at();
+    light(liftX-.9,2.68,liftZ,4.9,0xbdd2d7,0);
     { const s=1;
       const u=s*3.86;
       wall(u,3.63,2.85,.56,1);
@@ -6759,7 +6767,6 @@ function makeRoom(m,id,items={},saved={}){
     light(-2,4.04,5.28,7.1,blue,0);light(.59,5.15,-9,8,blue,0);
     light(5.86,3.128,1.57,5.129,0xffdca9,0);
     note(3.47,-2.67,0x635d5a);paper(2.89,-1.47,.023,7,.98);
-    light(4.32,2.68,liftZ+.9,4.9,0xbdd2d7,0);
     for(const [x0,z0,Y,dir] of escalators){
       const london=x0<0;
       m.at(x0,z0,dir<0?pi:0,Y);
@@ -7434,36 +7441,41 @@ function makeRoom(m,id,items={},saved={}){
     // No collision gap under the side skirts of the stopped escalator.
     const [ex,ez]=escalators[3];
     bound(ex,ez+(landing+foot)/2,lane*2,foot-landing,deck,deck);
-    function stairCore(x,z,setback=1.91){
+    // Use each floor's wall tangent for the doors, closures and return
+    // positions. The two surveyed corners differ slightly in angle.
+    function stairCore(landings){
+      const point=(i,u,d)=>{
+        const [x,z,a]=landings[i-1];
+        return [x+u*cos(a)+d*sin(a),z-u*sin(a)+d*cos(a)];
+      };
       for(const i of [1,2]){
-        const y=floors[i];
-        bound(x+.37,z,1.02,6.52,H,y);
-        b(x+.39,y+deck/2,z,.86,deck,6.52,0xa6684e,7);
-        for(let dir of [-1,1]){
-          const to=i+dir,v=z+1.57*dir;
-          if(to===0||to===3){
-            gate(x-.24,v-1.22,x-.24,v+1.22,y,to?'3   ·   ФУДКОРТ':'0   ·   ПАРКИНГ',true);
-            continue;
-          }
-          const label=to===2?'2  Магазины':'1  Галерея';
-          m.at(x,v,-pi/2,y);
-          b(0,1.32,.109,2.28,2.64,.226,iron);
-          for(const s of [-1,1]){
-            b(s*.517,1.26,.24,1.006,2.49,.082,0x48615e,10);
-            face(s*.517,1.73,.29,.65,1.067,0x829fae,17);
-            b(s*.15,1.06,.336,.052,.477,.132,brass);
-          }
-          fascia((dir>0?'↑ ':'↓ ')+label,3.09,'#30453d',3.04,.08);
-          m.at();
-          bound(x-.19,v,.37,2.31,2.67,y);
-          Object.assign(spot('mallStair',x-.57,v,[x-.41,1.49,v],-pi/2),{
-            y,label:(dir>0?'Подняться':'Спуститься')+' · '+to+' · '+(to===2?'Магазины':'Галерея'),
-            destination:[x-setback,z-dir*1.57,-pi/2,floors[to]]});
+        const y=floors[i],a=landings[i-1][2],dir=i===1?1:-1,to=i+dir;
+        const u=dir*1.57;
+        gate(...point(i,-u-1.22,.24),...point(i,-u+1.22,.24),y,
+          i===2?'3   ·   ФУДКОРТ':'0   ·   ПАРКИНГ',true);
+        m.at(...point(i,u,0),a,y);
+        b(0,1.32,.109,2.28,2.64,.226,iron);
+        for(const s of [-1,1]){
+          b(s*.517,1.26,.24,1.006,2.49,.082,0x48615e,10);
+          face(s*.517,1.73,.29,.65,1.067,0x829fae,17);
+          b(s*.15,1.06,.336,.052,.477,.132,brass);
         }
+        fascia(dir>0?'↑ 2  Магазины':'↓ 1  Галерея',3.09,'#30453d',3.04,.08);
+        m.at();
+        edge(...point(i,u-1.15,.2),...point(i,u+1.15,.2),y,2.67,.35);
+        const [x,z]=point(i,u,.46);
+        Object.assign(spot('mallStair',...point(i,u,.66),[x,1.49,z],a),{
+          y,label:dir>0?'Подняться · 2 · Магазины':'Спуститься · 1 · Галерея',
+          destination:[...point(to,-u,1.91),pi-landings[to-1][2],floors[to]]});
       }
     }
-    stairCore(77.29,-103.54);
-    stairCore(11.35,-80.5,1.46);
+    for(const y of [0,deck]){
+      bound(77.66,-103.54,1.02,6.52,H,y);
+      b(77.68,y+deck/2,-103.54,.86,deck,6.52,0xa6684e,7);
+    }
+    const berlin=[77.29,-103.54,-pi/2];
+    stairCore([berlin,berlin]);
+    stairCore(londonStairs);
     // Small, optional observations along the through routes. The focus is
     // relative to the floor, just like the mesh in the current transform.
     function observe(mark,u,h,v,label,effect,d,rise,angle=0){
@@ -8636,7 +8648,10 @@ function makeRoom(m,id,items={},saved={}){
       bay(15.29,R,-6.326,-.756);
       bay(15.29,R,-.756,S,-1);
       bay(W,R,N,-6.326);
-      for(let x of [9.24,12.39,15.54,18.69])cabinet(x,N+.417,3.07,15,0x674430);
+      // Enclose the Paris lift behind the jambs, flush with the remaining
+      // bookcases. Keep the two reading-room door swings clear.
+      partition(9.27,-11.67,2.77,2.72,wing[2],wing[3],11,8);
+      for(let x of [12.39,15.54,18.69])cabinet(x,N+.417,3.07,15,0x674430);
       for(let x of [11.23,17.92]){
         tube(x,-10.387,true,3.29);
         desk(x,-9.396,3.62,0x866143);
