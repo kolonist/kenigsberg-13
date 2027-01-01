@@ -108,7 +108,7 @@ function paperArt(id,canvas) {
         for(const [j,label] of ['ЗАЛ','РЯД','МЕСТО'].entries()){
           const x=94+j*116;
           box(x-58,195,116,88,R);
-          text(label,216,17,R,'m',100,x);text(['1','6','13'][j],254,37,K,'h',100,x);
+          text(label,216,17,R,'m',100,x);text(['6','6','13'][j],254,37,K,'h',100,x);
         }
         rect(36,302,348,172,D);
         for(let row=0;row<7;row++)for(let n=0;n<14;n++){
@@ -948,7 +948,7 @@ function paperView(id,foot='',atSource=false) {
       if(id==='console')tapeTransport(canvas)
     }
   },0);
-  const exhibit=id==='police'?'<button type="button" class="recorder" data-act="recorder" aria-label="Запись с моста. Пауза или продолжение"><video src="exhibit.mp4?v=ee6c977cefbeab54" muted autoplay playsinline loop></video><span>Ⅱ　·　R</span></button>':'';
+  const exhibit=id==='police'?'<button type="button" class="recorder" data-act="recorder" aria-label="Запись с моста. Пауза или продолжение"><video src="exhibit.mp4?v=7737da86f3ff0606" muted autoplay playsinline loop></video><span>Ⅱ　·　R</span></button>':'';
   const tape=id==='console'?'<button type="button" class="tapeReplay" data-act="recorder" aria-label="Перемотать и воспроизвести с начала">↺　·　R</button>':''
   return '<article class="paperArt '+mode+'"><div class="paperImage"><canvas width="720" height="1080" data-paper="'+id+'" aria-label="'+type+' — '+title+'"></canvas>'+exhibit+tape+'</div>'+
     '<div class="paperWords"><div class="paperMeta"><strong>'+type+'</strong><span>'+place+'</span></div><h3>'+title+'</h3>'+

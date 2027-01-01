@@ -88,17 +88,27 @@ function roomFrames(room,id){
    wide(10.6,2.38,-12.19,9.96,-7.4,1.36)
    wide(10.61,3.54,3.41,10.6,-1.2)
  }else if(id==='plaza'){
+   const H=room.deck
    compose(-1.45,2.38,7.23,-3.92,3.8,1.21,1.68,1.56)
-   compose(-5.71,2.42,-6.84,-3.24,-9.6,1.23,1.72,1.77,room.deck)
-   compose(2.62,2.19,1.71,0,5.25,1.12,2.38,2.1,2*room.deck)
+   compose(3.94,2.38,-3,-1.7,-8,1.15,5.1,4.5)
+   compose(-2.51,2.42,-38.28,0,-41.74,1.23,1.96,2,H)
+   compose(2.62,2.19,1.71,0,5.25,1.12,2.38,2.1,2*H)
+   compose(25.28,2.73,-1.63,24.21,-4.76,1.19,1.53,1.4,2*H)
+   compose(-10.93,2.15,-77.61,-7.76,-80.3,1.32,2.39,2.1,-H)
    const lobby=wide(1.68,1.63,7.26,0,1.92,1.04)
    lobby.frame[1]=1.57;lobby.zone.w=2.3
-   // One stationary lens per lane and flight, looking up from its foot.
-   for(const y of [0,room.deck])for(const x of [-.89,.89]){
-     const rise=wide(x,1.96,3.46,x,-3.3,1.21,y)
-     rise.frame[1]=3.46
-     Object.assign(rise.zone,{w:.79,d:4.39,flight:true})
+   for(const y of [-H,0,H,2*H]){
+     if(y>=0)for(const z of [5,-9,-28])wide(2.25,2.74,z,0,z-8,1.17,y)
+     // Look down into the garage and up the two stacked escalators.
+     if(y<2*H)for(const x of [-.89,.89]){
+       const rise=y<0?wide(x,H+2.32,-45.42,x,-51.84,1.16,y):wide(x,1.96,-15.54,x,-22.3,1.21,y)
+       rise.frame[1]=y<0?H-.96:3.46
+       Object.assign(rise.zone,{w:.79,d:4.39,flight:true})
+     }
    }
+   wide(-11.56,2.83,-88,-10,-76,1.22,-H)
+   wide(18,3.35,-12.4,18,1,1.37,2*H)
+   wide(2.18,3.46,-64.56,-1,-73,1.2,2*H)
  }else if(id==='mall'){
    // Look through the whole arcade on entry. The second tripod looks
    // along both stopped escalators and stays put over every riser.
@@ -1214,6 +1224,10 @@ function createGame(){
      return {eye:[x+sin(angle)*r,h+1.57+.32*k,z+cos(angle)*r],aim:[x,h+1.08+.14*k,z],fov:2.08}
    }
    if(id==='school')return {eye:[-.73+.71*k,1.96,-9.61-1.03*k],aim:[-.15+.34*k,2.025,-11.91],fov:2.13}
+   if(id==='plazaWreck'){
+     const side=P.z< -8?1:-1
+     return {eye:[-1.79-.81*k,1.86-.48*k,-8+side*(2.54-.68*k)],aim:[-4.85,1.26-.29*k,-8],fov:1.26}
+   }
    if(id==='ward'){
      if(cue(1.76))sound.fx('relay',-.15,.72)
      return {eye:[2.56+.28*k,1.38-.12*k,-6.47-.23*k],aim:[3.052,.948,-7.276],fov:2.64,macro:true}
@@ -1530,7 +1544,7 @@ function createGame(){
    const flinch=startled?clamp((t-3.03)/1.44):0
    // Retreat through the normal movement solver. Never slide through a
    // wall or over a kerb to hit a predetermined camera mark.
-   const pace=q.carousel||q.id==='creation'||q.id==='rupp'?0:flinch>0&&flinch<.34?-1.28*sin(PI*flinch/.34):q.id!=='catfish'&&t>.28&&t<1.17?clamp((dist(q.x,q.z)-margin)*3,0,1.24):0
+   const pace=q.carousel||q.id==='plazaWreck'||q.id==='creation'||q.id==='rupp'?0:flinch>0&&flinch<.34?-1.28*sin(PI*flinch/.34):q.id!=='catfish'&&t>.28&&t<1.17?clamp((dist(q.x,q.z)-margin)*3,0,1.24):0
    walk(dt,pace)
    const f=smooth((t-.75)/1.53)
    reaction=wire?null:{t:clamp((t-.74)/(q.duration-.74)),side:q.side||-1,focus:house?.418:q.id==='chart'?-.56:q.id==='break'?-.41:0,brink:q.id==='break',fall:q.fall}
@@ -2604,6 +2618,7 @@ function createGame(){
  // or the point Ilya walks towards. Heights are relative to local street grade.
  const sample=(x,z,h,r=.08)=>[x,city.grade(x,z)+h,z,r]
  const sights={
+   plazaWreck:[-3.69,1.03,-7.13,.24,-4.6,1.2,-6.14,.42,-4.46,1.22,-9.6,.41],
    keeper:sample(120.3,69.72,1.45,.64),scope:[-367.4,1.98,28.28,.43],
    gust:sample(10,11,1.76,.42),gulls:[38,2.4,56.2,.35],
    bell:[...sample(-38,-8.55,1.13,.34),...sample(-36.5,-8.55,1.04)],
@@ -2629,7 +2644,7 @@ function createGame(){
   if(take||events.has(kind)||sights[kind]&&!inSight(kind))return false
   street.focus(kind,time)
   rememberLook(kind);encounter=kind;echoT=duration
-  const focus={bell:[-33,-15],wire:[-167,-386],square:[-480,-744],tram:[37.45,.19],tracks:[11,11],ward:[-2,-4],school:[-4,-10],lab:[0,-6]}[kind]
+  const focus={bell:[-33,-15],wire:[-167,-386],square:[-480,-744],tram:[37.45,.19],tracks:[11,11],plazaWreck:[-4.45,-8],ward:[-2,-4],school:[-4,-10],lab:[0,-6]}[kind]
   if(focus)direct(kind,...focus,line,duration)
   else say(line,3.8)
   sound.fx(kind=='bell'?'bell':'signal')
@@ -2892,6 +2907,8 @@ function createGame(){
      if(van<11.2)humanReaction('ambulance','Пищит… В машине скорой помощи.',sin(a)<0?-1:1)
    }
    traceStep()
+  }else if(room==='plaza'&&P.y===0&&P.z< -3&&P.z> -14&&dist(-4.45,-8)<9&&!thought&&lineT<=0){
+    haunt('plazaWreck','Что здесь случилось?',4.38)
   }else if(room=='hospital'&&P.z<0)haunt('ward','В пустой палате щёлкнул рычаг телефона.',5)
   else if(room=='school'&&P.z< -5.8&&P.x<2.1&&!thought&&lineT<=0)haunt('school','На доске ещё вчерашняя дата.',4)
   else if(room=='lab'&&P.z<1)haunt('lab','Вдох в динамике совпадает с моим.',5)
@@ -3954,7 +3971,7 @@ function createGame(){
    if(post)casters.push(dynamic)
    const lid=room==='loft'?waterworks.lidPose(inside.spots.find(s=>s.id==='tackle'),take):null
    const valves=room==='postbox'?waterworks.valvePose(inside.spots.find(s=>s.id==='valves'),time,take):null
-   gpu.draw(buffers,cam,look,P,time,!!room,lights,{casters,horizon,valves,lid,room:inside,vision,blackout:blackoutHeight(),interiorRange:room==='mall'?65:room==='museum'?51:29,post,snowTime,snow:Math.round((1-(shot?.day||0))*(factor<.6?1050:post?3700:1750)),radio:signal,fov:gallery?gallery.view.fov():scene=='call'?1.79:room?(cam.fov??1.43):1.81,fog:fog(),...shot})
+   gpu.draw(buffers,cam,look,P,time,!!room,lights,{casters,horizon,valves,lid,room:inside,vision,blackout:blackoutHeight(),interiorRange:room==='mall'||room==='plaza'?65:room==='museum'?51:29,post,snowTime,snow:Math.round((1-(shot?.day||0))*(factor<.6?1050:post?3700:1750)),radio:signal,fov:gallery?gallery.view.fov():scene=='call'?1.79:room?(cam.fov??1.43):1.81,fog:fog(),...shot})
  }
  function frame(dt){
    advanceFrame(dt)

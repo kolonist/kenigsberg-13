@@ -557,6 +557,7 @@ function paintSign(ct,text,fg,bg,type,aspect){
    ct.restore()
 }
 function signCapacity(text,type){
+   if(type==='plaza')return 18
    if(type==='mall')return 24
    // Half-width glass fasciae and short storefront names. Keep the larger
    // slots for registration plates, enamel numbers and clue graphics.
@@ -905,7 +906,7 @@ function roomCharts(a,n,id,panels=[]){
    if(A<.045||B<.045||A*B<.088||abs(u*l+v*m+w*k)>.001||
       abs(x+u+l-a[j+18])+abs(y+v+m-a[j+19])+abs(z+w+k-a[j+20])>.001)continue
    const horizontal=abs(v)+abs(m)<.001
-   const density=id==='mall'?(horizontal?4.8:3.75):horizontal?(abs(y-3.5*Math.round(y/3.5))<.055?25:y>2.65&&A*B>49?6:23):10
+   const density=id==='plaza'?(horizontal?7:5):id==='mall'?(horizontal?4.8:3.75):horizontal?(abs(y-3.5*Math.round(y/3.5))<.055?25:y>2.65&&A*B>49?6:23):10
    charts.push({j,w:Math.ceil(Math.sqrt(A)*density),h:Math.ceil(Math.sqrt(B)*density)})
  }
  charts.sort((a,b)=>b.h-a.h)

@@ -41,6 +41,7 @@ function replayCatalogue(city){
  const inside=section('Внутри зданий')
  inside('УМВД · камера наблюдения',{room:'police',pose:[-3.1,-7.74,-PI/2],use:'monitor'})
  inside('Европа · лифт на −13',{room:'mall',use:'locked'})
+ inside('Калининград Плаза · разгром',{room:'plaza',pose:[0,-6,0],event:'plazaWreck'})
  inside('В пустой палате',{room:'hospital',pose:[0,-.4,0],event:'ward'})
  inside('Вчерашняя дата на доске',{room:'school',pose:[0,-6,0],event:'school'})
  inside('Лаборатория · дыхание',{room:'lab',pose:[0,.8,0],event:'lab'})
