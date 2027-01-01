@@ -183,28 +183,29 @@ async function cityMap(city,player,roomId,memory,jump,newIds=[]) {
       const street=typeof addresses==='undefined'?'':addresses[id];
       info=[street,flat?(done?'Осмотрено':''):done?'Мои записи':found.includes(id)||found.includes(id+'+')?'Есть запись':''].filter(Boolean).join(' · ');
     }else if(kind==='return'){
-      title=id==='cellar'?'Ход в крипту':'Служебный вход'
-      info=id==='cellar'?'Под Преголей к собору':'Во двор через рентген'
-      word=id==='cellar'?'под рекой':'сквозной';rank=5;ink=green;kind='enter'
+      if(id!=='hospital')continue
+      title='Санпропускник';info='Сквозной вход в поликлинику со двора'
+      word='сквозной';rank=5;ink=green;kind='enter'
     }else if(kind==='phone'){
       title=saved?'Последнее сохранение':'Таксофон';word=saved?'здесь звонил':'тел.';info=id;
       rank=saved?6:3;
     }else if(kind==='jack'){
       kind=memory.gangway?'bypass':'yard';ink=memory.gangway?green:burgundy;rank=6;
       word=memory.gangway?'трап':'рычаг';title='Спасательный трап';
-      info=memory.gangway?'Через разлом на Ленинском, в обе стороны':'Жёлтый пульт у северного края';
+      info=memory.gangway?'Через разлом у поликлиники, в обе стороны':'Жёлтый пульт у северного края';
     }else if(kind==='blocked'){
-      if(id==='ridge'&&memory.gangway&&Math.abs(p.x+300)<19)continue
-      if(id==='river'&&(p.x>0?memory.winch:memory.sms&&memory.passages?.includes('cellar'))){
+      if(id==='ridge'&&memory.gangway&&Math.abs(p.x-rescue.x)<19)continue
+      if(id==='river'&&(p.x<0||memory.winch)){
         kind='bypass';word='проход';title=p.x>0?'Деревянный мост':'Эстакадный мост';info='Между автобусом и восточными перилами';ink=green;rank=5
         if(marks.some(q=>q.kind===kind&&q.id==='river'&&q.x*p.x>0))continue
       }else{
       if(id==='ridge'){
         breaks.add(Math.round(p.x/5)*5)
         if(marks.some(q=>q.id==='ridge'&&Math.abs(q.x-p.x)<14))continue
-        if(memory.passages?.includes('hospital'))info='Сквозной ход через поликлинику и санпропускник'
+        if(memory.clinicWalk)info='Сквозной ход через поликлинику и санпропускник'
       }
-      title=id==='ridge'?'Разлом':id==='bus'||id==='river'?'Опрокинутый автобус':'Обвал';word=id==='ridge'?'провал':'тупик';rank=2;ink=burgundy;
+      if(id==='river')info=memory.winchBattery?'Аккумулятор для лебёдки у меня':'Жёлтый пульт лебёдки'
+      title=id==='ridge'?'Разлом':id==='bus'||id==='river'?'Опрокинутый автобус':'Обвал';word=id==='ridge'?'провал':id==='river'?'лебёдка':'тупик';rank=2;ink=burgundy;
       }
     }else if(kind==='locked'){
       title='Дверь заперта';word='закрыто';rank=1;ink='#542e22';
@@ -230,16 +231,15 @@ async function cityMap(city,player,roomId,memory,jump,newIds=[]) {
     const seed=1+Math.abs(Math.round(p.x*1713+p.z*91));
     marks.push({x:p.x,z:p.z,kind,id,word,title,info,ink,rank,saved,done,seed,back:p.kind==='return'});
   }
-  // Only ink a passage when both doorways have been seen and the bolt has
-  // been moved. The marks, not the complete list of POIs, define its ends.
+  // Draw only a passage the player has used, between observed doors.
   const links=[];
   for(const end of marks){
-    if(!end.back||!memory.passages?.includes(end.id))continue;
-    const site=end.id==='cellar'?'church':'hospital';
+    if(!end.back||!memory.clinicWalk)continue;
+    const site=end.id;
     const start=marks.find(p=>p.kind==='enter'&&!p.back&&p.id===site);
     if(start){
       links.push([start,end]);
-      start.info+=(start.info?' · ':'')+(site==='church'?'Ход к раскопкам':'Второй выход во двор');
+      start.info+=(start.info?' · ':'')+'Второй выход во двор';
     }
   }
   let street=null;
@@ -843,7 +843,7 @@ async function cityMap(city,player,roomId,memory,jump,newIds=[]) {
       const y=Y(-436),amp=clamp(k*.74,1.33,4.7)
       c.save();c.strokeStyle=burgundy;c.lineWidth=1.94;c.beginPath()
       for(const x of breaks){
-        if(memory.gangway&&Math.abs(x+300)<4)continue
+        if(memory.gangway&&Math.abs(x-rescue.x)<4)continue
         const u=X(x),w=2.57*k,r=random(104923+x*15481)
         c.moveTo(u-w,y);c.lineTo(u-w*.44,y-amp*(.58+r()))
         c.lineTo(u+w*.29,y+amp*(.74+r()));c.lineTo(u+w,y)

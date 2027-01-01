@@ -347,7 +347,6 @@ function createGame(){
  }
  let gallery=null,ending=null,shot=null,smsDelay=0,allFound=false,staging=false
  let thought=null,customer=-1,lastDeadEnd=-100,quietWalk=0,echoStreet=null,lastCar=null
- const bridgeOpen=()=>memory.sms&&memory.passages?.includes('cellar')
  let bellTime=-100,weatherZone='street',snowTime=0,echoT=0,vision=0,encounter='',traces=-100,footTick=-1,fromEast=false,tramLight=-100,pager=-100
  let steam=-100
  const bootPlants=[]
@@ -418,21 +417,24 @@ function createGame(){
   if(memory.resonance&&memory.measure===undefined)memory.cloakNote=true
   showChart()
   pockets()
-  // Keep the side of the river from an older telephone save. Old saves
-  // on the far side must still be able to walk all the way back.
-  if(!Array.isArray(memory.passages)){
-   const z=city.phones.find(t=>t[2]===memory.phone)?.[1]??11
-   memory.passages=z< -436?['cellar','hospital']:z< -100?['cellar']:[]
-   if(memory.passages.includes('cellar')&&!memory.slots.includes('church')){
-    memory.slots.push('church')
-    if(!memory.items.includes('key'))memory.items.push('key')
-   }
-   write(saveKey,memory)
-  }
+  // The old two lock IDs now record optional cabinets. An old street
+  // checkpoint alone cannot resolve either puzzle or award a missing key.
+  if(!Array.isArray(memory.passages))memory.passages=[]
   pulling=extending=0;scarfAt=-100;scarfTick=-1;memory.yards??=[];turnLock=reaction=null
   callback=null;memory.lines??=memory.phone?[memory.phone]:[]
   // Upgrade only already explored doors. Don't reveal new addresses on load.
   let revised=false
+  for(const id of memory.passages){
+    const page=cabinets[id]?.page
+    if(page&&!memory.found.includes(page)){memory.found.push(page);revised=true}
+  }
+  memory.marks=memory.marks.filter(m=>{
+    if(m.kind==='return'&&m.id==='cellar'){revised=true;return false}
+    if(m.kind==='jack'&&abs(m.x-rescue.x)>4){
+      Object.assign(m,city.spots.find(s=>s.kind==='jack'));revised=true
+    }
+    return true
+  })
   for(const old of memory.marks)if(old.kind==='locked'){
     const open=city.spots.find(s=>s.kind==='enter'&&visits[s.id]&&hypot(old.x-s.x,old.z-s.z)<.02)
     if(open){Object.assign(old,{kind:'enter',id:open.id});revised=true}
@@ -668,14 +670,15 @@ function createGame(){
   // entirely below the gilt frame and restore the player on the next step.
   gpu.draw([roomBuffer],[x,Y,z+D],[x,Y,z],{x,z,a:0,lamp:false},time,true,inside.lightsAt?.(P)||inside.lights,{fov:1.75,post:true,radio:0,snowTime:0,snow:0,fog:27})
  }
- function pass(id){
-  const next=()=>transition('',true,'through')
-  if(memory.passages.includes(id)){next();return}
+ function openCabinet(id){
+  const page=cabinets[id].page
+  if(memory.passages.includes(id)){readItem(page,'world');return}
   stop()
   turnLock=passageLock(id,()=>{
-   memory.passages.push(id);const saved=write(saveKey,memory)
+   memory.passages.push(id)
+   const saved=record(page)
    sound.cue('open',9);turnLock=null
-   insert(id,{},()=>say(saved?'Засов отщёлкнулся.':'Засов открыт до перезагрузки.',2.5))
+   insert(id,{},()=>readItem(page,'world',saved))
   })
  }
  function outsideDoor(door,d){
@@ -703,9 +706,6 @@ function createGame(){
    if(exit&&portal&&room){
     outside=outsideDoor(city.spots.find(s=>s.id===room&&s.portal===portal),1.92)
    }else if(!room)outside={x:P.x,z:P.z,a:PI-(target?.a||0)}
-   if(via==='shortcut'){
-    outside=sill('cellar',1.66);trail=[]
-   }
    if(via==='through'){
     outside=sill(room,1.66);trail=[]
    }
@@ -713,7 +713,6 @@ function createGame(){
     const door=city.spots.find(s=>s.kind==='enter'&&s.id===crossings[id].site)
     outside=outsideDoor(door,1.27)
     trail=[{id:'',...outside}]
-    if(id==='cellar')trail.push({id:'church',x:4.7,z:-12.93,a:PI})
    }
    const trailReturn=exit?trail.pop():null
    if(!exit&&!via)trail.push({id:room,x:P.x,z:P.z,y:P.y,a:P.a+PI})
@@ -732,10 +731,6 @@ function createGame(){
     flashPlace(names[id])
    }else{
     setPose(outside.x,outside.z,outside.a);inside=null;stream(true);lastPlace=''
-    if(via==='shortcut'){
-      flashPlace(crossings.cellar.place);sound.fx('splash',.32)
-      lastCheck=[1e6,1e6];discover()
-    }
     if(from==='tower'&&!via){
      // The door is recessed into a round tower with a projecting canopy.
      // Start just past its lip, and turn the lens back toward the river.
@@ -745,19 +740,19 @@ function createGame(){
      pan=-2.39;pitch=.246
     }
     if(via==='through'){
-     const ruts=from==='hospital'&&!memory.items.includes('fuse')
+     const ruts=!memory.gangway
      if(ruts)camA=P.a=Math.atan2(-240-P.x,P.z+443.6)
      // Keep the doorway in shot on the first arrival. Starting directly
      // behind the actor here would press the lens against the exit wall.
      if(!events.has('arrival-'+from)){
       events.add('arrival-'+from)
-      const side=from==='cellar'?1:-1
+      const side=-1
       arrival={x:P.x,z:P.z,a:P.a,side,t:0,walk:0,ruts}
       pan=side*(ruts?.94:2.39);pitch=.246
      }
      flashPlace(crossings[from].place)
-     say(from==='cellar'?'Я на другом берегу. Изнутри доносится плеск.':memory.items.includes('fuse')?'Коридор был длиннее самого здания.':'Чёрные крошки… Уголь. Вон и колея.',3.8)
-     sound.fx(from==='cellar'?'splash':'signal',.44)
+     say(ruts?'У края сложен трап. Вон жёлтый рычаг.':'Коридор был длиннее самого здания.',3.8)
+     sound.fx('signal',.44)
      lastCheck=[1e6,1e6];discover()
     }
     if(from=='church'&&memory.found.includes('cellar'))haunt('snow','Снег… Он летит вверх.',7)
@@ -1051,8 +1046,8 @@ function createGame(){
      return {eye:[-275.2-1.42*k,y+4.16,-442.13],aim:[-273.79,y+9.65+1.12*k,-452.92],fov:1.75}
    }
    if(id==='retreat'){
-     const y=city.grade(-301.62,-441.156)
-     return {eye:[-303.13+.84*k,y+1.84+.82*k,-444.03],aim:[-301.39+.74*k,y+1.27-.37*k,-440.88],fov:1.93}
+     const y=city.grade(rescue.x-1.62,rescue.z-5.156)
+     return {eye:[rescue.x-3.13+.84*k,y+1.84+.82*k,-444.03],aim:[rescue.x-1.39+.74*k,y+1.27-.37*k,-440.88],fov:1.93}
    }
    if(id==='cable'){
      const y=city.grade(27.12,-80.6)
@@ -1522,34 +1517,33 @@ function createGame(){
    if(kind==='timetable')say(stopMessage(id),5.2)
    else if(kind==='jack'){
     if(memory.gangway||extending)return
-    if(!memory.passages.includes('hospital')){say('Рычаг обесточен. На крышке печать поликлиники.');return}
     stop();extending=.001;reaction=arrival=null;sound.fx('winch',-.24)
     target=null;buttonHint.hidden=true
     say('Выдвигается… Только бы хватило.',2.36)
    }
-   else if(id==='ridge'&&abs(P.x+300)<23&&memory.passages.includes('hospital')){
-    say(memory.gangway?'Через разлом протянут трап.':P.z< -436?'Жёлтая тумба на краю. Внутри работает мотор.':'Складной трап. Рычаг на той стороне.',4)
-   }
-   else if(kind==='enter'&&id==='church'&&target.portal==='west'&&memory.passages.includes('cellar')){
-     simple('west','Западный портал','<p>Из-под лестницы тянет речной водой. Дорогу я помню.</p><nav>'+
-       navigation([['cross-west','Пройти по штольне на северный берег'],['visit-west','Войти в собор']])+'</nav>'+back)
+   else if(kind==='battery'){
+    memory.winchBattery=id
+    write(saveKey,memory);sound.fx('latch')
+    say(id==='south'?'Аккумулятор снял. Подключу к жёлтому пульту на автобусе.':'Снял аккумулятор. Лебёдка у перил, слева от автобуса.',4)
+    target=null;buttonHint.hidden=true
    }
    else if(kind=='enter')transition(id)
    else if(kind==='winch'){
     if(memory.winch||pulling>0)return
-    if(!memory.passages.includes('cellar')){say('Пульт обесточен. Под кнопкой выцарапано «Под рекой звонят колокола».',4);return}
+    if(!memory.winchBattery){say('Питания нет. У машины рядом открыт капот. Сниму аккумулятор.',4);return}
     stop();pulling=.001;reaction=arrival=null;sound.fx('winch')
     target=null;buttonHint.hidden=true
-    say('Трос натянулся…',1.8)
+    say('Клеммы на месте. Трос натянулся…',2.4)
    }
    else if(kind==='exhibit')inspectPainting(target)
-   else if(kind==='passage')pass(id)
-   else if(kind==='return'){
-    if(memory.passages.includes(id))transition(id,false,'reverse')
-    else say('Засов на той стороне.')
+   else if(kind==='cabinet')openCabinet(id)
+   else if(kind==='passage'||kind==='return'){
+    if(!memory.clinicWalk){memory.clinicWalk=true;write(saveKey,memory)}
+    if(kind==='passage')transition('',true,'through')
+    else transition(id,false,'reverse')
    }
    else if(kind=='exit')transition(trail[trail.length-1]?.id||'',true)
-   else if((kind=='down'||kind=='final')&&!memory.slots.includes(room))tryLock(room)
+   else if((kind==='final'||kind==='down'&&memory.items.includes(sockets[room][2]))&&!memory.slots.includes(room))tryLock(room)
    else if(kind=='down')transition(room=='church'?'cellar':'lab')
    else if(kind=='pickup'||kind=='relic'){sound.fx('paper');examine.show(id)}
    else if(kind=='phone')directory(city.phones.find(p=>p[2]==id))
@@ -1570,12 +1564,16 @@ function createGame(){
      showInk()
    }
    else if(kind=='yard')say(({'Шкаф на причале':'Мокрая полка. Пахнет речной тиной.','Котельная':'Стрелка зашкалила. А труба холодная.','Проезд без номера':'На бирке номер станции. Почерк мой.'})[id],4)
-   else if(kind==='blocked'&&id==='river'&&target.x<0&&bridgeOpen()){
+   else if(kind==='blocked'&&id==='river'&&target.x<0){
      sound.fx('smallstep',cos(P.a)*.73)
      say('Детские следы между автобусом и перилами. Я пролезу.',3.5)
    }
    else if(kind=='locked'||kind=='blocked'){
-     sound.fx('locked');say(kind=='locked'?'Заперто с обратной стороны.':id==='river'&&memory.passages.includes('cellar')&&P.x>0?(P.z< -80.6?'Трос обмотан вокруг оси. А у перил что-то гудит.':'На днище висит жёлтая коробка с проводом.'):id==='river'&&memory.passages.includes('cellar')?(P.z< -80.6?'К острову можно вернуться через штольню. Вход у раскопок замка.':'На другой берег ведёт штольня из склепа собора.'):id==='river'?'Мост завален. На борту нацарапано «Под рекой звонят колокола».':id==='ridge'?(memory.passages.includes('hospital')?(P.z< -436?'К бункеру можно вернуться через санпропускник во дворе поликлиники.':'К площади ведёт коридор через рентген в поликлинике.'):'По ту сторону тоже есть окна поликлиники.'):id==='bus'?'Стёкла целы. Как выбрались пассажиры?':'Край осыпается. Я даже дна не вижу.',4.4)
+     sound.fx('locked')
+     const line=id==='river'?(P.z< -80.6?'Трос обмотан вокруг оси. У перил стоит лебёдка.':'На днище висит жёлтый пульт лебёдки.'):
+       id==='ridge'?(memory.gangway?'У поликлиники есть трап через разлом.':P.z< -436?'Рычаг трапа у задней двери поликлиники.':'Может, через поликлинику можно пройти? Окна по обе стороны провала.'):
+       id==='bus'?'Стёкла целы. Как выбрались пассажиры?':'Край осыпается. Я даже дна не вижу.'
+     say(kind==='locked'?'Заперто с обратной стороны.':line,4.4)
    }else readItem(id||room+(kind=='detail'?'+':''),'world')
  }
  // Start each jump with the normal scene reset, keeping the in-memory case.
@@ -1849,6 +1847,9 @@ function createGame(){
     }
     return
   }
+  if(a==='descend'&&page==='fit'&&(room==='church'||room==='bunker')){
+    resume();transition(room==='church'?'cellar':'lab');return
+  }
   if(a.startsWith('use-')&&page=='fit'){
     const id=a.slice(4),socket=sockets[room]
     if(!socket||id!==socket[2]||!remaining().includes(id)){
@@ -1878,12 +1879,6 @@ function createGame(){
    scene='play';ending=shot=null;setPose(-136,-135,PI/2);resume();say('Снова 06:13. Я могу пройти другим путём.',3.4)
   }
   if(scene!='play'||busy)return
-  if(page==='west'&&(a==='visit-west'||a==='cross-west')&&memory.passages.includes('cellar')){
-    resume()
-    if(a==='visit-west')transition('church')
-    else transition('',true,'shortcut')
-    return
-  }
   if(a=='map'){
     if(!memory.chart){if(page==='world')say('У меня нет плана города.');return}
     sound.fx('paper');stop()
@@ -1908,13 +1903,15 @@ function createGame(){
       if(rank<near){target=s;near=rank}
       continue
     }
+    if(s.kind==='battery'&&(memory.winch||memory.winchBattery))continue
     if(s.kind==='winch'&&memory.winch)continue
-    if(s.kind==='jack'&&memory.gangway||memory.gangway&&s.id==='ridge'&&abs(s.x+300)<10)continue
+    if(s.id==='shaving'&&r>1.16&&(s.x-P.x)*sin(P.a)-(s.z-P.z)*cos(P.a)<0)continue
+    if(s.kind==='jack'&&memory.gangway||memory.gangway&&s.id==='ridge'&&abs(s.x-rescue.x)<10)continue
     // Keep the passage beside the logbook clear of the spiral landings.
     if(s.kind==='gallery'&&(r>1.3||r>.82&&
        (s.x-P.x)*sin(P.a)-(s.z-P.z)*cos(P.a)<-.12))continue
     if(s.kind==='blocked'&&s.id==='river'&&s.x>0&&memory.winch)continue
-    if(s.kind==='blocked'&&s.id==='river'&&s.x<0&&bridgeOpen()&&P.x> -195)continue
+    if(s.kind==='blocked'&&s.id==='river'&&s.x<0&&P.x> -195)continue
     if(s.kind=='pickup'&&collected(s.id))continue
     if(s.id==='sprat'&&r>1.5)continue // leave the scale across the aisle accessible
     if(s.kind=='relic'&&(memory.pocket||memory.found).includes(s.id))continue
@@ -1940,7 +1937,8 @@ function createGame(){
        id==='bunker'&&!memory.found.includes('console')
     }else if(s.kind==='notice'&&flyers.includes(id))active=false
     else if(s.kind==='yard')active=!memory.yards.includes(id)
-    else if(s.kind==='passage')active=!memory.passages.includes(id)
+    else if(s.kind==='cabinet')active=!memory.passages.includes(id)
+    else if(s.kind==='passage')active=!memory.clinicWalk
     else if(s.kind==='down')active=!memory.slots.includes(room)
     else if(s.kind==='relic')active=true
     if(s.kind==='chart'&&memory.chart)continue
@@ -1969,7 +1967,8 @@ function createGame(){
    if(target){
     if(caption.textContent==='Здесь ничего нет.')say('',0)
     let label={chart:'Взять план города',lineTest:'Поднять трубку',cloak:memory.resonance?'Прочитать записку':'Открыть шкафчик',piano:'Играть на пианино',score:'Прочитать партию',inspect:'Осмотреть',gallery:'Подняться на смотровую',enter:'Войти · '+names[target.id],phone:rehearsal?'Снять трубку':'Снять трубку · Сохранить',down:'Спуститься',exit:'Выйти',detail:'Рассмотреть плакат',note:'Прочитать',paper:target.id=='car'?'Открыть бардачок':'Рассмотреть',blocked:'Осмотреть',yard:'Осмотреть',locked:'Открыть дверь',final:'Прослушать запись'}[target.kind]
-    if(target.kind==='winch')label=target.id==='pendant'?'Нажать кнопку пульта':'Потянуть рычаг лебёдки'
+    if(target.kind==='battery')label='Снять аккумулятор'
+    if(target.kind==='winch')label=memory.winchBattery?'Подключить аккумулятор · Лебёдка':target.id==='pendant'?'Нажать кнопку пульта':'Потянуть рычаг лебёдки'
     if(room==='mall'&&target.kind==='locked')label='Вызвать лифт'
     if(target.kind==='locker')label=memory.found.includes('locker')?'Перечитать талон':'Вынуть талон'
     if(target.kind==='monitor')label='Проверить монитор'
@@ -1983,7 +1982,8 @@ function createGame(){
     if(target.id==='Качели')label='Осмотреть шарф'
     if(target.kind==='phone'&&((memory.lines.length>1&&memory.lines.includes(target.id))||(target.id!=='Остров Канта'&&memory.found.includes('hall'))))label=rehearsal?'Набрать номер':'Сохранить · Набрать номер'
     if(target.kind==='exhibit')label='Рассмотреть картину'
-    if(target.kind==='passage')label=memory.passages.includes(target.id)?'Пройти · '+crossings[target.id].place:'Осмотреть замок'
+    if(target.kind==='passage')label='Выйти во двор · За разлом'
+    if(target.kind==='cabinet')label=memory.passages.includes(target.id)?'Прочитать записку':'Осмотреть замок тайника'
     if(target.kind==='return')label=crossings[target.id].back
     if(target.kind==='overlook')label=target.fleet?'Посмотреть на корабли':'Посмотреть на остров'
     if(target.kind==='notice'&&flyers.includes(target.id))label=target.id==='shaving'?'Посмотреть меню':'Прочесть листок'
@@ -1991,7 +1991,8 @@ function createGame(){
     if(target.kind==='detail')label=({bunker:'Открыть папку',cellar:'Снять оттиск',hospital:'Рассмотреть перфокарту'})[room]||label
     if(target.kind=='relic')label='Открыть тайник'
     if(target.kind=='pickup')label=target.id==='sprat'?'Рассмотреть банку':'Рассмотреть предмет'
-    if((target.kind=='down'||target.kind=='final')&&!memory.slots.includes(room))label='Осмотреть · '+sockets[room][0]
+    if(target.kind==='down')label=room==='church'?'Спуститься в крипту':'Спуститься в лабораторию'
+    if(target.kind==='final'&&!memory.slots.includes(room))label='Осмотреть · '+sockets[room][0]
     if(target.kind=='paper')label=({tram:'Осмотреть кабину',lightbox:'Отклеить афишу',boat:'Снять афишу «Ласточки»',medic:'Проверить дверь',plate:'Сверить номер',letter:'Достать открытку'})[target.id]||label
     if(target.kind==='leaf'){
       const d=target.leaf
@@ -2090,7 +2091,7 @@ function createGame(){
    exposed:[-334.47,city.grade(-332.54,-689.205)+3.36,-697.93,.44],
    motor:[...sample(-187,-165,1.46,.24),...sample(-187.36,-162.72,.76,.14),...sample(-186.62,-167.27,.78,.14)],
    cable:[...sample(29.75,-78.86,1.29,.29),...sample(21.65,-83.04,.81,.65),...sample(27.4,-80.6,1.26,1.67)],
-   retreat:sample(-301.62,-441.156,1.622,.15),
+   retreat:sample(rescue.x-1.62,rescue.z-5.156,1.622,.15),
    coal:[-274.51,city.grade(-269,-447)+10,-453.59,.78,-273.06,city.grade(-269,-447)+7.3,-452.17,.78],
    ambulance:[...sample(-197.24,-420.4,1.59,.18),...sample(-195.4,-419.4,1.94,.18),...sample(-195.4,-421.4,1.94,.18)]
  }
@@ -2117,7 +2118,7 @@ function createGame(){
     focus=[lion.x,lion.z]
   }else if(!focus&&sights[id]&&!inSight(id))return
   events.add(id)
-  focus??={retreat:[-301.6,-441],cable:[27,-81],coal:[-269,-447],ambulance:[-197.32,-420.4]}[id]
+  focus??={retreat:[rescue.x-1.62,rescue.z-5.156],cable:[27,-81],coal:[-269,-447],ambulance:[-197.32,-420.4]}[id]
   if(focus){
     direct(id,...focus,line,id==='lion'?5.38:4.35)
     if(take&&id==='cable')take.north=P.z< -81
@@ -2156,11 +2157,10 @@ function createGame(){
      inspect(mix(x,u,f),mix(z,v,f),true)
     }
    }
-   if((P.x> -447&&P.x< -238||P.x> -210&&P.x< -99)&&abs(P.z+436)>3.4&&(!memory.gangway||abs(P.x+300)>3))
+   if((P.x> -447&&P.x< -238||P.x> -210&&P.x< -99)&&abs(P.z+436)>3.4&&(!memory.gangway||abs(P.x-rescue.x)>3))
      inspect(P.x,P.z< -436?-439.41:-432.59,true)
    if(!memory.sawBreak){
      if(!memory.winch&&abs(P.x-27)<9)inspect(P.x,-80.6,false)
-     if(deck!==null&&!bridgeOpen()&&abs(P.x+199)<10)inspect(P.x,-115.7,false)
      for(const s of city.spots)if(s.kind==='blocked'&&s.id==='bus')inspect(s.x,s.z,false)
      if(best<8.95&&!reaction&&!memory.sms&&lineT<=.1&&!thought){
        const [x,z]=edge,y=deck??city.grade(x,z)
@@ -2170,7 +2170,7 @@ function createGame(){
        if(!inSight('break',[x,h,z,r,x+u,h,z+v,r,x-u,h,z-v,r]))return
        memory.sawBreak=true;write(saveKey,memory)
        events.add('crash');events.add('fault')
-       direct('break',...edge,'Что за чёрт… Что здесь случилось?',4.73)
+       direct('break',...edge,abs(z+436)<4&&P.z> -436?'Разлом до самой поликлиники… Может, через неё можно пройти?':'Что за чёрт… Что здесь случилось?',4.73)
        if(take){take.side=side;take.fall=cliff?fall:null}
        sound.cue('vault',8);sound.fx(cliff?'scree':'snapRib',side*.64,.6)
      }
@@ -2311,7 +2311,7 @@ function createGame(){
       if(n===10&&lineT<.3)say('А эти следы… Они же идут обратно.',3)
     }
    }
-   if(deck!==null&&bridgeOpen()&&!events.has('kerb')&&dist(-199.37,-115.7)<22&&lineT<.1){
+   if(deck!==null&&!events.has('kerb')&&dist(-199.37,-115.7)<22&&lineT<.1){
      events.add('kerb');sound.fx('smallstep',cos(P.a)*.81)
      say('Следы… Они огибают автобус со стороны собора.',4.31)
    }
@@ -2359,11 +2359,11 @@ function createGame(){
      if(haunt('tracks','Слышно две пары шагов…',5.8)){fromEast=P.x>11;traces=time}
    }
    if(dist(19,9.42)>7&&dist(19,9.42)<17&&time>4)humanReaction('empty','Ни одной машины на ходу. Куда все делись?',-1)
-   if(memory.passages.includes('cellar')&&!memory.winch&&dist(27.12,-80.6)<18)
-    humanReaction('cable',P.z< -81?'Под колёсами трос. Конец тянется к жёлтой лебёдке.':'На днище жёлтый пульт. Откуда взялось питание?',-1)
+   if(!memory.winch&&dist(27.12,-80.6)<18)
+    humanReaction('cable',P.z< -81?'Под колёсами трос. Конец тянется к жёлтой лебёдке.':'Под автобусом жёлтый пульт. Рядом два провода с клеммами.',-1)
 
    if(deck===null&&abs(P.x+221)<12&&lions.some(l=>dist(l.x,l.z)<11))humanReaction('lion','Один из львов мокрый. С него капает вода.',-1)
-   if(memory.passages.includes('hospital')&&!memory.gangway&&P.z< -440&&P.z> -460&&P.x< -289&&P.x> -337&&cos(P.a)<-.4)
+   if(!memory.gangway&&P.z< -440&&P.z> -460&&abs(P.x-rescue.x)<19&&cos(P.a)<-.4)
     humanReaction('retreat','На краю мигает огонёк. Там что-то сложено гармошкой.',-1)
 
    if(dist(-269,-447)<41&&!memory.items.includes('fuse')){
@@ -2405,7 +2405,7 @@ function createGame(){
  }
  function overlap(box,h,street=false){
    if(!street&&inside&&!inside.surface)return true
-   if(box.winch&&memory.winch||box.latePass&&bridgeOpen())return false
+   if(box.winch&&memory.winch)return false
    if(box.rescue&&memory.gangway||box.openRail&&!memory.gangway)return false
    const bottom=box[5]??box.ground??0
    return bottom<h+1.78&&bottom+box[4]>h+.12
@@ -2641,7 +2641,7 @@ function createGame(){
    let limit=1,last=null
    const blockers=inside?inside.walls:city.nearby(P.x,P.z)
    for(let b of blockers){
-    if(b.winch&&memory.winch||b.latePass&&bridgeOpen()||b.rescue&&memory.gangway||b.openRail&&!memory.gangway)continue
+    if(b.winch&&memory.winch||b.rescue&&memory.gangway||b.openRail&&!memory.gangway)continue
     const h=b[4]??4
     if(h<1.17)continue
     let dx=vx,dz=vz,x=b[0]-P.x,z=b[1]-P.z,w=b[2]*.5+.16,d=b[3]*.5+.16
@@ -3354,13 +3354,14 @@ function createGame(){
     if(dist(rescue.x,rescue.z)<fog()+8){
      if(extending)rescue.draw(m,clamp((extending-.25)/2.77))
      else cached(memory.gangway?'deployed':'folded',mesh=>rescue.draw(mesh,memory.gangway?1:0))
-     const y=city.grade(-301.62,-441.156)+1.622
+     const y=city.grade(rescue.x-1.62,rescue.z-5.156)+1.622
      const c=memory.gangway?0x89e698:0xff9f21,v=memory.gangway?.22:.18+.82*max(0,sin(time*4.32))
-     m.at(-301.62,-441.156,0,y).box(0,0,0,.139,.201,.137,c,-1)
+     m.at(rescue.x-1.62,rescue.z-5.156,0,y).box(0,0,0,.139,.201,.137,c,-1)
      m.glow(0,.044,0,1.227*v,c)
-     if(dist(-301,-441)<19)lights.unshift([-301.6,y,-441.724,1.8+3.1*v,c])
+     if(dist(rescue.x-1,-441)<19)lights.unshift([rescue.x-1.6,y,-441.724,1.8+3.1*v,c])
     }
     if(dist(27.12,-80.6)<fog()+10){
+     bridgePower(m,time,memory.winchBattery,memory.winch)
      if(pulling>0)woodenRig(m,smooth((pulling-.32)/2.51))
      else cached(memory.winch?'rigOpen':'rig',mesh=>woodenRig(mesh,memory.winch?1:0))
     }
@@ -3385,8 +3386,7 @@ function createGame(){
      if(time-ignition<7)emptySedan(m,time-ignition,lights)
      if(time-printTime<30&&dist(-89,73)<26)frostWindow(m,time-printTime,lights)
      if(dist(-199.37,-115.7)<fog()+16){
-       const open=!!bridgeOpen()
-       cached('east-kerb-'+open,mesh=>bridgeShoulder(mesh,open))
+       cached('east-kerb',bridgeShoulder)
      }
      if(time-knocks<9)courtyardLights(m,city.courtWindows,time-knocks,lights)
      drawRelics(m,P,time,memory.pocket||memory.found)
@@ -3518,9 +3518,9 @@ function createGame(){
    else if(scene=='ending'&&finishFrame(dt))return
    if(scene==='play'&&extending>0){
     extending+=dt
-    const t=smooth(extending/3.37),Y=relief.grade(-300,-436)
-    cam=[-306.43-1.383*t,Y+2.99+1.328*sin(PI*t),-443.02+6.384*t]
-    look=[-300,Y+.32,-440.13+7.78*t]
+    const t=smooth(extending/3.37),Y=relief.grade(rescue.x,rescue.z)
+    cam=[rescue.x-6.43-1.383*t,Y+2.99+1.328*sin(PI*t),-443.02+6.384*t]
+    look=[rescue.x,Y+.32,-440.13+7.78*t]
     if(extending>=3.37){
      extending=0;memory.gangway=true;stop();cam=null
      const jack=city.spots.find(s=>s.kind==='jack')

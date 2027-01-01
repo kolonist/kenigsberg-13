@@ -52,8 +52,8 @@ function keyThreads(){
  return notes
 }
 const sockets={
- church:['Скважина в решётке','Четырёхлистник над замочной скважиной. В прорези засохла речная тина.','key','Засов ушёл в стену. Внизу горит свет.'],
- bunker:['Аварийный щит','Между двумя зажимами остались осколки фарфора. Две синие полосы. На крышке написано от руки «Резерв у кочегара».','fuse','Загорелись лампы. Под полом снова гудит вентилятор.'],
+ church:['Скважина в решётке','Одна створка решётки приоткрыта. На второй скважина с четырёхлистником.','key','Засов ушёл в стену. Внизу горит свет.'],
+ bunker:['Аварийный щит','Дверь открыта. На щитке освещения осколки фарфора с двумя синими полосами. На крышке написано от руки «Резерв у кочегара».','fuse','Загорелись лампы. Под полом снова гудит вентилятор.'],
  lab:['Узел обратной связи','Мотор включён. Скошенный шпиндель вращается вхолостую. Под ним пустой конверт из-под фонограммы.','reel','Лента натянулась. В наушниках чьё-то дыхание.']
 }
 // The watch replaces the tin in one save. Neither goes into the ending pairs.
@@ -263,5 +263,6 @@ function bag(){
 function tryLock(room){
  const [title,text]=sockets[room]
  const bag=remaining(),list=bag.filter(id=>id!=='floatKey'&&!apartmentKeys[id]&&!keepsakes[id])
- overlay('fit','<article class="panel"><h2>'+title+'</h2><p>'+text+'</p><p id="rejection">'+(list.length?'Что здесь подойдёт?':bag.length?'Здесь мои находки не пригодятся.':'Сумка пуста.')+'</p><nav>'+list.map(id=>button('use-'+id,objectName(id))).join('')+back+'</nav></article>')
+ const descend=room==='lab'?'':button('descend',room==='church'?'Пройти через открытую створку':'Спуститься без света')
+ overlay('fit','<article class="panel"><h2>'+title+'</h2><p>'+text+'</p><p id="rejection">'+(list.length?'Что здесь подойдёт?':bag.length?'Здесь мои находки не пригодятся.':'Сумка пуста.')+'</p><nav>'+descend+list.map(id=>button('use-'+id,objectName(id))).join('')+back+'</nav></article>')
 }

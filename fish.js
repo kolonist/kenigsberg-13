@@ -19,7 +19,8 @@ function fish(ctx,osm,k,n,p,t){
    ctx.lineWall(x,z,u,v,.063,n*(n===1?3.62:2.68)+.34)
    edges.push({x:(x+u)/2,z:(z+v)/2,L,a:a+PI})
  },true)
- const door=edges.reduce((a,b)=>a.L>=b.L?a:b),ground=relief.grade(door.x,door.z)
+ // Keep the entrance under the street clock even if the longer OSM edge changes.
+ const door=station?edges[3]:edges.reduce((a,b)=>a.L>=b.L?a:b),ground=relief.grade(door.x,door.z)
  ctx.spot(door.x+.47*sin(door.a),door.z+.47*cos(door.a),'locked',undefined,door.a)
  // Emit the shared footprint once. Separate groups at the joint let a long
  // frontage leave the visible set before the other end of the hotel.
@@ -655,8 +656,9 @@ function fish(ctx,osm,k,n,p,t){
          fan(m,0,4.924,.768,1.241,.301,teak)
          doorSet(m,0,.028,1.714,2.39)
          fan(m,0,2.521,.194,1.81,.462,teak)
-         // The existing street interaction is 47 cm out from the OSM
-         // wall. Keep its threshold clear by recessing the ground floor.
+         // The upper inscription leaves the frame on the last few steps.
+         raised(m,0,2.468,.258,1.94,.377,.292,teak,8)
+         m.label(0,2.658,.566,1.851,.322,'РЕЧНОЙ ВОКЗАЛ','#4a2d1f','#e3b478',0,'wood')
        }else{
          for(let s of [-1,1])m.box(s*1.03,5.314,.153,.127,4.676,.321,teak)
          m.box(-3.41,h+1.909,-2.085,.61,1.631,.778,brick,7)

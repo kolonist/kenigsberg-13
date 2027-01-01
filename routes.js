@@ -1,40 +1,27 @@
 'use strict'
-// The two crossings are fictional. Every end has an exterior sill, an
-// interior threshold, a landing at the far end, and a return route.
+// The clinic spans the cut. Its back door works from either side.
 const crossings={
- cellar:{site:'church',exit:[2.53,-9.98],entry:[2.53,-8.84,-1.87],outer:[-106.3,-200.2,.17],title:'Штольня под Преголей',place:'Раскопки замка',back:'Спуститься в штольню'},
- hospital:{site:'hospital',exit:[.41,-11.17],entry:[.41,-9.62,PI],outer:[-232.98,-445.18,-2.324],title:'Санитарный выход',place:'Двор поликлиники',back:'Войти в поликлинику'}
+ hospital:{site:'hospital',entry:[-1.92,-9.62,PI],outer:[-232.98,-445.18,-2.324],title:'Санитарный выход',place:'Двор поликлиники',back:'Войти в поликлинику'}
 }
 function sill(id,d){
  const [x,z,a]=crossings[id].outer
  return {x:x+sin(a)*d,z:z+cos(a)*d,a:PI-a}
 }
+// These two locks are optional. Keep their old save IDs for the close-ups.
+const cabinets={
+ cellar:{x:2.53,z:-9.98,title:'Ниша в склепе',page:'vault'},
+ hospital:{x:.41,z:-11.17,title:'Архив поликлиники',page:'wardCard'}
+}
 function crossedDoor(area,id){
- const route=crossings[id]
- if(!route)return
- const [x,z]=route.exit
- area.spots.push({x,z,kind:'passage',id})
+ const lock=cabinets[id]
+ if(lock)area.spots.push({x:lock.x,z:lock.z,kind:'cabinet',id})
 }
 function crossTown(ctx){
- const {job,wall,light,spot,lineWall,projected}=ctx
+ const {job,light,spot}=ctx
  for(let [id,{outer:[x,z,a]}] of Object.entries(crossings)){
-  const deep=id==='cellar',u=deep?0x5b483a:0x727d75
-  if(deep){
-   const xy=(q,b)=>[x+cos(a)*q+sin(a)*b,z-sin(a)*q+cos(a)*b]
-   for(let s of [-1,1])lineWall(...xy(s*1.86,.24),...xy(s*1.86,-2.23),.24,2.7)
-   for(let d of [.17,-2.25])lineWall(...xy(-1.88,d),...xy(1.88,d),.18,2.65)
-  }
   job(x,z,m=>{
-   if(deep){
-    m.box(0,1.08,-1.16,3.8,3.13,2.45,0x985e43,7)
-    for(let i=0;i<5;i++){
-     m.box(0,2.674+i*.169,-1.12,3.98-i*.537,.192,2.774-i*.18,0x635247,21)
-     m.box(0,2.779+i*.169,-1.12,4-i*.537,.052,2.792-i*.18,0xd4d7da,3)
-    }
-    for(let s of [-1,1])m.box(s*1.45,1.01,.066,.562,2.63,.69,0xb07455,7)
-   }
    m.box(0,1.16,.101,1.94,2.41,.189,0x25231f)
-   m.box(0,1.124,.196,1.667,2.221,.067,u,deep?8:6)
+   m.box(0,1.124,.196,1.667,2.221,.067,0x727d75,6)
    for(let t of [0,1,2]){
     let y=.33+t*.743
     m.box(0,y,.254,1.77,.082,.08,0x3c3935,10)
@@ -50,7 +37,7 @@ function crossTown(ctx){
    m.box(0,2.552,.218,2.26,.075,.542,0xcecec6,3)
    m.box(0,2.255,.373,.343,.098,.144,0xffebb2,-1)
    m.glow(0,2.198,.448,.836,0xffb051)
-   m.label(0,1.699,.329,1.174,.259,deep?'PREGEL    XIII':'САНПРОПУСКНИК','#e5d6b7',deep?'#34251e':'#254a4a',0,deep?'gothic':'office')
+   m.label(0,1.699,.329,1.174,.259,'САНПРОПУСКНИК','#e5d6b7','#254a4a',0,'office')
    m.shadow(0,.044,.391,4.2,2.72)
   },false,a)
   const p=sill(id,.57)
@@ -63,9 +50,9 @@ function crossTown(ctx){
    const X=sin(a),Z=cos(a)
    for(let i=-16;i<=16;i++){
     const t=w*i/32
+    if(index===1&&t>5.67)continue // east footway above the river
     const box=ctx.solid(u+Z*t,v-X*t,w/32+.052,3.48,4.55,y-.39)
     if(index===2&&t>4.61)box.winch=true
-    if(index===1&&t>5.67)box.latePass=true
    }
    if(index===2){
     ctx.wall(21.65,-83.04,1.46,1.57,1.93)
@@ -118,18 +105,13 @@ function crossTown(ctx){
   for(const s of [-1,1])if(districtContains(district.edge,p,cut+s*4.64))spot(p,cut+s*3.82,'blocked','ridge')
  }
 }
-// Only after the last message. The strip stays inaccessible from underneath.
+// The eastern footway stays open at deck height, separate from the shore.
 function eastKerb(u=0,v=0){
  const a=-.172
  return [-187.215-52.875/308.96*71+u*cos(a)+v*sin(a),-185.685+304.405/308.96*71-u*sin(a)+v*cos(a)]
 }
-function bridgeShoulder(m,open){
+function bridgeShoulder(m){
  const smooth=x=>(x=clamp(x),x*x*(3-2*x))
- const [x,z]=eastKerb()
- if(!open){
-   m.at(x,z,-.172,viaduct.topAt(x,z)+.014)
-   debris(m,6.775,0,3.55,1.71,44);return
- }
  // Small steps wind out of the traffic lane, between mirror and rail.
  for(let j=0;j<39;j++){
    const v=10.72-j*.566,u=6.83+(j%2?.089:-.089)-3.83*smooth((abs(v)-2.15)/8.45)
@@ -355,7 +337,7 @@ function fallingStone(m,{x,z,a,y},t){
 // the seal; radiology is a linked set of three wheels behind one glass.
 function passageLock(id,complete){
  const vault=id==='cellar',stamp=id+'+',seen=memory.found.includes(stamp)
- const title=vault?'Под руслом':'Палата 13'
+ const title=vault?'Печать на кирпиче':'Палата 13'
  const memo=vault?'В центре выемка под печать. На одном из кирпичей блеснула латунь.':'Из паза торчит надорванная полоска бумаги. Край в мелких дырочках.'
  const glyph=[
   '<path d="M4 23 Q10 15 16 23 T28 23 T40 23 M4 31 Q10 23 16 31 T28 31 T40 31 M4 15 Q10 7 16 15 T28 15 T40 15"/>',
@@ -371,7 +353,7 @@ function passageLock(id,complete){
  // Do not lay out the answer until a reader explicitly opens the relevant page.
  const clue=seen?'<button class="consult" data-act="dial-look" aria-expanded="false">'+hint+'</button><div class="fold" hidden></div>':memo
  const strip=[2,1,3].map((n,i)=>'<svg viewBox="0 0 42 60" aria-label="'+n+'"><text x="21" y="13" text-anchor="middle" fill="currentColor" font-size="16">'+['I','II','III'][i]+'</text>'+Array.from({length:n},(_,j)=>'<circle cx="21" cy="'+(51-j*14)+'" r="5" fill="#362d23" stroke="#ddc9ae"/>').join('')+'</svg>').join('')
- overlay('passage','<article class="comb '+(vault?'vault':'ward')+'"><small>'+crossings[id].title+'</small><h2>'+title+'</h2><div class="plungers"><div class="rotor"><nav>'+buttons+'</nav></div><div class="grooves" aria-live="polite"></div></div><div class="clue">'+clue+'</div><p id="response" role="status">'+help+'</p><div class="foot">'+button('dial-reset','Сброс')+button('back','Отойти')+'</div></article>')
+ overlay('passage','<article class="comb '+(vault?'vault':'ward')+'"><small>'+cabinets[id].title+'</small><h2>'+title+'</h2><div class="plungers"><div class="rotor"><nav>'+buttons+'</nav></div><div class="grooves" aria-live="polite"></div></div><div class="clue">'+clue+'</div><p id="response" role="status">'+help+'</p><div class="foot">'+button('dial-reset','Сброс')+button('back','Отойти')+'</div></article>')
  const out=panel.querySelector('.grooves'),line=$('response')
  const show=()=>out.innerHTML=vault?key.map((_,j)=>'<i>'+(j<combination.length?icon(combination[j]):'')+'</i>').join(''):dials.map(n=>'<i>'+n+'</i>').join('')
  show()
@@ -412,8 +394,53 @@ function passageLock(id,complete){
  }
 }
 
-// North abutment of the Wooden Bridge. The emergency reel is reachable only
-// after the first passage. The shortcut moves the actual wreck 1.2 metres.
+// One loose battery on each approach. The liftback and compact are the
+// existing parked vehicles, so the hood, terminals and pickup share a pose.
+const bridgeCars=[
+ {id:'south',x:29,z:-73,a:.06,shape:3},
+ {id:'north',x:29,z:-93,a:.05,shape:0}
+]
+function donorHood(m,shape,paint){
+ const [w,L,,,h,,A]=coachwork[shape]
+ const lip=A-.48,top=h+.84
+ const P=(s,t)=>[s*(w-.12-t*.09),mix(h+.03,top,t),mix(A,lip,t)]
+ m.quad(P(-1,0),P(-1,1),P(1,1),P(1,0),paint,305)
+ for(const s of [-1,1]){
+   m.beam(P(s,0),P(s,1),.061,paint)
+   m.beam([s*.46,h+.04,A-.12],P(s,.86),.026,0x212426)
+   m.beam(P(s,.22),P(0,.84),.038,0x413f41)
+ }
+ m.beam(P(-1,1),P(1,1),.067,paint)
+ const d=L+A
+ m.box(0,h-.172,A-d*.48,1.48,.078,d*.95,0x202126,23)
+ for(const s of [-1,1])m.box(.698*s,h-.088,A-d*.45,.156,.154,d*.89,0x272829,23)
+ m.box(0,h-.075,A-.065,1.55,.208,.124,0x23252a)
+ m.box(0,h-.137,-L+.126,1.435,.068,.107,0x303438)
+ m.box(.271,h-.039,A-d*.46,.599,.208,.493,0x383c3c,10)
+ m.box(.271,h+.104,A-d*.46,.593,.128,.449,0x3e4246,10)
+ for(let i=0;i<6;i++)m.box(.09+i*.07,h+.173,A-d*.46,.037,.021,.34,0x727880)
+}
+function bridgePower(m,t,source,open){
+ for(const car of bridgeCars){
+  const {x,z,a,shape,id}=car,[,L,,,h,,A]=coachwork[shape]
+  m.at(x,z,a,relief.grade(x,z)-.209)
+  const b=(...args)=>m.box(...args)
+  const u=-.428,v=(A-L)*.5
+  b(u,h+.063,v,.484,.033,.345,0x16171b)
+  if(source===id)continue
+  b(u,h+.199,v,.423,.254,.293,0x363b3e,23)
+  b(u,h+.323,v,.446,.048,.316,0xe8a72e)
+  b(u,h+.206,v-.149,.363,.149,.013,0xb7b8ac)
+  for(const s of [-1,1]){
+   b(u+s*.159,h+.371,v,.074,.054,.084,s<0?0xc93b2b:0x151515)
+   b(u+s*.112,h+.405,v,.026,.13,.025,0x272423)
+  }
+  b(u,h+.464,v,.249,.039,.037,0x272423)
+  if(!open&&!source)m.glow(u,h+.378,v-.06,.43+.12*sin(t*3),0xffbd49)
+ }
+ m.at()
+}
+// The emergency reel moves the wreck 1.2 metres clear of the footway.
 function woodenRig(m,q){
  const X=27.12,Z=-80.6,a=.076,h=relief.grade(X,Z)+.014
  const tr=(u,v)=>[X+u*cos(a)+v*sin(a),Z+v*cos(a)-u*sin(a)]
@@ -423,8 +450,7 @@ function woodenRig(m,q){
  m.at(X,Z,a,h)
  const iron=0x343838,paint=0xda8b27,steel=0x809099
  const box=(...v)=>m.box(...v)
- // A pendant on the undercarriage lets a player who returned by tunnel
- // release the haul from the south too. Power still comes from the crypt.
+ // The pendant and the lever operate the same reel from opposite banks.
  const rail=shift+2.139
  m.beam([rail+.46,2.025,1.04],[rail,1.89,1.72],.055,iron)
  m.beam([rail,1.89,1.72],[rail,1.27,1.77],.034,iron)
@@ -432,6 +458,11 @@ function woodenRig(m,q){
  box(rail,1.181,1.893,.239,.458,.028,iron)
  box(rail,1.317,1.917,.148,.096,.029,q===1?0x56ca98:0xff7c1c,-1)
  box(rail,1.099,1.961,.131,.112,.156,q===1?steel:0xb02b1a)
+ for(const s of [-1,1]){
+   const v=[rail+s*.164,.711,1.886]
+   m.beam([rail+s*.053,.904,1.803],v,.028,iron)
+   m.beam(v,[rail+s*.22,.83,1.929],.048,s>0?0xc52c1e:steel)
+ }
  m.glow(rail,1.318,1.99,.436,q===1?0x56ca98:0xff6929)
  // Bedplate with a guarded electric motor on one side and geared drum.
  box(-5.272,.219,-2.841,1.34,.265,1.38,iron,23)
@@ -470,10 +501,9 @@ function woodenRig(m,q){
  }
 }
 
-// A maintenance gangway on Leninsky. Its controls are on the far lip.
-// The first journey north must still go through the radiography room.
+// The folded gangway and its control are beside the courtyard exit.
 const rescue={
- x:-300,z:-436,
+ x:-242,z:-436,
  prepare(ctx){
   const {x,z}=this
   const gap=1.177

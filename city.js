@@ -57,7 +57,8 @@ function openVisits({spots,job,light}){
    const door=spots.find(s=>s.kind==='locked'&&Math.abs(s.x-X)<.01&&Math.abs(s.z-Z)<.01)
    if(!door)throw Error('Нет двери у '+address)
    const {x,z,a}=door
-   Object.assign(door,{kind:'enter',id,halfDoor:.61})
+   Object.assign(door,{kind:'enter',id,halfDoor:id==='berth'?.86:.61})
+   if(id==='berth')continue // Twin lanterns already flank the signed doorway.
    job(x,z,m=>{
      m.box(0,2.52,-.23,.56,.11,.68,0x35312d,10)
      m.cushion(0,2.39,.012,.39,.2,.17,0xe29d4c,.055,306)
@@ -815,7 +816,7 @@ function buildCity(){
  for(let [x,z] of district.trees)if(!safe(x,z))tree(x,z,.92+rand()*.82)
  for(let x=-15;x>-77;x-=7)for(let s of [-1,1]){let z=10.4+(x+9)*.261+s*6.92;if(!safe(x,z))tree(x,z,1.51+rand()*.68)}
  // Street lighting, neighbour wires, light pools and silhouettes are resampled at metre intervals.
- const parked=[[114.84,67.8,2.19],[106.4,73.84,-.95],[-187,-165,2.97],[-186.3,-258,-.202],[-185.1,-264,-.202],[-311,-500,.73],[-320,-511,.73],[54,41,.65],[88,90,.32],[106,139,.28],[29,-73,.06],[29,-93,.05],[15,-156,1.62],[-79,-162,1.4],[-88,-147,1.59],[-482,-707,2.74],[-310,-716,1.23],[-474,-659,-.26],[-89,73,-1.58]]
+ const parked=[[114.84,67.8,2.19],[106.4,73.84,-.95],[-187,-165,2.97],[-186.3,-258,-.202],[-185.1,-264,-.202],[-311,-500,.73],[-320,-511,.73],[54,41,.65],[88,90,.32],[106,139,.28],...bridgeCars.map(({x,z,a})=>[x,z,a]),[15,-156,1.62],[-79,-162,1.4],[-88,-147,1.59],[-482,-707,2.74],[-310,-716,1.23],[-474,-659,-.26],[-89,73,-1.58]]
  let poles=[]
  for(let [x,z,u,v,name,t,w] of roads){
   if(t>3||!name)continue
@@ -841,10 +842,16 @@ function buildCity(){
   const shape=[0,2,-1,1,0,4,3,2,1,4,3,0,1,2,0,3,2,4,-1][n-1]
   const color=[0x777e81,0xa19986,0x593330,0x33394d,0x586153,0xb4b6bd,0x2a292c,0x3e6573,0x813832,0x99a6b0,0x414c63,0x8c8854,0x657275,0x4c3235,0x24404b,0x79675c,0x736c74,0x553535,0x4b6172][n-1]
   const [width,length,,,,height]=shape<0?[.931,2.29,0,0,0,1.47]:coachwork[shape]
+  const donor=bridgeCars.find(c=>c.x===x&&c.z===z)
+  if(donor){
+    const nose=(coachwork[shape][6]-length)*.5
+    spot(x-.428*cos(a)+nose*sin(a),z+.428*sin(a)+nose*cos(a),'battery',donor.id,a)
+  }
   footprint(x,z,a,2*width+.082,2*length+.12,height)
   job(x,z,m=>{
    if(shape<0){sedan(m,false,0,color,plate);m.shadow(0,.064,0,3.43,6.78)}
-   else winterCar(m,shape,color,plate)
+   else winterCar(m,shape,color,plate,null,!!donor)
+   if(donor)donorHood(m,shape,color)
   },false,a)
  }
  streetLife({...ctx,roads})

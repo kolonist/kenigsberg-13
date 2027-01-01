@@ -11,7 +11,7 @@ function replayCatalogue(city){
  const puzzle=section('Замки и механизмы')
  const titles={
   church:'Собор · решётка в склеп',bunker:'Бункер · включение света',lab:'Лаборатория · катушка',
-  cellar:'Штольня под Преголей',hospital:'Поликлиника · засов',
+  cellar:'Тайник в склепе',hospital:'Поликлиника · архив',
   lace:'Семь стежков',wire:'Пока кипит чайник',ships:'Вахта в бутылке',
   kite:'Выше проводов',film:'Между поездами',line:'Таксофон · Ночная смена',loft:'Чердак · оживший макет'
  }
@@ -68,7 +68,7 @@ function replayCatalogue(city){
   ['exposed','Камера на фасаде',[-339,-692,.65]],['motor','Машина под мостом',[-179,-152,-.51]],
   ['break','Край провала',[-310,-426,0],{sawBreak:false}],
   ['cable','Трос под колёсами',[27,-91,PI],crossed],
-  ['retreat','Огонёк у разлома',[-305,-451,PI],north],
+  ['retreat','Огонёк у разлома',[rescue.x-2,-448,PI],north],
   ['coal','Трубы за провалом',[-260,-430,-.64]],['ambulance','Скорая помощь',[-192,-414,-.7]]
  ])street(name,{event,pose,state})
  const beacons=city.additions.filter(q=>q[2]==='play')
@@ -77,8 +77,8 @@ function replayCatalogue(city){
    street(carousel?'Маяки · ответный огонёк':'Маяк на карусели',{carousel,event:carousel?'beacon':'model',
      pose:[x-cos(a)+5*sin(a),z+sin(a)+5*cos(a),-a]})
  }
- street('Деревянный мост · лебёдка',{pose:[21.4,-85.35,PI],use:'winch',state:crossed})
- street('Трап через разлом',{pose:[-301.62,-442.7,PI],use:'jack',state:north})
+ street('Деревянный мост · лебёдка',{pose:[21.4,-85.35,PI],use:'winch',state:{winchBattery:'north'}})
+ street('Трап через разлом',{pose:[rescue.x-1.62,-442.7,PI],use:'jack',state:north})
  const calls=section('Таксофон')
  const [from,to]=city.phones
  for(const [name,state] of [

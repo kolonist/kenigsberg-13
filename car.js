@@ -692,7 +692,7 @@ const coachwork=[
  [.926,2.26,1.39,.326,.936,1.372,-1.14,-.342,1.911,.954,.169], // liftback
  [.943,2.227,1.381,.343,.949,1.933,-1.562,-1.006,2.174,2.073,.217] // delivery
 ]
-function winterCar(m,id,paint,plate,travel=null){
+function winterCar(m,id,paint,plate,travel=null,raised=false){
   ;(m.cars??=[]).push([m.x,m.y+(m.streetLevel||0)+1.2,m.z,m.c,m.s])
  const start=m.v.length
  const [W,L,axle,R,H,T,A,B,C,D,sill]=coachwork[id]
@@ -847,7 +847,7 @@ function winterCar(m,id,paint,plate,travel=null){
        let z=mix(lo,L*s,t),x=u*(W-.078-.158*t**5)
        return [[x,H-.005-(back?.042:.13)*t*t+.031*(1-u*u),z],[u*.33,1,s*t*.25]]
      }
-     for(let j=0;j<3;j++)quad(hood(x,j/3),hood(w,j/3),hood(w,(j+1)/3),hood(x,(j+1)/3),paint)
+     if(back||!raised)for(let j=0;j<3;j++)quad(hood(x,j/3),hood(w,j/3),hood(w,(j+1)/3),hood(x,(j+1)/3),paint)
    }
    if(!back)for(let a of [-.88,.08])bead(glass(a,.126,.025),glass(a+.78,.068,.025),.018,rubber)
    else if(!sport)bead(glass(-.9,.09,.028),glass(.03,.113,.028),.02,rubber)

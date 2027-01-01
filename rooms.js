@@ -278,7 +278,7 @@ function makeRoom(m,id,items={},saved={}){
       q(p(a,0),p(b,0),p(b,0,-.32),p(a,0,-.32),0x6d5f52,stone,.4,.48);
     }
   }
-  // A real opening behind the locked grille. The collision plane stays on
+  // A real opening behind the grille. The collision plane stays on
   // the threshold. Only the flight glimpsed through the bars is outside it.
   function cryptGate(x,z){
     const y=2.31,r=.88,f=z+.23;
@@ -296,6 +296,14 @@ function makeRoom(m,id,items={},saved={}){
       b(X,.16,z+.061,.479,.32,.49,0x645345,21);
       b(X,y-.057,z+.063,.44,.183,.47,0xdac6a0,21);
       line([X-.147*a,.345,f],[X-.147*a,2.218,f],.084,0xded1b4,21);
+      // Hinge the left leaf inwards. The key releases the second bolt,
+      // but the stairs are usable as soon as the player finds them.
+      if(a<0){
+        const t=1.38,pivot=x-.881;
+        m.at(pivot-pivot*cos(t)-f*sin(t),f+pivot*sin(t)-f*cos(t),t);
+        hoop(x-.192,1.029,f+.094,.093,brass,.019,10);
+        b(x-.192,1.137,f+.07,.063,.071,.11,brass);
+      }
       const X2=x+a*.455;
       b(X2,.191,f,.849,.279,.082,0x393638,23);
       for(let i=0;i<6;i++){
@@ -311,6 +319,7 @@ function makeRoom(m,id,items={},saved={}){
       for(let h of [.48,1.728,2.177])b(X2,h,f+.025,.874,.057,.063,0x766047,10);
       b(x+a*.029,1.17,f+.044,.048,2.34,.073,iron,10);
       for(let h of [.58,1.91])b(x+a*.826,h,f+.048,.141,.081,.09,brass,10);
+      if(a<0)m.at();
     }
     for(let j=0;j<16;j++){
       const p=t=>[x+r*cos(t),y+.94*sin(t),z+.025];
@@ -326,8 +335,6 @@ function makeRoom(m,id,items={},saved={}){
     disc(x+.141,1.019,f+.149,.043,black,0,10);
     b(x+.141,.977,f+.151,.039,.081,.012,black);
     quatrefoil(x+.141,1.183,f+.154,.083,0x4c3b2b);
-    hoop(x-.192,1.029,f+.094,.093,brass,.019,10);
-    b(x-.192,1.137,f+.07,.063,.071,.11,brass);
     // Luminous reflection from the submerged landing, warm practical above.
     b(x,1.204,z-3.37,.427,.071,.07,0x492c1f,10);
     for(let i=-5;i<=5;i++){
@@ -337,9 +344,7 @@ function makeRoom(m,id,items={},saved={}){
     wall(x,z+.167,2.37,.359,3.35);
     spot('down',x,z+.46,[x+.141,1.019,f+.166]);
   }
-  // The second passage in the vault and the radiology wing has a matched
-  // three-plunger lock, but each mechanism is let into a different door.
-  // The passage controller owns the interaction and arrival poses.
+  // The two optional cabinets share a three-plunger lock.
   function serviceLock(x){
     const vault=id==='cellar',z=N,w=1.365,h=2.267;
     const trim=vault?0xab8957:0x88a49e,metal=vault?0x40342c:0x384849;
@@ -474,16 +479,9 @@ function makeRoom(m,id,items={},saved={}){
       }else if(id==='hospital'){
         slab(u,1.1,.222,w-.12,h-.12,.048,panel);
         slab(u,.267,.257,w-.12,.381,.031,0x667376,10);
-        slab(u,1.645,.249,.404,.411,.036,0xe3bc55,10);
-        const X=x+u,Z=dz(.272),Y=1.645;
-        disc(X,Y,Z,.042,black,0,9);
-        for(let j=0;j<3;j++){
-          const a=j*2*pi/3,p=(a,r)=>[X+sin(a)*r,Y+cos(a)*r,Z];
-          for(let i=0;i<3;i++){
-            const t=a+i*pi/9-.52;
-            q(p(t,.06),p(t,.162),p(t+pi/9,.162),p(t+pi/9,.06),black);
-          }
-        }
+        slab(u,1.645,.249,.408,.412,.036,0x23614d,10);
+        slab(u,1.645,.274,.25,.074,.022,0xd8f5d6,-1);
+        slab(u,1.645,.274,.074,.25,.022,0xd8f5d6,-1);
       }else{
         for(let y of [.54,1.64]){
           slab(u,y,.227,w-.139,.884,.043,trim);
@@ -3637,9 +3635,9 @@ function makeRoom(m,id,items={},saved={}){
       b(4.968,.082,-9.62+a*.512,2.1,.048,.048,iron,10);
     }
     b(-1.92,2.986,N+.109,1.592,.312,.063,black,10);
-    sign(-1.92,2.99,N+.152,1.428,.236,'НЕ ВХОДИТЬ','#ffc9a9','#75211f',0,'red',.156);
-    for(let a of [-1,1])b(-1.92+a*.732,2.987,N+.158,.05,.22,.042,0xff5238,-1);
-    m.glow(-1.92,2.986,N+.26,.552,0xef5039);
+    sign(-1.92,2.99,N+.152,1.428,.236,'ВО ДВОР','#f1ffed','#165744',0,'clinic',.156);
+    for(let a of [-1,1])b(-1.92+a*.732,2.987,N+.158,.05,.22,.042,0x80e7ab,-1);
+    m.glow(-1.92,2.986,N+.26,.552,0x58eeaa);
     light(.104,1.893,N+1.115,3.246,0x90b9be,0);
     flat(.16,.019,2.06,.15,10.94,0x40655e);
     flat(2.28,.018,-3.485,4.31,.15,0x40655e);
@@ -3655,7 +3653,7 @@ function makeRoom(m,id,items={},saved={}){
       for(const j of [-1,1])b(1.804,1.824,z+.617*j,.179,1.349,.06,iron,10);
     }
     light(1.43,1.737,6.17,3.15,0x69c4cb,0);
-    board(4.77,-1.88);door(-1.92,'locked','РЕНТГЕН',true);serviceLock(.41);
+    board(4.77,-1.88);door(-1.92,'passage','ВЫХОД',true).id=id;serviceLock(.41);
     plumbing(-1);
     for(let z of [5.4,.6,-4.2,-9.3])tube(.34,z,z!==.6);
     for(let z of [-2.89,-7.41])pane(1,z,2.71,1.98);
