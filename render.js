@@ -1647,7 +1647,10 @@ function renderer(canvas){
    }
    if(uvw.z< -2.35){
      float pixel=max(.00001,dot(v-eye,front)*2./(size.y*fov));
-     v+=(uvw.x*rightV+uvw.y*upV)*clamp(.092,3.8*pixel,9.*pixel);
+     // Keep the core legible at low resolution and in distant fixed shots.
+     // The whole card stays at the depth of the item, including the halo.
+     float radiusPx=clamp(min(size.x,size.y)*.026,11.,24.);
+     v+=(uvw.x*rightV+uvw.y*upV)*clamp(.14,radiusPx*pixel,1.35*radiusPx*pixel);
    }else v+=(uvw.x*rightV+uvw.y*upV)*radius-front*.11;
  }
  if(round(uvw.z)==310.){
@@ -1779,8 +1782,12 @@ function renderer(canvas){
   fog=mix(fog,smoothstep(.57,1.,dist/visibility),day);
   if(m== -2.){
     if(tex.z< -2.35){
-      float d=length(tex.xy);
-      outColor=vec4(c*(.56*(1.-smoothstep(.085,.31,d))+.22*exp(-4.*d*d))*(1.-fog),1.);
+      vec2 p=abs(tex.xy);
+      float d=length(p);
+      float core=1.-smoothstep(.145,.26,d);
+      float rays=(1.-smoothstep(.015,.117,min(p.x,p.y)))*(1.-smoothstep(.18,.95,d));
+      float halo=exp(-5.6*d*d)*(1.-smoothstep(.72,1.,d));
+      outColor=vec4((vec3(1.,.98,.88)*core+c*(1.12*rays+.51*halo))*(1.-fog),1.);
       return;
     }
     if(dark&&!emergency)discard;

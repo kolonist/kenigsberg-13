@@ -1094,7 +1094,7 @@ async function cityMap(city,player,roomId,memory,jump,newIds=[]) {
   // Keep the live nib on a small transparent layer. The city and every
   // earlier mark remain cached for the entire stroke.
   const queue=[]
-  let started=null,finished=false
+  let lastStroke=null,elapsed=0,finished=false
   const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
   function frameAddress(){
     const {x,y,tx,ty,span,title,address,source}=queue[0]
@@ -1113,11 +1113,12 @@ async function cityMap(city,player,roomId,memory,jump,newIds=[]) {
     inkView=null
   }
   function drawAddress(ms){
-    if(started===null)started=ms
-    const elapsed=ms-started
+    // A slow first paint or a background tab must not swallow the pen stroke.
+    if(lastStroke!==null)elapsed+=clamp(ms-lastStroke,0,100)
+    lastStroke=ms
     if(queue.length>1&&elapsed>=2700){
       queue.shift()
-      started=null;frameAddress();refresh();return
+      lastStroke=null;elapsed=0;frameAddress();refresh();return
     }
     // Hold the final address and its source without polling while the player reads.
     if(!finished||queue.length>1)refresh()
@@ -1144,7 +1145,7 @@ async function cityMap(city,player,roomId,memory,jump,newIds=[]) {
     }
     if(queue.length){
       drawAddress(ms)
-      if(!active()||started===null)return
+      if(!active()||lastStroke===null)return
     }
     if(tween){
       const {scale,x,y,last}=tween;

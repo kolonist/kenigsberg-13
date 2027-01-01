@@ -898,11 +898,14 @@ function createGame(){
    if(callback){callback=null;flashPlace(id)}
   }
  }
- // Only the discovery can request a drawing. Saves contain the evidence,
- // never a playback queue. Reading the notebook and loading are inert.
+ // A live walk (including a rehearsal) can request a drawing. Replays,
+ // notebook browsing and loading a save never start one.
  let freshInk=[]
+ function firstMapInk(){
+   if(!preview)freshInk=[...mapLeads(memory).values()].filter(p=>!p.done&&p.id!==room).map(p=>p.id)
+ }
  function clue(change){
-   if(!memory.chart||preview||rehearsal){change();return}
+   if(!memory.chart||preview){change();return}
    const before=mapLeads(memory)
    change()
    for(const [id,p] of mapLeads(memory)){
@@ -910,7 +913,7 @@ function createGame(){
    }
  }
  function showInk(){
-   if(!freshInk.length||preview||rehearsal||scene!=='play')return false
+   if(!freshInk.length||preview||scene!=='play')return false
    const ids=freshInk
    freshInk=[]
    sound.fx('paper')
@@ -2267,8 +2270,8 @@ function createGame(){
    if(t>=q.duration){
      shot=null
      take=reaction=null;scene='play';stop();camA=P.a;cam=null;camera(0);nearest()
-     if(q.id==='chart'&&!preview&&!rehearsal){
-       freshInk=[...mapLeads(memory).values()].filter(p=>!p.done&&p.id!==room).map(p=>p.id)
+     if(q.id==='chart'){
+       firstMapInk()
        showInk()
      }
      if(q.feed&&!preview){
@@ -2442,6 +2445,8 @@ function createGame(){
    const {kind,id}=target
    if(kind==='paper'&&id==='car'&&!memory.chart){
      memory.chart=true;showChart()
+     // Bring over clues found on foot before adding the ticket's address.
+     firstMapInk()
      say('Карта города  ·  M     Билет в сумке  ·  I',4)
    }
    if(kind==='mallStair')return crossDoor(target)
