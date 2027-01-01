@@ -72,6 +72,8 @@ function roomFrames(room,id){
    if(id==='homeclocks'||id==='homeboats'){
      compose(x-1.42,2.64,-3.76,x-.34,(z-2)/2,.76,1.55,1.34,y)
    }else if(id==='shiphome'||id==='plants'){
+     // Keep the note between both handles on the way in and out.
+     compose(-3.96,2.64,-.45,-1.89,-.25,.85,1.32,1.52,y)
      compose(x-1.4,2.64,id==='plants'?-6.08:-6.24,x-.34,(z-2)/2,.88,1.55,1.34,y)
    }else compose(x+(mirrored?1.72:-1.72),2.64,-3.7,x,(z-2)/2,.84,1.55,1.34,y)
    if(['homehive','homechess','homepaint'].includes(id))compose(1.98,2.64,.15,-1.7,-.53,1.1,2.6,1.72)
@@ -80,6 +82,9 @@ function roomFrames(room,id){
      const door=room.spots.find(t=>t.leaf?.number&&t.y===y)
      compose(door.x+side*2.96,2.64,.12,door.x+side*.42,-.38,.93,2.6,1.75,y)
    }else if(['homebulbs','homestage'].includes(id))compose(3.18,2.58,1.66,1.16,-1,1.12,3.5,1.2)
+ }else if(id==='service'||id==='seam'){
+   // See the workbench before the final step to the phone or handwheel.
+   compose(-1.22,2.52,6.63,-3.93,3.35,1.2,1.08,1.53)
  }else if(id==='berth'||id==='trains'){
    // Look past the pillars to the notice beside the central doors.
    compose(1.66,2.77,7.24,-.78,2.52,1.05,2.45,3.3)
@@ -126,6 +131,14 @@ function roomFrames(room,id){
      }
    }
    wide(-11.56,2.83,-88,-10,-76,1.22,-H)
+   // Look along the cinema aisle in each direction and into the turn.
+   wide(20.37,3.2,-12,13,-12.1,1.29,2*H).zone.d=1.94
+   wide(6.26,3.2,-12,13,-12.1,1.29,2*H).zone.d=1.94
+   wide(18,3.2,-14.5,18,-7,1.32,2*H).zone.w=2
+   // Acquire the return aisle at the landing, clear of the escalator.
+   for(const y of [H,2*H]){
+     Object.assign(wide(2.55,2.81,-29.48,3.35,-21.5,1.29,y).zone,{w:1.36,z:-25,d:.47})
+   }
    wide(18,3.35,-12.4,18,1,1.37,2*H)
    wide(2.18,3.46,-64.56,-1,-73,1.2,2*H)
  }else if(id==='mall'){
@@ -140,6 +153,11 @@ function roomFrames(room,id){
      Object.assign(ascent.zone,{w:1.75,d:5.15,flight:true})
    }
    compose(3.64,1.69,-1.27,2.58,3.8,1.18,1.12,1.94)
+   // Look through the Moscow threshold and along the shopfronts.
+   wide(-60.68,2.77,-54.4,-58.63,-47.48,1.26).zone.w=2.8
+   wide(-40.8,2.77,-66.21,-47.5,-61.68,1.29).zone.w=4.8
+   wide(54.7,2.81,-90.46,47.87,-87.77,1.29).zone.d=2.16
+   wide(43.2,2.77,-85.95,49.29,-88.32,1.29).zone.d=2.18
    // Keep the curved balustrades, signboards and the next wing in view.
    compose(1.12,1.56,-16.46,.38,-10.07,1.17,3.8,4.21).frame[1]=2.14
    compose(-54.49,1.52,-44.12,-58.63,-51.03,1.06,3.52,3.31).frame[1]=1.77
