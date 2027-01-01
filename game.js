@@ -64,14 +64,27 @@ function roomFrames(room,id){
    c.main=false;c.composed=true
    return c
  }
- if(['redroom','homehive','homebulbs','homestage','homepaint'].includes(id)){
+ if(id.startsWith('home')||['redroom','shiphome','flatsea','plants'].includes(id)){
    // Shoot across the sofa, with the entrance and the table at
    // opposite edges. The photographer's table is upstairs.
    const {x,y,z}=room.spots.find(s=>s.souvenir)
-   const mirrored=id==='homehive'||id==='homepaint'
-   compose(x+(mirrored?1.72:-1.72),2.64,-3.7,x,(z-2)/2,.84,1.55,1.34,y)
-   if(mirrored)compose(-2,2.7,1.66,-2,-1,.94,2.44,1.2)
-   else if(id!=='redroom')compose(3.18,2.58,1.66,1.16,-1,1.12,3.5,1.2)
+   const mirrored=['homehive','homepaint','homepreserves','homechess','homescope','homeshells','homecases','homepots'].includes(id)
+   if(id==='homeclocks'||id==='homeboats'){
+     compose(x-1.42,2.64,-3.76,x-.34,(z-2)/2,.76,1.55,1.34,y)
+   }else if(id==='shiphome'||id==='plants'){
+     compose(x-1.4,2.64,id==='plants'?-6.08:-6.24,x-.34,(z-2)/2,.88,1.55,1.34,y)
+   }else compose(x+(mirrored?1.72:-1.72),2.64,-3.7,x,(z-2)/2,.84,1.55,1.34,y)
+   if(['homehive','homechess','homepaint'].includes(id))compose(1.98,2.64,.15,-1.7,-.53,1.1,2.6,1.72)
+   else if(id==='homepots'||id==='flatsea'){
+     const side=id==='homepots'?-1:1
+     const door=room.spots.find(t=>t.leaf?.number&&t.y===y)
+     compose(door.x+side*2.96,2.64,.12,door.x+side*.42,-.38,.93,2.6,1.75,y)
+   }else if(['homebulbs','homestage'].includes(id))compose(3.18,2.58,1.66,1.16,-1,1.12,3.5,1.2)
+ }else if(id==='berth'||id==='trains'){
+   // Look past the pillars to the notice beside the central doors.
+   compose(1.66,2.77,7.24,-.78,2.52,1.05,2.45,3.3)
+ }else if(id==='loft'){
+   compose(-2.51,3.01,7.23,.12,2.38,1.08,3.1,3.48)
  }else if(id==='sweet'){
    // The striped counter and the notice share a wall.
    compose(-5.64,2.76,6.93,-3.55,3.15,1,1.45,1.9)
@@ -104,6 +117,12 @@ function roomFrames(room,id){
        const rise=y<0?wide(x,H+2.32,-45.42,x,-51.84,1.16,y):wide(x,1.96,-15.54,x,-22.3,1.21,y)
        rise.frame[1]=y<0?H-.96:3.46
        Object.assign(rise.zone,{w:.79,d:4.39,flight:true})
+       // Below the slab, hold the lower flight and the garage landing together.
+       if(y<0){
+         const lower=wide(x,4.1,-49.3,x,-53.65,1.21,y)
+         lower.frame[1]=2.13
+         Object.assign(lower.zone,{z:-54.75,w:1,d:3.85,flight:true})
+       }
      }
    }
    wide(-11.56,2.83,-88,-10,-76,1.22,-H)
@@ -138,6 +157,7 @@ function roomFrames(room,id){
      for(const z of [-11.69,-.27])wide(6.89*s,2.04,z,0,z,1.32,room.deck).zone.d=1.3
    }
  }else if(id==='market'){
+   compose(7.85,2.38,-2.68,9.06,-4.01,1.07,.52,.66)
    // Look through the gates on arrival. Each narrow aisle has its own
    // sightline down the gap between the opposing rows of products.
    const enter=wide(-.79,1.125,7.07,0,1.06,1.05)
@@ -162,10 +182,19 @@ function roomFrames(room,id){
      const x=side*6.19
      wide(x,2.46,5.25,x,-1.43,1.33).track={start:1.45,end:-17.7,rate:.86,width:2.7}
    }
- }else if(id==='school'){
-   wide(7.13,2.67,7.18,9.23,5.08,1.19)
+ }else if(id==='hall'){
+   // Keep the notice and meeting hall on either side of the carpet.
+   compose(3.12,2.77,7.17,-1,3.8,1.04,3,3)
+   // See the handle from the aisle before stopping at the doors.
+   compose(-.98,2.52,4.52,.23,-1.14,1.14,1.8,2.67)
  }else if(id==='hospital'){
+   // Follow the footprints from the notice to the reception desk.
+   compose(1.18,2.63,7.22,-.08,3.74,1.02,1.52,2.26)
+   compose(1.39,3.12,2.77,1.56,3.8,.87,.75,.98)
    wide(2.62,2.17,1.18,2.68,5.4)
+ }else if(id==='school'){
+   compose(-.36,2.8,2.8,1.99,2.4,1.08,.52,.66)
+   wide(7.13,2.67,7.18,9.23,5.08,1.19)
  }else if(id==='cellar'){
    wide(0,2.06,7.04,0,4.42,1.22).track={start:4.25,end:-7.68,rate:.9,width:1.05}
  }else if(id==='loft')wide(-1.48,3.33,7.13,0,2.1,1.43)
