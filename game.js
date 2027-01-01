@@ -133,9 +133,28 @@ function roomFrames(room,id){
  }else if(id==='cellar'){
    wide(0,2.06,7.04,0,4.42,1.22).track={start:4.25,end:-7.68,rate:.9,width:1.05}
  }else if(id==='loft')wide(-1.48,3.33,7.13,0,2.1,1.43)
+ if(id==='redroom'){
+   // Frame the note and the inner door together, and keep No. 6 in
+   // sight on the way out as well as on arrival.
+   compose(-3.98,2.68,1.48,-1.47,-.28,1.03,1.4,1.3,room.storey)
+   compose(-5.3,2.43,6.81,-.49,3.65,1.26,1.48,1.62,room.storey)
+ }
  if(room.storey){
+   compose(-2.78,2.54,7.16,1.35,5.21,1.2,2.5,1.56)
    for(let floor=room.lowest;floor<=2;floor++){
      const y=floor*room.storey
+     // The return flight starts on the half landing. Anchor its lens
+     // there so the window and both ends of the flight stay in view.
+     if(floor<2)compose(11.1,2.9,7.04,10,2.55,1.13,1.2,2.12,y+room.storey/2).frame[1]=1.63
+     // Sight straight up the next flight, clear of the pendant lamp.
+     if(floor===1){
+       const left=compose(7.94,2.1,7.24,7.88,3.83,1.17,.86,1.9,y)
+       left.frame[1]=2.03
+       left.zone.flight=true
+     }
+     // Look over the driver at the boards on the top floor.
+     if(floor===2)compose(11.05,2.91,6.93,8.35,4.75,.84,2.96,1.8,y)
+     else if(floor>room.lowest)compose(11.05,2.68,7.36,8.35,4.75,.92,2.96,1.8,y)
      wide(7.92,2.88,-.36,7.92,4.32,1.25,y)
      wide(-6.31,2.67,7.22,0,4.56,1.43,y)
      wide(.15,2.38,7.23,0,2.75,1.38,y)
