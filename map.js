@@ -1091,12 +1091,12 @@ async function cityMap(city,player,roomId,memory,jump,newIds=[]) {
   function drawAddress(ms){
     if(started===null)started=ms
     const elapsed=ms-started
-    if(elapsed>=2700){
+    if(queue.length>1&&elapsed>=2700){
       queue.shift()
-      if(!queue.length){resume();return}
       started=null;frameAddress();refresh();return
     }
-    refresh()
+    // Hold the final address and its source without polling while the player reads.
+    if(!finished||queue.length>1)refresh()
     if(finished)return
     const progress=reduced?1:clamp((elapsed-170)/1210,0,1)
     c=stroke.getContext('2d')
@@ -1320,7 +1320,7 @@ async function cityMap(city,player,roomId,memory,jump,newIds=[]) {
     if(arrow)queue.push(arrow)
   }
   if(queue.length){
-    // Touching or navigating the sheet leaves it open for inspection.
+    // Manual navigation takes over from the guided view, even mid-stroke.
     for(const event of ['pointerdown','wheel','gesturestart','keydown','click'])
       root.addEventListener(event,inspectMap,true)
   }else if(newIds.length){resume();return}
