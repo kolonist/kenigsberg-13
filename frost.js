@@ -304,7 +304,13 @@ function crossingTraces(m,elapsed,fromEast){
    let fade=.99-clamp((age-2.42)*.34)
    if(fade<=0)continue
    m.at(x,z,-s*1.52,relief.grade(x,z))
-   for(let j=0;j<4;j++)m.shadow(0,.077,.089-j*.065,.182*fade,j===0?.162:.134)
+   // Slush stamped onto the dark timber, with a separate heel and tread.
+   for(let j=0;j<7;j++){
+     const w=[.076,.107,.116,.11,.092,.084,.077][j]*fade
+     const z=-.128+j*.034+(j>=5?.041:0)
+     m.flat(0,.077,z,w,.03*fade,0xbec4c6,3,.14)
+     m.flat(.003,.079,z,w*.65,.017*fade,0x353538,1,.12)
+   }
  }
 }
 // The existing prints lead *to* the scarf. On inspection a second child

@@ -1410,6 +1410,7 @@ function renderer(canvas){
  uniform highp sampler2DArray detailMap;
  uniform highp sampler2DShadow shadeMap;
  uniform bool sunOn;
+ uniform vec4 wetLion;
  float torchVisibility(vec3 p,vec3 n){
    vec4 clip=torchClip(p);
    if(!sunOn||clip.w<=.1)return 1.;
@@ -2013,6 +2014,17 @@ function renderer(canvas){
        float stain=texture(tiles,vec3(uv*vec2(.71,.34),1.)).r;
        col=base*ambient*(.57+.48*tooth+.21*stain)+.029*high+.063*cold*edge;
        col*=mix(vec3(.79,.81,.82),vec3(1.13,1.07,.98),cloud);
+       if(wetLion.w>0. && distance(v,wetLion.xyz)<1.9){
+         // Rain-darkened stone with a broken reflection of the winter sky.
+         // Long streaks pool on projecting surfaces and follow gravity.
+         vec3 p=v-wetLion.xyz;
+         vec2 run=vec2(17.*(p.z+.28*p.x)+.22*cloud,.92*p.y+.24*wetLion.w);
+         float trail=smoothstep(.43,.69,texture(tiles,vec3(run,1.)).g);
+         float wet=clamp(.42+.57*trail+.24*N.y+.17*tooth,0.,1.);
+         vec3 sheen=mix(vec3(.05,.07,.08),cold,smoothstep(.16,.71,R.y));
+         col*=1.-.49*wet;
+         col+=wet*(sheen*(.13+.48*edge)+sun*(.52*high+.18*rimlight));
+       }
      }else{
        float rust=smoothstep(.42,.694,cloud*.65+pit*.35)*(.52-.28*N.y);
        base=mix(base,vec3(.15,.295,.258),rust);
@@ -2484,6 +2496,7 @@ function renderer(canvas){
  gl.uniform1i(gl.getUniformLocation(winterSun.p,'detailMap'),5)
  gl.useProgram(city.p)
  gl.uniform1i(gl.getUniformLocation(city.p,'shadeMap'),6)
+ const wetLion=gl.getUniformLocation(city.p,'wetLion')
  const sunOn=gl.getUniformLocation(city.p,'sunOn')
  gl.activeTexture(gl.TEXTURE6)
  const shadowDepth=gl.createTexture()
@@ -3126,7 +3139,8 @@ function renderer(canvas){
    gl.bindFramebuffer(gl.FRAMEBUFFER,post?target:null);gl.viewport(0,0,W,H)
   }
   gl.clear(gl.DEPTH_BUFFER_BIT);gl.disable(gl.BLEND)
-  gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);use(city);gl.uniform1i(sunOn,+cast);gl.uniform1i(hasField,opts.room?1:0);gl.uniform1f(storeyLocation,opts.room?.storey||0)
+  gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);use(city);if(opts.wet)gl.uniform4fv(wetLion,opts.wet);else gl.uniform4f(wetLion,0,0,0,0)
+  gl.uniform1i(sunOn,+cast);gl.uniform1i(hasField,opts.room?1:0);gl.uniform1f(storeyLocation,opts.room?.storey||0)
   if(!inside){gl.uniform3fv(sunSample,sunCentre);streamLight(cam[0],cam[2])}
   gl.uniform1fv(fixedBulb,fixedMask)
   gl.uniform1f(roomDim,1-(opts.vision||0)*(.46+.17*sin(time*4)))

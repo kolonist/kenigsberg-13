@@ -240,10 +240,14 @@ function courtLife(city){
      m.beam(point(j,1.502),point(j,1.668),.012,steel)
      m.beam(point(j,1.668),point(j+1,1.668),.013,steel)
    }
-   const power=smooth(t/.61)*(1-smooth((t-8)/1.34))
+   // Pair of short flashes. Leave a dim pilot light.
+   const phase=(t+.24)%2.36
+   const pulse=at=>smooth((phase-at)/.09)*(1-smooth((phase-at-.28)/.16))
+   const power=smooth(t/.61)*(1-smooth((t-8)/1.34))*(.28+.72*(pulse(.21)+pulse(.84)))
    if(power>0){
-     m.box(0,1.627,.118,.123,.144,.034,tint(0xffe6aa,power),-1)
+     m.cone(0,1.557,0,.118,.118,.146,tint(0xffe6aa,power),16,-1)
      m.glow(0,1.63,.151,.93,tint(0xffcf78,power))
+     m.glow(0,1.63,-.15,.62,tint(0xffcf78,power))
      light(-1+1.55*sin(spin),1.48,1.55*cos(spin),3.22,tint(0xc48744,power*.61))
    }
  }

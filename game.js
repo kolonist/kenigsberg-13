@@ -993,6 +993,120 @@ function createGame(){
    cam=null;camera(0);nearest()
    done?.()
  }
+ // Start with Ilya turning. Cut to the object just before the line, using
+ // the same world coordinates as its model, then release the lens with take.
+ function detailView(q,cue){
+   const {x,z,t,id}=q
+   const k=smooth((t-.86)/(q.duration-1.05))
+   if(id==='lion')return exchange.lionView(q,cue)
+   if(q.carousel){
+     const {a,h}=q.carousel
+     const angle=a+.39-.62*k,r=2.84-.68*k
+     return {eye:[x+sin(angle)*r,h+1.57+.32*k,z+cos(angle)*r],aim:[x,h+1.08+.14*k,z],fov:2.08}
+   }
+   if(id==='school')return {eye:[-.73+.71*k,1.96,-9.61-1.03*k],aim:[-.15+.34*k,2.025,-11.91],fov:2.13}
+   if(id==='ward'){
+     if(cue(1.76))sound.fx('relay',-.15,.72)
+     return {eye:[2.56+.28*k,1.38-.12*k,-6.47-.23*k],aim:[3.052,.948,-7.276],fov:2.64,macro:true}
+   }
+   if(id==='lab'){
+     if(t<2.04)return {eye:[-1.27+.94*k,1.57,-5.61-.85*k],aim:[0,1.77,-8.4],fov:2.21}
+     if(cue(2.12))sound.fx('breath',-.14)
+     return {eye:[-1.37+.24*k,1.39-.13*k,-6.19-.26*k],aim:[-1.08,1.19,-7.21],fov:2.36,macro:true}
+   }
+   if(id==='house'){
+     const side=P.z<z?-1:1,h=city.grade(x,z)
+     if(t<2.78)return {eye:[x+side*(4-7*k),h+5,z+side*(45-5*k)],aim:[x,h+19,z],fov:1.26}
+     if(cue(3.38))sound.fx('click',.32,.68)
+     // The window that blinks is on the right tower on either facade.
+     const u=x+side*(10.367-.991),v=z+side*10.846,y=h+14.84+3*1.844
+     return {eye:[u-side*(3.46-2*k),y-2.2+k,v+side*(9.6-4*k)],aim:[u,y,v],fov:2.34}
+   }
+   if(id==='exposed'){
+     const y=city.grade(-332.54,-689.205)+3.36
+     const a=clamp(Math.atan2(P.x+334.47,P.z+697.93),-2.53,-.63)+.25*(k-.5)
+     const r=2.23-.84*k
+     return {eye:[-334.47+r*sin(a),y-.49+.29*k,-697.93+r*cos(a)],aim:[-334.47,y-.097,-697.93],fov:2.12}
+   }
+   if(id==='motor'){
+     const y=city.grade(x,z)
+     return {eye:[x+3.68-1.04*k,y+.83,z+5.18],aim:[x+.27,y+.78,z+1.54],fov:1.75+.42*k}
+   }
+   if(id==='ambulance'){
+     const y=city.grade(-194.4,-420.4)
+     if(cue(2.31)){pager=time;sound.fx('pager',.04,.67)}
+     return {eye:[x-3.85+1.51*k,y+1.81,z-2.72+2.01*k],aim:[x+.08,y+1.53,z-.16],fov:1.78+.48*k}
+   }
+   if(id==='wire'){
+     const y=city.grade(-167,-382)
+     return {eye:[x+.74-.37*k,y+.94,-380.62-.69*k],aim:[x,y+.03,-381.81],fov:1.84}
+   }
+   if(id==='tracks'){
+     const d=fromEast?-1:1,u=(fromEast?17.47:5.7)+d*.61*(t/.34-1.45)
+     const v=10.72+.052*t/.34,y=city.grade(u,v)
+     return {eye:[u-1.33*d,y+1.98,v+1.27*d],aim:[u,y,v],fov:1.89}
+   }
+   if(id==='coal'){
+     const y=city.grade(-269,-447)
+     return {eye:[-275.2-1.42*k,y+4.16,-442.13],aim:[-273.79,y+9.65+1.12*k,-452.92],fov:1.75}
+   }
+   if(id==='retreat'){
+     const y=city.grade(-301.62,-441.156)
+     return {eye:[-303.13+.84*k,y+1.84+.82*k,-444.03],aim:[-301.39+.74*k,y+1.27-.37*k,-440.88],fov:1.93}
+   }
+   if(id==='cable'){
+     const y=city.grade(27.12,-80.6)
+     if(q.north)return {eye:[24.01-1.13*k,y+1.69,-85.87],aim:[23.62-1.43*k,y+.92,-82.89],fov:1.8}
+     return {eye:[30.38-.39*k,y+1.54,-76.23-.87*k],aim:[29.73,y+1.28,-78.86],fov:2.09}
+   }
+   if(id==='break'){
+     // Stay on the near lip, looking along the line of sight already tested.
+     const y=P.y,fall=q.fall
+     return {eye:[P.x,y+1.74,P.z],aim:fall?[fall.x,fall.y-1.9*k,fall.z]:[x,y+1.05,z],fov:1.58+.29*k}
+   }
+ }
+ // Live monitor speaker on the mixing desk. The diaphragm and level
+ // lamps follow the same recorded breath, including in the replay.
+ function labSpeaker(m,t){
+   m.at(-1.073,-7.34,0,.931)
+   m.cushion(0,.248,0,.532,.496,.241,0x51483c,.024,10)
+   m.box(0,.248,.123,.493,.45,.014,0x211e1a,10)
+   const level=smooth(t/.32)*(1-smooth((t-1.48)/.87))*(.64+.21*sin(t*16)+.14*sin(t*47))
+   const z=.151+.017*level*sin(t*121)
+   const point=(i,r,v)=>[r*cos(i*PI/12),.271+r*sin(i*PI/12),v]
+   for(let i=0;i<24;i++){
+     const a=point(i,.176,.173),b=point(i+1,.176,.173)
+     m.beam(a,b,.017,0x94836c,10)
+     m.quad(a,b,point(i+1,.062,z),point(i,.062,z),0x494848,10)
+     m.quad(point(i,.062,z),point(i+1,.062,z),point(i+1,0,z+.033),point(i,0,z+.033),0x92908a,10)
+   }
+   for(let i=0;i<9;i++){
+     const lit=i<level*9
+     m.box(-.16+.04*i,.059,.137,.03,.016,.009,lit?i<6?0xffbc53:0xfd461a:0x564835,lit?-1:10)
+   }
+   m.at()
+ }
+ function closeDetails(m,q){
+   if(q.id==='lion')exchange.lionWater(m,q)
+   if(q.id==='wire'){
+     // The cable disappears into the snow on the first bunker tread.
+     m.at(-167,-381.81,0,city.grade(-167,-382))
+     let last
+     for(let i=0;i<=36;i++){
+       const u=i/36,arc=sin(PI*u)
+       const h=.024+arc*(.06+.042*sin(q.t*32+4*u)*sin(q.t*3.4))
+       const p=[-1.09+u*2.15,h,.076*sin(u*7)+.035*arc*sin(31*q.t+9*u)]
+       if(last)m.beam(last,p,.035,0x231e19,10)
+       last=p
+     }
+   }
+   if(q.id==='ward'){
+     const click=smooth((q.t-1.64)/.1)*(1-smooth((q.t-1.76)/.12))
+     m.at(3.049,-7.32,0,.84)
+     for(const side of [-1,1])m.cushion(.072*side,.193-.029*click,-.068,.022,.038,.058,0x211c1c,.006,306)
+   }
+   m.at()
+ }
  function directFrame(dt){
    const q=take,t=q.t+=dt,before=t-dt
    const cue=n=>before<n&&t>=n
@@ -1081,6 +1195,7 @@ function createGame(){
      }
      return
    }
+   if(q.id==='tracks')traceStep()
    const wire=q.id==='wireDesk',house=q.id==='house'
    const progress=smooth(t/.54)
    P.a=q.start+delta(q.angle-q.start)*progress
@@ -1089,7 +1204,7 @@ function createGame(){
    const flinch=startled?clamp((t-3.03)/1.44):0
    // Retreat through the normal movement solver. Never slide through a
    // wall or over a kerb to hit a predetermined camera mark.
-   const pace=q.id==='creation'||q.id==='archCall'||q.id==='rupp'?0:flinch>0&&flinch<.34?-1.28*sin(PI*flinch/.34):q.id!=='catfish'&&t>.28&&t<1.17?clamp((dist(q.x,q.z)-margin)*3,0,1.24):0
+   const pace=q.carousel||q.id==='creation'||q.id==='archCall'||q.id==='rupp'?0:flinch>0&&flinch<.34?-1.28*sin(PI*flinch/.34):q.id!=='catfish'&&t>.28&&t<1.17?clamp((dist(q.x,q.z)-margin)*3,0,1.24):0
    walk(dt,pace)
    const f=smooth((t-.75)/1.53)
    reaction=wire?null:{t:clamp((t-.74)/(q.duration-.74)),side:q.side||-1,focus:house?.418:q.id==='chart'?-.56:q.id==='break'?-.41:0,brink:q.id==='break',fall:q.fall}
@@ -1102,7 +1217,11 @@ function createGame(){
    if(reaction?.brink)brink=mix(brink,.84,1-Math.exp(-dt*2))
    echoFrame(dt)
    camera(dt)
-   if(startled&&t>=3.03){
+   const view=t>=.86&&detailView(q,cue)
+   if(view){
+     cam=view.eye;look=view.aim
+     shot={detail:true,fov:view.fov,macro:view.macro,wet:view.wet}
+   }else if(startled&&t>=3.94){
      // Reverse shot on Ilya. Check both shoulders before moving the lens
      // in front of him. Keep the chase view if there isn't room.
      if(q.reverse===undefined){
@@ -1196,7 +1315,6 @@ function createGame(){
      cam=[-472.2+1.4*f,h+2.25,-742.2-1.8*f];look=[-467,h+4.53,-753]
      shot={fov:1.65}
    }else if(house){
-     if(cue(3.38))sound.fx('click',.32,.68)
      look[0]=mix(look[0],q.x,f);look[2]=mix(look[2],q.z,f)
      shot={fog:mix(85,134,f),fov:mix(1.81,1.39,f)}
      look[1]=mix(look[1],city.grade(q.x,q.z)+19,f)
@@ -1577,6 +1695,8 @@ function createGame(){
    memory=clip.ending?finaleCase(clip.ending):{found:[],phone:null,sawBreak:true,...structuredClone(clip.state||{})}
    const street=clip.room||!clip.pose?[19,11.12,-1.47]:clip.pose
    begin(!!clip.intro,clip.intro?null:street)
+   // Street encounters such as the Exchange and the car start below the viaduct.
+   if(clip.event&&!clip.room&&clip.pose)setPose(...street)
    if(!clip.intro)await stageClip(clip.room,clip.pose||[0,5,0])
    busy=false
    if(clip.ending){
@@ -1588,6 +1708,7 @@ function createGame(){
    else if(clip.fixture)waterworks.use(inside.spots.find(s=>s.id===clip.fixture),startWater,say,examine)
    else if(clip.call)call(clip.call,clip.to)
    else if(clip.feed!=null){bellTime=0;ringBell(clip.feed)}
+   else if(clip.carousel!=null)showBeacon(courts.places.filter(q=>q.kind==='beacon')[clip.carousel],clip.event)
    else if(clip.event==='customer')record('market')
    else if(clip.event){
     // Use the real first-look triggers, including the two delayed reactions.
@@ -1944,8 +2065,14 @@ function createGame(){
      if(points&&!inSight(q,points))return
    }else if(sights[id]&&!inSight(id))return
    rememberLook(mark)
+   if(q?.kind==='beacon')return showBeacon(q,id)
    reaction={t:0,side:pan<0?-1:1,alarm:id==='keeper'||id==='scope'}
    say(remarks[id],3.45)
+ }
+ function showBeacon(q,id){
+   direct(id,q.x-cos(q.a),q.z+sin(q.a),remarks[id],id==='model'?3.74:4.59)
+   take.carousel=q
+   q.time=time-.94
  }
  // Sample the feature the player should notice, not the interaction marker
  // or the point Ilya walks towards. Heights are relative to local street grade.
@@ -1973,7 +2100,7 @@ function createGame(){
    return !!preview||!!(cam&&look&&!gallery&&gpu.inSight(id,points,cam,look,time))
  }
  function haunt(kind,line,duration){
-  if(take||events.has(kind)||memory.sms||!room&&!inSight(kind))return false
+  if(take||events.has(kind)||memory.sms||sights[kind]&&!inSight(kind))return false
   street.focus(kind,time)
   rememberLook(kind);encounter=kind;echoT=duration
   const focus={bell:[-33,-15],wire:[-167,-386],square:[-480,-744],tram:[37.45,.19],tracks:[11,11],ward:[-2,-4],school:[-4,-10],lab:[0,-6]}[kind]
@@ -1992,7 +2119,8 @@ function createGame(){
   events.add(id)
   focus??={retreat:[-301.6,-441],cable:[27,-81],coal:[-269,-447],ambulance:[-197.32,-420.4]}[id]
   if(focus){
-    direct(id,...focus,line,4.35)
+    direct(id,...focus,line,id==='lion'?5.38:4.35)
+    if(take&&id==='cable')take.north=P.z< -81
     if(take)take.side=side
   }else{reaction={t:0,side};say(line,3.8)}
  }
@@ -2258,14 +2386,17 @@ function createGame(){
      }
      if(van<11.2)humanReaction('ambulance','Пищит… В машине скорой помощи.',sin(a)<0?-1:1)
    }
-   const i=floor((time-traces)/.34)
-   if(i>=0&&i<17&&footTick!==i){footTick=i;sound.step('wood',false)}
+   traceStep()
   }else if(room=='hospital'&&P.z<0)haunt('ward','В пустой палате щёлкнул рычаг телефона.',5)
   else if(room=='school'&&P.z< -5.8&&P.x<2.1&&!thought&&lineT<=0)haunt('school','На доске ещё вчерашняя дата.',4)
   else if(room=='lab'&&P.z<1)haunt('lab','Вдох в динамике совпадает с моим.',5)
   echoFrame(dt)
   tuneRadio()
   northStreet(dt)
+ }
+ function traceStep(){
+   const i=floor((time-traces)/.34)
+   if(i>=0&&i<17&&footTick!==i){footTick=i;sound.step('wood',false)}
  }
  function echoFrame(dt){
   echoT=max(0,echoT-dt)
@@ -3317,8 +3448,10 @@ function createGame(){
      const {x,z}=take
      lights=[[x-.49,1.43,z+.96,2.24,0xffdbac],[x+.37,1.87,z-.18,1.86,0xaac7e6],...lights.slice(0,6)]
    }
-   if(take?.location||take?.id==='basin'&&take.t>=1.38||take?.id==='archCall'||take?.id==='creation'&&take.t>1.59){
-     // The second shot is from Ilya's eyes.
+   if(room==='lab'&&!ending)labSpeaker(m,take?.id==='lab'?take.t-2.12:0)
+   if(shot?.detail)closeDetails(m,take)
+   if(shot?.detail||take?.location||take?.id==='basin'&&take.t>=1.38||take?.id==='archCall'||take?.id==='creation'&&take.t>1.59){
+     // Leave the foreground clear for inserts and first-person shots.
    }else if(take?.id==='rupp'||take?.id==='homlin'&&take.t>=1.13){
      lights.unshift([cam[0],cam[1]+.51,cam[2],1.46,0xf6d8b8])
    }else if(!gallery){

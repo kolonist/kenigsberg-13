@@ -490,6 +490,59 @@ const exchange=(()=>{
   sculpt([[1.226,0,0,0,.587],[1.255,.061,.035,0,.593],[1.283,.085,.033,0,.583],[1.298,.062,.025,0,.565],[1.311,0,0,0,.526]],mane,12)
   for(const s of [-1,1])orb(s*.047,1.269,.611,.016,.009,.009,depth)
  }
+ // The raised paw is on the other side of the muzzle on the second lion.
+ // Use the carving's own coordinates for the lens, water and shield impacts.
+ const impacts=[1.58,2.77,3.54,4.76]
+ const lip=1.069,release=lip-.033,rim=.853,dropTime=Math.sqrt(2*(release-rim-.012)/9.81)
+ function lionView(q,cue){
+   const {x,z,t}=q,side=x===lions[0][0]?-1:1,angle=a-PI/2
+   const y=relief.grade(x,z)+2.102
+   const point=(u,h,v)=>[x+side*u*cos(angle)+v*sin(angle),y+h,z-side*u*sin(angle)+v*cos(angle)]
+   const close=t>=2.04,k=clamp(close?(t-2.04)/3.2:(t-.82)/1.22)
+   const eye=close?point(.38-.13*k,1.128-.043*k,1.33-.061*k):point(.78-.23*k,1.23,2.21-.26*k)
+   const aim=close?point(.045,1.049,.547):point(.016,1.002,.341)
+   for(let i=0;i<impacts.length;i++)if(cue(impacts[i]))sound.fx('stoneDrop',side*.14,i===2?.73:1)
+   return {eye,aim,fov:close?2.16:2.08,macro:close,wet:[x,y,z,t]}
+ }
+ function lionWater(m,q){
+   const {x,z,t}=q,side=x===lions[0][0]?-1:1
+   m.at(x,z,a-PI/2,relief.grade(x,z)+2.102)
+   // Stretch the neck of a pendant drop before it separates, then let
+   // surface tension round it out. Use the tap's reflective water material.
+   function bead(u,h,v,r,length=r,neck=0){
+     if(r<.0004)return
+     const ring=(j,i)=>{
+       const b=PI*j/8,k=PI*i/6,Y=cos(b),w=sin(b)*(1-neck*Y)
+       return [[side*u+r*w*cos(k),h+length*Y,v+r*w*sin(k)],[sin(b)*cos(k),Y,sin(b)*sin(k)]]
+     }
+     let row=Array.from({length:12},(_,i)=>ring(0,i))
+     for(let j=1;j<=8;j++){
+       const next=Array.from({length:12},(_,i)=>ring(j,i))
+       for(let i=0;i<12;i++){
+         const k=(i+1)%12
+         for(const p of [row[i],row[k],next[i],next[i],row[k],next[k]])m.smooth(...p,0xc3ebee,324)
+       }
+       row=next
+     }
+   }
+   for(const at of impacts){
+     const dt=t-at,free=dt+dropTime
+     if(free<-.48||dt>.18)continue
+     const r=at===impacts[2]?.011:.014
+     if(free<0){
+       const f=clamp(1+free/.48),neck=f**5,h=f*.016+neck*.017
+       bead(.063,lip-h,.553,r*f,h,.62*neck)
+     }else if(dt<0){
+       const h=release-4.905*free*free
+       bead(.063,h,.553,r,r*(1+.73*Math.exp(-free*29)),.31*Math.exp(-free*33))
+     }else for(let i=0;i<8;i++){
+       const a=i*2.4,v=.4+.065*i,r=(.21+.068*i)*dt
+       const h=rim+v*dt-4.905*dt*dt
+       if(h>rim)bead(.063+r*cos(a),h,.553+r*sin(a),.0056*(1-dt/.18))
+     }
+   }
+   m.at()
+ }
  // Aerial plan in a single frame, +u towards the river bend (east),
  // -v towards the museum. Keep all four cross-aisles open.
  function square({job,light,spots,lineWall,wall}){
@@ -893,5 +946,5 @@ const exchange=(()=>{
    const [u,v]=loc(x,z)
    return abs(u)<23.8&&v>19.5&&v<56.1
  }
- return Object.assign(model,{level,clear,plaza,square,lions})
+ return Object.assign(model,{level,clear,plaza,square,lions,lionView,lionWater})
 })()

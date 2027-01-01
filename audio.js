@@ -575,6 +575,11 @@ const sound = (() => {
         hit(1178,637,.49,.023*strength,side,.015,.22)
         hit(2050,830,.86,.091*strength,side,.131,0,3.8)
         break;
+      case 'stoneDrop':
+        hit(3450,1120,.062,.13*strength,side,.001,0,1.6)
+        hit(808,1510,.108,.053*strength,side,.002,.003)
+        hit(1710,2420,.074,.021*strength,-side,.004,.034)
+        break;
       case 'leak':
         hit(2591,1268,1.26,.33*strength,side,.13,0,1.21)
         hit(659,338,.83,.31*strength,side,.056,0,.91)

@@ -71,6 +71,12 @@ function replayCatalogue(city){
   ['retreat','Огонёк у разлома',[-305,-451,PI],north],
   ['coal','Трубы за провалом',[-260,-430,-.64]],['ambulance','Скорая помощь',[-192,-414,-.7]]
  ])street(name,{event,pose,state})
+ const beacons=city.additions.filter(q=>q[2]==='play')
+ for(const carousel of [0,1]){
+   const [x,z,,,a]=beacons[carousel]
+   street(carousel?'Маяки · ответный огонёк':'Маяк на карусели',{carousel,event:carousel?'beacon':'model',
+     pose:[x-cos(a)+5*sin(a),z+sin(a)+5*cos(a),-a]})
+ }
  street('Деревянный мост · лебёдка',{pose:[21.4,-85.35,PI],use:'winch',state:crossed})
  street('Трап через разлом',{pose:[-301.62,-442.7,PI],use:'jack',state:north})
  const calls=section('Таксофон')
