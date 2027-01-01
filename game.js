@@ -36,6 +36,10 @@ function adaptiveQuality(){
 // Only unobstructed straight aisles have a track. Ease into and out of
 // the moving section over 1.5 m. Position depends on distance walked,
 // so reversing a step exactly retraces it and turning never pans the shot.
+function shotX(c,x){
+ // Lateral travel across the front of screen six stops inside the curtains.
+ return c.track?.rows?clamp(x+.78,12.05,25.25):c[0]
+}
 function shotZ(c,z){
  if(!c.track)return c[2]
  const {start,end,rate}=c.track
@@ -75,7 +79,11 @@ function roomFrames(room,id){
      // Keep the note between both handles on the way in and out.
      compose(-3.96,2.64,-.45,-1.89,-.25,.85,1.32,1.52,y)
      compose(x-1.4,2.64,id==='plants'?-6.08:-6.24,x-.34,(z-2)/2,.88,1.55,1.34,y)
-   }else compose(x+(mirrored?1.72:-1.72),2.64,-3.7,x,(z-2)/2,.84,1.55,1.34,y)
+   }else {
+     const sofa=compose(x+(mirrored?1.72:-1.72),2.64,-3.7,x,(z-2)/2,.84,1.85,1.88,y)
+     sofa.salon=true
+     sofa.narrow=Object.assign(sofa.slice(),sofa,{fov:.61})
+   }
    if(['homehive','homechess','homepaint'].includes(id))compose(1.98,2.64,.15,-1.7,-.53,1.1,2.6,1.72)
    else if(id==='homepots'||id==='flatsea'){
      const side=id==='homepots'?-1:1
@@ -111,7 +119,7 @@ function roomFrames(room,id){
    compose(3.94,2.38,-3,-1.7,-8,1.15,5.1,4.5)
    compose(-2.51,2.42,-38.28,0,-41.74,1.23,1.96,2,H)
    compose(2.62,2.19,1.71,0,5.25,1.12,2.38,2.1,2*H)
-   compose(25.28,2.73,-1.63,24.21,-4.76,1.19,1.53,1.4,2*H)
+
    compose(-10.93,2.15,-77.61,-7.76,-80.3,1.32,2.39,2.1,-H)
    compose(-2.44,2.12,2.47,1.27,5.93,1.24,2.24,1.74,room.top)
    compose(2.84,2.38,-2.61,0,-6.21,1.17,2.32,2.04,room.top)
@@ -138,15 +146,21 @@ function roomFrames(room,id){
      }
    }
    wide(-11.56,2.83,-88,-10,-76,1.22,-H)
-   // Look along the cinema aisle in each direction and into the turn.
-   wide(20.37,3.2,-12,13,-12.1,1.29,2*H).zone.d=1.94
-   wide(6.26,3.2,-12,13,-12.1,1.29,2*H).zone.d=1.94
-   wide(18,3.2,-14.5,18,-7,1.32,2*H).zone.w=2
+   // A single view down the lobby, then one continuous move over the
+   // rows. Turning between aisles never rotates or reverses the lens.
+   const lobbyDoor=wide(8.42,3.54,7.3,8.42,1.7,.95,2*H)
+   lobbyDoor.track={cinema:true,start:2.1,end:-19,rate:1,width:4}
+   Object.assign(lobbyDoor.zone,{x:8.6,z:-4,w:3.28,d:12,leave:x=>x>11.68})
+   lobbyDoor.cinema=true
+   const rows=wide(18.5,3.54,6.54,18.5,1.52,1.16,2*H)
+   rows.track={cinema:true,rows:true,start:3.85,end:-19,rate:.98,width:2}
+   Object.assign(rows.zone,{x:18.5,z:-4,w:7.12,d:12,leave:x=>x<11.36})
+   rows.cinema=true
    // Acquire the return aisle at the landing, clear of the escalator.
    for(const y of [H,2*H]){
      Object.assign(wide(2.55,2.81,-29.48,3.35,-21.5,1.29,y).zone,{w:1.36,z:-25,d:.47})
    }
-   wide(18,3.35,-12.4,18,1,1.37,2*H)
+
    wide(2.18,3.46,-64.56,-1,-73,1.2,2*H)
  }else if(id==='mall'){
    // Look through the whole arcade on entry. The second tripod looks
@@ -293,10 +307,25 @@ function roomFrames(room,id){
    }
  }
  for(const view of room.domesticViews||[])wide(...view).zone.w=view[7]??14
- for(const {l,r,n,s,views=[],y=0} of room.frames){
-   const nx=Math.ceil((r-l)/7.6),nz=Math.ceil((s-n)/7.6)
+ for(const {l,r,n,s,views=[],y=0,galley} of room.frames){
+   if(galley){
+     // Look down the galley from over the fridge, keeping the tea table
+     // and the handle in the same frame. Reverse only under the lens.
+     const x=(l+r)/2,z=(n+s)/2
+     for(const side of [-1,1]){
+       const c=compose(x+galley*(side<0?-.76:1.04),3.04,side<0?n+.51:s-1.32,
+         x,side<0?z:z+.56,side<0?.77:.66,(r-l)/2,(s-n)/2,y)
+       c.frame[1]=.55
+       if(side>0)c.narrow=Object.assign(c.slice(),c,{galley:true,master:2,fov:.53})
+       c.master=side<0?1:2
+       c.galley=true
+     }
+   }
+   const bay=!room.deck&&!room.storey&&n<0&&s<2&&r-l<=10&&s-n<=10&&!['church','cellar','museum'].includes(id)&&!room.passages?.length
+   const span=bay?10:7.6
+   const nx=Math.ceil((r-l)/span),nz=Math.ceil((s-n)/span)
    for(let i=0;i<nx;i++)for(let j=0;j<nz;j++){
-     const w=min(7.6,r-l),d=min(7.6,s-n)
+     const w=min(span,r-l),d=min(span,s-n)
      const x=l+w/2+(r-l-w)*i/max(1,nx-1),z=n+d/2+(s-n-d)*j/max(1,nz-1)
      const zone={x,z,w:w/2,d:d/2,y,angles:[]}
      frames.push(zone)
@@ -343,6 +372,23 @@ function roomFrames(room,id){
        if(value>score){best=c;score=value}
      }
      if(best)best.overview=true
+     // Keep a pair of overlapping masters. One sees the destination
+     // and the return door, the second covers the near corner behind
+     // the first lens. Only consult the remaining views for occlusion.
+     if(!preserve&&!room.deck&&id!=='police'&&!(room.passages?.length&&s>7)&&!(room.storey&&s>=2)&&!(room.domesticViews?.length&&s===2)&&
+        !(id==='school'&&n===4)&&!room.passages?.some(p=>p.y===y&&p.x>=l&&p.x<=r&&p.z>=n&&p.z<=s)){
+       const corners=zone.angles.slice(start)
+       for(const c of corners){
+         c.fov=clamp(.55+.042*hypot(w,d),.76,1.06)
+         c.frame[1]=.65
+       }
+       const primary=best||corners[0]
+       if(primary){
+         primary.master=1
+         const reverse=corners.find(c=>(c[0]-x)*(primary[0]-x)<0&&(c[2]-z)*(primary[2]-z)<0)
+         if(reverse)reverse.master=2
+       }
+     }
      if(d>4)for(const b of [1,-1])offer(x,2.38,z+b*(d/2-.4))
      if(w>4)for(const a of [-1,1])offer(x+a*(w/2-.4),2.38,z)
    }
@@ -357,7 +403,7 @@ function roomAction(s){
  if(s.action)return s.action
  if(!s.pos||['enter','exit','gallery','leaf','locked'].includes(s.kind))return null
  const [x,h,z]=s.focus||s.pos,a=s.yaw||0
- return s.action={x,viewCos:s.viewCos,y:h+(s.y||0),z,nx:sin(a),nz:cos(a),read:s.read,wide:s.kind==='detail'||s.kind==='exhibit'||s.kind==='story'&&posted(s.id)||s.read,
+ return s.action={x,display:s.display,viewCos:s.viewCos,y:h+(s.y||0),z,nx:sin(a),nz:cos(a),read:s.read,wide:s.kind==='detail'||s.kind==='exhibit'||s.kind==='story'&&posted(s.id)||s.read,
    upright:s.tenant||s.read||s.kind==='story'&&posted(s.id)||['detail','slip','score','exhibit','cloak','locker','monitor','down'].includes(s.kind)}
 }
 // Both sides work. A point above the handle stays visible even when the
@@ -368,7 +414,7 @@ function doorAction(s,p){
  const offset=segment.length>1.82?.28:segment.length/2-.19
  const x=s.x+segment.dx*offset+(vertical?side*.18:0)
  const z=s.z+segment.dz*offset+(vertical?0:side*.18)
- if(s.action?.side!==side)s.action={x,y:y+1.48,z,nx:vertical?side:0,nz:vertical?0:side,upright:true,side}
+ if(s.action?.side!==side)s.action={x,y:y+1.48,z,nx:vertical?side:0,nz:vertical?0:side,upright:true,side,panel:true}
  return s.action
 }
 function reachable(room,p,q){
@@ -402,7 +448,16 @@ function actionVisible(room,p,q,X,H,Z,ax,ay,az,fov,aspect){
  const t=((p.x-X)*x+(p.z-Z)*z)/(x*x+z*z)
  // The driver can cover the centre of a large poster while both
  // edges remain readable. A wall or closed door still blocks the ray.
- if(t>0&&t<1&&H+y*t<p.y+1.84&&hypot(X+t*x-p.x,Z+t*z-p.z)<(q.wide?.055:.213))return false
+ if(t>0&&t<1&&H+y*t<p.y+1.84&&hypot(X+t*x-p.x,Z+t*z-p.z)<(q.wide?.055:.213)){
+   // The handle can disappear behind a shoulder while the panel above
+   // it is still in plain view. Check that point before cutting closer.
+   if(q.display){
+     const [u,v,w]=q.display
+     return actionVisible(room,p,{...q,display:null,x:u,y:v,z:w},X,H,Z,ax,ay,az,fov,aspect)
+   }
+   if(!q.panel)return false
+   return actionVisible(room,p,{...q,panel:false,y:q.y+.54},X,H,Z,ax,ay,az,fov,aspect)
+ }
  return !room.sight(X,H,Z,q.x,q.y,q.z)&&!room.doors?.blocked(X,Z,p.y,x,z)
 }
 
@@ -430,7 +485,7 @@ function fixedView(room,{x,y,z},aspect,previous,interest,travelX=0,travelZ=0,id,
  let best=null,score=Infinity
  function consider(c,hold){
    if(c.zone.leave?.(x,z))return false
-   const X=c[0],H=c[1],Z=shotZ(c,z)
+   const X=shotX(c,x),H=c[1],Z=shotZ(c,z)
    const h=H+c.zone.y-y,dx=X-x,dz=Z-z,d=hypot(dx,dz)
    if(c.track&&abs(dx)>c.track.width+(hold?.45:0))return false
    const tight=!!c.fov&&!c.main
@@ -447,7 +502,7 @@ function fixedView(room,{x,y,z},aspect,previous,interest,travelX=0,travelZ=0,id,
        fits(u-.48*ax/r,-h,v-.48*az/r,0,pad)&&fits(u+.18*ax/r,1.94-h,v+.18*az/r,0,pad)&&
        fits(u-.18*ax/r,1.94-h,v-.18*az/r,0,pad)
    }
-   if(!framed(-dx,-dz,hold?.98:c.track?.89:tight?.88:.81))return false
+   if(!framed(-dx,-dz,hold?.98:c.master||c.salon?.96:c.track?.89:tight?.88:.81))return false
    if(prop&&!actionVisible(room,{x,y,z},interest.action,X,y+h,Z,ax,ay,az,c.fov||1.27,aspect))return false
    if(hold&&c.recess)return !room.sight(X,y+h,Z,x,y+1.4,z)||!moving
    const ix=1/(dx||1e-8),iz=1/(dz||1e-8)
@@ -456,11 +511,16 @@ function fixedView(room,{x,y,z},aspect,previous,interest,travelX=0,travelZ=0,id,
      for(const [l,r,n,s,top] of occluders){
        if(top<1.17)continue
        const p=(l-k-X)*a,q=(r+k-X)*a,f=(n-k-Z)*b,g=(s+k-Z)*b
-       if(max(min(p,q),min(f,g),0)<=min(max(p,q),max(f,g),1))return false
+       const end=min(max(p,q),max(f,g),1)
+       if(max(min(p,q),min(f,g),0)<=end){
+         if(c.track?.cinema&&top<=1.39)continue
+         if(c.master&&top<2.5&&mix(h,1.31,end)>top+.12)continue
+         return false
+       }
      }
      return !room.doors?.blocked(u,v,y,X-u,Z-v)
    }
-   const k=hold?.07:tight?.13:.24
+   const k=hold||c.master?.07:tight?.13:.24
    if(!clear(x,z,k))return false
    for(const [l,r,n,s,top] of overhead){
      const a=(l-k-x)*ix,b=(r+k-x)*ix,u=(n-k-z)*iz,v=(s+k-z)*iz
@@ -475,16 +535,21 @@ function fixedView(room,{x,y,z},aspect,previous,interest,travelX=0,travelZ=0,id,
    }
    if(hidden(x,z))return false
    if(hold&&!moving)return true
+   if(hold&&c.cinema)return true
    const blocked=moving&&hidden(x+travelX*.065,z+travelZ*.065)
    const remote=!c.track&&(throughDoor(X,Z,0)||!hold&&throughDoor(X,Z,.22))
    if(hold&&nearby&&!remote)return true
    const depth=((-dx*ax-dz*az)+(1.05-h)*ay)/len
    const small=max(0,depth/(c.fov||1.27)-(c.main&&!room.storey?7.4:6.25))
-   if(hold&&!blocked&&!remote&&(c.track||!small))return true
+   if(hold&&!blocked&&!remote&&(c.track||!small||c.master&&depth<6))return true
    // A good held shot wins ties. Reconsider distant views and shots
    // through a doorway even while Ilya is still inside the old frame.
    let cost=abs(d-4.8)*.26+abs(dx*az-dz*ax)/(r*d)
-   if(c.composed)cost-=6
+   if(c.cinema)cost-=48
+   else if(c.galley)cost-=c.master===1?15:10
+   else if(c.salon)cost-=12
+   else if(c.composed)cost-=6
+   else if(c.master)cost-=c.master===1?5.4:3.65
    else if(c.main)cost-=c.track?6:3
    else if(c.overview&&!prop)cost-=2.55
    if(!c.track)cost+=small*1.6
@@ -492,7 +557,7 @@ function fixedView(room,{x,y,z},aspect,previous,interest,travelX=0,travelZ=0,id,
    if(blocked)cost+=24
    if(hold)cost-=1.7
    if(previous&&!remote){
-     const prevX=previous[0],prevZ=shotZ(previous,z)
+     const prevX=shotX(previous,x),prevZ=shotZ(previous,z)
      const turn=(dx*(prevX-x)+dz*(prevZ-z))/(d*max(.1,hypot(prevX-x,prevZ-z)))
      cost+=.83*(1-turn)
    }else cost+=.55*(1-dz/d)
@@ -529,6 +594,15 @@ function fixedView(room,{x,y,z},aspect,previous,interest,travelX=0,travelZ=0,id,
    if(cost<score){score=cost;best=c}
    return false
  }
+ if(id==='plaza'&&y===2*room.deck&&x>5.2&&z>=-16){
+   if(previous?.cinema&&consider(previous,true))return previous
+   // Take the hall view as soon as the masonry no longer hides the
+   // driver. Keep the two shots overlapping through the doorway.
+   for(const zone of room.plans??=roomFrames(room,id)){
+     const c=zone.angles[0]
+     if(c?.cinema&&abs(zone.x-x)<=zone.w&&abs(zone.z-z)<=zone.d&&consider(c,true))return c
+   }
+ }
  if(previous&&consider(previous,true))return previous
  for(const zone of room.plans??=roomFrames(room,id)){
    // Keep the original view of the meter when returning downstairs.
@@ -541,7 +615,10 @@ function fixedView(room,{x,y,z},aspect,previous,interest,travelX=0,travelZ=0,id,
    const door=zone.flatExit
    if(door&&!previous&&aspect<1&&abs(x-door.x)<.35&&z>door.z&&z-door.z<1.1&&
       consider(zone.angles[0],true))return zone.angles[0]
-   for(const c of zone.angles)if(c!==previous)consider(c,false)
+   for(const view of zone.angles){
+     const c=view.narrow&&aspect<1.42?view.narrow:view
+     if(c!==previous)consider(c,false)
+   }
  }
  if(best&&score<3)return best
  // Between authored zones (especially stairs and doorways), compose a
@@ -3885,7 +3962,7 @@ function createGame(){
    // actual obstruction still take precedence, even on the first step.
    if(!interest&&target?.pos&&abs((target.y||0)-y)<.2&&dist(target.x,target.z)<2.2)interest={prior:target.pos}
    const plan=fixedView(inside,P,innerWidth/innerHeight,previous,interest,dx*ahead,dz*ahead,room,previous&&cam)
-   const X=plan[0],Z=shotZ(plan,z),moving=previous===plan&&cam[2]!==Z
+   const X=shotX(plan,x),Z=shotZ(plan,z),moving=previous===plan&&(cam[2]!==Z||cam[0]!==X)
    if(previous!==plan||moving){
      const base=plan.zone.y
      const cutX=moving?cam.cutX:x,cutZ=moving?cam.cutZ:z
