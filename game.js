@@ -50,18 +50,21 @@ function arcadeRails(y){
  const paths=[
    [upper?4:4.4,-22,upper?4:4.4,-72,1.98],
    [9.58,-24,10.43,-70,2.13],
-   [-12.3,-6.75,-38.3,-21.75,2.04],
-   [-9.56,-11.5,-35.56,-26.5,2.05],
-   [-32.93,-23.73,-52.93,-47.73,2.04],
-   upper?[-36.78,-20.47,-55.65,-43.1,1.9]:[-36.45,-20.78,-47.7,-31.84,1.9],
-   upper?[-56.46,-62.4,-38.46,-75.4,2.05]:[-57.07,-63.25,-38.72,-75.76,2.05],
-   upper?[-53.18,-57.87,-38.6,-68.77,2.02]:[-53.36,-58.11,-35.36,-71.11,2.02],
-   upper?[-34.24,-70.08,-7,-80.14,2.1]:[-34.6,-71.54,-6.6,-78.54,2.1],
-   upper?[-32.25,-79.30,-9.58,-85.36,1.82]:[-36.24,-77.95,-8.24,-84.95,2.07],
+   // Only the ground floor connects to the exit on the square.
+   ...(upper?[]:[
+     [-12.3,-6.75,-38.3,-21.75,2.04],
+     [-9.56,-11.5,-35.56,-26.5,2.05],
+     [-32.93,-23.73,-52.93,-47.73,2.04],
+     [-36.45,-20.78,-47.7,-31.84,1.9],
+     [-57.07,-63.25,-38.72,-75.76,2.05],
+     [-53.36,-58.11,-35.36,-71.11,2.02],
+     [-34.6,-71.54,-6.6,-78.54,2.1],
+     [-36.24,-77.95,-8.24,-84.95,2.07],
+     [-47.24,-30.89,-56.37,-42.56,1.93]
+   ]),
    upper?[12.92,-86.58,60.39,-105.14,1.69]:[12.97,-86.43,61.81,-101.18,2.55],
    upper?[15.81,-77.09,63.24,-94.27,1.7]:[15.91,-76.8,63.24,-94.27,2.43]
  ]
- if(!upper)paths.push([-47.24,-30.89,-56.37,-42.56,1.93])
  return paths.map(([x,z,X,Z,width])=>{
    const length=hypot(X-x,Z-z),u=(X-x)/length,v=(Z-z)/length
    const rail={x,z,u,v,width,length,views:[]}
@@ -232,11 +235,10 @@ function roomFrames(room,id){
    compose(3.14,1.62,-71.54,1.46,-79.64,1.01,4.6,4.82).frame[1]=2.78
    compose(60.32,1.68,-99.2,68.34,-101.86,1.04,4.4,4.3).frame[1]=2.33
    compose(73.77,1.54,-90.89,71.43,-96.92,1.055,3.2,3.53).frame[1]=2.1
-   compose(72.23,1.89,-103.35,70.76,-109.04,1.13,3.38,1.94,14.58).frame[1]=2.84
+   // Keep the shutter and stair sign visible together on the last landing.
+   room.grilleView=compose(68.97,2.19,-92.96,66.15,-96.56,.98,2.16,1.93,room.deck)
+   room.grilleView.frame[1]=1.56
    compose(63.19,1.52,-94.99,69.74,-100.34,.982,3.5,4.29).frame[1]=2.33
-   compose(56.82,1.68,-103.16,60.9,-99.2,1.09,3.3,3.8,9.72).frame[1]=1.7
-   compose(57.34,1.53,-93.45,62.76,-100.48,.921,4.8,4.86,14.58).frame[1]=3.53
-   compose(66.17,1.72,-96.07,70.59,-104.82,1.044,5.55,4.65,14.58).frame[1]=3.92
    for(const s of [-1,1]){
      wide(s*7.61,2.14,.91,s*7.58,-4.17,1.28,room.deck).zone.w=1.52
      wide(s*7.59,2.32,-13.68,s*7.62,-5.24,1.27,room.deck).zone.w=1.52
@@ -621,6 +623,8 @@ function fixedView(room,{x,y,z},aspect,previous,interest,travelX=0,travelZ=0,id,
      if((previous===c||forward&&!nearby&&(direction<0?z-lo:hi-z)>2.5)&&consider(c,true))return c
    }
  }
+ if(room.grilleView&&y===room.deck&&abs(x-66.15)<2.06&&z< -94.27&&z> -97&&
+    consider(room.grilleView,true))return room.grilleView
  if(room.exitView&&y===room.exitView.zone.y&&x>10&&z> -60.35&&consider(room.exitView,true))return room.exitView
  if(previous&&!previous.track?.rail&&(!oldLane||nearby)&&consider(previous,true))return previous
  for(const zone of room.plans??=roomFrames(room,id)){
