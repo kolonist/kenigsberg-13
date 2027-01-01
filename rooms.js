@@ -2638,8 +2638,8 @@ function makeRoom(m,id,items={},saved={}){
             entries.push(x);
             const seal=door(x,'inspect','КВ. '+(first+i),false,2,1.36);
             face(x,1.5,2.283,.38,.26,cream,14);
-            const [,address]=Object.values(singleFlats).find(v=>v[4]===kind);
-            Object.assign(seal,{label:'Прочитать записку',line:'«Почту пересылать по новому адресу. '+address+', кв. '+flats[kind][0]+'».',effect:'paper'});
+            const [forward,[,address]]=Object.entries(singleFlats).find(([,v])=>v[4]===kind);
+            Object.assign(seal,{forward,label:'Прочитать записку',line:'«Почту пересылать по новому адресу. '+address+', кв. '+flats[kind][0]+'».',effect:'paper'});
           }
           tone=home[1];
         }

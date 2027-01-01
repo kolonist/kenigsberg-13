@@ -102,6 +102,7 @@ function resume(){
 }
 function goBack(){
  if(page==='read')sound.eject()
+ if(['read','exhibit','cloakNote','sms'].includes(page)&&game?.command('draw-addresses'))return
  if(page=='home')return
  if(page==='replays'){game.command('tools');return}
  if(page==='waterNote'&&returnPage==='book'){game.book();return}
@@ -329,6 +330,7 @@ document.addEventListener('keydown',e=>{
   if(d){selectIndex(activeIndex+d);sound.fx('select');e.preventDefault()}
   if(['Space','Enter','KeyE'].includes(k)){
    e.preventDefault()
+   if(page==='map'){goBack();return}
    let b=selectIndex(activeIndex)||panel.querySelector('button')
    if(b)b.click()
   }

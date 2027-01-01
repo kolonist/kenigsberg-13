@@ -410,6 +410,7 @@ function createGame(){
   if(k=='KeyC'){manualT=4;pan=pitch=0;if(!inside)cam=null;camA=P.a}
  }
  function begin(fresh,spawn){
+  freshInk=[]
   if(page==='home')preview=null
   street.reset();courts.reset();traceAtArch=null
   thought=null;customer=-1;take=null;effort=breathWait=0;tired=false
@@ -584,9 +585,28 @@ function createGame(){
    if(callback){callback=null;flashPlace(id)}
   }
  }
+ // Only the discovery can request a drawing. Saves contain the evidence,
+ // never a playback queue. Reading the notebook and loading are inert.
+ let freshInk=[]
+ function clue(change){
+   if(!memory.chart||preview||rehearsal){change();return}
+   const before=mapLeads(memory)
+   change()
+   for(const [id,p] of mapLeads(memory)){
+     if(!p.done&&before.get(id)?.done!==false)freshInk.push(id)
+   }
+ }
+ function showInk(){
+   if(!freshInk.length||preview||rehearsal||scene!=='play')return false
+   const ids=freshInk
+   freshInk=[]
+   sound.fx('paper')
+   cityMap(city,room?outside:P,room,memory,null,ids).catch(problem)
+   return true
+ }
  function record(id){
   if(!memory.found.includes(id)){
-   memory.found.push(id)
+   clue(()=>memory.found.push(id))
    sound.cue('nave',6)
    if(!allFound){
     const line=id==='cellar'&&!memory.items.includes('reel')?['Это только расшифровка. Сама плёнка здесь, в нише справа от входа. Надо её забрать.']:reflection(id,memory.found)
@@ -604,16 +624,16 @@ function createGame(){
    memory.pocket.push(id);write(saveKey,memory)
   }
   const fresh=discovery!==undefined||!memory.found.includes(id),saved=discovery??record(id);returnPage=from
-  if(type==='Открытка'&&fresh)thought={line:['На штемпеле обратный адрес. Эпроновская, 33. Чердак.'],until:time+10}
+  if(fresh&&clueRoutes[id]?.includes('loft'))thought={line:['На штемпеле обратный адрес. Эпроновская, 33. Чердак.'],until:time+10}
   if(id==='console')sound.playTape()
   else if(id==='tram'&&from==='world')sound.fx('ticket')
   else sound.fx(id==='cellar'?'reel':id==='lab'?'breath':type=='Тайник'?'key':'paper')
-  overlay('read',paperView(id,'<div class="foot">'+button('back',from=='book'?'В блокнот':'Закрыть')+(fresh?'<small>'+(saved?'Записано в блокнот':'Только до перезагрузки')+'</small>':'')+'</div>'))
+  overlay('read',paperView(id,'<div class="foot">'+button('back',from=='book'?'В блокнот':freshInk.length?'На карту':'Закрыть')+(fresh?'<small>'+(saved?'Записано в блокнот':'Только до перезагрузки')+'</small>':'')+'</div>'))
  }
  let leaf=0,threads=[]
  function pinAddress(id){
    const directions=memory.directions??=[]
-   if(!directions.includes(id)){directions.push(id);write(saveKey,memory)}
+   if(!directions.includes(id)){clue(()=>directions.push(id));write(saveKey,memory)}
  }
  function book(){
   sound.fx('paper')
@@ -623,7 +643,7 @@ function createGame(){
   if(memory.score)entries.unshift(button('score','<span>Проба № 13</span><small>Партия для пианино · Школа искусств</small>'))
   let list=memory.found.filter(id=>archive[id]),count=list.length+entries.length
   let sms=memory.sms?'<button class="smslink" data-act="sms">АТС-13  ·  СМС  ·  06:13</button>':''
-  threads=[[null,leads(room?outside:P,room,pinAddress)],...keyThreads(),...margins()]
+  threads=[[null,leads(room?outside:P,room)],...keyThreads(),...margins()]
   if(memory.score)threads.splice(1,0,[null,'Проба № 13. Пианино в классе. '+scoreMark])
   if(memory.cloakNote)threads.splice(1,0,[null,transmission])
   else if(memory.resonance)threads.splice(1,0,[null,'На вахте я услышал, как в гардеробе лязгнул замок.'])
@@ -1193,6 +1213,10 @@ function createGame(){
        stream(true);lastRing=time;sound.fx('ring',0,.91);$('black').style.opacity=0
      }
      take=reaction=null;scene='play';stop();camA=P.a;cam=null;camera(0);nearest()
+     if(q.id==='chart'&&!preview&&!rehearsal){
+       freshInk=[...mapLeads(memory).values()].filter(p=>!p.done&&p.id!==room).map(p=>p.id)
+       showInk()
+     }
      if(q.feed&&!preview){
        // A reload mid-dive leaves the unopened tin available for a retry.
        memory.items[memory.items.indexOf('sprat')]='watch'
@@ -1277,8 +1301,8 @@ function createGame(){
      if(d.key&&!collected(d.key)){
        sound.fx('locked')
        const seen=memory.triedLocks??=[]
-       if(!seen.includes(d.key)){seen.push(d.key);write(saveKey,memory)}
-       say(apartmentKeys[d.key].hint,7.4)
+       if(!seen.includes(d.key)){clue(()=>seen.push(d.key));write(saveKey,memory)}
+       say(apartmentKeys[d.key].hint,7.4);showInk()
        return
      }
      if(d.key&&memory.flatDoors?.[d.code]===undefined){
@@ -1312,10 +1336,14 @@ function createGame(){
      return
    }
    if(target.souvenir&&singleFlats[room]&&!memory.flatsSeen?.includes(room)){
-     (memory.flatsSeen??=[]).push(room)
+     clue(()=>(memory.flatsSeen??=[]).push(room))
      write(saveKey,memory)
    }
-   if(kind==='inspect'){say(target.line,4.4);sound.fx(target.effect||'paper',.14,.53);return}
+   if(kind==='inspect'){
+     say(target.line,4.4);sound.fx(target.effect||'paper',.14,.53)
+     if(target.forward)pinAddress(target.forward)
+     showInk();return
+   }
    if(kind==='story'){
      if(id==='loft'&&!memory.modelLit&&Object.keys(errands).every(k=>memory.found.includes(k+'+'))){
        memory.modelLit=true
@@ -1343,7 +1371,7 @@ function createGame(){
    if(kind==='lineTest'){listenAtDesk();return}
    if(kind==='cloak'){
      if(!memory.resonance){sound.fx('locked');say('За дверцей шуршит бумага.');return}
-     memory.cloakNote=true;write(saveKey,memory);sound.fx('paper')
+     clue(()=>memory.cloakNote=true);write(saveKey,memory);sound.fx('paper')
      simple('cloakNote','Шкафчик № 13','<p>'+transmission+'</p>'+back);return
    }
    if(kind==='piano'){upright();return}
@@ -1420,6 +1448,7 @@ function createGame(){
        scarfAt=time;scarfTick=-1;sound.fx('hinge')
        say('На бирке штамп школы искусств. Эпроновская, 31.',3.1)
      }else say('На бирке ещё видно «Эпроновская, 31».',3.3)
+     showInk()
    }
    else if(kind=='yard')say(({'Шкаф на причале':'Мокрая полка. Пахнет речной тиной.','Котельная':'Стрелка зашкалила. А труба холодная.','Проезд без номера':'На бирке номер станции. Почерк мой.'})[id],4)
    else if(kind==='blocked'&&id==='river'&&target.x<0&&bridgeOpen()){
@@ -1573,6 +1602,7 @@ function createGame(){
   }catch(e){console.error(e);busy=false;endPreview();$('replayList').before('Не удалось открыть сцену. Попробуйте ещё раз.')}
  }
  function command(a){
+  if(a==='draw-addresses')return showInk()
   if(rehearsal){
    if(page==='tools'&&a==='clips'){clips();return}
    if(page==='replays'){
@@ -1688,9 +1718,9 @@ function createGame(){
   if(a.startsWith('take-')&&page=='inspect'){
     const id=a.slice(5)
     if(instruments[id]){
-      if(!memory.items.includes(id))memory.items.push(id)
+      if(!memory.items.includes(id))clue(()=>memory.items.push(id))
       sound.fx('key');const ok=write(saveKey,memory)
-      resume();say(objectName(id)+(ok?'  ·  В сумке':'  ·  До перезагрузки'))
+      resume();say(objectName(id)+(ok?'  ·  В сумке':'  ·  До перезагрузки'));showInk()
     }else{
       if(!memory.pocket.includes(id))memory.pocket.push(id)
       write(saveKey,memory);readItem(id,'world')
@@ -3394,7 +3424,7 @@ function createGame(){
     const waiting=!pace&&!speed&&!strideSpeed&&abs(turn)<.015&&!pivotPose?.step&&!reaction&&!take&&!crouch&&!ending
     idle=idleMotion(idle,dt,waiting,!room)
     if(!take&&smsDelay>0&&(smsDelay-=dt)<=0){
-     memory.sms=true;write(saveKey,memory);say('');sound.fx('sms');showSMS(false);return
+     clue(()=>memory.sms=true);write(saveKey,memory);say('');sound.fx('sms');showSMS(false);return
     }
     discover()
     if(!take&&memory.sms&&allFound&&!room&&dist(...rendezvous)<1.64)startFinal()

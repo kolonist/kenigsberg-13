@@ -1,7 +1,7 @@
 'use strict';
 // The plate is shared between openings. The pencil layer is rebuilt from the
 // current save only. No undiscovered entrances, passages or items are indexed.
-async function cityMap(city,player,roomId,memory,jump) {
+async function cityMap(city,player,roomId,memory,jump,newIds=[]) {
   const cold=cityMap.plate?.data!==district||!cityMap.plate.base;
   const d=district,pi=Math.PI,TAU=2*pi;
   const {min,max,sin,cos,hypot}=Math;
@@ -35,6 +35,12 @@ async function cityMap(city,player,roomId,memory,jump) {
     #foldmap .mp-read{flex:1;min-width:0;color:#d4d0c5;line-height:1.32;text-wrap:pretty}
     #foldmap .mp-read strong{letter-spacing:.025em;font:500 19px/1.3 Oswald;color:var(--paper)}
     #foldmap .mp-read span{margin-left:18px;font:400 16px/1.35 Georgia,serif;color:#b8bcc1}
+    #foldmap.tracing .mp-read strong{display:block;color:#ffa18d}
+    #foldmap.tracing .mp-read span{display:block;margin-left:0;color:#e4dac0}
+    @media(max-width:650px){
+      #foldmap.tracing .mp-read{height:auto;min-height:44px}
+      #foldmap.tracing .mp-read strong,#foldmap.tracing .mp-read span{white-space:normal}
+    }
     #foldmap .mp-tools{display:flex;gap:6px;align-items:center}
     #foldmap .mp-tool{display:grid;place-items:center;min-width:44px;min-height:44px;color:#dcddd5}
     #foldmap .mp-tool:hover{color:#ff7866}
@@ -137,7 +143,7 @@ async function cityMap(city,player,roomId,memory,jump) {
     let u=seed||13;
     return ()=>{u^=u<<13;u^=u>>>17;u^=u<<5;return (u>>>0)/4294967296};
   }
-  const shortName={postbox:'подъезд',shiphome:'у биржи',redroom:'фотограф',keysdesk:'отель',plants:'лимон',flatsea:'радист',trains:'Северный',sweet:'кафе',lecture:'БФУ',service:'радио',seam:'ателье',stacks:'Чеховка',berth:'вокзал',museum:'биржа',church:'собор',tower:'маяк',police:'полиция',market:'виктория',school:'школа',mall:'европа',hall:'мэрия',hospital:'поликлиника',bunker:'бункер'};
+  const shortName={postbox:'подъезд',shiphome:'у биржи',redroom:'фотограф',keysdesk:'отель',plants:'лимон',flatsea:'радист',trains:'северный',sweet:'кафе',lecture:'универ',service:'радио',seam:'ателье',stacks:'чеховка',berth:'вокзал',museum:'биржа',church:'собор',tower:'маяк',police:'полиция',market:'виктория',school:'школа',mall:'европа',hall:'мэрия',hospital:'поликлиника',bunker:'бункер'};
   const marks=[];
   // Older saves have point observations only. Do not join the ends across
   // an unseen block or across the clinic.
@@ -525,7 +531,8 @@ async function cityMap(city,player,roomId,memory,jump) {
   }
   const {pad,s:printScale}=plate.base;
   pad.className=ink.className='moving';
-  sheet.prepend(pad,ink);sheet.append(ruler);
+  const stroke=document.createElement('canvas')
+  sheet.prepend(pad,ink,stroke);sheet.append(ruler);
   function rect(x,y,w,h,color){c.fillStyle=color;c.fillRect(x,y,w,h)}
   function box(x,y,w,h,col,l=1){c.strokeStyle=col;c.lineWidth=l;c.strokeRect(x,y,w,h)}
   function oval(x,y,rx,ry,col,l=0){
@@ -570,6 +577,7 @@ async function cityMap(city,player,roomId,memory,jump) {
     'ч':'M1 2Q0 9 7 5M8 2L7 9',
     'ш':'M1 2Q0 16 6 2Q3 16 11 2L10 8L12 8',
     'щ':'M1 2Q0 16 6 2Q3 16 11 2L10 8L12 8L12 13',
+    'ъ':'M-1 4L1 2L3 2L2 9Q9 11 8 6Q7 4 2 6',
     'ы':'M2 2L1 9Q6 10 6 7Q6 4 1 6M10 2L9 8L12 8',
     'ь':'M2 2L1 9Q8 10 7 6Q6 4 1 6',
     'э':'M1 3Q9 -2 7 6Q5 11 0 8M3 6L7 6',
@@ -580,15 +588,20 @@ async function cityMap(city,player,roomId,memory,jump) {
   };
   const lettering=new Map(Object.entries(pen).map(([key,p])=>[key,new Path2D(p)]));
   const advance=ch=>ch===' '?5:ch==='.'?4:'юмжтшщыф'.includes(ch)?11.2:8.45;
-  function hand(word,x,y,unit,angle,color,seed){
+  function hand(word,x,y,unit,angle,color,seed,progress=1){
     const rand=random(seed);
     c.save();c.translate(x,y);c.rotate(angle);
     c.transform(unit,0,-.214*unit,unit,0,-5*unit);
     c.strokeStyle=color;
+    let letters=word.length*progress
     for(const ch of word){
+      if(letters<=0)break
       c.save();c.translate(0,rand()*.91-.47);c.rotate(rand()*.09-.05);
       c.lineWidth=1.1+rand()*.32;
-      const glyph=lettering.get(ch);if(glyph)c.stroke(glyph);
+      const glyph=lettering.get(ch)
+      if(letters<1)c.setLineDash([letters*36,60])
+      if(glyph)c.stroke(glyph)
+      letters--
       c.restore();c.translate(advance(ch),0);
     }
     c.restore();
@@ -852,20 +865,7 @@ async function cityMap(city,player,roomId,memory,jump) {
       }
     }
     for(let i=visible.length-1;i>=0;i--)doodle(visible[i]);
-    for(const {x,y,tx,ty,a,len,word,span,marked,done} of arrows){
-      const red=done?'#863124b5':'#b51d14'
-      c.save();c.translate(x,y);c.rotate(a)
-      const t=marked?19:6
-      c.translate(t,0)
-      for(const [color,w] of [['#f0d7aeaa',6.3],[red,3.3]]){
-        nib('M'+(len-t)+' 0Q35 -4 1 0M15 -9L0 0L16 8',color,w)
-      }
-      nib('M17 -7L2 1L11 5M3 1Q22 -1 44 0',red,1.46)
-      c.restore()
-      if(!marked){c.save();c.translate(x,y);nib('M-6 -5L6 7M-5 7L7 -7',red,2.8);c.restore()}
-      hand(word,tx-span/2,ty+.05*span,1.53,-.1,red,718)
-      if(done)line(tx-span/2-4,ty+7,tx+span/2+5,ty-6,red,1.95)
-    }
+    for(const arrow of arrows)if(!queue.includes(arrow))drawArrow(arrow)
     c.save();c.translate(X(player.x),Y(player.z));
     circle(0,0,18,17,'#9b251deb',4,1.75);
     c.rotate(player.a||0);
@@ -873,6 +873,32 @@ async function cityMap(city,player,roomId,memory,jump) {
     nib('M0 -21L-10 13L0 8L10 13Z','#591610',1.8,'#b82217');
     nib('M0 -13L-1 6L-7 9Z','#da3e29',1,'#da3e29');
     c.restore();
+  }
+  // The same pen paths are used for the live stroke and the finished mark.
+  function drawArrow({x,y,tx,ty,a,len,word,span,marked,done},progress=1){
+    const red=done?'#863124b5':'#b51d14'
+    const t=marked?19:6
+    function trace(path,start,end,length,color,w){
+      if(progress<=start)return
+      if(progress<end)c.setLineDash([length*(progress-start)/(end-start),200])
+      nib(path,color,w)
+      if(progress<end)c.setLineDash([])
+    }
+    c.save();c.translate(x,y)
+    if(!marked){
+      trace('M-6 -5L6 7',0,.085,17,red,2.8)
+      trace('M-5 7L7 -7',.085,.17,19,red,2.8)
+    }
+    c.rotate(a);c.translate(t,0)
+    for(const [color,w] of [['#f0d7aeaa',6.3],[red,3.3]]){
+      trace('M'+(len-t)+' 0Q35 -4 1 0',marked?0:.19,.45,len-t,color,w)
+      trace('M15 -9L0 0L16 8',.46,.60,36,color,w)
+    }
+    trace('M17 -7L2 1L11 5',.59,.66,28,red,1.46)
+    trace('M3 1Q22 -1 44 0',.62,.70,42,red,1.46)
+    c.restore()
+    hand(word,tx-span/2,ty+.05*span,1.53,-.1,red,718,clamp((progress-.65)/.35,0,1))
+    if(done)line(tx-span/2-4,ty+7,tx+span/2+5,ty-6,red,1.95)
   }
   // The wide, folded-out sheet has blank side margins. A sketch is added
   // there only after the player has seen the corresponding entrance.
@@ -1040,12 +1066,61 @@ async function cityMap(city,player,roomId,memory,jump) {
     c.restore()
     inkView={cx,cz,k};c=paperPen;
   }
+  // Fit both the tip and the handwritten caption, including on a phone.
+  // Keep the live nib on a small transparent layer. The city and every
+  // earlier mark remain cached for the entire stroke.
+  const queue=[]
+  let started=null,finished=false
+  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
+  function frameAddress(){
+    const {x,y,tx,ty,span,title,address,source}=queue[0]
+    const lo=min(x-21,tx-span/2-10),hi=max(x+21,tx+span/2+10)
+    const up=min(y,ty)-28,down=max(y,ty)+28
+    cx=left+(lo+hi)/2/units;cz=above+(up+down)/2/units
+    k=min(3.85,units*(R-L-28)/(hi-lo),units*(B-T-16)/(down-up))
+    const scale=k/units
+    finished=false
+    stroke.width=Math.ceil((hi-lo)*scale*px);stroke.height=Math.ceil((down-up)*scale*px)
+    Object.assign(stroke.style,{left:X(left+lo/units)+'px',top:Y(above+up/units)+'px',
+      width:stroke.width/px+'px',height:stroke.height/px+'px'})
+    stroke.getContext('2d').setTransform(scale*px,0,0,scale*px,-lo*scale*px,-up*scale*px)
+    root.classList.add('tracing')
+    describe(address+' · '+title,'«'+source+'»')
+    inkView=null
+  }
+  function drawAddress(ms){
+    if(started===null)started=ms
+    const elapsed=ms-started
+    if(elapsed>=2700){
+      queue.shift()
+      if(!queue.length){resume();return}
+      started=null;frameAddress();refresh();return
+    }
+    refresh()
+    if(finished)return
+    const progress=reduced?1:clamp((elapsed-170)/1210,0,1)
+    c=stroke.getContext('2d')
+    c.save();c.resetTransform();c.clearRect(0,0,stroke.width,stroke.height);c.restore()
+    c.lineJoin=c.lineCap='round'
+    drawArrow(queue[0],progress)
+    c=paperPen;finished=progress===1
+  }
+  function inspectMap(e){
+    if(!queue.length||e.target.closest('.back'))return
+    if(e.type==='keydown'&&!['KeyF','Slash','Home','Digit0','Equal','Minus','NumpadAdd','NumpadSubtract'].includes(e.code)&&!e.code.startsWith('Arrow'))return
+    queue.length=0;stroke.remove();root.classList.remove('tracing')
+    inkView=null;refresh()
+  }
   function paint(ms){
     scheduled=0;
     if(!canvas.isConnected||panel.hidden||!W||!H)return;
     if(root.hasAttribute('aria-busy')){
       root.querySelector('.unfold').remove();
       root.removeAttribute('aria-busy');
+    }
+    if(queue.length){
+      drawAddress(ms)
+      if(!active()||started===null)return
     }
     if(tween){
       const {scale,x,y,last}=tween;
@@ -1077,8 +1152,9 @@ async function cityMap(city,player,roomId,memory,jump) {
     // Restrict only the centre, never the entire viewport. The old viewport
     // clamp recentered a wide screen on every event at low magnification.
     const extra=min(W,H)*.18/k;
-    cx=clamp(cx,west-extra,east+extra);
-    cz=clamp(cz,top-extra,bottom+extra);
+    if(!queue.length){
+      cx=clamp(cx,west-extra,east+extra);cz=clamp(cz,top-extra,bottom+extra)
+    }
     if(!scheduled)scheduled=requestAnimationFrame(paint);
   }
   function resize(){
@@ -1098,6 +1174,7 @@ async function cityMap(city,player,roomId,memory,jump) {
         k=last.k;cx=last.cx;cz=last.cz;
       }else{k=travelZoom||startZoom;cx=player.x;cz=player.z}
     }
+    if(queue.length)frameAddress()
     k=clamp(k,allZoom,8);
     padX=clamp(Math.round(.22*W),104,242);padY=clamp(Math.round(.25*H),105,198);
     const w=W+padX*2,h=H+padY*2;
@@ -1163,8 +1240,11 @@ async function cityMap(city,player,roomId,memory,jump) {
       if(!dragged&&!index.hidden)toggleIndex(false);
       else if(!dragged){
         const q=pointer(e),[u,v]=screenToWorld(q.x,q.y),x=pxOnPaper(u),y=pyOnPaper(v)
-        const hit=[...arrows,...visible].find(p=>hypot(x-p.x,y-p.y)<20||
-          p.tx&&Math.abs(x-p.tx)<p.span/2+4&&Math.abs(y-p.ty)<16)
+        const hit=arrows.find(p=>{
+          if(Math.abs(x-p.tx)<p.span/2+4&&Math.abs(y-p.ty)<16)return true
+          const t=clamp((x-p.x)*cos(p.a)+(y-p.y)*sin(p.a),0,p.len)
+          return hypot(x-p.x-t*cos(p.a),y-p.y-t*sin(p.a))<(t<20?20:11)
+        })||visible.find(p=>hypot(x-p.x,y-p.y)<20)
         if(jump){
           if(!jump(u,v,onFoot))describe('Здесь не встать','Выберите улицу, мост или набережную.');
         }
@@ -1227,12 +1307,23 @@ async function cityMap(city,player,roomId,memory,jump) {
     // Keep an inspected area when flipping between the notebook and map.
     // Follow the player after walking. Full-sheet and street searches are
     // temporary views and must not overwrite a hand-picked reading scale.
-    if(k)cityMap.last={save:memory,x:player.x,z:player.z,k,cx,cz,travelZoom};
+    if(k&&!root.classList.contains('tracing'))cityMap.last={save:memory,x:player.x,z:player.z,k,cx,cz,travelZoom};
     clearTimeout(idle);cancelAnimationFrame(scheduled);
     if(pad.parentElement===sheet)pad.remove();
-    ink.width=ink.height=canvas.width=canvas.height=ruler.width=ruler.height=1;
+    stroke.width=stroke.height=ink.width=ink.height=canvas.width=canvas.height=ruler.width=ruler.height=1;
   });
   observer.observe(sheet);
   stop.observe(panel,{attributes:true,attributeFilter:['hidden'],childList:true});
-  prepareInk();hint();resize();root.focus({preventScroll:true});
+  prepareInk()
+  for(const id of newIds){
+    const arrow=arrows.find(p=>p.id===id&&!p.done)
+    if(arrow)queue.push(arrow)
+  }
+  if(queue.length){
+    // Touching or navigating the sheet leaves it open for inspection.
+    for(const event of ['pointerdown','wheel','gesturestart','keydown','click'])
+      root.addEventListener(event,inspectMap,true)
+  }else if(newIds.length){resume();return}
+  else hint()
+  resize();root.focus({preventScroll:true});
 }

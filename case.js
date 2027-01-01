@@ -169,7 +169,7 @@ const wallMemory={
  hall:'В холле мэрии три маленькие короны на бумаге. Кто поставил там печать старой ложи?',
  lab:'У двери лаборатории висит схема. Рукавом я зацепил оборванный провод.'
 }
-function leads(here,room="",pin=()=>{}){
+function leads(here,room=""){
  if(memory.sms)return 'Узел там, где на снегу сходятся ласточки. Последняя пара предметов меняет сигнал на выходе.'
  const seen=memory.found
  if(!seen.length)return 'Плач доносился с заднего сиденья. Я точно ехал один.'
@@ -259,10 +259,6 @@ function leads(here,room="",pin=()=>{}){
  focus.sort((a,b)=>a.score-b.score)
  if(focus.length){
    const {place,text,id}=focus[0]
-   // These lines actually give a location outdoors. A return instruction
-   // inside a building must not reveal the next unseen destination.
-   if(!has(id)&&!['lab','console','cellar'].includes(id)&&
-      (zone!==1||place!==2||memory.gangway))pin(id)
    if(place===zone){
      if(!room&&has('tower')&&!(memory.pocket||seen).includes('lens')&&hypot(X-44.65,Z-41.4)<16)
        return 'Смотритель спрятал линзу за маяком, со стороны моста. '+text
@@ -308,26 +304,67 @@ function margins(){
 
 // Resolve only destinations named in acquired clues. These are directions,
 // not visits: discovering an entrance and opening a shortcut remain separate.
-function mapDestinations(city,save){
- const seen=new Set(save.found||[]),targets=new Set(save.directions||[])
- const routes={
-   car:['church'],cellar:['tower','bunker'],firstRoute:['hospital'],lastRoute:['school'],flood:['church'],church:['boat'],letter:['plate'],plate:['hospital'],
-   market:['school'],recital:['school'],register:['school'],lostMitten:['school'],
-   'school+':['tower'],tower:['bunker'],hospital:['police'],police:['mall'],
-   'mall+':['hall'],'hall+':['star'],bunker:['hospital','Котельная']
+// One arrow per street address, even for several tasks behind the same door.
+// A second task can reopen a crossed-out address. Keep the first open source.
+const clueRoutes={
+ car:['church'],flood:['church'],church:['boat'],cellar:['tower','bunker'],
+ castle:['letter'],letter:['plate'],plate:['hospital'],firstRoute:['hospital'],
+ market:['school'],recital:['school'],register:['school'],lostMitten:['school'],lastRoute:['school'],
+ 'school+':['tower'],tower:['bunker'],hospital:['police'],police:['mall'],
+ 'mall+':['hall'],'hall+':['star'],bunker:['hospital','Котельная'],'lab+':['car'],
+ veil:['bunker'],bone:['church'],hall:['Площадь Победы'],
+ berth:['postbox'],flatsea:['service','beacon'],service:['flatsea','beacon'],
+ redroom:['keysdesk'],lecture:['stacks'],trains:['plants'],etude:['seam'],
+ 'skipper+':['sweet'],sweet:['postbox'],shiphome:['museum'],pantry:['berth']
+}
+for(const [id,[source]] of Object.entries(errands)){
+ clueRoutes[source]=[id]
+ clueRoutes[id+'+']=['loft']
+}
+function mapLeads(save){
+ const seen=new Set(save.found||[]),items=new Set(save.items||[]),targets=new Map()
+ function add(goal,source,done){
+   const nested=visits[goal]?.[1]===null
+   const id=nested?visits[goal][2]:goal
+   if(done===undefined){
+     if(singleFlats[id])done=!!save.flatsSeen?.includes(id)
+     else if(id==='Котельная')done=items.has('fuse')
+     else if(id==='museum')done=seen.has('lions')&&seen.has('flood')
+     else if(id==='Площадь Победы')done=!!save.lines?.includes(id)
+     else done=seen.has(errands[goal]?goal+'+':goal)
+   }
+   const old=targets.get(id)
+   if(!old||old.done&&!done)targets.set(id,{id,source,done,room:nested?names[goal]:''})
  }
- for(const source of seen)for(const id of routes[source]||[])targets.add(id)
- if(save.cloakNote){targets.add('bunker');targets.add('tower')}
- if(save.sms)targets.add('Эстакадный мост')
- const captions={boat:'ласточка',plate:'авто',star:'колонна','Котельная':'котельная','Эстакадный мост':'звонок',
+ for(const source of seen){
+   if(source==='whiskers')add('market',archive[source][0],items.has('sprat')||items.has('watch'))
+   for(const goal of clueRoutes[source]||[])add(goal,archive[source][0])
+ }
+ if(save.cloakNote)for(const id of ['bunker','tower'])add(id,'Листок из гардероба')
+ if(save.sms)add('Эстакадный мост','СМС от АТС-13')
+ if(items.has('reel'))add('bunker',instruments.reel[0])
+ if(items.has('key'))add('church',instruments.key[0],!!save.slots?.includes('church'))
+ for(const [key,{number,home,site,title}] of Object.entries(apartmentKeys)){
+   if(save.triedLocks?.includes(key))add(site,'Записка у двери кв. '+number,items.has(key))
+   if(items.has(key))add(home,title,save.flatDoors?.[home+'/'+number]!==undefined)
+ }
+ if(save.flatsSeen?.includes('homepots'))add('homepreserves','Записка из кастрюли')
+ // Explicit field notes and bookmarks retained from older saves.
+ for(const id of save.directions||[])add(id,singleFlats[id]?'Записка о переезде':id==='school'&&save.yards?.includes('Качели')?'Бирка на шарфе':'На полях блокнота')
+ return targets
+}
+function mapDestinations(city,save){
+ const captions={boat:'ласточка',plate:'авто',star:'колонна','Площадь Победы':'телефон','Котельная':'котельная','Эстакадный мост':'звонок',
    tram:'трамвай',lightbox:'афиши',kant:'мосты',letter:'автобус',castle:'раскопки',medic:'скорая',car:'машина'}
  const list=[]
- for(const id of targets){
+ for(const p of mapLeads(save).values()){
+   const {id,room,source}=p
    const spot=city.spots?.find(s=>s.id===id&&['enter','paper','yard','phone'].includes(s.kind))
    if(!spot||(!captions[id]&&!addresses[id]))continue
-   const done=seen.has(id)||id==='Котельная'&&save.items?.includes('fuse')
-   list.push({x:spot.x,z:spot.z,id,word:captions[id],title:names[id]||archive[id]?.[1]||id,
-     info:addresses[id]||captions[id],done})
+   const title=room||names[id]||archive[id]?.[1]||id
+   const address=addresses[id]||({boat:'Афиша «Ласточки»',plate:'Автомобиль под мостом',star:'У колонны',letter:'Красный автобус',
+     'Котельная':'За домами на Ленинском','Эстакадный мост':'Красный таксофон','Площадь Победы':'Таксофон у колонны'})[id]||captions[id]
+   list.push({...p,x:spot.x,z:spot.z,word:singleFlats[id]?'подъезд':captions[id],title,address,info:address+' · «'+source+'»'})
  }
  return list
 }
