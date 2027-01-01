@@ -191,20 +191,43 @@ const midway=(()=>{
      const step=(r-l)/n
      for(let j=0;j<n;j++){
       const x=l+step*(j+.5),B=step*.42
-      m.box(x,2,.099,step-.062,4.118,.253,0xd28273,6)
-      const lo=2.91,hi=3.98,z=.473
-      pane(m,x,.162,.235,step-.18,lo-.105,0xdd8e7c,6)
-      windowAt(m,x,.883,.26,min(1.92,step*.609),1.812,j,chalk,31,true)
-      m.quad([x-B,lo,z],[x+B,lo,z],[x+B,hi,.218],[x-B,hi,.218],0x7e4945,7,1.21,.57)
-      cap(m,x,lo+.018,z,B*2+.047,.147,0x6d403c)
-      m.box(x-step*.5,1.977,.273,.242,4.31,.378,0x8d504d,6)
-      cap(m,x-step*.5,4.193,.246,.311,.52)
+      const rose=0xd59b93,stone=0xb99c7a,lo=2.89,hi=3.967,z=.521
+      m.box(x,2,.099,step-.062,4.118,.253,rose,6)
+      pane(m,x,.162,.235,step-.18,lo-.105,0xe4aa9d,6)
+      const W=min(1.94,step*.642)
+      // Flat metal lintels on this annex. Keep the grilles independent of
+      // the windows and leave room for the wall units between the piers.
+      pane(m,x,.753,.262,W+.116,1.975,0x645d54)
+      pane(m,x,.829,.277,W,1.834,0x9eaeb1,17)
+      for(let k=0;k<8;k++)pane(m,x+W*(k-3.5)/8,.799,.352,.032,1.921,chalk)
+      for(let h of [.81,1.379,2.104,2.691])pane(m,x,h,.361,W+.04,.044,chalk)
+      cap(m,x,.8,.329,W+.173,.25,chalk)
+      m.quad([x-B,lo,z],[x+B,lo,z],[x+B,hi,.229],[x-B,hi,.229],0x554340,11,1.21,.57)
+      cap(m,x,lo+.018,z,B*2+.047,.147,0x654942)
+      const pier=x-step*.5
+      m.box(pier,2.057,.298,.34,4.37,.463,0xbd8279,6)
+      cap(m,pier,4.284,.298,.443,.571,0xdedbd4)
       if(j%4===2)ac(m,x-B*.813,2.407,.353)
+      if(j===0||j===6) {
+       m.box(pier,1.757,.55,.262,.345,.033,0xe0b649)
+       for(let h of [1.672,1.73,1.826])pane(m,pier,h,.573,.19,.021,0x433831)
+      }
+      // Narrow raised bed against the wall, outside the two-door bay.
+      m.box(x,.217,.413,step+.003,.449,.467,stone,21)
+      cap(m,x,.483,.427,step+.013,.532,0xc0ad8e)
+      for(let q=0;q<7;q++){
+       const u=x+(q-3)*step*.122
+       const v=.457+q%2*.067
+       m.beam([u,.485,v],[u+.12,.761+.113*sin(q+j),v],.028,0x644337)
+       m.beam([u,.538,v],[u-.113,.695+.082*cos(q+j),v+.017],.022,0x513b33)
+       m.cone(u,.482,v,.146,.069,.249+.091*sin(q+j),0x526046,5)
+      }
      }
     }
     run(-w/2,dx-3.156,2)
     run(dx+3.156,w/2,10)
-    m.box(w/2-.08,1.997,.193,.203,4.242,.388,0x8d504d,6)
+    m.box(w/2-.08,2.057,.298,.34,4.37,.463,0xbd8279,6)
+    cap(m,w/2-.08,4.284,.298,.443,.571,0xdedbd4)
   }else if(i===0){
     for(let j=-5;j<=5;j++){
       const x=j*4.28

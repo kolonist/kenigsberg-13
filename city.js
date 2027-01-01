@@ -672,7 +672,8 @@ function buildCity(){
  const courtWindows=[]
  const walks=pedestrianWalks(roads,tracks,drive)
  roadMarkings(marked,walks,railsAt,projected)
- const ctx={walks,stair,job,projected,wall,spots,roads,tracks,solid:(...box)=>{walls.push(box);return box},spot,light,tree,bench,lineWall,corners,courtWindows,plant,paths}
+ const afterPlanting=[]
+ const ctx={afterPlanting,walks,stair,job,projected,wall,spots,roads,tracks,solid:(...box)=>{walls.push(box);return box},spot,light,tree,bench,lineWall,corners,courtWindows,plant,paths}
  wharf.build(ctx)
  bridgeFittings({...ctx,job:projected})
  december(ctx)
@@ -724,8 +725,7 @@ function buildCity(){
  if(typeof kantIsland=="function")kantIsland(ctx)
  houseOfSoviets(ctx);maritimeWalk(ctx);littleCitizens(ctx)
  museumCourt(ctx)
- const afterPlanting=[]
- victorySquare({...ctx,afterPlanting})
+ victorySquare(ctx)
  // Rounded seating follows the south-eastern corner of the island.
  for(let i=0;i<9;i++){
    let a=i*.21

@@ -4195,6 +4195,13 @@ function createGame(){
       const sight=gallery?.deck?(west?314:335):(west?225:278)
       horizon={mesh:props.get(key),sight:mix(fog(),sight,smooth((P.y-5.4)/2.13))}
     }
+    // From the castle dig the western elevation is outside the normal
+    // stream radius. Fade in just its distant silhouette, as on the viaduct.
+    if(!horizon&&fx>0&&cam[0]<-119&&abs(cam[2]+235)<67){
+      const blend=smooth((-119-cam[0])/27)*smooth((67-abs(cam[2]+235))/28)
+      if(!props.has('castle-skyline'))props.set('castle-skyline',gpu.upload(sovietSkyline()))
+      horizon={mesh:props.get('castle-skyline'),sight:mix(fog(),162,blend)}
+    }
     const fov=(shot?.fov||(gallery?gallery.view.fov():scene=='call'?1.79:1.81))*min(1,w/h*1.08)
     const dy=look[1]-cam[1],L=hypot(d,dy)||1
     const f=[fx/L,dy/L,fz/L],r=[-fz/(d||1),0,fx/(d||1)],up=[-f[1]*r[2],d/L,f[1]*r[0]]

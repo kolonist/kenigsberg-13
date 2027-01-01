@@ -250,41 +250,98 @@ const westend=(()=>{
  // The central elevation with the glazed vestibule is in entrances.js.
  // At New Year the main volume reads blue, with narrow curtains of white
  // lights, a warm coat of arms above the cornice and three flags on poles.
+ // The greeting hangs in front of the windows as continuous light
+ // tubing. Each stroke is drawn in the plane of the centre facade.
+ function greeting(m){
+  // The first point starts a stroke. Four coordinates give the control
+  // point and endpoint of a quadratic curve.
+  const strokes=[
+   [[0.87,.92],[.33,1.31,.11,.58],[-.12,-.24,.76,.12],[1.01,.27,1.12,.46]],
+   [[1.44,.07],[1.71,1.03],[1.47,1.22,1.32,.90]],
+   [[1.59,.55],[1.98,.46,2.19,.68]],
+   [[2.32,1.02],[2.06,.15],[2.08,-.04,2.36,.22]],
+   [[2.36,.22],[2.63,.83,2.86,.55],[2.99,.03,2.48,.09],[2.29,.18,2.54,.47]],
+   [[2.85,.36],[3.09,.48]],
+   [[3.08,.46],[3.03,.10],[3.63,.07,3.42,.33],[3.15,.33],[3.79,.69,3.23,.58],[3.09,.47]],
+   [[3.43,.17],[3.74,.59]],
+   [[3.74,.59],[3.64,.11],[4.05,-.03,4.06,.32],[3.73,.32]],
+   [[4.21,.57],[4.13,.14],[4.17,.03,4.38,.25]],
+   [[4.38,.25],[4.44,.57],[4.53,.15],[4.9,.58],[4.81,.12],[4.98,.02,5.14,.32]],
+   [[5.51,.07],[5.65,.55],[6.02,.69,5.91,.36],[5.82,.08]],
+   [[5.91,.36],[6.48,.73,6.31,.29],[6.04,-.12,6.48,.29]],
+   [[6.48,.29],[6.87,.81,6.98,.47],[6.98,.09,6.65,.06],[6.34,.06,6.6,.46]],
+   [[6.98,.27],[7.19,.34]],
+   [[7.19,.34],[7.78,1.26,7.59,.56],[7.53,.17,7.16,.08],[6.98,.03,7.3,.42],[7.57,.70,7.65,.26],[7.85,.36]],
+   [[7.85,.36],[8.24,.81,8.32,.47],[8.35,.09,7.98,.06],[7.63,.10,7.98,.48]],
+   [[8.32,.28],[8.52,.41]],
+   [[8.52,.41],[8.44,.07],[8.8,.55],[8.91,.15],[9.31,.58],[9.22,.12],[9.31,.01,9.55,.28]],
+   [[9.79,.35],[10,.99]],
+   [[9.73,.08],[9.74,.13]]
+  ]
+  const point=(x,y)=>[(x-5)*.636,9.201+y*.96,.918]
+  for(const [start,...stroke] of strokes){
+   let last=point(...start)
+   function draw(p){
+    const l=hypot(last[0]-p[0],last[1]-p[1])
+    if(l<.001)return
+    const x=.033*(p[1]-last[1])/l,y=.033*(last[0]-p[0])/l
+    const edge=(q,s)=>[q[0]+x*s,q[1]+y*s,q[2]]
+    m.quad(edge(last,-1),edge(last,1),edge(p,1),edge(p,-1),0xc4f4ff,-1)
+    last=p
+   }
+   for(const [x,y,u,v] of stroke){
+    const control=point(x,y)
+    if(u===undefined){
+     draw(control)
+     continue
+    }
+    const a=last,b=point(u,v)
+    for(let j=1;j<=6;j++){
+     const t=j/6,q=1-t
+     draw(a.map((x,k)=>x*q*q+2*q*t*control[k]+t*t*b[k]))
+    }
+   }
+  }
+  for(let i=-4;i<=4;i++)m.glow(i*.642,9.543,.951,.681,0x82cef9)
+ }
  function lightsOfVictory(m){
   for(const s of [-1,1]){
    const X=11.437*s
    panel(m,X,12.81,.661,7.74,.109,0x93dfff,-1)
+   panel(m,X,12.931,.667,7.74,.035,0x77addb,-1)
    panel(m,X,4.939,.579,7.74,.067,0x84b9ee,-1)
    for(let i=0;i<6;i++){
     const x=s*(i<3?(3.5+i)*1.263:10.535+(i-4)*1.43),z=i<3?.754:.443
-    panel(m,x,5.093,z,.33,7.473,0x83a6cb)
+    panel(m,x,5.093,z,.48,7.473,0x729bd0)
     for(let j=0;j<3;j++){
-     const U=x+(j-1)*.142
+     const U=x+(j-1)*.186
      panel(m,U,5.113,z+.012,.021,7.421,0x80b9e8,-1)
      for(let q=0;q<29;q++){
       const y=5.137+q*.255+.055*sin(q*34+j*3)
-      panel(m,U,y,z+.035,.064,.071,(q+j)%3?0xc1ebff:0x79b1f8,-1)
+      panel(m,U,y,z+.035,.084,.085,(q+j)%3?0xc1ebff:0x79b1f8,-1)
      }
     }
     m.glow(x,7.235,z+.097,1.56,0x5290d8)
    }
   }
-  signed(m,0,9.18,.913,6.42,.911,'С НОВЫМ ГОДОМ!','#40536e','#c5f3ff')
+  greeting(m)
   cap(m,0,13.86,.33,15.153,.286,stone,.258)
   panel(m,0,13.726,.812,15.078,.047,0x93daff,-1)
   m.box(0,12.901,1.057,1.831,2.134,.197,brass,23)
-  panel(m,0,11.917,1.168,1.644,1.946,0xe7d197)
+  panel(m,0,11.917,1.168,1.644,1.946,0xdec594)
+  panel(m,0,12.223,1.176,1.395,1.467,0x483e30)
+  for(const s of [-1,1])m.tri([0,11.973,1.176],[s*.698,12.225,1.176],[0,12.225,1.176],0x483e30)
   // Simplified ship and the wavy base on the shield.
   for(let i=0;i<3;i++){
    const x=(i-1)*.397
-   panel(m,x,12.485,1.196,.051,.723+(1-abs(i-1))*.382,iron)
-   m.tri([x,12.691,1.211],[x+.242,12.691,1.211],[x,13.198,1.211],iron)
+   panel(m,x,12.485,1.196,.051,.723+(1-abs(i-1))*.382,0xe2c588)
+   m.tri([x,12.691,1.211],[x+.242,12.691,1.211],[x,13.198,1.211],0xf1d798)
   }
-  m.quad([-.429,12.326,1.189],[.497,12.326,1.189],[.674,12.581,1.189],[-.655,12.581,1.189],iron)
-  for(let i=0;i<6;i++)panel(m,(i-2.5)*.212,12.122+i%2*.054,1.192,.214,.066,iron)
+  m.quad([-.429,12.326,1.189],[.497,12.326,1.189],[.674,12.581,1.189],[-.655,12.581,1.189],0xe2c588)
+  for(let i=0;i<6;i++)panel(m,(i-2.5)*.212,12.122+i%2*.054,1.192,.214,.066,0xe2c588)
   m.glow(0,13.482,1.363,.915,0xffd690)
   for(const s of [-1,0,1]){
-   const x=s*2.169,h=s?16.27:16.702
+   const x=s*3.415,h=s?17.239:17.412
    m.box(x,(13.715+h)/2,-.223,.049,h-13.715,.057,metal)
    for(let j=0;j<3;j++){
     const y=h-.224*(j+1),k=([ [0x97683f,0x407491,0x9f4333],[ivory,0x386095,burgundy],[burgundy,0x3f6796,ivory] ])[s+1][j]
@@ -1779,7 +1836,7 @@ const westend=(()=>{
  // locked door on the opposite side, where the longest edge meets the yard.
  plans[208678341]=({faces,face,top})=>{
   const front=faces[6],landing=front.g(0)+.58
-  const roof=8.32,band=6.38,frame=0x20262c,fascia=0x30353b
+  const roof=6.11,band=5.75,frame=0x20262c,fascia=0x30353b
   top(roof)
   function title(m){
    // Folded red channel letters. Each stroke has its own dark returns.
@@ -1788,15 +1845,15 @@ const westend=(()=>{
     Р:'00073746443303',М:'0007234740',С:'4637170601103041'
    }
    for(const [i,letter] of [...'ТЦ ГЕРМЕС'].entries()){
-    const x=(i-4)*1.12
+    const x=5.49+(i-4)*.532
     for(const path of (strokes[letter]||'').split(' ')){
      for(let j=0;j+3<path.length;j+=2){
-      const u=x+(+path[j]-2)*.176,v=7.04+path[j+1]*.135
-      const dx=(path[j+2]-path[j])*.176,dy=(path[j+3]-path[j+1])*.135
-      const r=.076/hypot(dx,dy)
-      const point=(s,t)=>[u+dx*(t+r*(2*t-1))+s*dy*r,v+dy*(t+r*(2*t-1))-s*dx*r,1.22]
+      const u=x+(+path[j]-2)*.083,v=4.60+path[j+1]*.069
+      const dx=(path[j+2]-path[j])*.083,dy=(path[j+3]-path[j+1])*.069
+      const r=.044/hypot(dx,dy)
+      const point=(s,t)=>[u+dx*(t+r*(2*t-1))+s*dy*r,v+dy*(t+r*(2*t-1))-s*dx*r,.112]
       const back=[point(-1,0),point(1,0),point(1,1),point(-1,1)]
-      const red=back.map(([b,y])=>[b,y,1.44])
+      const red=back.map(([b,y])=>[b,y,.253])
       m.quad(...red,0xe6342a,-1)
       for(let k=0;k<4;k++){
        const n=(k+1)%4
@@ -1805,19 +1862,35 @@ const westend=(()=>{
      }
     }
    }
-   m.label(0,6.65,1.238,6.41,.51,'ЗОЛОТАЯ КОМЕТА','#ffce46','#30353b',0,'glass')
   }
-  function stairs(m){
-   const width=10.6,depth=1.89,run=.37,rise=.128
+  function stairs(m,f){
+   const width=f.L-.016,depth=1.89,run=.37,rise=.128
    for(let j=0;j<4;j++){
     const y=landing-j*rise,d=j?run:depth
     const z=j?depth+(j-.5)*run:depth/2
     m.tread(0,(y-.18)/2,z,width,y+.18,d,0x999590,21)
     m.flat(0,y+.006,z,width,d,0xb6aca1,2,.61)
     panel(m,0,y-.045,z+d/2+.006,width,.043,0xcec7bc)
+    const right=width/2,inner=z-d/2,outer=z+d/2
+    const end=(v,h)=>[right+f.right*v,h,v]
+    m.quad([right,y+.006,inner],end(inner,y+.006),end(outer,y+.006),[right,y+.006,outer],0xb6aca1,2,.61,.61)
+    m.quad([right,y-.13,outer],end(outer,y-.13),end(outer,y),[right,y,outer],0x999590,21)
    }
-   // The openwork return is on the right, clear of the door swing.
-   const x=width/2-.09,rail=0x181b1c
+   // Follow the crossfall at the foot of the longer southern end.
+   const y=landing-4*rise
+   m.tread(6.39,(y-.18)/2,3.185,2.68,y+.18,run,0x999590,21)
+   const right=width/2
+   m.quad([right,y,3],[right+f.right*3,y,3],[right+f.right*3.37,y,3.37],[right,y,3.37],0xb6aca1,2,.61,.61)
+   m.quad([right,-.18,3.37],[right+f.right*3.37,-.18,3.37],[right+f.right*3.37,y,3.37],[right,y,3.37],0x999590,21)
+   // Cover the mitred section with the same contact height as each tread.
+   for(let j=0;j<=4;j++){
+    const d=j?depth+(j-.5)*run:depth/2
+    const width=f.right*(j?d+run/2:depth)
+    m.contact?.(right+width/2,d,width+.012,(j?run:depth)+.012,landing-j*rise)
+   }
+  }
+  function railing(m,x,depth){
+   const rail=0x181b1c
    m.guard(x,depth/2,.076,depth,landing+1)
    for(let j=0;j<=4;j++)m.box(x,landing+.45,j*depth/4,.049,.9,.049,rail)
    for(const y of [.115,.78,.9])m.box(x,landing+y,depth/2,.043,.039,depth,rail)
@@ -1837,38 +1910,70 @@ const westend=(()=>{
    const end=(s,y,d)=>[s*(half+d*(s<0?f.left:f.right)),y,d]
    const strip=(y,d,h,D,k,t=0)=>m.quad(end(-1,y,d),end(1,y,d),end(1,h,D),end(-1,h,D),k,t)
    strip(band,0,band,1.08,0x24292d)
-   strip(band,1.08,band+.15,1.23,0x818686)
-   strip(band+.15,1.23,roof-.13,1.23,fascia)
-   strip(roof-.23,1.235,roof-.13,1.235,0x989d9f)
-   strip(roof-.13,1.23,roof,1.12,0xb7b9b6)
-   strip(roof,1.12,roof,0,snow,3)
+   strip(band,1.08,band+.065,1.18,0x818686)
+   strip(band+.065,1.18,roof-.068,1.18,0x535e5e)
+   strip(roof-.068,1.18,roof,1.1,0xb7b9b6)
+   strip(roof,1.1,roof,0,snow,3)
    const panes=street?14:Math.ceil(w/1.14),step=w/panes
    for(let j=0;j<panes;j++){
     const x=(j+.5)*step-half
-    for(const [y,h] of [[landing,3.8-landing],[4.62,band-4.62]]){
+    for(const [y,h] of [[landing,3.24-landing],[4.06,band-4.06]]){
      panel(m,x,y,0,step,h,tint(0x87a7be,.90+.06*sin(j*2.7)),27)
     }
     if(j)panel(m,x-step/2,landing,.034,.054,band-landing,frame)
    }
-   for(const y of [landing,landing+.77,2.52,3.73,4.62,5.46,band-.062])
+   for(const y of [landing,landing+.72,2.25,3.17,4.06,4.9,band-.062])
     panel(m,0,y,.045,w,.061,frame)
-   strip(3.79,.084,4.63,.084,fascia)
-   for(const y of [3.79,4.58])strip(y,.137,y+.059,.137,metal)
+   strip(3.23,.084,4.07,.084,fascia)
+   for(const y of [3.23,4.02])strip(y,.137,y+.059,.137,metal)
    for(let j=1;j<panes;j++){
-    const pier=street?j===4||j===10:j%5===0
+    const pier=street?j===4||j===9:j%5===0
     if(pier)m.box(j*step-half,(landing+band)/2,.086,.32,band-landing,.32,0xad5940,10)
    }
    if(street){
-    stairs(m)
+    stairs(m,f)
     door(m,0,landing,.085,2.32,frame,true)
+    panel(m,5.49,4.20,.106,4.48,1.018,fascia)
     title(m)
-    m.label(-5.41,4.21,.145,3.12,.657,'билайн','#ffca32','#202125',0,'glass')
-    m.label(-1.68,4.21,.145,2.21,.657,'МТС','#ffffff','#be2027',0,'glass')
-    m.label(5.41,4.21,.145,3.06,.657,'Ригла','#f4f2dc','#2c7251',0,'glass')
+    m.label(5.49,4.398,.125,3.71,.324,'ЗОЛОТАЯ КОМЕТА','#ffce46','#30353b',0,'glass')
+    m.label(.71,3.65,.145,2.27,.657,'Ригла','#f4f2dc','#2c7251',0,'glass')
+    m.label(4.44,3.65,.145,1.94,.657,'билайн','#ffca32','#202125',0,'glass')
+    m.label(6.72,3.65,.145,1.68,.657,'МТС','#ffffff','#be2027',0,'glass')
    }else if(f.i===5){
-    m.label(0,4.21,.145,w-.17,.639,'kdmarket.ru','#eeeada','#334259',0,'glass')
+    // The paved landing continues around the first chamfer. The low
+    // terrace ends on the cross street, where the guard returns to the wall.
+    const d=1.89
+    m.tread(0,(landing-.18)/2,d/2,w,landing+.18,d,0x999590,21)
+    m.flat(0,landing+.006,d/2,w,d,0xb6aca1,2,.61)
+    const left=-half-f.left*d
+    m.contact?.(-half-f.left*d/2,d/2,f.left*d,d,landing)
+    m.tri([-half,landing+.006,0],[-half,landing+.006,d],[left,landing+.006,d],0xb6aca1,2)
+    for(let j=1;j<=4;j++){
+     const y=landing-j*.128,z=d+(j-.5)*.37
+     m.tread(0,(y-.18)/2,z,w,y+.18,.37,0x999590,21)
+     m.flat(0,y+.006,z,w,.37,0xb6aca1,2,.61)
+     const turn=f.left*(z+.185)
+     m.contact?.(-half-turn/2,z,turn+.012,.382,y)
+     const edge=v=>[-half-f.left*v,y+.006,v]
+     m.quad(edge(z-.185),[-half,y+.006,z-.185],[-half,y+.006,z+.185],edge(z+.185),0xb6aca1,2,.61,.61)
+     m.quad(edge(z+.185),[-half,y+.006,z+.185],[-half,y-.128,z+.185],[-half-f.left*(z+.185),y-.128,z+.185],0x999590,21)
+    }
+    railing(m,half-.078,d)
+    m.label(0,3.65,.145,w-.17,.639,'kdmarket.ru','#eeeada','#334259',0,'glass')
+   }else if(f.i===4){
+    m.label(0,3.65,.145,w-.18,.639,'ПОЧТА БАНК','#eeeada','#a52932',0,'glass')
    }else if(f.door){
     door(m,0,0,.088,1.868,frame,true)
+    for(const s of [-1,1]){
+     const x=s*5.09
+     m.box(x,2.86,.058,2.31,5.72,.196,0xb76742,10)
+     panel(m,x,4.11,.165,2.09,1.54,0xc37850,11)
+     if(s>0)windowBay(m,x,4.16,1.036,1.22,16,.174,frame)
+     else m.label(x,2.619,.167,2.02,.542,'ГЕРМЕС','#efeee3','#a74932',0,'glass')
+    }
+    m.label(4.23,3.65,.206,4.33,.642,'СБЕРБАНК','#eaeedd','#367451',0,'glass')
+    m.label(-5.96,3.65,.206,3.28,.642,'ПОЧТА БАНК','#efeada','#a52932',0,'glass')
+    door(m,-2.61,0,.088,1.887,frame,true)
    }
   })
  }

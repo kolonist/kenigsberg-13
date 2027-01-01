@@ -319,6 +319,31 @@ function port(ctx,osm,k,n,p,t){
 }
 
 // Four corner towers around recessed stairwells. Keep open sky between the suspended galleries.
+// Low-detail west silhouette for the view across the foundations. Keep the
+// sky visible through the two vertical openings between the paired shafts.
+function sovietSkyline(){
+ const m=new Mesh().at(-51,-221,0,relief.grade(-51,-221))
+ const wall=0x94a9b5,shadow=0x475967
+ m.box(0,1.67,0,29.4,3.8,22.58,shadow)
+ for(const s of [-1,1]){
+   const z=s*6.66
+   m.box(0,19.65,z,29.54,32.51,8.07,wall)
+   m.box(0,36.57,z,18,1.47,6.32,wall)
+   m.box(-14.67,12.84,z,.58,2.1,8.24,shadow)
+   for(let j=0;j<14;j++){
+     const y=j<3?5.89+j*1.87:14.84+(j-3)*1.844
+     for(let k=-2;k<=2;k++){
+       const v=z+k*1.66
+       m.quad([-14.82,y-.51,v-.43],[-14.82,y-.51,v+.43],[-14.82,y+.51,v+.43],[-14.82,y+.51,v-.43],shadow)
+     }
+   }
+ }
+ for(const y of [10.26,27.68])m.box(0,y,0,22.7,2.67,6.17,wall)
+ m.box(0,13,0,28.7,1.96,6.1,wall)
+ m.box(-8,39.61,-6.66,.25,4.91,.25,shadow)
+ return m
+}
+
 function houseOfSoviets({job,wall,projected,spots,light}){
  const x=-51,z=-221,pale=0xd6d9d4,slate=0x94acb6,glass=0x263645,iron=0x535960
  wall(x,z,29.8,23.2,38)
@@ -391,6 +416,19 @@ function houseOfSoviets({job,wall,projected,spots,light}){
      for(let i=-6;i<=6;i++)m.box(s*11.944,y+.14,i*.428,.076,1.18,.057,pale)
     }
     m.box(s*10.62,13,0,7.88,1.96,6.17,0x829caa,6)
+    // Deep support piers below the projecting north bank, and the
+    // recessed continuous bands between them, seen across Shevchenko.
+    m.box(s*9.56,5.94,-11.19,4.38,4.83,1.12,0x9ca6a6,6)
+    for(const u of [-1,1])m.box(s*9.56+u*2.08,5.94,-11.79,.179,4.83,.16,slate)
+    if(s<0){
+      m.box(0,6.07,-11.23,14.64,4.94,.39,0x859097,6)
+      for(let j=0;j<3;j++){
+       const y=4.55+j*1.54
+       m.box(0,y,-11.47,14.59,.926,.121,glass,27)
+       m.box(0,y+.61,-11.51,14.6,.256,.32,pale,6)
+       for(let i=-9;i<=9;i++)m.box(i*.761,y,-11.56,.087,.94,.062,slate)
+      }
+    }
     // Set-back service glazing below the projecting window banks.
     m.box(s*9.54,3.48,0,7.6,2.36,5.89,0x393e3d,27)
     for(const y of [2.77,3.64,4.52])m.box(s*13.39,y,0,.23,.112,5.95,pale)
@@ -432,14 +470,22 @@ function houseOfSoviets({job,wall,projected,spots,light}){
     const bays=side?5:center?6:4,pitch=side?1.66:center?2.135:1.982,span=bays*pitch
     m.box(0,19.61,-1.23,span,31.29,2.35,0x626664,21)
     for(let y of [4.03,12.95,35.18])m.box(0,y,0,span+.16,1.927,.742,pale,6)
+    if(!side){
+     m.box(0,11.38,.097,span,1.34,.213,glass,27)
+     for(let j=0;j<2*bays;j++)m.box(j*pitch/2-span/2,11.4,.225,.093,1.31,.102,slate)
+     for(const y of [10.68,12.06])m.box(0,y,.27,span,.17,.49,pale,6)
+     if(!center)m.box(0,11.4,.32,2.194,1.86,.48,slate,6)
+    }
     for(let i=0;i<bays;i++){
      const x=(i+.5-bays/2)*pitch
      m.box(x-pitch*.465,11.821,.143,.138,2.36,.344,slate)
      for(let j=0;j<14;j++){
+      if(Z<z&&!side&&j<2)continue
       const y=j<3?5.89+j*1.87:14.84+(j-3)*1.844
-      const pt=(k,f)=>[x+[-1,1,1,-1][k]*pitch*(f?.323:.5),y+[-1,-1,1,1][k]*(f?.581:.921),f?.027:.441]
+      const signal=j===6&&i===1&&!side&&!center,half=signal?.323:.281
+      const pt=(k,f)=>[x+[-1,1,1,-1][k]*pitch*(f?half:.5),y+[-1,-1,1,1][k]*(f?.581:.921),f?.027:.441]
       for(let k=0;k<4;k++)m.quad(pt(k,0),pt((k+1)%4,0),pt((k+1)%4,1),pt(k,1),[pale,0xadbabe,0x818e95,0xb8c3c4][k])
-      m.quad(pt(0,1),pt(1,1),pt(2,1),pt(3,1),j===6&&i===1&&!side&&!center?0xc68a42:tint(glass,1+.29*sin(i*3+j*2)),27)
+      m.quad(pt(0,1),pt(1,1),pt(2,1),pt(3,1),signal?0xc68a42:tint(glass,1+.29*sin(i*3+j*2)),27)
       m.box(x,y,.066,.059,1.167,.081,slate)
      }
     }
@@ -712,11 +758,15 @@ function castleHill({job,projected,wall,lineWall,tree,light,corners}){
       m.quad(p(l,v,-.123),p(r,v,-.123),p(r,v,.152),p(l,v,.152),stone,21)
      }
      m.quad(p(l,-.16,.155),p(r,-.16,.155),p(r,.16,.155),p(l,.16,.155),snow,3)
-     for(const y of [.26,.987,1.136])m.beam(p(l,0,y),p(r,0,y),.04,iron)
+     for(const y of [.208,.971,1.143])m.beam(p(l,0,y),p(r,0,y),.031,iron)
+     // Joints in the pale coping, and the small feet under each panel.
+     m.beam(p(0,-.16,.157),p(0,.16,.157),.012,0x645f56)
+     m.box(l,h(l)+.176,0,.136,.047,.142,iron)
      m.box(l,h(l)+.65,0,.065,1.043,.065,iron)
      for(let k=1;k<14;k++){
        const u=l+k*span/14
-       m.box(u,h(u)+.605,0,.022,k%3?.77:1.034,.022,iron)
+       const long=k===7
+       m.box(u,h(u)+(long?.665:.588),0,.017,long?.962:.767,.017,iron)
      }
     },false,a+(across?0:-PI/2),0)
    }
@@ -729,10 +779,10 @@ function castleHill({job,projected,wall,lineWall,tree,light,corners}){
  cellar(0,0,m=>{
    m.flat(0,0,0,2*w+.2,2*d+.2,0x6a5141,8,2.4)
    for(const s of [-1,1]){
-     m.box(s*6.66,.25,0,1.07,.59,40.31,0x85705b,21)
+     m.box(s*(w-.61),.25,0,1.07,.59,40.31,0x85705b,21)
      for(let j=0;j<14;j++){
       const v=-18.83+j*2.88
-      m.flat(s*6.66,.55,v,1.02,2.61,j%3?0xb7af9f:0x9c9081,3)
+      m.flat(s*(w-.61),.55,v,1.02,2.61,j%3?0xb7af9f:0x9c9081,3)
      }
    }
    for(const [u,v,l,b] of [[-2,-7,4.7,3.8],[3.6,4.8,3.5,4.4],[-1.3,15.2,5.1,3.2]]){
@@ -741,17 +791,30 @@ function castleHill({job,projected,wall,lineWall,tree,light,corners}){
    }
  })
  function ruin(u,v,L,along,H,width,seed){
-   const count=Math.ceil(L/.75),step=L/count
+   const count=Math.ceil(L/.63),step=L/count
    const pt=(t,s)=>along?[u+s,v+t]:[u+t,v+s]
    cellar(u,v,m=>{
     const rand=rng(seed)
     for(let j=0;j<count;j++){
      const [U,V]=pt((j+.5)*step-L/2,0)
-     const h=H+rand()*.21+.21*sin(j*.7+seed),b=width+.13*rand()
+     const h=H+rand()*.34+.32*sin(j*.48+seed)-.19,b=width+.23*rand()
      const block=(y,W,B,c,t)=>m.box(U,y,V,along?b:W,B,along?W:b,c,t)
      block(h*.38-.03,step+.012,h*.76+.06,tint(0x9a8674,.84+rand()*.28),21)
-     block(h*.875,step+.01,h*.25,tint(0xab6142,.74+rand()*.47),7)
-     if(rand()>.15)m.flat(U,h+.012,V,along?b*.88:step,along?step:b*.88,snow,3)
+     block(h*.875,step+.01,h*.25,tint(0x935e48,.66+rand()*.47),7)
+     // Split fieldstones stand proud of the damp mortar. Break up the
+     // otherwise continuous flat brick cap with isolated patches of snow.
+     for(const side of [-1,1]){
+       const [X,Z]=pt((j+rand()*.52+.21)*step-L/2,side*b*.337)
+       const R=.184+.186*rand(),base=h-.23*R
+       const grey=tint(j%3?0xb7a891:0x958673,.72+.41*rand())
+       const rock=(t,r,y)=>[X+R*r*cos(t*PI/3),base+R*y,Z+R*r*.79*sin(t*PI/3)]
+       for(let i=0;i<6;i++){
+         const a=rock(i,.623,.51),c=rock(i+1,.623,.51)
+         m.quad(rock(i,1,0),rock(i+1,1,0),c,a,tint(grey,.87+.11*cos(i)),21)
+         m.tri(a,c,rock(1,.17,.67),(j+side)%3?grey:snow,3)
+       }
+     }
+     if(rand()>.48)m.flat(U,h+.012,V,along?b*.69:step,along?step:b*.69,snow,3)
     }
    })
    cellar(u,v,m=>{
@@ -762,11 +825,11 @@ function castleHill({job,projected,wall,lineWall,tree,light,corners}){
     }
    },true)
  }
- for(const s of [-1,1])ruin(s*5.68,1.83,34.4,true,s<0?1.72:2.79,1.02,48+s)
+ for(const s of [-1,1])ruin(s*(w-1.6),1.83,34.4,true,s<0?1.72:2.79,1.02,48+s)
  ruin(.42,1.4,29.3,true,1.62,.92,921)
  for(const [i,v] of [-13,-8.6,-2.36,3.7,9.43,14.61,18.68].entries()){
-   ruin(-3.1,v,5.22,false,1.41+.36*(i%3),.84,113+i)
-   if(i!==3)ruin(3.71,v,3.55,false,1.75+.28*(i%3),.76,323+i)
+   ruin(-2.74,v,4.71,false,1.41+.36*(i%3),.84,113+i)
+   if(i!==3)ruin(3.36,v,3.07,false,1.75+.28*(i%3),.76,323+i)
  }
  // Curved base of the corner tower. Leave the broken sector open.
  cellar(-2,-16,m=>{
@@ -793,11 +856,15 @@ function castleHill({job,projected,wall,lineWall,tree,light,corners}){
  })
  for(const v of [-10.54,6.21])cellar(4,v,m=>{
    for(const s of [-1,1]){
-    m.box(3.26,2.99,v+.48*s,6.17,.179,.124,wood,8)
+    m.box(3.13,2.99,v+.48*s,5.99,.179,.124,wood,8)
     for(const u of [.86,5.42])m.box(u,1.51,v+.48*s,.134,3.05,.136,wood,8)
    }
-   for(let i=0;i<24;i++)m.box(.33+i*.255,3.125,v,.239,.102,1.21,tint(0xa48664,.87+.11*sin(i)),8)
-   for(const s of [-1,1])m.beam([.42,.053,v+s*.245],[1.68,3.4,v+s*.245],.056,iron)
+   for(let i=0;i<23;i++)m.box(.33+i*.255,3.125,v,.239,.102,1.21,tint(0xa48664,.87+.11*sin(i)),8)
+   for(const s of [-1,1]){
+     m.beam([.42,.053,v+s*.245],[1.68,3.4,v+s*.245],.056,iron)
+     for(const u of [.86,3.3,5.42])m.box(u,3.62,v+.56*s,.064,1.01,.066,wood,8)
+     m.box(3.14,4.11,v+.56*s,4.62,.075,.079,wood,8)
+   }
    for(let j=0;j<12;j++)m.box(.5+j*.103,.26+.273*j,v,.05,.043,.55,iron)
  })
  // Stone and granite inlays follow the triangles of the hill. Split long
@@ -831,7 +898,18 @@ function castleHill({job,projected,wall,lineWall,tree,light,corners}){
    },false,A)
  }
  lane(-163,-213.88,-89,-204.11,5.55)
- lane(-146.1,-257.65,-150.49,-212.28,1.49)
+ // Tile border parallel to the inset iron fence. The joint between
+ // the paving and the rail must not reveal the underlying earth.
+ for(let j=0;j<8;j++){
+   const L=d/4
+   projected(...at(w+2.31,(j-3.5)*L),m=>{
+     m.flat(0,.052,0,4.62,L+.005,0xa59c90,291,.79)
+     for(const u of [-1.76,-.22,.13]){
+       m.flat(u,.066,0,.079,L,0x886458,21)
+     }
+     for(const u of [-2.08,-1.15])m.flat(u,.063,0,.49,L,0x98675b,291,.74)
+   },false,a)
+ }
  lane(-92,-207,-88.71,-239,4.27)
  for(const [X,Z,r] of [[-161.76,-213.84,4.13],[-141.6,-211.13,2.99],[-119.49,-208.17,2.93]]){
    projected(X,Z,m=>{
@@ -852,15 +930,22 @@ function castleHill({job,projected,wall,lineWall,tree,light,corners}){
       const p=j=>[.497-.497*cos(PI*j/9),3.94+.494*sin(PI*j/9),0]
       m.beam(p(i),p(i+1),.049,iron)
     }
-    m.beam([0,3.32,0],[.44,4.41,0],.035,iron)
+    const curl=i=>{
+      const t=i*.494,r=.32-.016*i
+      return [.338-r*cos(t),3.955+r*sin(t),0]
+    }
+    for(let i=0;i<12;i++)m.beam(curl(i),curl(i+1),.027,iron)
+    m.beam([0,3.41,0],curl(10),.027,iron)
+    m.cone(0,.51,0,.13,.076,.16,iron,8)
+    for(const y of [.14,.58,3.44])m.cone(0,y,0,y>3?.084:.143,y>3?.084:.143,.057,iron,8)
     m.cone(.991,3.86,0,.263,.064,.148,iron,8)
     m.cone(.991,3.54,0,.122,.186,.32,0xffdeb1,8,-1)
     m.cone(.991,3.47,0,.051,.157,.07,iron,8)
     m.glow(.991,3.7,0,.9,0xf8c07e)
    },false,A)
-   light(X+.99*cos(A),3.62,Z-.99*sin(A),6.23,0xffd69a)
+   light(X+.99*cos(A),3.62,Z-.99*sin(A),5.69,0xf5c990)
  }
- for(let j=-2;j<=2;j++)lantern(...at(w+3.28,j*8.46),a+PI)
+ for(let j=-2;j<=2;j++)lantern(...at(w+4.41,j*8.46+2.64),a+PI)
  for(let j=0;j<6;j++)lantern(-157+j*11.65,-211.13+j*1.53,PI/2)
  // Retained fragment along Moskovsky, below the red paving.
  for(const [X,Z,U,V] of [[-155.6,-210.7,-156.8,-205.9],[-156.8,-205.9,-144.4,-204.7],[-144.4,-204.7,-126.7,-203.7],[-126.7,-203.7,-116.7,-202.2]]){
@@ -905,7 +990,11 @@ function castleHill({job,projected,wall,lineWall,tree,light,corners}){
     },false,A)
    }
  }
- for(const [u,v,id,k,plate] of [[9.65,-4.36,4,0xbabab2,'Н 385 АС  39'],[15,4,2,0x46514f,'С 649 ЕХ  39'],[40.2,-4.36,0,0x757887,'К 304 ЕН  39'],[48.89,13.69,5,0x493935,'Е 397 ОХ  39'],[-24.4,.2,9,0x879597,'Т 551 ОН  39'],[-51,.2,1,0x722e25,'А 198 ХЕ  39']]){
+ for(const [u,v,id,k,plate] of [
+   [19,-4.36,4,0xe3aa38,'Н 829 ТМ  39'],[21.64,-4.36,2,0x626671,'Т 340 КХ  39'],
+   [24.28,-4.36,4,0xd1cccc,'О 228 ВО  39'],[32.26,-4.36,4,0xcacdd0,'А 627 ВЕ  39'],
+   [37.58,-4.36,8,0x566370,'Н 145 РК  39'],[48.2,-4.36,3,0x545851,'С 317 ЕЕ  39'],
+   [9.65,-4.36,4,0xbabab2,'Н 385 АС  39'],[15,4,2,0x46514f,'С 649 ЕХ  39'],[40.2,-4.36,0,0x757887,'К 304 ЕН  39'],[48.89,13.69,5,0x493935,'Е 397 ОХ  39'],[-24.4,.2,9,0x879597,'Т 551 ОН  39'],[-51,.2,1,0x722e25,'А 198 ХЕ  39']]){
    const [q,b]=lot(u,v),yaw=A+(id%2?PI:0)
    const [W,L,,,,H]=coachwork[id]
    lineWall(...lot(u,v-L+W),...lot(u,v+L-W),2*W,H)
@@ -933,7 +1022,19 @@ function castleHill({job,projected,wall,lineWall,tree,light,corners}){
     for(let i=0;i<3;i++)m.box(0,.41+i*.52,-.093,1.923,.401,.032,tint(0x838071,.97+.065*sin(j+i)),21)
    })
  }
- for(const [[q,b],[r,t],n] of [[...trees,10],[lot(7,-8.31),lot(69,-8.31),9]]){
-   for(let i=0;i<=n;i++)tree(mix(q,r,i/n),mix(b,t,i/n),1.15+.19*sin(i*17))
+ // Short saplings on a grass strip, with a clear view of the towers
+ // between the two vans. Leave the crosswalk at the west end free.
+ projected(...lot(37,-8.26),m=>{
+   m.flat(0,.078,0,64.5,2.28,0x88816a,8,1.96)
+   for(let i=0;i<20;i++){
+     m.flat(-30.4+i*3.2,.083,.32*sin(i*7),2.71,1.19,0xc1bdb0,3)
+   }
+   for(const side of [-1,1])m.flat(0,.087,side*1.14,64.52,.144,0xbfb8ab,21)
+ },false,A)
+ for(const [[q,b],[r,t],n] of [[...trees,10],[lot(4,-8.31),lot(69,-8.31),8]]){
+   for(let i=0;i<=n;i++){
+     if(n===8&&i===3)continue
+     tree(mix(q,r,i/n),mix(b,t,i/n),(n===8?.575:1.15)+.116*sin(i*17))
+   }
  }
 }

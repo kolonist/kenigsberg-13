@@ -194,7 +194,8 @@ const {north,victorySquare,motherRussia,memorialGarden,europaSquareDoor,europaPa
     m.box(v,10.632,-1.384,.643,.088,.603,i===2?warm:0xd9d3ba,i===2?-1:0)
    }
    m.label(0,3.152,.107-depth,15.791,.713,'КАЛИНИНГРАДСКИЙ ДЕЛОВОЙ ЦЕНТР','#392c23','#b4a58c',0,'glass')
-   band(m,0,12.369,.397,7.406,.581,ivory,.144)
+   // The pale parapet spans the whole granite lintel.
+   band(m,0,11.904,.482,2*W+.183,.689,ivory,.108)
    disc(m,0,13.025,.552,.569,pale,20);disc(m,0,13.025,.568,.387,0x796a4c,20)
    for(let i=-3;i<=3;i++)m.beam([i*.048,12.789,.58],[i*.075,13.21,.58],.031,brass)
   })
@@ -268,40 +269,69 @@ const {north,victorySquare,motherRussia,memorialGarden,europaSquareDoor,europaPa
      }
      band(m,x-step*.5+.121,-.931,0,.251,4.32,pale,.178)
      if(i===2&&(j===2||j===3)){
-      glassDoor(m,x,-.113,.104,1.927,2.651,steel,0x73838b)
-      for(let s of [-1,1])disc(m,x+s*.47,1.463,.19,.085,0xe9ca4b,10)
+      // Two pairs under the station board, another in the next bay.
+      for(const gap of j===2?[-.963,.963]:[0]){
+       const u=x+gap,sill=sillGrade(m,u,.12,1.573,base)+.11
+       pane(m,u,sill-.23,.104,1.573,2.861-sill,steel)
+       for(const s of [-1,1]){
+        pane(m,u+s*.39,sill,.12,.701,2.491-sill,0x738590,17)
+        disc(m,u+s*.39,1.463,.146,.085,0xe9ca4b,10)
+        pane(m,u+s*.081,.871,.158,.039,.443,0x899093)
+       }
+      }
      }
     }
     band(m,W*.5-.087,-.942,0,.176,4.41,pale,.169)
     if(i===2){
      const x=-step/2
      m.box(x,3.686,.099,step+.16,.803,.303,steel)
-     m.label(x,3.787,.265,step-.29,.376,'Северный вокзал','#ebebdf','#27303c',0,'glass')
-     m.label(x+.626,3.486,.267,2.564,.198,'Severny station','#c9ccd3','#27303c',0,'glass')
+     m.label(x+1.06,3.853,.265,1.901,.314,'Северный вокзал','#ebebdf','#27303c',0,'glass')
+     m.label(x+1.06,3.552,.267,1.871,.293,'Severny station','#c9ccd3','#27303c',0,'glass')
      pane(m,x,3.227,.265,step+.094,.124,0xd43323)
-     m.label(x-3.51,3.637,.102,2.02,.623,'РЖД','#c8271f','#d4d3ce',0,'glass')
+     m.label(x-2.73,3.637,.102,1.27,.665,'РЖД','#c8271f','#d4d3ce',0,'glass')
+     for(let j=0;j<=6;j++){
+      const u=(j-3)*step+.11
+      pane(m,u,.685,.186,.259,.087,0xc53328)
+      pane(m,u,3.291,.186,.272,.052,0xb63b2e)
+     }
     }
    })
   })
   latch(ctx,front,-front.L/12)
-  // Narrow paved strip follows the approach grade, including the sill.
+  // Concentric squares and the darker border run parallel to the façade.
   ctx.projected(...front.at(0,2.43),m=>{
    m.flat(0,.042,0,front.L,4.86,0xbcbcc0,291,front.L/1.26,3.86)
-   for(let i=-5;i<=5;i++)for(let j of [-1,1]){
-    m.flat(i*2.35,.052,j*1.28,.848,.848,0x63696c,21)
+   m.flat(0,.05,2.27,front.L,.37,0x895f52)
+   for(let j=-2;j<=2;j++){
+    const u=j*4.74
+    for(let k=0;k<4;k++){
+     const size=2.76-.55*k
+     m.flat(u,.051+.006*k,0,size,size,k%2?0xc6ad8d:0x906253)
+    }
    }
   },false,front.a)
-  // Two independent slatted benches, both tucked against the wall.
-  for(const s of [-1,1]){
-   const u=s*9.472
-   const [X,Z]=front.at(s*6.047,.54)
-   ctx.wall(X,Z,.25,.25,3.94)
+  // Freestanding wing lamps along the edge of the paving.
+  for(const u of [-9,-3,3,9]){
+   const [X,Z]=front.at(u,4.37)
+   // As with the rail masts, keep new furniture out of the seeded
+   // courtyard survey. Register the real post before the collision index.
+   const fit=()=>ctx.wall(X,Z,.22,.22,3.94)
+   if(ctx.afterPlanting)ctx.afterPlanting.push(fit)
+   else fit()
    ctx.job(X,Z,m=>{
-    m.cone(0,-.045,0,.105,.087,3.891,0xb8bec3,8)
-    m.cone(0,-.045,0,.147,.147,.231,steel,8)
-    m.box(0,3.812,0,.643,.128,.302,steel)
-    m.flat(0,3.735,0,.561,.215,warm,-1)
+    m.cone(0,-.045,0,.105,.087,3.89,0xb8bec3,8)
+    m.box(0,4.032,0,.058,.33,.06,steel)
+    for(const s of [-1,1]){
+     const wing=(x,y,z)=>[x*s,y,z]
+     for(const [a,b,y,h] of [[0,.21,4.17,4.39],[.21,.47,4.39,4.54],[.47,.74,4.54,4.58]]){
+      const shape=[wing(a,y,-.149),wing(b,h,-.149),wing(b,h,.149),wing(a,y,.149)]
+      m.quad(...shape,steel)
+      m.quad(...shape.map(([x,v,z])=>[x,v-.014,z]),0xffe6ae,-1)
+     }
+    }
    },false,front.a)
+  }
+  for(const u of [-9.472,6.237,9.472]){
    ctx.lineWall(...front.at(u-1.534,.54),...front.at(u+1.534,.54),.487,.884)
    face(ctx,front,relief.grade(...front.at(u)),m=>{
     for(const j of [-1,1]){
@@ -309,8 +339,8 @@ const {north,victorySquare,motherRussia,memorialGarden,europaSquareDoor,europaPa
      m.beam([1.176*j,.457,.674],[1.176*j,-.121,.312],.073,steel,10)
      m.beam([1.176*j,.397,.38],[1.176*j,.948,.26],.069,steel,10)
     }
-    for(let n=0;n<6;n++)m.box(0,.468+n*.085,.398-n*.021,3.11,.062,.063,0xa57e58,10)
-    for(let n=0;n<4;n++)m.box(0,.446,.411+n*.093,3.11,.058,.081,0xb99872,10)
+    for(let n=0;n<6;n++)m.box(0,.468+n*.085,.398-n*.021,3.11,.062,.063,0x8c979d,10)
+    for(let n=0;n<4;n++)m.box(0,.446,.411+n*.093,3.11,.058,.081,0x959da3,10)
    },true,u)
   }
  }
@@ -976,14 +1006,57 @@ const {north,victorySquare,motherRussia,memorialGarden,europaSquareDoor,europaPa
   face(ctx,trench,relief.grade(x,z),m=>{
    rail(m,-3.11,2*d)
    for(const s of [-1,1]){
-    m.box(s*w,-1.42,0,.29,3.89,d*2,grit,21)
+    m.box(s*w,-1.42,0,.29,3.89,d*2,0xb0aaa2,21)
     m.box(s*1.42,-3.037,0,1.11,.561,d*2,oat,21)
     m.flat(s*1.073,-2.749,0,.145,d*2,0xdfb654)
-    m.box(0,-1.414,s*d,4.32,3.88,.35,grit,21)
-    pane(m,0,-3.106,s*(d-.19),1.983,3.138,0x13181e)
-    for(let j=-9;j<=9;j++)m.box(s*w,.789,j*1.866,.07,.87,.07,steel)
+    m.box(0,-1.414,s*d,4.32,3.88,.35,0x795350,7)
+    const z=s*(d-.19)
+    pane(m,0,-3.106,z,1.983,2.184,0x13181e)
+    fan(m,0,-.922,z,.992,.886,0x13181e)
+    arch(m,0,-.922,z-s*.012,.992,.886,.119,ivory)
+    for(const side of [-1,1])pane(m,side*1.051,-3.106,z-s*.012,.119,2.184,ivory)
+    for(let j=-9;j<=9;j++){
+     const z=j*1.866
+     m.quad([s*w,.354,z-.035],[s*w,.354,z+.035],[s*w,1.224,z+.035],[s*w,1.224,z-.035],steel)
+    }
     for(const h of [.72,1.18])m.box(s*w,h,0,.055,.059,2*d,steel)
     m.box(0,.874,s*d,4.134,.69,.237,slate)
+   }
+   // The lower level is seen from above the retaining wall. The covered
+   // landing and its brick steps sit inside the existing cut.
+   const lip=.86,back=w-.145
+   m.box((lip+back)/2,-2.12,0,back-lip,1.27,18,0xcac5bb,21)
+   m.flat((lip+back)/2,-1.478,0,back-lip,18,0xa65e42,21)
+   for(const s of [-1,1]){
+    for(let i=0;i<10;i++){
+     const y=-1.485-(i+1)*.127
+     const z=s*(9+.127+i*.254)
+     m.flat((lip+back)/2,y,z,back-lip,.254,0xb57150)
+     pane(m,(lip+back)/2,y-.127,z+s*.127,back-lip,.127,0x9d503a)
+     const a=[lip,-2.75,z-s*.127],b=[lip,-2.75,z+s*.127]
+     m.quad(a,b,[lip,y,z+s*.127],[lip,y,z-s*.127],0xcac5bb)
+    }
+    m.beam([lip,-.616,9*s],[lip,-1.886,11.54*s],.047,steel)
+    for(let i=0;i<=4;i++)m.box(lip,-1.052-i*.317,s*(9+i*.635),.042,.866,.042,steel)
+   }
+   for(let i=-9;i<=9;i++)m.quad([lip,-1.484,i-.026],[lip,-1.484,i+.026],[lip,-.618,i+.026],[lip,-.618,i-.026],steel)
+   for(const h of [-.618,-1.346])m.box(lip,h,0,.044,.048,18,steel)
+   const rib=(i,z)=>[mix(.72,back,i/6),.764+.197*sin(PI*i/6),z]
+   for(let i=0;i<6;i++)m.quad(rib(i,-8),rib(i+1,-8),rib(i+1,8),rib(i,8),0xb9a894,10,.4,7)
+   for(let z=-8;z<=8;z+=2){
+    for(let i=0;i<6;i++){
+     const a=rib(i,z),b=rib(i+1,z)
+     m.quad(a,b,[b[0],b[1]-.064,z],[a[0],a[1]-.064,z],steel)
+    }
+    if(z%4===0)m.box(lip,-.367,z,.076,2.296,.076,0xa9aba9)
+    else{
+     for(let i=0;i<3;i++){
+      const y=-1.076+i*.09
+      m.quad([back-.216,y,z-.762],[back-.216,y,z+.762],[back-.216,y+.064,z+.762],[back-.216,y+.064,z-.762],0x95684b)
+     }
+     m.box(back-.262,-1.171,z,.387,.067,1.524,0x946041)
+     for(const s of [-1,1])m.box(back-.267,-1.338,z+s*.596,.319,.298,.078,steel)
+    }
    }
   })
   const g=axis(-516.91,-831.46,2.728)
@@ -1037,11 +1110,12 @@ const {north,victorySquare,motherRussia,memorialGarden,europaSquareDoor,europaPa
     const [X,Z]=g.at(u,d)
     if(u||d===6)ctx.wall(X,Z,.28,.28,4.23)
    }
+   for(const d of [3,9])ctx.lineWall(...g.at(u,d-1.06),...g.at(u,d+1.06),1.1,1.46)
    face(ctx,g,ph,m=>{
     const rib=(j,z)=>[W*j/4,3.535+.688*(1-(j/4)**2),z]
     for(let j=-4;j<4;j++){
      m.quad(rib(j,-1.62),rib(j+1,-1.62),rib(j+1,14.18),rib(j,14.18),
-      j%2?0x4c5c61:0x445861,10,.5,6)
+      j%2?0x8c8170:0x978c7a,10,.5,6)
     }
     for(const j of [-4,-2,0,2,4])m.beam(rib(j,-1.62),rib(j,14.18),.068,steel)
     for(const d of [-1.62,0,3,6,9,12,14.18]){
@@ -1051,12 +1125,25 @@ const {north,victorySquare,motherRussia,memorialGarden,europaSquareDoor,europaPa
      }
     }
     for(const d of [0,6,12]){
-     if(u||d===6)m.box(0,1.947,d,.168,4.611,.171,0x4d6358)
+     if(u||d===6)m.box(0,1.947,d,.168,4.611,.171,0xbfc4c1)
      for(const s of [-1,1]){
       m.beam([0,2.846,d],rib(s*4,d),.087,steel)
       m.beam([0,3.576,d],rib(s*2,d),.065,steel)
      }
      m.box(0,3.613,d,W*1.98,.089,.076,steel)
+    }
+    // Wood slats on either side of the centre supports. Keep the outer
+    // routes clear between the seats and the yellow platform edges.
+    for(const d of [3,9]){
+     const y=u?relief.grade(...g.at(u,d))-ph:.48
+     for(const s of [-1,1]){
+      m.box(s*.314,y+.427,d,.47,.073,2.12,0xad7550,10)
+      for(let j=0;j<4;j++){
+       const h=y+.523+j*.092,x=s*.091
+       m.quad([x,h,d-1.06],[x,h,d+1.06],[x,h+.067,d+1.06],[x,h+.067,d-1.06],0x966347,10)
+      }
+      for(const q of [-1,1])m.box(s*.314,y+.203,d+q*.846,.383,.409,.068,steel)
+     }
     }
     for(const s of [-1,1]){
      m.box(s*W,3.496,6.28,.116,.16,15.8,steel)

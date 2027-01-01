@@ -246,7 +246,7 @@ function leninsky(ctx,osm,k,n,p,t){
  function shopping(){
   // Distances run from south to north on edges 5 and 4, east to west on 0.
   // The hill drops almost six game metres between Wagner and the garage.
-  const cream=0xe1cfaa,slate=0x8a7b73,azure=0x426580,red=0xe43224
+  const cream=0xd6c6a9,slate=0x8a7b73,azure=0x426580,red=0xe43224
   const at=(i,u,fn,d=0)=>mount(...faces[i].pt(u,d),faces[i].a,fn)
   const grade=(i,u,d=0)=>relief.grade(...faces[i].pt(u,d))-datum
   const deck=-1.24,high=17.64
@@ -273,7 +273,14 @@ function leninsky(ctx,osm,k,n,p,t){
       const w=L/n,x=(k+.5)*w
       at(i,x,m=>{
         const plinth=i===0||i===3?3.12:i===7?Math.max(-1,grade(i,x)+3.3):.28
-        pane(m,0,-6.8,0,w+.01,H+6.8,cream,11,w/3,(H+6.8)/3)
+        pane(m,0,-6.8,0,w+.01,H+6.8,cream,6,w/3,(H+6.8)/3)
+        // The large porcelain panels are almost the same tone. Use fine
+        // recessed joints rather than the alternating stone floor tile.
+        if(i!==7){
+          const cols=Math.ceil(w/.86),joint=0x9d9380
+          for(let j=0;j<cols;j++)pane(m,j*w/cols-w/2,plinth,.009,.017,H-plinth,joint)
+          for(let y=H-.28;y>plinth;y-=.81)pane(m,0,y,.009,w,.017,joint)
+        }
         pane(m,0,-6.8,.019,w+.005,plinth+6.8,slate,11,w/2.5,(plinth+6.8)/2.5)
         trim(m,0,H-.23,-.05,w,.23,.27,ice)
         if(i!==7)return
@@ -292,7 +299,11 @@ function leninsky(ctx,osm,k,n,p,t){
   // Office wing above the parking entrance. Five broad banks of windows
   // over two rows of vents, with a terrace returning around the end.
   at(5,10,m=>{
-    m.box(0,(high+.3)/2,-5.27,20,high-.3,10.56,cream,11,5)
+    m.box(0,(high+.3)/2,-5.27,20,high-.3,10.56,cream,6,5)
+    for(let i=0;i<28;i++)pane(m,i*.726-9.83,.3,.017,.024,high-.3,0xa69b85)
+    for(let j=0;j<22;j++)pane(m,0,.68+j*.8,.018,20,.022,0xa69b85)
+    for(let i=0;i<=16;i++)m.box(i*1.225-9.8,high+.32,0,.036,.69,.038,steel)
+    m.box(0,high+.67,0,19.65,.042,.044,steel)
     for(let j=0;j<4;j++)for(let i=0;i<5;i++){
       const x=-8.49+i*2.91,y=6.7+j*2.67
       trim(m,x,y,.033,2.52,1.95,.104,frame)
@@ -337,11 +348,39 @@ function leninsky(ctx,osm,k,n,p,t){
     at(0,x,m=>{
       const sill=max(.03,sillGrade(m,0,.074,w-.11,datum)+.13)
       screen(m,0,sill,.074,w-.11,2.76-sill,Math.ceil(w/1.26),1)
-      m.address(.093,0,3.07,.26,w-.04,.64,name,'#f9f6ec',bg)
-      for(let j=-1;j<=1;j++)window(m,j*w*.31,4.17)
+      if(x===2.3){
+        m.address(.093,-.78,3.07,.26,2.97,.64,'МегаФон','#ffffff',bg)
+        m.address(.093,1.52,3.07,.26,1.54,.64,'Yota','#ffffff','#1486c1')
+      }else m.address(.093,0,3.07,.26,w-.04,.64,name,'#f9f6ec',bg)
+      for(const side of [-1,1]){
+        for(const offset of [-.49,.49])window(m,w*.235*side+offset,4.17,.54,1.29)
+        m.box(side*w*.35,3.73,.124,.147,.117,.209,frame)
+      }
       if(x<10)return
       trim(m,-3.7,6.32,.08,15.2,5.23,.27,frame)
-      m.label(-3.7,8.93,.36,15,5.08,'СНЕЖНАЯ  КОРОЛЕВА','#f6e5c4','#493c4d')
+      // An original winter clothing poster for the wide Wagner frame.
+      const cloth=atlas.art?.('wagner-coats',c=>{
+       const wash=c.createLinearGradient(0,0,226,228)
+       wash.addColorStop(0,'#1c2633');wash.addColorStop(.52,'#6c4a44');wash.addColorStop(1,'#231e30')
+       c.fillStyle=wash;c.fillRect(0,0,256,256)
+       for(let j=0;j<15;j++){
+        c.fillStyle=j%2?'#a8784f55':'#281c2f66'
+        c.fillRect(j*19,0,4+j%5,205)
+       }
+       for(let i=0;i<3;i++){
+        c.save();c.translate(41+77*i,34-13*i);c.rotate(.06-i*.065)
+        c.fillStyle=['#a28b77','#943934','#344758'][i]
+        c.beginPath()
+        for(const [x,y] of [[-8,3],[-25,27],[-33,116],[-24,120],[-16,58],[-23,173],[23,173],[16,58],[24,120],[33,116],[25,27],[8,3]])c.lineTo(x,y)
+        c.fill();c.fillStyle='#ddbb92';c.beginPath();c.moveTo(-10,6);c.lineTo(1,63);c.lineTo(10,6);c.fill()
+        for(let y=70;y<148;y+=19)c.fillRect(1,y,1.6,4)
+        c.restore()
+       }
+       c.fillStyle='#fbebd6';c.textAlign='center';c.font='bold 30px Georgia'
+       c.fillText('СНЕЖНАЯ  КОРОЛЕВА',128,239,220)
+      })??14
+      pane(m,-3.7,6.42,.368,15,5.08,0xffffff,cloth)
+      for(let j=0;j<8;j++)m.box(-10.68+j*2,6.25,.236,.054,.21,.367,steel)
     })
     if(x>4)mount(...faces[0].pt(x,.12),faces[0].a,m=>{
       vestibule(m,2.17,steel,.41)
@@ -409,10 +448,10 @@ function leninsky(ctx,osm,k,n,p,t){
     pane(m,0,3.04,.662,w-.14,4.26,0xffffff,tile)
     for(let j=-2;j<=2;j++)m.box(j*w/5,3.02,.7,w/5-.17,.084,.12,steel)
     trim(m,0,7.34,.66,w,1.75,.28,0x1f3555)
-    sign(m,'КИНО',-5.22,7.86,1.041,3.65,.78,red)
-    sign(m,'КАРО',0,7.99,1.05,5.07,.92,ivory)
+    sign(m,'КИНО',-5.22,7.86,1.041,3.65,.78,red,.205)
+    sign(m,'КАРО',0,7.99,1.05,5.07,.92,ivory,.205)
     sign(m,'ФИЛЬМ',.79,7.56,1.05,2.88,.27,ivory)
-    sign(m,'ТЕАТР',5.04,7.86,1.04,4.28,.78,red)
+    sign(m,'ТЕАТР',5.04,7.86,1.04,4.28,.78,red,.205)
   })
   // The door faces the crossing on Wagner. Its canopy, round column and
   // flights all use this oblique frame, independent of the avenue bend.
@@ -452,7 +491,11 @@ function leninsky(ctx,osm,k,n,p,t){
     }
     m.cone(-3.39,floorY,1.64,.492,.492,cap-floorY,0xb8b7b2,20,10)
     m.guard(-3.39,1.64,.96,.96,cap)
-    for(let i=0;i<5;i++)sign(m,'ПЛАЗА'[i],-3.39,8.91-i*1.04,2.191,.96,.78,red,.23)
+    // Turn the channel letters around the column toward the crossing.
+    const [postX,postZ]=corner(-3.39,1.64)
+    m.at(postX,postZ,A+.47)
+    for(let i=0;i<5;i++)sign(m,'ПЛАЗА'[i],0,8.91-i*1.04,.569,.96,.78,red,.23)
+    m.at(X,Z,A)
     m.box(-.55,2.87,1.91,7.99,.076,3.84,0x6b8999,27)
     for(let i=0;i<8;i++)m.box(-4.48+i*1.12,2.81,1.92,.083,.132,3.89,frame)
     for(let d of [1.29,2.55,3.82])m.box(-.55,2.83,d,8.04,.14,.103,steel)
@@ -467,19 +510,38 @@ function leninsky(ctx,osm,k,n,p,t){
   function crown(m,w,front){
     for(let i=0;i<=8;i++)m.box((i/8-.5)*w,top+1.49,0,.048,3,.051,steel)
     for(let j=0;j<=4;j++)m.box(0,top+j*.74,0,w,.045,.045,steel)
-    for(const [x,y,r,c] of [[-w*.37,1.57,.82,0xf5bd26],[w*.394,2.39,.43,0x389dde],[w*.214,.69,.34,red]]){
+    for(const [x,y,r,c] of [[-w*.37,1.57,1.09,front?0xf5bd26:red],[w*.394,2.39,.5,front?0x389dde:0x42ae57],[w*.214,.69,.36,front?red:0x994b95]]){
       for(let s of [-1,1]){
         m.box(x+s*r,top+y,.106,.133,r*2,.124,c)
         m.box(x,top+y+s*r,.106,r*2+.13,.133,.124,c)
       }
     }
-    if(front)sign(m,'КАЛИНИНГРАД',.69,top+1.36,.157,w*.63,.69,ivory,.13)
+    if(front)sign(m,'КАЛИНИНГРАД',.69,top+1.36,.157,w*.63,.69,ivory,.16)
+    else sign(m,'ПЛАЗА',.39,top+1.18,.157,w*.465,.83,ivory,.19)
   }
   mount(...corner(0,1.86),A,m=>crown(m,8.32,true))
   mount(...corner(-4.185,-2.35),A-PI/2,m=>{
     screen(m,0,cap,.023,8.6,top-cap,8,7)
     screen(m,-.97,deck,.025,6.59,cap-deck,6,9)
-    crown(m,8.58,true)
+    crown(m,8.58,false)
+  })
+  // Glazed return visible head-on from the crossing on Wagner.
+  // Keep the doorway and its steps on the original oblique plane.
+  const length=faces[3].L
+  at(3,length/2,m=>{
+    const sill=max(-1.7,sillGrade(m,0,.115,length,datum)+.135)
+    screen(m,0,sill,.104,length,cap-sill,4,10)
+    trim(m,0,cap,-3.24,length,top-cap,4.17,azure,27)
+    screen(m,0,cap,.971,length,top-cap,4,7)
+    for(const s of [-1,1])m.box(s*(length/2-.078),cap/2+.1,.162,.126,cap,.149,steel)
+    m.box(0,2.86,.884,length,.139,1.68,frame)
+    m.flat(0,2.94,.885,length,1.66,ice,3)
+    for(let j=-1;j<=1;j++)m.box(j*.99,2.78,.928,.065,.044,1.49,warm,-1)
+    for(let i=0;i<5;i++)m.box(i*.89-1.78,2.86,.884,.054,.181,1.75,steel)
+  })
+  at(1,faces[1].L/2,m=>{
+    m.address(.05,0,3.07,.248,3.56,.64,'DNS','#fffcee','#bd4e19')
+    for(let j=0;j<3;j++)for(const u of [-.69,.69])window(m,u,4.14+j*2.39)
   })
   at(4,20.01,m=>{
     const sill=max(-1.7,sillGrade(m,0,.12,3.97,datum)+.136)

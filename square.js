@@ -340,13 +340,25 @@ const square=(()=>{
  // The older sculpted portal is around the corner, behind the fountain.
  function sovietsky(m,w,h){
   const sandstone=0xc6b79f,rim=0x5b524b,bronze=0x94734a
-  wall(m,w,h,0xe2d6be,6,0x966f58,1.083)
+  wall(m,w,h,0xe9e3d6,6,0x897c70,1.083)
   strip(m,0,1.062,.021,w,.085,sandstone,.094)
   for(const y of [4.191,9.744,12.254])strip(m,0,y,.003,w,.106,ecru,.147)
   strip(m,0,h-.362,.02,w+.52,.342,ecru,.861)
   m.flat(0,h+.033,.41,w+.599,.998,fog,3)
-  for(let j=-10;j<=10;j++){
-   const x=j*w/21
+  // Twenty-three axes and a hipped red roof behind the projecting cornice.
+  const r=w/2,d=2.84
+  m.quad([-r,h+.074,.449],[r,h+.074,.449],[r-d,h+3.036,-d],[-r+d,h+3.036,-d],0xd8744c,25,w*.98,1.58)
+  m.quad([-r+d,h+3.036,-d],[r-d,h+3.036,-d],[r-d,h,-d],[-r+d,h,-d],0x773b2a,25)
+  for(const sign of [-1,1]){
+   m.tri([r*sign,h+.074,.449],[(r-d)*sign,h+3.036,-d],[r*sign,h,-d],0xa35038,25)
+   m.tri([r*sign,h,-d],[(r-d)*sign,h+3.036,-d],[(r-d)*sign,h,-d],0x773b2a,25)
+  }
+  for(const j of [-7,-2,4,8]){
+   const x=j*w/23
+   m.quad([x-.31,h+.92,-.519],[x+.31,h+.92,-.519],[x+.31,h+1.424,-1.072],[x-.31,h+1.424,-1.072],0x909497,16)
+  }
+  for(let j=-11;j<=11;j++){
+   const x=j*w/23
    if(Math.abs(j)>3){
     lightwell(m,x,.187,.812,.569,16,.049)
     for(let i=0;i<3;i++)pane(m,x,.302+.142*i,.112,.813,.029,steel)
@@ -354,20 +366,20 @@ const square=(()=>{
    for(let r=Math.abs(j)<=3?1:0;r<4;r++){
     const y=1.932+2.722*r
     pane(m,x,y-.08,.051,1.017,1.865,0x998874)
-    pane(m,x,y,.069,.94,1.747,ecru)
+    pane(m,x,y,.069,.94,1.747,pale)
     pane(m,x,y+.066,.085,.815,1.606,0x899ca1,16)
     pane(m,x,y,.107,.064,1.724,pale)
-    pane(m,x,y+.891,.114,.927,.049,pale)
+    for(const dy of [.575,1.119])pane(m,x,y+dy,.114,.927,.049,pale)
     pane(m,x,y-.064,.111,1.06,.076,pale)
    }
   }
   // Deep dark reveals, horizontal bars, and the blue and gold university crest.
-  pane(m,0,-.071,.102,11.771,4.664,dark)
+  pane(m,0,-.071,.102,11.771,4.664,0x211c1a)
   for(let i=-2;i<=2;i++){
    const x=i*2.293
    const doors=Math.abs(i)===1
    pane(m,x,.049,.142,2.153,4.282,0x443f39)
-   glazing(m,x,.211,.16,1.914,3.988,0x536465,4)
+   glazing(m,x,.211,.16,1.914,3.988,0x3c4748,4)
    if(doors){
     gate(m,x,.217,.227,1.806,rim)
     // Paired directory boards fixed to the transoms.
@@ -387,11 +399,11 @@ const square=(()=>{
    }
    strip(m,x,4.221,.158,2.164,.147,rim,.374)
    pane(m,x,4.295,.543,2.123,.042,bronze)
-   m.box(x,4.382,.617,.258,.081,.217,steel)
+   pane(m,x,4.357,.715,.258,.081,steel)
    pane(m,x,4.357,.729,.203,.043,0xffe6bb,-1)
   }
   strip(m,0,4.439,.069,11.889,.492,ecru,.526)
-  m.label(0,4.698,.606,11.623,.436,'КАЛИНИНГРАДСКИЙ ГОСУДАРСТВЕННЫЙ ТЕХНИЧЕСКИЙ УНИВЕРСИТЕТ','#e7c281','#68513a',0,'glass')
+  m.label(0,4.698,.606,11.623,.49,'КАЛИНИНГРАДСКИЙ ГОСУДАРСТВЕННЫЙ ТЕХНИЧЕСКИЙ УНИВЕРСИТЕТ','#ffc342','#554632',0,'glass')
   pane(m,0,.354,.24,1.896,3.823,ecru)
   for(const s of [-1,1]){
    pane(m,s*6.307,1.444,.064,.645,1.544,bronze)
@@ -468,11 +480,15 @@ const square=(()=>{
      pane(m,x,y+1.38,.074,1.267,.067,ecru)
      pane(m,x,y,.08,.058,1.948,ecru)
     }
-    strip(m,x+b*.448,2.958,-.046,.224,9.467,ecru,.16)
+    strip(m,x+b*.448,2.958,-.046,.224,9.467,ecru,.16,true)
     if((j+1)%2===0&&w>7){
-     m.box(x,h+.564,-.749,1.296,1.265,1.396,roofTile,25)
-     pane(m,x,h+.126,-.039,.923,1.029,0xaaa79a,31)
-     m.box(x,h+1.247,-.594,1.463,.145,1.392,0x953c26)
+     pane(m,x,h-.019,-.046,1.296,1.265,roofTile,25)
+     for(const sign of [-1,1]){
+      const side=x+sign*.648
+      m.tri([side,h,-.046],[side,h+1.244,-.046],[side,h+1.244,-1.356],roofTile,25)
+     }
+     pane(m,x,h+.126,-.039,.923,1.029,0x49332b,31)
+     m.flat(x,h+1.247,-.641,1.463,1.392,0x953c26,25)
     }
    }
   })
@@ -495,9 +511,27 @@ const square=(()=>{
    m.beam([-5.01,h+3.287,-3.931],[5.01,h+3.287,-3.931],.082,fog)
    // The main body projects just enough for shadows to read from the park.
    strip(m,0,2.944,-.074,13.115,9.672,0xe5e2d9,.228)
+   // Rough-cut granite courses below the white pilasters. The two
+   // central windows have arched heads, the outer pair have square heads.
+   for(let j=0;j<7;j++){
+    const y=.407*j-.095
+    for(const sign of [-1,1]){
+     const x=sign*3.86
+     pane(m,x,y,.048,5.25,.389,j%2?0x766f67:0x817a71,21,2.1,.22)
+     pane(m,x,y,.052,5.25,.026,0x423e38)
+     for(let k=0;k<4;k++)pane(m,sign*(1.799+1.285*k+(j%2)*.34),y,.055,.022,.39,0x4e4b46)
+    }
+   }
    for(let j=-2;j<=2;j++){
     const x=j*2.438
     if(!j)continue
+    if(Math.abs(j)===2){
+     lightwell(m,x,.438,1.171,1.904,29,.079)
+     pane(m,x,1.556,.138,1.18,.073,pale)
+     pane(m,x,.448,.144,.069,1.884,pale)
+     pane(m,x,2.427,.126,1.478,.145,ecru)
+     continue
+    }
     arch(m,x,.543,.068,1.213,1.397,.588,granite)
     grille(m,x,.543,1.212,1.397,.131,7)
     for(let i=-2;i<=2;i++){
@@ -508,6 +542,15 @@ const square=(()=>{
     m.flat(x,.545,.181,1.479,.145,fog,3)
     pane(m,x,2.486,.156,.226,.237,0xbdb09b)
    }
+   for(const [x,y,r] of [[-2.438,1.928,.634],[2.438,1.928,.634],[0,2.655,1.018]]){
+    const p=(j,d)=>[x+d*cos(j*PI/9),y+d*sin(j*PI/9),.244]
+    for(let j=0;j<9;j++){
+     const a=p(j+.04,r),b=p(j+.96,r),c=p(j+.96,r+.274),d=p(j+.04,r+.274)
+     m.quad(a,b,c,d,j%2?0x716964:0x817971,21)
+     m.quad(d,c,p(j+.96,r+.347),p(j+.04,r+.347),ecru)
+    }
+    pane(m,x,y+r-.008,.257,.217,.364,0xdfd7c7,21)
+   }
    for(let j=-2;j<=2;j++){
     const x=j*2.438
     for(let u=0;u<3;u++){
@@ -515,11 +558,22 @@ const square=(()=>{
      if(!u&&!j)continue
      lightwell(m,x,y,1.323,1.969,29,.156)
      pane(m,x,y+1.35,.221,1.309,.055,pale)
+     for(const side of [-1,1]){
+      pane(m,x+side*.72,y,.226,.117,1.979,ecru)
+      pane(m,x+side*.773,y+.09,.236,.043,1.714,pale)
+     }
+     if(u!==2){
+      pane(m,x,y-.599,.205,1.516,.422,0xcac4b6)
+      pane(m,x,y-.563,.215,1.408,.34,0xede8dc)
+     }
      pane(m,x,y,.219,.061,1.968,pale)
      strip(m,x,y+1.984,.124,1.837,.148,pale,.205)
      if(u!==2){
-      m.tri([x-.795,y+2.123,.281],[x+.795,y+2.123,.281],[x,y+2.473,.281],granite)
-      m.box(x,y+2.202,.286,.262,.248,.18,pale)
+      for(let j=0;j<8;j++){
+       const p=(j,d)=>[x+d*cos(j*PI/8),y+2.111+.39*d*sin(j*PI/8),.292]
+       m.quad(p(j,.592),p(j+1,.592),p(j+1,.857),p(j,.857),j%2?ecru:pale)
+      }
+      pane(m,x,y+2.119,.309,.313,.248,pale,21)
      }
     }
    }
@@ -531,8 +585,17 @@ const square=(()=>{
    }
    // Door recess, fanlight, paired Doric pillars and carved cartouche.
    pane(m,0,.13,.184,3.349,4.413,0x665b50,21)
+   for(let j=0;j<7;j++){
+    const y=.407*j-.095
+    for(const side of [-1,1]){
+     pane(m,side*1.288,y,.19,.648,.389,j%2?0x716964:0x817971,21)
+     pane(m,side*1.288,y,.194,.648,.026,0x423e38)
+    }
+   }
    arch(m,0,.334,.203,1.999,2.403,.863,0xcac0a6)
    gate(m,0,.247,.245,1.741,0x583929,false)
+   pane(m,0,2.953,.287,.649,.304,0x6d392d)
+   for(let j=0;j<3;j++)pane(m,0,3.003+j*.078,.299,.478,.02,ecru)
    // Double panelled leaves and a segmented fanlight over the doors.
    for(const s of [-1,1]){
     for(const y of [.491,1.471]){
@@ -546,17 +609,35 @@ const square=(()=>{
    }
    strip(m,0,2.582,-.044,2.064,.138,0x483729,.438)
    steps(m,0,0,2.928,3)
+   for(const s of [-1,1]){
+    for(let i=0;i<8;i++){
+     const z=.491+i*.124,top=1.073-.029*i
+     m.beam([s*1.299,.32-.031*i,z],[s*1.299,top,z],.032,dark)
+    }
+    m.beam([s*1.299,1.087,.441],[s*1.299,.848,1.412],.052,dark)
+   }
    for(let s of [-1,1]){
     let x=s*1.358
     m.cone(x,.114,.305,.244,.203,3.681,ecru,10)
     for(let y of [.137,3.676,3.842])m.cone(x,y,.305,.332,.337,.116,pale,10)
     m.beam([s*.914,4.534,.297],[s*1.706,3.845,.297],.193,pale)
+    m.beam([s*.79,4.583,.327],[s*.981,4.861,.327],.114,ecru)
+    m.beam([s*.981,4.861,.327],[s*1.438,4.838,.327],.127,ecru)
+    m.beam([s*1.438,4.838,.327],[s*1.663,4.392,.327],.14,ecru)
+    for(let i=0;i<5;i++){
+     const a=i*PI/6
+     m.tri([s*1.472,4.061,.533],[s*(1.472+.195*cos(a)),4.061+.178*sin(a),.521],[s*(1.472+.195*cos(a+.524)),4.061+.178*sin(a+.524),.521],i%2?pale:ecru)
+    }
    }
    for(let j=0;j<12;j++){
-    const x=j*PI/6
-    m.beam([.697*sin(x),4.328+.822*cos(x),.302],[.697*sin(x+.526),4.328+.822*cos(x+.526),.302],.118,ecru)
+    const point=(i,r)=>[r*.697*sin(i*PI/6),4.328+r*.822*cos(i*PI/6),.402]
+    m.quad(point(j,.89),point(j+1,.89),point(j+1,1.08),point(j,1.08),ecru)
    }
    m.box(0,4.34,.213,1.09,1.131,.186,0xbcae93,21)
+   for(let j=0;j<12;j++){
+    const point=i=>[.497*cos(i*PI/6),4.377+.531*sin(i*PI/6),.428]
+    m.tri([0,4.377,.497],point(j),point(j+1),j<6?pale:ecru)
+   }
    for(const s of [-1,1]){
     m.beam([s*.445,4.667,.362],[s*.322,4.151,.362],.113,ecru)
     m.beam([s*.322,4.151,.362],[0,3.948,.362],.11,pale)
@@ -565,11 +646,15 @@ const square=(()=>{
    m.beam([-.445,4.667,.362],[.445,4.667,.362],.109,pale)
    m.cone(0,4.101,.348,.112,.081,.423,ecru,8)
    strip(m,0,h-.428,-.078,13.369,.536,ecru,.596)
+   for(const s of [-1,1])for(let i=0;i<8;i++){
+    const x=s*(.11+i*.068)
+    m.tri([0,h+.635,.499],[x,h+.019,.492],[x+.124*s,h+.019,.492],i%2?ecru:pale)
+   }
    for(let j=-14;j<=14;j++)pane(m,j*.453,h-.751,.344,.183,.326,pale)
    for(let j=-2;j<=2;j++){
     const x=j*2.49
     if(j){
-     m.box(x,h+1.276,-.634,1.047,1.131,.824,roofTile,25)
+     pane(m,x,h+.71,-.226,1.047,1.131,roofTile,25)
      roundel(m,x,h+1.314,-.189,.459,granite)
     }
    }

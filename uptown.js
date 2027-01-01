@@ -835,50 +835,131 @@ const uptown=(()=>{
  // the old hospital wing at Ivannikova 7. The projecting stair and pair
  // of gables belong to the street side. The courtyard retains ochre brick.
  function agronomy({frames,face,front,roof}){
-  const h=7.923,roofColour=0x5b5757,red=0x9e4f37
+  const h=7.923,roofColour=0x5b5757,red=0xa8583c,cream=0xe6d4bd,trim=0x9d503c
   roof(h)
-  function gable(m,x,w,H,D,p,colour,window=true){
-   const b=w*.5,top=H+p
-   m.tri([x-b,H-.13,.031],[x+b,H-.13,.031],[x,top,.031],colour)
-   for(let s of [-1,1]){
-    let X=x+s*b
-    m.quad([X,H,-D],[X,H,.118],[x,top+.035,.118],[x,top+.035,-D],roofColour,25,D/2,b*.518)
-    m.beam([X,H-.035,.095],[x,top+.075,.095],.153,0x793f31)
+  // The decorative brick band follows the gable rake as well as the eaves.
+  function rake(m,x,y,u,v){
+   const length=hypot(u-x,v-y),n=Math.ceil(length/.37)
+   m.quad([x,y,.043],[u,v,.043],[u,v-.286,.043],[x,y-.286,.043],trim,7,length/2,.21)
+   m.beam([x,y,.077],[u,v,.077],.099,0x714339)
+   for(let j=0;j<n;j++){
+    const t=(j+.5)/n
+    pane(m,mix(x,u,t),mix(y,v,t)-.211,.057,.134,.119,0xd3a47f)
    }
-   m.tri([x-b,H-.145,-D],[x+b,H-.145,-D],[x,top,-D],red)
-   if(window)lightwell(m,x,H+.222,.736,1.103,29,.036)
+  }
+  function gable(m,w,D,p,colour){
+   const b=w*.5,top=h+p
+   m.tri([-b,h-.13,.031],[b,h-.13,.031],[0,top,.031],colour,colour===cream?37:7)
+   for(let s of [-1,1]){
+    const X=s*b
+    m.quad([X,h,-D],[X,h,.118],[0,top+.035,.118],[0,top+.035,-D],roofColour,25,D/2,b*.518)
+    rake(m,X,h,0,top)
+   }
+   m.tri([-b,h-.145,-D],[b,h-.145,-D],[0,top,-D],colour,7)
+   const W=min(.42,w*.14)
+   for(let s of [-1,1])lightwell(m,s*(W*.5+.039),h+.194,W,min(1.161,p*.522),16,.036)
+  }
+  function cellar(m,x,y){
+   const w=.647
+   pane(m,x,y,.048,w,.525,0x312c29)
+   for(let j=0;j<6;j++){
+    const point=i=>[x+w*.5*cos(i*PI/6),y+.525+.106*sin(i*PI/6),.048]
+    m.tri([x,y+.525,.048],point(j),point(j+1),0x312c29)
+   }
+   for(let k=-1;k<=1;k++)pane(m,x+k*.167,y,.062,.025,.541,steel)
+   for(let v of [.142,.403])pane(m,x,y+v,.065,w,.027,steel)
   }
   for(const [i,f] of frames.entries())face(f,m=>{
-   let w=f.L,street=i<=9,stair=i===4||i===20,colour=stair?red:street?0xdcc4a5:0xcaae78
-   wall(m,w,h,colour,street&&!stair?0:7,0x71433d,1.377)
+   const w=f.L,street=i<=9,stair=i===4||i===20,colour=stair?red:street?cream:0xc39965
+   const wing=i===0||i===25||i===26||i===27
+   const H=wing?9.342:h
+   const foot=i===8||i===0?0x655550:street?0x9a4641:0xa75254
+   wall(m,w,H,colour,7,foot,1.377)
+   if(street&&!stair)pane(m,0,1.378,.014,w,H-1.378,0xfae1c4,37,w/2.37,(H-1.378)/1.973)
+   if(wing)strip(m,0,h-.19,-.026,w,.244,colour,.239)
    strip(m,0,1.342,-.044,w,.119,stair?red:0x967260,.197)
    if(w<1.38)return
-   if(i===4)gable(m,0,w,h,2.833,1.995,red)
-   if(i===8)gable(m,0,w,h,7.912,2.419,colour)
-   if(i===0)gable(m,2.616,8.474,h,7.842,2.713,colour)
-   if(i===9||i===27||i===11)gable(m,0,w,h,3.911,2.494,colour)
+   if(i===4||i===20)gable(m,w,2.833,1.995,red)
+   if(i===8)gable(m,w,7.912,2.419,colour)
+   if(i===9||i===11)gable(m,w,3.911,2.494,colour)
    if(i===2||i===6||i===18||i===22){
+    // Close the pitched roof at each return, including the two
+    // exposed cross-sections beside the taller wing.
+    for(let k of [-1,1])m.tri([k*w/2,h-.032,0],[k*w/2,h,-4.002],[k*w/2,h+2.446,-4.002],colour,7)
     m.quad([-w/2,h-.032,0],[w/2,h-.032,0],[w/2,h+2.446,-4.002],[-w/2,h+2.446,-4.002],roofColour,25,w/2,1.667)
    }
-   const bays=Math.max(1,Math.round(w/2.494))
+   // The end block has a low third row and a flat roof. The brick
+   // brackets on the lower ranges are visible from the street.
+   if(i===0){
+    // Close the higher wing inside its return walls. The courtyard
+    // setback is not a rectangle, even though its roof is level.
+    const tip=j=>frames[j].at(frames[j].L/2)
+    const point=j=>{
+     const [x,z]=tip(j),dx=x-f.x,dz=z-f.z
+     return [dx*cos(f.a)-dz*sin(f.a),H+.019,dx*sin(f.a)+dz*cos(f.a)]
+    }
+    const p0=point(0)
+    for(const [a,b] of [[1,2],[2,24],[24,25],[25,26],[26,27]])m.tri(p0,point(a),point(b),fog,3)
+   }
+   const brackets=Math.round(w/.379)
+   pane(m,0,H-.426,.032,w,.302,trim,7,w/3,.19)
+   for(let j=0;j<brackets;j++){
+    const x=(j+.5-brackets/2)*w/brackets
+    pane(m,x,H-.415,.053,.147,.283,0x6a392a)
+    pane(m,x,H-.342,.078,.099,.149,0xbb774e)
+   }
+   const bays=i===8?3:i===0?7:i===27?5:Math.max(1,Math.round(w/2.494))
    for(let j=0;j<bays;j++){
     const x=(j-(bays-1)*.5)*w/bays,door=(f===front||i===4)&&Math.abs(x)<1.213
+    const width=i===8?.884:1.063
     if(!door){
-     lightwell(m,x,.467,.678,.571,16,.014)
-     sash(m,x,1.989,.019,1.063,1.899,.218,stair?pale:0xbda381)
+     cellar(m,x,.388)
+     if(i===8&&j===0){
+      pane(m,x,1.989,.02,width,1.964,0xc3aa90,37,.414,.994)
+      strip(m,x,1.964,.01,width+.143,.071,steel,.14)
+     }else sash(m,x,1.989,.019,width,1.899,.218,pale)
     }
-    sash(m,x,4.995,.019,1.043,1.947,.235,stair?pale:0xbda381)
-    if(i===0&&x<-.29)continue
-    for(let q=0;q<3;q++)pane(m,x-.419+.417*q,h-.411,.067,.141,.245,0x8c644b)
+    sash(m,x,4.995,.019,width,1.947,.235,pale)
+    if(wing)lightwell(m,x,7.937,.848,.815,16,.023)
+    if(i===20){
+     pane(m,x,3.124,.131,.881,1.449,0x768990,16)
+     pane(m,x,3.162,.151,.053,1.359,pale)
+     strip(m,x,3.021,.075,1.081,.11,ecru,.145)
+    }
+    for(let y of [2.002,5.013]){
+     if(y<3&&(door||i===8&&j===0))continue
+     pane(m,x,y+1.311,.103,width,.063,pale)
+     pane(m,x,y,.099,.063,1.963,ecru)
+    }
    }
    if(f===front||i===4){
     gate(m,0,.142,.054,1.553,0x583931,false)
     steps(m,0,0,2.383)
     strip(m,0,2.542,-.026,1.806,.167,pale,.251)
    }
+   if(i===4){
+    // Low green railings stop short of the stair entrance. The planting
+    // stays in the two recesses, away from the public sidewalk.
+    for(let s of [-1,1]){
+     const x=s*1.673
+     m.box(x,.409,.312,.362,.818,.361,0xdedbd0,21)
+     m.box(x,.839,.312,.433,.072,.428,0x729373)
+     const length=2.238
+     for(let q=0;q<7;q++){
+      const u=x+s*(q+.5)*length/7
+      m.cone(u,.026,.312,.234,.136,.672+.21*sin(q),0x44583b,5)
+     }
+     for(let q=0;q<10;q++){
+      const u=x+s*(q+.5)*length/10
+      pane(m,u,.051,.568,.033,.455,0x337352)
+      for(let k of [-1,1])m.beam([u,.121,.554],[u+k*.105,.414,.554],.023,0x375c4a)
+     }
+     for(let y of [.088,.476])pane(m,x+s*length*.5,y,.566,length,.051,0x3e7054)
+    }
+   }
    for(let s of [-1,1]){
     let x=s*(w/2-.133)
-    m.box(x,h*.494,.088,.082,h-.122,.102,0x5a4440)
+    m.box(x,H*.494,.088,.082,H-.122,.102,0x5a4440)
    }
   })
  }
