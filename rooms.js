@@ -1,49 +1,27 @@
-// The same pivot and rotation drive the leaf mesh, collision capsule,
-// camera clearance and the line of sight to objects on the other side.
-function apartmentDoors(){
+// Closed doors stay solid on both sides. A crossing under black moves the
+// driver across the sill without changing the address or the return stack.
+function roomDoors(residential){
   const leaves=[]
-  const changed=new Set()
-  function pose(d,t,player){
-    const a=d.start+d.arc*t*t*(3-2*t),dx=Math.cos(a),dz=-Math.sin(a)
-    const s=d.box.segment,{x,z,length}=s
-    if(player&&Math.abs(player.y-d.y)<.31){
-      const u=player.x-x,v=player.z-z,f=Math.max(0,Math.min(length,u*dx+v*dz))
-      if(Math.hypot(u-dx*f,v-dz*f)<s.r-.000001)return false
-    }
-    d.t=t;d.angle=a;s.dx=dx;s.dz=dz
-    d.box[0]=x+dx*length/2;d.box[1]=z+dz*length/2
-    d.box[2]=Math.abs(dx)*length+.106;d.box[3]=Math.abs(dz)*length+.106
-    changed.add(d)
-    return true
-  }
-  function add(spot,code,w,vertical,dir,swing,number,key,open,wood){
-    const hinge=dir*(w/2-.078),box=[0,0,0,0,2.27,spot.y]
-    box.segment={x:spot.x+(vertical?swing*.102:hinge),z:spot.z+(vertical?hinge:-.102),length:w-.151,r:.378}
+  function add(spot,code,w,vertical,dir,number,key,wood,height,vault){
+    const hinge=dir*(w/2-.063),length=w-.126,y=spot.y||0
+    const box=[spot.x,spot.z,vertical?.13:w,vertical?w:.13,height,y]
+    box.segment={x:spot.x+(vertical?0:hinge),z:spot.z+(vertical?hinge:0),
+      dx:vertical?0:-dir,dz:vertical?-dir:0,length,r:.385}
     const start=vertical?dir*Math.PI/2:dir>0?Math.PI:0
-    const arc=-dir*(vertical?swing:1)*Math.PI/2
-    const d={code,box,number,key,wood,start,arc,y:spot.y,goal:+open}
-    pose(d,d.goal);leaves.push(d);spot.leaf=d
+    const d={code,box,number,key,wood,start,y,vertical,height,vault}
+    leaves.push(d);spot.leaf=d
     return box
   }
-  function tick(dt,player,onShut){
-    for(const d of leaves){
-      if(d.t===d.goal)continue
-      // Subdivide even a long frame. If someone stands in the sweep,
-      // rest against them until they step away or reverse the handle.
-      let left=dt/.34
-      while(left>0&&d.t!==d.goal){
-        const step=Math.min(left,.018,Math.abs(d.goal-d.t))
-        d.blocked=!pose(d,d.t+Math.sign(d.goal-d.t)*step,player)
-        if(d.blocked)break
-        if(!d.t)onShut?.(d)
-        left-=step
-      }
-    }
+  function landing(s,p){
+    const {vertical,y}=s.leaf,side=Math.sign(vertical?s.x-p.x:s.z-p.z)
+    const dx=vertical?side:0,dz=vertical?0:side
+    const step=residential?.86:.68
+    return [s.x+step*dx,s.z+step*dz,Math.atan2(dx,-dz),y]
   }
   function blocked(x,z,y,dx,dz,skip){
     const margin=skip?.045:.162
     for(const d of leaves){
-      if(d===skip?.leaf||Math.abs(d.y-y)>.4)continue
+      if(d===skip?.leaf||Math.abs(d.y-(y||0))>.4)continue
       const s=d.box.segment,X=x-s.x,Z=z-s.z
       const u=X*s.dx+Z*s.dz,v=Z*s.dx-X*s.dz
       const a=dx*s.dx+dz*s.dz||1e-8,b=dz*s.dx-dx*s.dz||1e-8
@@ -52,15 +30,23 @@ function apartmentDoors(){
     }
     return false
   }
-  function drawLeaf(m,d){
-    const s=d.box.segment,w=s.length,c=w/2,outer=!!d.number
-    m.at(s.x,s.z,d.angle,d.y)
+  function drawLeaf(m,d,flip){
+    const s=d.box.segment,w=s.length/(s.length>1.82?2:1),c=w/2,outer=!!d.number
+    m.at(s.x+flip*s.dx*s.length,s.z+flip*s.dz*s.length,d.start+flip*Math.PI,d.y)
     const box=(...v)=>m.box(...v)
     const brass=0xc3985b,iron=0x392925,wood=d.wood
-    box(c,1.15,0,w,2.26,.084,wood,8)
+    box(c,(d.height+.02)/2,0,w,d.height-.02,.084,wood,8)
     for(const y of [.26,1.28,2.09])box(.012,y,0,.056,.186,.134,brass,10)
     for(const side of [-1,1]){
-      for(const [y,h] of outer?[[.524,.739],[1.588,1.104]]:[[.574,.832],[1.703,.88]]){
+      if(d.vault){
+        for(let i=0;i<8;i++)box((i+.5)*w/8,d.height/2,side*.048,w/8-.012,d.height-.04,.028,tint(wood,1+.12*Math.sin(13*i)),8)
+        for(const y of [.35,1.91]){
+          box(.43*w,y,side*.072,w*.86,.128,.03,iron,10)
+          for(let j=0;j<4;j++)box(.07+j*.23*w,y,side*.095,.038,.038,.025,brass,10)
+        }
+        box(.45*w,1.39,side*.077,.058,.54,.028,brass,10)
+        box(.45*w,1.49,side*.077,.33,.057,.028,brass,10)
+      }else for(const [y,h] of outer?[[.524,.739],[1.588,1.104]]:[[.574,.832],[1.703,.88]]){
         box(c,y,side*.046,w-.219,h,.022,0x41302a,8)
         box(c,y,side*.058,w-.274,h-.056,.025,wood,8)
         box(c,y,side*.069,w-.378,h-.152,.016,tint(wood,1.17),8)
@@ -79,30 +65,16 @@ function apartmentDoors(){
         }
       }
     }
-    const solid=m.v.length
     m.shadow(c,.03,0,w+.11,.39)
     m.at()
-    return solid
   }
-  // gpu.upload groups contact shadows after solids. Keep offsets in
-  // floats so a turn of the handle only updates this one leaf.
   function draw(m){
-    let solid=0,shade=0
     for(const d of leaves){
-      const start=m.v.length,end=drawLeaf(m,d)
-      d.offset=solid;d.shadowOffset=shade
-      solid+=end-start;shade+=m.v.length-end
+      drawLeaf(m,d,0)
+      if(d.box.segment.length>1.82)drawLeaf(m,d,1)
     }
-    changed.clear()
   }
-  function update(gpu,buffer){
-    for(const d of changed){
-      const mesh=new Mesh(),end=drawLeaf(mesh,d)
-      gpu.updateParts(buffer,mesh,d.offset,d.shadowOffset,end)
-    }
-    changed.clear()
-  }
-  return {add,leaves,tick,blocked,draw,update}
+  return {add,leaves,landing,blocked,draw}
 }
 
 // Each interior lives in its own local space. The exit and spawn face one another.
@@ -137,7 +109,7 @@ function makeRoom(m,id,items={},saved={}){
   let W,N,H,seed=1321;
   const lowest=id==='postbox'?-1:0;
   const storey=3.5,levels=[],residential=multi||!!single;
-  const doors=residential?apartmentDoors():null,lostKeys=[];
+  const doors=roomDoors(residential),lostKeys=[];
   let gallery=null,base=0,occluders=[],overhead=[];
   const frames=[],passages=[];
   const cameraZone=(l,r,n,s,...views)=>frames.push({l,r,n,s,y:base,views});
@@ -592,12 +564,17 @@ function makeRoom(m,id,items={},saved={}){
     b(x,h-.087,z,w+.029,.134,d+.029,0x595d5a,tex);
   }
   const wallHalf=visits[id] ? .085 : .10, jambFace=wallHalf+.021;
-  function opening(x,z,width,h=2.46,across=false,c=iron,tex=10){
-    passages.push({x,z,y:base,across,half:width/2});
+  function opening(x,z,width,h=2.46,across=false,c=iron,tex=10,closed=width<2,number=0,dir=1,wood){
+    if(closed){
+      const key=number&&Object.keys(apartmentKeys).find(k=>apartmentKeys[k].home===id&&apartmentKeys[k].number===number);
+      const code=id+'/'+(number||[base,x.toFixed(2),z.toFixed(2)].join('/'));
+      const leaf=spot('leaf',x,z);
+      walls.push(doors.add(leaf,code,width,across,dir,number,key,wood??c,id==='cellar'?h-.07:h-.116,id==='cellar'));
+    }else passages.push({x,z,y:base,across,half:width/2});
     const U=(x1,y,w,d,k,mat=c)=>b(x+(across?0:x1),y,z+(across?x1:0),across?d:w,k,across?w:d,mat,tex);
     if(id!=='cellar'){
       // A single mitred profile follows both faces of the actual wall.
-      // Keep the original clear width for the moving leaves and stair cameras.
+      // Keep the same reveal for closed doors and clear passages.
       const half=width*.5-.0625,soffit=h-.116,t=wallHalf;
       const wood=tex===8,plaster=wallFinish(wing?.[2]||0xe6d7bf,residential?258:id==='lab'?23:id==='mall'?11:6);
       b(x,(soffit+H)*.5,z,across?2*t:width,H-soffit,across?width:2*t,...plaster);
@@ -868,22 +845,6 @@ function makeRoom(m,id,items={},saved={}){
       for(let z=N+.6;z<S;z+=2.54)b(x,H-.31,z,.17,.17,.08,0x847865,10);
     }
     for(let z=N+.6;z<S;z+=2.54)b(s*(W-.57),H-.43,z,1,.08,.07,iron,10);
-  }
-  // An old transom and the two shallow leaves folded back against the wall.
-  // They end inside the existing reveal instead of closing off walkable space.
-  function foldingDoors(x,z,w,h,panels,finish,screen=16){
-    for(let s of [-1,1]){
-      const X=x+(w*.5+.51)*s,F=z-.261;
-      b(X,h*.5,F,1.008,h,.082,finish,8,1.83);
-      for(let j=0;j<panels;j++){
-        const height=(h-.16)/panels,Y=.08+(j+.5)*height;
-        b(X,Y,F-.048,.852,height-.082,.035,0x302a24,8);
-        face(X,Y,F-.069,.801,height-.147,j===panels-1?0xb7bdbe:0x9b7856,j===panels-1?screen:8);
-      }
-      b(X+.371*s,1.09,F-.092,.071,.29,.041,brass,10);
-      b(X+.337*s,1.151,F-.123,.181,.04,.063,brass,10);
-      wall(X,F,1.01,.14,h);
-    }
   }
   function sconce(x,z,y,color=0xffd490){
     b(x,y,z-.03,.109,.438,.193,0x75543b,10);
@@ -1532,47 +1493,19 @@ function makeRoom(m,id,items={},saved={}){
         if(d>0)partition(vertical?axis:mid,vertical?mid:axis,vertical?.17:d,vertical?d:.17,
           0xe9dabe,tone,old?7:home?258:6,hotel||old?8:6);
       };
-      for(const [u,w=1.61,name,dir=1,swing] of openings){
+      for(const [u,w=1.61,name,dir=1] of openings){
         span(l,u-w*.5);l=u+w*.5;
         const x=vertical?axis:u,z=vertical?u:axis;
-        opening(x,z,w,2.4,vertical,old?brass:walnut,8);
+        const number=home&&name?Number(name.slice(4)):0;
+        const wood=number?[walnut,0x744631,0x664234,0x40514d][number%4]:home?tint(tone,1.14):walnut;
+        opening(x,z,w,2.4,vertical,old?brass:walnut,8,home?w<2:w<2.6,number,dir,wood);
         if(name)sign(x,2.72,z+.147,Math.min(w+.08,Math.max(.4,name.length*.15)),.24,name,'#ffe7c0','#3d5152');
-        if(home&&w<2){
-          const number=name?Number(name.slice(4)):0;
-          const key=number&&Object.keys(apartmentKeys).find(k=>apartmentKeys[k].home===id&&apartmentKeys[k].number===number);
-          const code=id+'/'+(number||[base,x.toFixed(2),z.toFixed(2)].join('/'));
-          const open=key&&!saved.items?.includes(key)?false:saved.flatDoors?.[code]??(!number&&vertical&&dir*x<0);
-          const wood=number?[walnut,0x744631,0x664234,0x40514d][number%4]:tint(tone,1.14);
-          const doorSpot=spot('leaf',x,z);
-          walls.push(doors.add(doorSpot,code,w,vertical,dir,swing||Math.sign(x),number,key,open,wood));
-          if(key){
-            const X=x-dir*(w/2+.24);
-            b(X,1.451,z+.142,.12,.19,.075,iron);
-            disc(X,1.46,z+.188,.039,bone);
-            face(X,1.204,z+.156,.254,.222,cream,14);
-            face(X,1.31,z+.161,.079,.053,0xb1996e);
-          }
-        }else if(w<2){
-          const a=vertical?swing||Math.sign(x):1,v=dir*(w/2-.09);
-          // Measure the fixed open leaf and its collider from the same jamb.
-          const length=1.26,mid=length/2;
-          const X=(j,f=0)=>x+(vertical?a*(jambFace+j):v+f);
-          const Z=(j,f=0)=>z+(vertical?v+f:-jambFace-j);
-          const leaf=(j,y,f,A,B,C,k,t=8)=>b(X(j,f),y,Z(j,f),vertical?A:C,B,vertical?C:A,k,t);
-          leaf(mid,1.155,0,length,2.25,.072,walnut);
-          for(const y of [.29,1.18,2.02]){
-            leaf(.042,y,dir*.036,.104,.126,.012,brass,10);
-            round(X(.009,dir*.036),y-.081,Z(.009,dir*.036),.019,.019,.162,brass,8);
-          }
-          for(const s of [-1,1]){
-            for(const Y of [.58,1.66]){
-              leaf(mid,Y,s*.044,1.068,.92,.026,0x997356);
-              leaf(mid,Y,s*.061,.968,.812,.022,0x79523c);
-            }
-            leaf(length-.155,1.09,s*.089,.064,.196,.05,brass,10);
-            leaf(length-.215,1.08,s*.13,.171,.035,.038,brass,10);
-          }
-          wall(X(mid),Z(mid),vertical?length:.09,vertical?.09:length,2.28);
+        if(number&&spots.at(-1).leaf?.key){
+          const X=x-dir*(w/2+.24);
+          b(X,1.451,z+.142,.12,.19,.075,iron);
+          disc(X,1.46,z+.188,.039,bone);
+          face(X,1.204,z+.156,.254,.222,cream,14);
+          face(X,1.31,z+.161,.079,.053,0xb1996e);
         }
         flat(x,.021,z,vertical?.54:w,vertical?w:.54,0xc5985c,8);
       }
@@ -2488,7 +2421,7 @@ function makeRoom(m,id,items={},saved={}){
         }
         partition(a*4.19,-2.14,5.1,.19,0x806454,0,7);
         opening(u,-4.66,1.78,2.39,true,oak,8);
-        opening(u,.708,2.17,2.39,true,oak,8);
+        opening(u,.708,2.17,2.39,true,oak,8,true);
         for(let z of [4,-2,-6.7]){
           b(a*1.618,1.38,z,.18,2.76,.17,walnut,8);
           line([a*1.61,2.74,z],[a*1.06,3.24,z],.13,oak,8);
@@ -2882,8 +2815,8 @@ function makeRoom(m,id,items={},saved={}){
         cameraZone(u-w/2,u+w/2,back,split);
         const joined=id==='flatsea'&&a<0||id==='plants'&&a>0;
         divide(a*hall,back,2,[[split-2.27,1.67,'',1],[-.19,1.68,'',1]],true);
-        divide(split,u-w/2,u+w/2,joined?[[u,2.26]]:[]);
-        divide(back,u-w/2,u+w/2,id==='shiphome'&&a<0?[[u,2.11]]:[]);
+        divide(split,u-w/2,u+w/2,[]);
+        divide(back,u-w/2,u+w/2,[]);
         furnish(home[a<0?2:3],u,split,2,w);
         furnish(home[a<0?4:5],u,back,split,w,id==='redroom'&&a<0);
         if(!joined&&split< -3)ivy(u+1.79*a,0,1.21,.94);
@@ -3299,7 +3232,22 @@ function makeRoom(m,id,items={},saved={}){
     }
   }else if(id==='cellar'){
     shell(4.56,-10.41,4.46,0x938872,21,0x936850,null,7);
-    // The brick tunnel opens into a narrower crossing between two burial niches.
+    // A continuous nave. The reel and the ledger each belong to a small
+    // side chapel, visible from high corners just beyond the closed doors.
+    for(const a of [-1,1]){
+      divider(1.48*a,-6.985,.79,[[-4.47,1.43],[-.43,1.52]],true);
+      cameraZone(a<0?-W:1.55,a<0?-1.55:W,-2.62,.79,
+        [a*3.59,2.6,.41],[a*1.88,2.43,.42],[a*3.59,2.43,-2.19]);
+      cameraZone(a<0?-W:1.55,a<0?-1.55:W,-6.985,-3.46,
+        [a*3.62,2.57,-3.78],[a*1.92,2.39,-3.78],[a*1.89,2.38,-6.45]);
+    }
+    // Marker lamps reveal the four latches from the axial tracking shot.
+    for(const a of [-1,1])for(const z of [-4.47,-.43]){
+      const x=a*1.36,Z=z-.984;
+      b(x,1.89,Z,.172,.347,.158,iron,10);
+      b(x-a*.092,1.89,Z,.041,.217,.132,a>0?0xffcf85:0xa7c0ca,-1);
+      light(x-a*.19,1.87,Z,1.91,a>0?warm:blue,.16);
+    }
     shot(-4.52,4.52,2.29,S,[1.99,2.22,7.21],[-1.88,1.29,7.31]);
     shot(-4.52,4.52,-2.14,2.29,[.48,1.87,-4.07],[1.84,2.49,4.64]);
     shot(-4.52,4.52,-10.41,-2.14,[.36,2.12,.86],[-.41,1.62,-9.6]);
@@ -3343,7 +3291,7 @@ function makeRoom(m,id,items={},saved={}){
       }
     }
     for(let z of [3.15,-.68,-5.1])for(let s of [-1,1]){
-      if(z>0)continue;
+      if(z>0||s>0&&z< -4)continue;
       block(s*4.14,z,.79,.78,2.27,0x736962,7);
       b(3.91*s,.82,z,.52,.15,2.33,0xb1a296,6);
       b(4.47*s,1.83,z,.186,1.78,1.5,0x4f473e,21);
@@ -3357,10 +3305,10 @@ function makeRoom(m,id,items={},saved={}){
       const a=i*2*pi/3,p=t=>[1.21*Math.sin(t),.02,-1.04+1.21*Math.cos(t)];
       line(p(a),p(a+pi*2/3),.04,brass);
     }
-    block(-2.33,-4.8,1.24,.81,2.21,0x403736,21);
-    b(-2.33,.89,-4.8,1.35,.17,2.34,0xbcaa94,6);
-    b(-2.33,1,-4.8,.14,.08,1.59,iron);
-    b(-2.33,1,-5.11,.79,.09,.13,iron);
+    Object.assign(spot('inspect',-3.59,-.68,[-3.87,1.08,-.68],pi/2),{
+      label:'Осмотреть свечи',line:'Воск стекает по камню вверх. У фитилей он уже застыл.'});
+    Object.assign(spot('inspect',-2.59,-6.46,[-2.59,.963,-6.7]),{
+      label:'Прочитать имя',line:'Альбрехт. Буквы вычищены до блеска, а весь камень в копоти.'});
     // Black and pale marble epitaph, recessed in the side of the crypt.
     const Z=-6.93;
     wall(-2.59,Z+.097,1.98,.383,3.36);
@@ -3380,8 +3328,8 @@ function makeRoom(m,id,items={},saved={}){
     }
     quatrefoil(-2.59,2.478,Z+.24,.139,brass);
     light(-2.81,2.04,-5.773,3.29,0xffc48a,0);
-    light(2.48,1.786,-1.62,3.02,0xc0d0e6,0);
-    note(1.84,-5.97,0x6d5749);paper(1.23,-4,.022,6,.72);
+    light(2.48,1.786,-1.62,3.02,0x697894,0);
+    note(2.99,-6.03,0x6d5749);paper(3.21,-4.58,.022,6,.72);
     for(let z of [4.1,-1.05,-8.4]){
       overhead.push([-.37,.37,z-.37,z+.37,2.73]);
       line([0,H,z],[0,3.05,z],.032,iron);
@@ -3399,7 +3347,7 @@ function makeRoom(m,id,items={},saved={}){
     for(let s of [-1,1])flat(.821*s,.016,1.37,.074,11.86,0x354256,10);
     partition(-3.42,-4.91,3.36,.29,0xa9aea9,0x455468,6,6);
     partition(2.94,-4.91,4.32,.29,0xa2aba8,0x455468,6,6);
-    opening(-.48,-4.91,2.47,2.52);
+    opening(-.48,-4.91,2.47,2.52,false,iron,10,true);
     sign(-.48,2.84,-4.715,2.25,.34,'ВЕЩДОКИ','#ddd5c1','#33485e',0,undefined,.1);
     counterLight(-.48,-4.58,1.95,.24);
     // Both leaves of a grille have telescoped into their side pockets.
@@ -3490,8 +3438,7 @@ function makeRoom(m,id,items={},saved={}){
     divider(2.48,-1.95,S,[[2.16,3.55,'АКТОВЫЙ ЗАЛ']],true);
     partition(-3.89,-1.95,5.01,.26,0xcabda6,0x658474,6,6);
     partition(4.35,-1.95,4.09,.26,0xcabda6,0x658474,6,6);
-    opening(.46,-1.95,3.63,2.75,false,0x665144,8);
-    foldingDoors(.46,-1.95,3.63,2.67,2,0x825c40);
+    opening(.46,-1.95,3.63,2.75,false,0x665144,8,true);
     sign(.46,3.22,-1.733,2.62,.39,'КЛАСС ФОРТЕПИАНО','#e5d9bb','#283e42',0,undefined,.12);
     sign(.46,3.662,-1.724,2.327,.323,'АКТОВЫЙ ЗАЛ →','#f6e5c7','#334f3c',0,'landing',.13);
     // Numbered hooks in the school corridor.
@@ -3621,21 +3568,10 @@ function makeRoom(m,id,items={},saved={}){
     divider(1.97,-.04,S,[[3.71,2.52,'ПРОЦЕДУРНАЯ']],true);
     partition(1.97,-1.145,.24,2.218,0xb5c3b4,0x6da299,20);
     partition(1.97,-8.353,.24,6.544,0xb5c3b4,0x6da299,20);
-    opening(1.97,-3.66,2.812,2.56,true,0xb7d2ca);
+    opening(1.97,-3.66,2.812,2.56,true,0xb7d2ca,10,true);
     sign(1.734,2.87,-3.66,1.617,.34,'ПАЛАТА 13','#e0e9dd','#366b61',-pi*.5,'clinic',.14);
     sign(-1.78,2.17,2.097,.61,.41,'13','#dbe7db','#366659',pi*.5,'enamel',.21);
-    // Retracted glazed sliding doors and a brushed steel push rail.
-    for(const a of [-1,1]){
-      const Z=-3.66+a*2.027;
-      b(1.746,1.221,Z,.096,2.442,1.137,0x8ea6a2,10);
-      side(1.688,1.681,Z,.933,1.176,0xd2d8d1,16);
-      b(1.644,1.063,Z,.087,.121,1.068,0x4c6769,10);
-      b(1.682,1.566,Z,.03,.096,.93,0x6c9895,10);
-      b(1.676,.169,Z,.059,.275,1.033,0x69787c,10);
-      b(1.742,2.472,Z,.12,.143,1.138,iron,10);
-      wall(1.741,Z,.211,1.131,2.499);
-      b(4.968,.082,-9.62+a*.512,2.1,.048,.048,iron,10);
-    }
+    for(const a of [-1,1])b(4.968,.082,-9.62+a*.512,2.1,.048,.048,iron,10);
     b(-1.92,2.986,N+.109,1.592,.312,.063,black,10);
     sign(-1.92,2.99,N+.152,1.428,.236,'ВО ДВОР','#f1ffed','#165744',0,'clinic',.156);
     for(let a of [-1,1])b(-1.92+a*.732,2.987,N+.158,.05,.22,.042,0x80e7ab,-1);
@@ -4423,8 +4359,7 @@ function makeRoom(m,id,items={},saved={}){
         sign(x,2.597,-3.502,.573,.381,String(s<0?3-n:n+4),'#fbf2da','#252525');
       }
     }
-    opening(0,-3.91,2.526,3.23,false,oak,8);
-    foldingDoors(0,-3.91,2.526,3.118,3,0x6a4832,26);
+    opening(0,-3.91,2.526,3.23,false,oak,8,true);
     sign(0,3.619,-3.624,2.89,.44,'ЗАЛ ЗАСЕДАНИЙ','#e9d8b7','#5c3520');
     // The oak information hall is separated by six numbered counter bays.
     for(let s of [-1,1]){
@@ -4558,7 +4493,7 @@ function makeRoom(m,id,items={},saved={}){
       partition(x,-7.63,3.58,1.12,0xb6ab91,0x6c6654,6,6);
       partition(a*1.52,-1.676,.39,1.57,0xb6ab91,0x6c6654,6,6);
       partition(a*1.52,-5.91,.39,2.336,0xb6ab91,0x6c6654,6,6);
-      opening(a*1.52,-3.61,2.23,2.31,true,0x6f6552,23);
+      opening(a*1.52,-3.61,2.23,2.31,true,0x6f6552,23,true);
       for(let j=0;j<3;j++){
         const z=5.81-j*2.995;
         if(j===1)continue;
@@ -4838,7 +4773,10 @@ function makeRoom(m,id,items={},saved={}){
     for(const [u,w,name,s=vertical?-1:1] of doors){
       span(lo,u-w*.5);
       const x=vertical?axis:u,z=vertical?u:axis,h=2.47;
-      opening(x,z,w,h,vertical,wood?0x624732:iron,wood?8:10);
+      // Keep the mall arcade, the broad school corridor and the vaulted
+      // second tunnel continuous. Only enclosed rooms have usable leaves.
+      const aisle=vertical&&axis===W+.1&&['mall','school','cellar'].includes(id)||id==='cellar'&&!vertical;
+      opening(x,z,w,h,vertical,wood?0x624732:iron,wood?8:10,!aisle,0,1,id==='cellar'?0x694430:undefined);
       if(name)sign(x+(vertical?.165*s:0),h+.294,z+(vertical?0:.165*s),
         Math.min(w+.24,name.length*.175+.38),.309,name,'#f3e5c9',wood?'#583c31':'#2f504e',
         vertical?s*pi/2:s<0?pi:0,finish[id]);
@@ -4863,8 +4801,7 @@ function makeRoom(m,id,items={},saved={}){
       if(id==='school')item.yaw=pi/2;
       light(x,y+.31,z+.1,1.58,0xffcf90,glow);
     };
-    // These cuts look into rooms through their open doorways first. The
-    // regular visibility test rejects a shot if a lintel gets in the way.
+    // Give each bay its own views on the inside of the sill.
     function bay(l,r,n,s,dir=1){
       const x=(l+r)*.5,z=(n+s)*.5,w=r-l;
       const a=dir>0?s-.42:n+.42,f=dir>0?n+.47:s-.47;
@@ -5407,7 +5344,7 @@ function makeRoom(m,id,items={},saved={}){
       // into a reading room. A workshop connects both shops in a loop.
       horizontal(-.756,W,R,[18.06,2.193]);
       horizontal(-6.326,W,R,[10.65,2.14,'ЧИТАЛЬНЫЙ ЗАЛ'],[17.37,2.11]);
-      vertical(15.29,-6.326,S,[-3.29,1.94],[4.02,2.08,'МАСТЕРСКАЯ']);
+      vertical(15.29,-6.326,S,[-2.81,1.94],[4.02,2.08,'МАСТЕРСКАЯ']);
       bay(W,15.29,-6.326,-.756);
       bay(W,15.29,-.756,S,-1);
       bay(15.29,R,-6.326,-.756);
@@ -5700,7 +5637,7 @@ function makeRoom(m,id,items={},saved={}){
     church:{down:[[6.12,1.68,-9.59],[3.82,1.77,-9.77]],note:[[-.06,2.08,-5.22]]},
     bunker:{down:[[.09,1.58,-9.31]],note:[[-4.5,1.84,-1.29],[-1.76,1.84,-1.45]]},
     lab:{final:[[-2.64,1.89,-3.04]], note:[[.69,2.15,.016]]},
-    cellar:{note:[[.43,1.9,-1.18],[-.44,2.27,-2.61]]},
+    cellar:{note:[[3.97,2.53,-3.77],[1.92,2.64,-3.79]]},
     hall:{note:[[.04,2.39,-4.63],[5.87,1.75,-4.69]]},
     mall:{note:[[1.02,1.67,.63],[5.83,1.79,1.02]]}
   })[id]||{};
@@ -5709,7 +5646,7 @@ function makeRoom(m,id,items={},saved={}){
   }));
   if(id==='cellar')featured.push(
     {l:-.984,r:4.5,n:N,s:-7.435,views:[[-1.077,1.657,-6.302],[-.723,1.931,-5.411],[-.82,1.81,-7.984]]},
-    {l:1.034,r:3.83,n:-2.36,s:.6,views:[[-.87,1.81,.49],[.18,2.35,.49]]}
+    {l:1.58,r:3.83,n:-2.36,s:.6,views:[[3.51,2.57,.45],[1.89,2.64,.42]]}
   );
   if(id==='hospital')featured.push({l:-.734,r:1.743,n:N,s:-8.88,views:[[-2.034,1.721,-7.028],[1.293,1.586,-6.786]]});
   let zone=null,current=null,aisleSide=0;
@@ -5754,7 +5691,7 @@ function makeRoom(m,id,items={},saved={}){
     function clear(c,limit=2.24){
       const dx=c[0]-x,dz=c[2]-z,dy=c[1]-1.12;
       if(dx*dx+dz*dz<limit*limit||c[0]<-W+.21||c[0]>(multi?stairEast:wing?.[0]||W)-.21||c[2]<N+.27||c[2]>S-.24)return false;
-      if(residential&&(!stairView(x,z,y,c)||doors.blocked(x,z,y,dx,dz)))return false;
+      if(residential&&!stairView(x,z,y,c)||doors.blocked(x,z,y,dx,dz))return false;
       for(const set of [occluders,overhead]){
         for(const [l,r,n,s,h] of set){
           const ax=(l-.115-x)/(dx||.0001),bx=(r+.115-x)/(dx||.0001);
@@ -5823,7 +5760,7 @@ function makeRoom(m,id,items={},saved={}){
     if(gallery&&P.y>.32)return false;
     if(residential&&abs((P.y||0)-s.y)>.32)return false;
     const dx=s.x-P.x,dz=s.z-P.z;
-    if(doors?.blocked(P.x,P.z,s.y,dx,dz,s))return false;
+    if(doors.blocked(P.x,P.z,s.y,dx,dz,s))return false;
     for(const [l,r,n,b,h] of residential?levels[s.y/storey].occluders:occluders){
       if(h<2.1)continue;
       const X=(l-P.x)/(dx||1e-8),U=(r-P.x)/(dx||1e-8);
@@ -5841,7 +5778,7 @@ function makeRoom(m,id,items={},saved={}){
     return latest=lights.slice().sort((a,b)=>dist(a)-dist(b)).slice(0,8);
   }
   const acoustics=visits[id]?(residential?'study':id==='berth'||id==='trains'?'hall':id==='beacon'?'tower':id==='gilding'?'cellar':'school'):id;
-  return {walls,mirrors,powerRow,passages,sight:roomSight(m.v),frames:frames.concat(featured,shots),acoustics,doors,lostKeys,...(multi?{surface,onStairs,stairView,storey,lowest}:gallery||{}),sources:lights,lights:lightsAt({x:0,z:5}),lightsAt,spots,camera,lensSpace,tread,visible};
+  return {walls,mirrors,powerRow,passages,sight:roomSight(m.v),frames:frames.concat(featured,shots),acoustics,doors:doors.leaves.length?doors:null,lostKeys,...(multi?{surface,onStairs,stairView,storey,lowest}:gallery||{}),sources:lights,lights:lightsAt({x:0,z:5}),lightsAt,spots,camera,lensSpace,tread,visible};
 }
 
 

@@ -857,7 +857,7 @@ function paperView(id,foot='',atSource=false) {
   const [title,place,type,body]=archive[id];
   const mode=['lab','market','car','medic','bunker'].includes(id)?'type':type==='Тайник'?'relic':'prose';
   const current=id==='cellar'&&memory.items?.includes('reel')
-    ?body.replace('В правой нише у входа в усыпальницу осталась бобина.',memory.slots?.includes('lab')?'Я узнал бобину из нижнего зала.':'Вспоминаю бобину, которую забрал у входа.')
+    ?body.replace('За первой дверью справа от входа под арки осталась бобина.',memory.slots?.includes('lab')?'Я узнал бобину из нижнего зала.':'Я забрал бобину из соседней комнаты.')
     :body;
   const glass=mirrorNotes[id]
   const reverse=glass?'<div class="glassNote"><b>'+glass[1]+'</b></div>'+
@@ -870,7 +870,7 @@ function paperView(id,foot='',atSource=false) {
       if(id==='console')tapeTransport(canvas)
     }
   },0);
-  const exhibit=id==='police'?'<button type="button" class="recorder" data-act="recorder" aria-label="Запись с моста. Пауза или продолжение"><video src="exhibit.mp4?v=8de02a643673e18c" muted autoplay playsinline loop></video><span>Ⅱ　·　R</span></button>':'';
+  const exhibit=id==='police'?'<button type="button" class="recorder" data-act="recorder" aria-label="Запись с моста. Пауза или продолжение"><video src="exhibit.mp4?v=624f3af91b96d403" muted autoplay playsinline loop></video><span>Ⅱ　·　R</span></button>':'';
   const tape=id==='console'?'<button type="button" class="tapeReplay" data-act="recorder" aria-label="Перемотать и воспроизвести с начала">↺　·　R</button>':''
   return '<article class="paperArt '+mode+'"><div class="paperImage"><canvas width="720" height="1080" data-paper="'+id+'" aria-label="'+type+' — '+title+'"></canvas>'+exhibit+tape+'</div>'+
     '<div class="paperWords"><div class="paperMeta"><strong>'+type+'</strong><span>'+place+'</span></div><h3>'+title+'</h3>'+

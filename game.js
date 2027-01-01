@@ -98,7 +98,7 @@ function roomFrames(room,id){
      wide(10.92,2.46,6.87,5.1,5.93,1.38,y)
    }
  }
- if(room.doors){
+ if(room.doors?.leaves.some(d=>d.number)){
    for(const {views,y} of room.frames){
      if(!views||views.length!==2||views[0][1]!==2.16)continue
      const x=views[0][0]
@@ -134,11 +134,23 @@ function roomFrames(room,id){
 // the actual paper, lock or instrument instead, in world coordinates.
 // Traversal (door leaves, stairs and exits) has its own reach rules.
 function roomAction(s){
+ if(s.leaf)return null
  if(s.action)return s.action
  if(!s.pos||['enter','exit','gallery','leaf','locked'].includes(s.kind))return null
  const [x,h,z]=s.focus||s.pos,a=s.yaw||0
  return s.action={x,y:h+(s.y||0),z,nx:sin(a),nz:cos(a),read:s.read,
    upright:s.tenant||s.read||['detail','score','exhibit','cloak','locker','monitor','down'].includes(s.kind)}
+}
+// Both sides work. A point above the handle stays visible even when the
+// driver occludes the centre of the panel. Keep its identity while turning.
+function doorAction(s,p){
+ const {vertical,box,y}=s.leaf,side=Math.sign(vertical?p.x-s.x:p.z-s.z)
+ const segment=box.segment
+ const offset=segment.length>1.82?.28:segment.length/2-.19
+ const x=s.x+segment.dx*offset+(vertical?side*.18:0)
+ const z=s.z+segment.dz*offset+(vertical?0:side*.18)
+ if(s.action?.side!==side)s.action={x,y:y+1.48,z,nx:vertical?side:0,nz:vertical?0:side,upright:true,side}
+ return s.action
 }
 function reachable(room,p,q){
  const dx=p.x-q.x,dz=p.z-q.z,d=hypot(dx,dz)
@@ -165,7 +177,7 @@ function actionVisible(room,p,q,X,H,Z,ax,ay,az,fov,aspect){
  const x=q.x-X,y=q.y-H,z=q.z-Z
  if(q.upright&&x*q.nx+z*q.nz>-.12)return false
  if(!framedPoint(x,y,z,ax,ay,az,fov,aspect))return false
- // The static ray mesh does not contain Ilya or the swinging doors.
+ // The static ray mesh does not contain Ilya or the door panels.
  const t=((p.x-X)*x+(p.z-Z)*z)/(x*x+z*z)
  if(t>0&&t<1&&H+y*t<p.y+1.89&&hypot(X+t*x-p.x,Z+t*z-p.z)<.265)return false
  return !room.sight(X,H,Z,q.x,q.y,q.z)&&!room.doors?.blocked(X,Z,p.y,x,z)
@@ -638,7 +650,7 @@ function createGame(){
    clue(()=>memory.found.push(id))
    sound.cue('nave',6)
    {
-    const line=id==='cellar'&&!memory.items.includes('reel')?['Это только расшифровка. Сама плёнка здесь, в нише справа от входа. Надо её забрать.']:reflection(id,memory.found)
+    const line=id==='cellar'&&!memory.items.includes('reel')?['Это только расшифровка. А плёнка за первой дверью справа, если идти от входа под арками.']:reflection(id,memory.found)
     if(line)thought={line,until:time+11}
    }
    if(!write(saveKey,memory))return false
@@ -713,6 +725,20 @@ function createGame(){
   inside=room==='museum'?museumHall(m):makeRoom(m,room,visits[room]?{}:{note:atlas.paper(room),detail:atlas.paper(room+'+')},memory)
   putThings(inside,room);roomBuffer=gpu.upload(m)
   m.v=new Float32Array(0) // Room callbacks can retain the builder.
+ }
+ async function crossDoor(s){
+  if(busy)return
+  const destination=inside.doors.landing(s,P)
+  busy=true;stop();target=null;buttonHint.hidden=true;signal=0
+  $('black').style.opacity=1;sound.fx('door')
+  try{
+   await new Promise(resolve=>setTimeout(resolve,405))
+   setPose(...destination)
+   camera(1/60);paint(0)
+   await new Promise(requestAnimationFrame)
+   sound.fx('latch')
+  }catch(e){problem(e)}
+  finally{busy=false;$('black').style.opacity=0}
  }
  async function transition(id,exit=false,via=''){
   if(busy)return
@@ -1498,7 +1524,7 @@ function createGame(){
    const {kind,id}=target
    if(kind==='leaf'){
      const d=target.leaf
-     if(d.key&&!collected(d.key)){
+     if(d.key&&memory.flatDoors?.[d.code]===undefined&&!collected(d.key)){
        sound.fx('locked')
        const seen=memory.triedLocks??=[]
        if(!seen.includes(d.key)){clue(()=>seen.push(d.key));write(saveKey,memory)}
@@ -1507,14 +1533,10 @@ function createGame(){
      }
      if(d.key&&memory.flatDoors?.[d.code]===undefined){
        sound.fx('key');say('Ключ подошёл. В замке щёлкнуло.',2.6)
+       ;(memory.flatDoors??={})[d.code]=true
+       if(!write(saveKey,memory))say('Замок останется открытым только до выхода.',3)
      }
-     d.goal=1-d.goal;d.blocked=false
-     ;(memory.flatDoors??={})[d.code]=!!d.goal
-     if(!write(saveKey,memory))say('Положение двери сохранится только до выхода.',3)
-     d.pan=clamp((target.x-P.x)*cos(P.a)+(target.z-P.z)*sin(P.a),-1,1)*.52
-     sound.fx(d.goal?'swing':'shut',d.pan)
-     nearest()
-     return
+     return crossDoor(target)
    }
    if(id==='plumber'||id==='valves'||id==='basin'||id==='tackle'){
      waterworks.use(target,startWater,say,examine);return
@@ -2038,10 +2060,10 @@ function createGame(){
     if(r<5.3&&inside?.visible&&!inside.visible(P,s))continue
     if(s.kind==='leaf'){
       const facing=((s.x-P.x)*sin(P.a)-(s.z-P.z)*cos(P.a))/max(.05,r)
-      if(r>2.22||facing<-.24&&r>.87)continue
+      if(r>1.8||facing<.22)continue
       // Face the handle to select it in a hall with several nearby doors.
-      const rank=r+.32-.69*facing+1.14*abs(sin(P.a+s.leaf.start))+(s.leaf.goal?.14:0)
-      if(rank<near){target=s;near=rank}
+      const rank=r+.32-.69*facing+1.14*abs(sin(P.a+s.leaf.start))
+      if(rank<near&&reachable(inside,P,doorAction(s,P))){target=s;near=rank}
       continue
     }
     if(s.kind==='battery'&&(memory.winch||memory.winchBattery))continue
@@ -2112,7 +2134,7 @@ function createGame(){
      const clear=()=>actionVisible(inside,P,q,...cam,look[0]-cam[0],look[1]-cam[1],look[2]-cam[2],cam.fov,innerWidth/innerHeight)
      if(!clear()){
        const retry=cam.failed!==q||dist(cam.tryX,cam.tryZ)>.21
-       if(cam.plan&&!strideSpeed&&!pace&&abs(turn)<.04&&manualT<=0&&retry){
+       if(cam.plan&&!cam.cueDelay&&!strideSpeed&&!pace&&abs(turn)<.04&&manualT<=0&&retry){
          fixedCamera(target)
          if(!clear()){cam.failed=q;cam.tryX=P.x;cam.tryZ=P.z;target=null}
        }else target=null
@@ -2159,7 +2181,7 @@ function createGame(){
     if(target.kind==='leaf'){
       const d=target.leaf
       const first=d.key&&memory.flatDoors?.[d.code]===undefined
-      const action=d.goal?'Закрыть':first&&collected(d.key)?'Отпереть':'Открыть'
+      const action=first&&collected(d.key)?'Отпереть':'Открыть'
       label=action+(d.number?' · кв. '+d.number:' дверь')
     }
     if(target.label)label=target.label
@@ -2598,19 +2620,6 @@ function createGame(){
   if(!inside&&abs(P.x-38)<14&&abs(P.z-59)<14){
    ;[vx,vz]=wharf.guide(P.x,P.z,vx,vz)
   }
-  // Give a glancing shoulder the same slide as the rounded edge of the
-  // ward door. Only assist while walking through the opening, in either
-  // direction, and still run the normal collision test on every substep.
-  if(room==='hospital'&&abs(vx)>.12&&abs(vz)<abs(vx)*.76){
-   const d=(1.97-P.x)*Math.sign(vx),side=P.z+3.66
-   if(d>-.51&&d<1.46&&abs(side)<1.556&&abs(side)>.84&&side*vz>-.58)
-     vz=-Math.sign(side)*min(abs(vx)*.71,(abs(side)-.832)*8)
-  }
-  if(room==='hall'&&abs(vz)>.12&&abs(vx)<abs(vz)*.76){
-   const d=(-3.91-P.z)*Math.sign(vz),side=P.x
-   if(d>-.69&&d<1.88&&abs(side)<1.49&&abs(side)>.766&&side*vx>-.58)
-     vx=-Math.sign(side)*min(abs(vz)*.714,(abs(side)-.746)*8)
-  }
   let x=P.x,z=P.z,parts=Math.ceil(abs(speed)*dt/.1)
   const walls=inside?inside.walls:city.nearby(P.x,P.z)
   const edges=inside?null:city.facesAt(P.x,P.z)
@@ -2838,6 +2847,7 @@ function createGame(){
      const cutX=moving?cam.cutX:x,cutZ=moving?cam.cutZ:z
      cam=[plan[0],base+plan[1],Z]
      cam.cutX=cutX;cam.cutZ=cutZ
+     cam.cueDelay=previous&&!moving?.32:0
      cam.plan=plan;cam.fov=plan.fov||1.27
      look=[plan.frame[0],base+plan.frame[1],plan.frame[2]+(Z-plan[2])]
      cam.lightOrigin={x:look[0],y:base,z:look[2]}
@@ -2876,9 +2886,9 @@ function createGame(){
        const lo=max(min(a,b),min(c,e),0)
        if(lo<=min(max(a,b),max(c,e),d))d=lo
      }
-     if(inside.stairView){
+     if(inside.stairView||inside.doors){
        const blocked=t=>inside.doors?.blocked(X,Z,y,u*t,v*t)||
-         !inside.stairView(X,Z,y,[X+u*t,o.h,Z+v*t],true)
+         inside.stairView&&!inside.stairView(X,Z,y,[X+u*t,o.h,Z+v*t],true)
        if(blocked(d)){
          let lo=0
          for(let j=0;j<10;j++){
@@ -2984,6 +2994,7 @@ function createGame(){
    }else o.pan=[0,0,0]
  }
  function camera(dt){
+   if(cam?.cueDelay)cam.cueDelay=max(0,cam.cueDelay-dt)
    let dest,focus=[P.x,1.02,P.z],fixed=inside&&manualT<=0
    if(fixed){
      camA=P.a;orbit=null
@@ -3302,7 +3313,7 @@ function createGame(){
         inside.doors.draw(leaves)
         leafBuffer=gpu.upload(leaves,leafBuffer)
         leafSet=inside.doors
-      }else leafSet.update(gpu,leafBuffer)
+      }
       buffers.push(leafBuffer)
     }
     // Hold the lamp selection across the shot so walking past a bulb
@@ -3683,13 +3694,6 @@ function createGame(){
     if(preview)return
     if(delivery()){if(!cam)camera(0);paint(dt);return}
     const oldX=P.x,oldZ=P.z
-    if(inside?.doors){
-      const d=target?.leaf,held=d?.blocked
-      inside.doors.tick(dt,P,door=>sound.fx('latch',door.pan))
-      const warning='Мешаю двери. Надо отступить на шаг.'
-      if(d?.blocked&&!held)say(warning,2.1)
-      if(held&&!d.blocked&&caption.textContent===warning)say('',0)
-    }
     walk(dt);camera(dt);nearest()
     if(inside&&P.y<blackoutHeight()&&!events.has('blackout')){
       events.add('blackout')
