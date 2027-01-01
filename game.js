@@ -282,7 +282,10 @@ function roomFrames(room,id){
        if(floor===room.lowest)Object.assign(entry.zone,{x:7.55,z:6.17,w:.2,d:.1,portraitEntry:true})
      }
      wide(7.92,2.88,-.36,7.92,4.32,1.25,y)
-     wide(-6.31,2.67,7.22,0,4.56,1.43,y)
+     const landing=wide(-6.31,2.67,7.22,0,4.56,1.43,y)
+     if(id==='shiphome'||id==='plants'){
+       landing.zone.flatExit=room.spots.find(s=>s.leaf?.key&&s.y===y)
+     }
      wide(.15,2.38,7.23,0,2.75,1.38,y)
      const hall=wide(10.92,2.46,6.87,5.1,5.93,1.38,y)
      // Avoid a second hallway cut just before reaching the exit.
@@ -533,6 +536,11 @@ function fixedView(room,{x,y,z},aspect,previous,interest,travelX=0,travelZ=0,id,
    if(zone.portraitEntry&&(aspect>=1||travelX<=0))continue
    if(zone.y!==y&&!(zone.flight&&room.onStairs(x,z,y)))continue
    if(abs(zone.x-x)>zone.w+.45||abs(zone.z-z)>zone.d+.45)continue
+   // After the door fade, start on the side view that covers the whole
+   // departure. Keep the usual framing and visibility checks on this shot.
+   const door=zone.flatExit
+   if(door&&!previous&&aspect<1&&abs(x-door.x)<.35&&z>door.z&&z-door.z<1.1&&
+      consider(zone.angles[0],true))return zone.angles[0]
    for(const c of zone.angles)if(c!==previous)consider(c,false)
  }
  if(best&&score<3)return best
