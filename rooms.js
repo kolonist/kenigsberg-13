@@ -2664,7 +2664,7 @@ function makeRoom(m,id,items={},saved={}){
       // rectangle in the live pass, including when a held shot is reused.
       screens.push({x,z,yaw,y:base,variant});
     }
-    function daybed(x,z,a,cloth){
+    function daybed(x,z,a,cloth,cushion=cream){
       wall(x,z,.909,2.134,1.13);
       m.at(x,z,a*pi/2,base);
       for(const i of [-1,1])for(const j of [-1,1])b(i*.85,.09,j*.31,.096,.18,.091,walnut,8);
@@ -2675,7 +2675,7 @@ function makeRoom(m,id,items={},saved={}){
         pad(s*.972,.499,0,.171,.524,.879,oak,.061);
         for(const i of [-1,1])disc(s*.448+i*.182,.812,-.188,.02,brass);
       }
-      pad(-.514,.747,.003,.576,.355,.318,cream,.113,308);
+      pad(-.514,.747,.003,.576,.355,.318,cushion,.113,308);
       m.at(0,0,0,base);
     }
     function bath(l,r,n,side){
@@ -2861,7 +2861,8 @@ function makeRoom(m,id,items={},saved={}){
         }
       }
       if(kind!=='clocks'&&kind!=='film')radiatorWindow(x,N,Math.min(w-1.06,2.113));
-      daybed(sofa,couch,-side,tone);
+      // The white cushion used to outshine the loom in the entry shot.
+      daybed(sofa,couch,-side,tone,kind==='lace'?0x68434a:cream);
       overSofa(x+side*w/2,couch,side,variant);
       television(tv,couch-.093,side,variant);
       runner(x,couch-.114,Math.min(1.967,w-1.79),2.047);

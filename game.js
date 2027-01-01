@@ -85,7 +85,7 @@ function roomFrames(room,id){
    wide(3.42,5.25,7.1,0,2.4,1.48)
    wide(-.58,4.35,-.67,1,-7.85,1.43)
    wide(1.68,2.18,-7.87,8.5,-7.87,1.6)
-   wide(10.6,2.38,-12.19,9.96,-7.4,1.36)
+   wide(10.6,2.38,-12.19,9.96,-7.4,1.19)
    wide(10.61,3.54,3.41,10.6,-1.2)
  }else if(id==='plaza'){
    const H=room.deck
@@ -164,6 +164,13 @@ function roomFrames(room,id){
  }else if(id==='cellar'){
    wide(0,2.06,7.04,0,4.42,1.22).track={start:4.25,end:-7.68,rate:.9,width:1.05}
  }else if(id==='loft')wide(-1.48,3.33,7.13,0,2.1,1.43)
+ if(id==='postbox'){
+   // No. 15: keep the note, handles and loom in view from the threshold.
+   const y=room.storey
+   compose(-3.99,2.75,.64,-2,.06,.86,1.48,1.34,y)
+   compose(-5.43,2.48,6.83,-1.47,3.8,1.19,1.52,1.79,y)
+   compose(-.83,2.62,-3.75,-2.26,-3.57,.82,1.51,1.36,y)
+ }
  if(id==='redroom'){
    // Frame the note and the inner door together, and keep No. 6 in
    // sight on the way out as well as on arrival.
@@ -178,10 +185,12 @@ function roomFrames(room,id){
      // there so the window and both ends of the flight stay in view.
      if(floor<2)compose(11.1,2.9,7.04,10,2.55,1.13,1.2,2.12,y+room.storey/2).frame[1]=1.63
      // Sight straight up the next flight, clear of the pendant lamp.
-     if(floor===1){
+     if(floor===1||id==='postbox'&&floor===0){
        const left=compose(7.94,2.1,7.24,7.88,3.83,1.17,.86,1.9,y)
        left.frame[1]=2.03
        left.zone.flight=true
+       // Only acquire this shot on the way up, clear of the hanging lamp.
+       if(floor===0)Object.assign(left.zone,{z:3.98,d:.13})
      }
      // Look over the driver at the boards on the top floor.
      if(floor===2)compose(11.05,2.91,6.93,8.35,4.75,.84,2.96,1.8,y)
@@ -2400,8 +2409,11 @@ function createGame(){
    return gpu.inSight(s,samples,cam,look,time,true)
  }
  let approaching=null
+ function inCamera(q){
+   return actionVisible(inside,P,q,...cam,look[0]-cam[0],look[1]-cam[1],look[2]-cam[2],cam.fov,innerWidth/innerHeight)
+ }
  function nearest(){
-   let near=2.06,door=null,range=6
+   let near=2.06,door=null,range=6,noteRank=Infinity
    const previousTarget=target
    target=null;signal=0
    for(let s of (inside||city).spots){
@@ -2467,6 +2479,7 @@ function createGame(){
       // Keep a small margin for hand tremor when changing direction.
       const facing=((s.x-P.x)*sin(P.a)-(s.z-P.z)*cos(P.a))/max(.05,r)
       rank-=.42*max(0,facing)+(facing>.15&&s===previousTarget?.085:0)
+      if(s===previousTarget&&s.tenant&&rank<2.06)noteRank=rank
     }
     if(rank>=near)continue
     if(inside){
@@ -2478,23 +2491,30 @@ function createGame(){
     }
     target=s;near=rank
    }
+   // Crossing the edge of a handle's reach on the way past a wall note
+   // must not flash a door command. A deliberate turn wins immediately.
+   if(target?.leaf&&noteRank<near+.2&&cam){
+     const across=abs((target.x-P.x)*cos(P.a)+(target.z-P.z)*sin(P.a))
+     const q=previousTarget.action
+     if(across>.32&&reachable(inside,P,q)&&inCamera(q))
+       target=previousTarget
+   }
    // Establish the view on approach, including the last stride and
    // braking steps. Never force a cut while the player aims the camera.
    if(inside&&target?.action){
      if(!cam)camera(0)
      const q=target.action
-     const clear=()=>actionVisible(inside,P,q,...cam,look[0]-cam[0],look[1]-cam[1],look[2]-cam[2],cam.fov,innerWidth/innerHeight)
-     if(!clear()){
+     if(!inCamera(q)){
        const retry=cam.failed!==q||dist(cam.tryX,cam.tryZ)>.21
        // Passing a side table should not introduce a cut. Use the same
        // approach point as reach selection, including off-centre handles.
        const dx=target.x-P.x,dz=target.z-P.z,d=hypot(dx,dz)
-       const approachingProp=!target.leaf&&d<1.7&&dx*sin(P.a)-dz*cos(P.a)>d*.78&&
+       const approachingProp=d<(target.leaf?1.12:1.7)&&dx*sin(P.a)-dz*cos(P.a)>d*.78&&
          abs(dx*cos(P.a)+dz*sin(P.a))<.55
        const settled=abs(strideSpeed)<.15&&abs(turn)<.15
        if(cam.plan&&!cam.cueDelay&&manualT<=0&&retry&&(settled||approachingProp)){
          fixedCamera(target)
-         if(!clear()){cam.failed=q;cam.tryX=P.x;cam.tryZ=P.z;target=null}
+         if(!inCamera(q)){cam.failed=q;cam.tryX=P.x;cam.tryZ=P.z;target=null}
        }else target=null
      }
    }
