@@ -65,11 +65,12 @@ const relief=(()=>{
  const drive=Math.atan2(33.59,-27.47)
  const cuts=[
    [-472.9+20*sin(drive)-4.87*cos(drive),-710.76+20*cos(drive)+4.87*sin(drive),drive,1.63,9.43],
-   [-507.14,-820.69,Math.atan2(15.5,-30.32),2.02,16.98]
+   [-507.14,-820.69,Math.atan2(15.5,-30.32),2.02,16.98],
+   district.castleHill.cut
  ]
  function excavate(poly,emit){
    const x=poly[0][0],z=poly[0][2]
-   if(x< -535||x> -430||z< -853||z> -696)return emit(poly)
+   if(!(x>=-535&&x<=-430&&z>=-853&&z<=-696||x>=-180&&x<=-129&&z>=-274&&z<=-201))return emit(poly)
    for(const [u,v,a,w,d] of cuts){
      if(abs(x-u)>d+14||abs(z-v)>d+14)continue
      const c=cos(a),s=sin(a)

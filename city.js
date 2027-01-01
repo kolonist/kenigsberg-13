@@ -489,7 +489,7 @@ function buildCity(){
   })
  }
  const grounds=gardens.survey()
- const landscaped=(x,z)=>exchange.plaza(x,z)||planning&&(grounds.reserved(x,z)||islandGarden(x,z)||memorialGarden(x,z)||bisonGarden(x,z)||europaForecourt(x,z)||squareGround(x,z))
+ const landscaped=(x,z)=>exchange.plaza(x,z)||planning&&(castleGround(x,z)||grounds.reserved(x,z)||islandGarden(x,z)||memorialGarden(x,z)||bisonGarden(x,z)||europaForecourt(x,z)||squareGround(x,z))
  const placeholders=new Set()
  function tree(x,z,size=1){
   if(!plant(x,z,.21*size))return
@@ -925,6 +925,7 @@ function buildCity(){
  for(const seg of baranovaRoads)seg[6]=3.06
  planning=false
  for(const fit of afterPlanting)fit()
+ castleHill(ctx)
  fightingBison(ctx)
  const memorialHeight=motherRussia(ctx)
  exchange.square(ctx)

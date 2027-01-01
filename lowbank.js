@@ -1082,13 +1082,13 @@ const lowbank=(()=>{
   }
   // The rounded brick volume at number 24 interrupts the long slab.
   for(let e of edges.slice(14,22))e.job(m=>{
-   const {i,L}=e
+   const {i,L,level}=e
    panel(m,0,.189,.044,L,H-.249,0xad4f34,7,L/2,H/3)
    const W=min(1.466,L*.593)
    panel(m,0,3.348,.078,W,20.778,0x5d727c,17,1,7)
    for(let y=3.355;y<24;y+=1.143)panel(m,0,y,.102,W,.077,0x4e4b46)
    for(let s of [-1,0,1])panel(m,s*W*.473,3.332,.115,.072,20.843,0x4e4b46)
-   if(i===17)front(m,0,0,.089,1.732,iron)
+   if(i===17)front(m,0,level(0),.089,1.732,iron)
    else pane(m,0,.767,.071,1.144,1.624,31)
    lip(m,0,H-.267,.027,L,.252,.214,0x8b3f2a)
   })

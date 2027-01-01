@@ -342,7 +342,10 @@ function entranceModel(m,id,portalOnly=false){
       box(s*3.79,14.895,.393,.784,.184,.814,cream);
       box(s*3.79,.511,.373,.783,1.085,.821,granite,21);
     }
-    panel(0,-.18,.224,6.87,11.4,0x62bbc9,17,1,1);
+    // Set the bottom rail above the paving. Leave the granite landing
+    // and door positions independent of the full-height glass.
+    const sill=.124;
+    panel(0,sill,.224,6.87,11.22-sill,0x62bbc9,17,1,1);
     for(let i=-3;i<=3;i++)box(i*1.137,5.55,.274,.049,11.12,.084,green);
     for(let i=0;i<9;i++)box(0,3.37+i*.96,.277,6.86,.049,.112,green);
     box(0,3.98+floor,.327,6.876,.63,.152,0xd1b384,11);

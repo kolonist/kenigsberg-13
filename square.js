@@ -159,7 +159,8 @@ const square=(()=>{
     strip(m,x,9.694,-.044,1.104,.104,ecru,.293)
    }
    for(let s of [-1,1]){
-    glazing(m,s*6.166,.315,.064,8.642,2.218,0x7d8e91,9)
+    const sill=max(.315,sillGrade(m,s*6.166,.064,8.642,base)+.156)
+    glazing(m,s*6.166,sill,.064,8.642,2.533-sill,0x7d8e91,9)
     strip(m,s*6.166,2.663,-.066,8.72,.628,dark,.48)
    }
    gate(m,0,.138,.093,1.972,dark)
@@ -188,7 +189,8 @@ const square=(()=>{
    wall(m,w,H,0x64686a,10,0x63473f,.552)
    if(w<6){
     if(w>2.65){
-     glazing(m,0,.513,.055,w-.212,H-.922,0x839fa9,3)
+     const sill=max(.513,sillGrade(m,0,.055,w-.212,base)+.142)
+     glazing(m,0,sill,.055,w-.212,H-.409-sill,0x839fa9,3)
      for(let q=1;q<9;q++)pane(m,0,q*1.996,.088,w-.102,.045,0xaab8b7)
     }
     return
@@ -205,7 +207,8 @@ const square=(()=>{
     pane(m,x+.065,4.629,.059,.06,7.821,0x969da4)
    }
    for(let y of [7.23,9.957])pane(m,0,y,.041,w,.066,0x333333)
-   glazing(m,0,.423,.031,w-.161,3.717,0x8c9793,Math.round(w/.872))
+   const sill=max(.423,sillGrade(m,0,.031,w-.161,base)+.138)
+   glazing(m,0,sill,.031,w-.161,4.14-sill,0x8c9793,Math.round(w/.872))
    pane(m,0,2.351,.061,w,.055,0x242a33)
    for(let j=0,n=Math.round(w/2.63);j<=n;j++){
     const x=(w-.436)*(j/n-.5)
@@ -221,13 +224,15 @@ const square=(()=>{
     }
     for(let s of [-1,1]){
      const X=15.241+s*1.613
-     m.box(X,H*.482,.093,2.482,H+.096,.702,0x34565d,17,5)
-     glazing(m,X,.341,.461,2.123,H-.759,0x749ea9,3)
+     const plinth=max(-.048,sillGrade(m,X,.444,2.482,base)+.122)
+     m.box(X,(H+plinth)/2,.093,2.482,H-plinth,.702,0x34565d,17,5)
+     const bottom=max(.341,sillGrade(m,X,.461,2.123,base)+.12)
+     glazing(m,X,bottom,.461,2.123,H-.418-bottom,0x749ea9,3)
      for(let j=0;j<9;j++)pane(m,X,j*2.027+.551,.489,2.189,.071,0x98b7bc)
      for(let u of [-1,1])strip(m,X+u*1.154,.187,.417,.098,H-.321,0xaab8b7,.114)
      m.box(X,H-.13,.149,2.497,.341,.801,ecru)
     }
-    gate(m,0,.13,.107,1.861,dark)
+    gate(m,0,max(.13,sillGrade(m,0,.107,1.861,base)+.042),.107,1.861,dark)
     steps(m,0,0,5.863)
     eave(m,0,3.066,6.237,.875,steel)
     // Original seasonal window graphics, two faded panels beside the lifts.
@@ -239,7 +244,7 @@ const square=(()=>{
    }else{
     const g=relief.grade(...f.at(0))-base
     steps(m,0,g,3.428)
-    gate(m,0,g+.171,.084,2.153,steel)
+    gate(m,0,max(g+.171,sillGrade(m,0,.084,2.153,base)+.042),.084,2.153,steel)
     strip(m,10.901,4.316,-.142,1.772,11.115,0xa33536,.403)
     for(let j=0;j<8;j++){
      const y=4.691+j*1.357

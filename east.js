@@ -16,7 +16,10 @@ function east(ctx,osm,k,n,p,t){
    ctx.lineWall(x,z,u,v,.063,hull)
    edges.push({x:(x+u)/2,z:(z+v)/2,L,a:a+PI,i:edges.length})
  },true)
- const door=edges.reduce((a,b)=>a.L>=b.L?a:b),ground=relief.grade(door.x,door.z)
+ const door=edges.reduce((a,b)=>a.L>=b.L?a:b),threshold=relief.grade(door.x,door.z)
+ // The kindergarten's entrance is at the bottom of the slope. Keep
+ // both floors level and let the stone foundation grow downhill.
+ const ground=garden?facadeDatum(p,threshold,.43):threshold
  ctx.spot(door.x+.47*sin(door.a),door.z+.47*cos(door.a),'locked',undefined,door.a)
  const ash=0x9c9489,pearl=0xcdc6b8,slate=0x56595f,iron=0x303036,roof=0x5d5a5d,snow=0xe6e5e3,
   lead=0x45494e,timber=0x652e27,white=0xf5f2e7,cream=0xffe6aa,brass=0xc79659,brick=0xad583e,plum=0x91452e
@@ -96,7 +99,7 @@ function east(ctx,osm,k,n,p,t){
    if(L<1)return
    raised(m,0,H-.177,-.081,L+.095,.183,.284,school?white:roof)
    m.flat(0,H+.019,.057,L+.174,.384,snow,3)
-   if(e===door&&!school)doorway(m,0,0,.066,bank||college||annex?timber:iron)
+   if(e===door&&!school)doorway(m,0,threshold-ground,.066,bank||college||annex?timber:iron)
  }
  // The raised wings face different streets. Place each roof by its outside
  // wall so that all eaves stay inside the corresponding return.
@@ -202,7 +205,8 @@ function east(ctx,osm,k,n,p,t){
          if(e===door&&!f&&abs(x)<1.583)continue
          const high=i===17&&j===5
          const h=high?2.196:1.814
-         pane(m,x,y,.08,w,h,r,0x4c3531,y<6)
+         const sill=f?y:max(y,grade(e,x-w/2)+.241,grade(e,x+w/2)+.241)
+         pane(m,x,sill,.08,w,h+y-sill,r,0x4c3531,y<6)
          if(i===17||f===0||i===7||i===9)arch(m,x,y+h,.114,w,.199,0x803e2c,iron,.131,6)
          else panel(m,x,y+h,.114,w+.093,.151,0x7d4230)
        }
@@ -410,8 +414,8 @@ function east(ctx,osm,k,n,p,t){
      }
    }
    if(e===door){
-     raised(m,0,2.607,-.025,3.216,.185,1.176,0x59818c)
-     raised(m,0,.033,.212,2.046,.205,.493,0x67696b)
+     raised(m,0,threshold-ground+2.607,-.025,3.216,.185,1.176,0x59818c)
+     raised(m,0,threshold-ground+.033,.212,2.046,.205,.493,0x67696b)
    }
  }
  function hall(m,e){
@@ -541,6 +545,7 @@ function east(ctx,osm,k,n,p,t){
    if(e.L>9.47&&(bank||school||mos||annex||house))job(e,drains,true)
    if(e===door){
      job(e,m=>{
+       m.y=threshold-ground
        m.shadow(0,.04,.406,3.698,2.352)
        m.box(-1.122,1.392,.177,.167,.381,.139,iron)
        panel(m,-1.122,1.466,.262,.111,.051,0xe8a451,-1)

@@ -30,7 +30,8 @@ function pond(ctx,osm,k,n,p,t){
    ctx.lineWall(x,z,u,v,.063,n*(n===1?3.62:2.68)+.34)
    edges.push({x:(x+u)/2,z:(z+v)/2,L,a:a+PI,i:edges.length})
  },true)
- const door=edges.reduce((a,b)=>a.L>=b.L?a:b),base=relief.grade(door.x,door.z)
+ const door=edges.reduce((a,b)=>a.L>=b.L?a:b),threshold=relief.grade(door.x,door.z)
+ const base=office?facadeDatum(p,threshold,.68):threshold
  // The widest edge can face the service yard. Register the customer
  // entrance as well when the two are on different streets.
  for(const e of new Set([door,diner?edges[1]:youth?edges[22]:door]))
@@ -135,7 +136,11 @@ function pond(ctx,osm,k,n,p,t){
    trim(m,0,H-.15,-.045,L+.093,.191,courtHouse?.329:.218,steel)
    m.flat(0,H+.051,.081,L+.152,.452,snow,3)
    if(L<2.1)return
-   if(door===e&&!tower&&!court&&(!row||site==='nursery'))entry(m,0,.074,station||store||diner?steel:long||wedding?white:0x4c4947,!diner&&!store&&!station)
+   if(door===e&&!tower&&!court&&(!row||site==='nursery')){
+     m.y=threshold-base
+     entry(m,0,.074,station||store||diner?steel:long||wedding?white:0x4c4947,!diner&&!store&&!station)
+     m.y=0
+   }
  }
  // Shallow steps follow the road slope while the canopy keeps a level lintel.
  function vestibule(m,e,x,c,gable=false){
@@ -451,7 +456,8 @@ function pond(ctx,osm,k,n,p,t){
        const count=front?4:2,d=L/count
        for(let j=0;j<count;j++){
          const x=d*(j+.5-count/2)
-         if(abs(x)>1.912||door!==e)strip(m,x,.337,.085,d*.791,2.973,steel)
+         const sill=max(.337,floorAt(e,x-d*.4,.085)+.128,floorAt(e,x+d*.4,.085)+.128)
+         if(abs(x)>1.912||door!==e)strip(m,x,sill,.085,d*.791,3.31-sill,steel)
          if(front){
            const h=floorAt(e,x,.259)
            trim(m,x-d*.483,-.671,.099,.211,4.416,.236,green)
@@ -611,12 +617,13 @@ function pond(ctx,osm,k,n,p,t){
      for(let l=0;l<floors;l++){
        if(!l&&(abs(x)<1.814&&door===e||stairs&&stairs.some(([u])=>abs(u-x)<1.756))||front&&l<2)continue
        const y=.819+step*l
+       const sill=l?y:max(y,floorAt(e,x-d/2,.08)+.414,floorAt(e,x+d/2,.08)+.414)
        if(end&&i===4&&j>0&&j<3||glazed){
          const open=r()<.128
-         panel(m,x,y-.198,.072,d-.067,1.787,open?0x544d46:0xc2c4cd,open?10:17)
-         if(open)panel(m,x,y+.019,.089,d*.589,1.151,0x73706c,16)
-         panel(m,x,y-.18,.111,d,.079,white)
-       }else pane(m,x,y,.078,j%3===0?1.291:.981,1.236,r)
+         panel(m,x,sill-.198,.072,d-.067,1.787+y-sill,open?0x544d46:0xc2c4cd,open?10:17)
+         if(open)panel(m,x,sill+.019,.089,d*.589,1.151+y-sill,0x73706c,16)
+         panel(m,x,sill-.18,.111,d,.079,white)
+       }else pane(m,x,sill,.078,j%3===0?1.291:.981,1.236+y-sill,r)
      }
    }
    for(let y=.275;y<H-.44;y+=step)panel(m,0,y,.093,L,.083,white)
@@ -721,8 +728,9 @@ function pond(ctx,osm,k,n,p,t){
      for(let l=0;l<(office?5:4);l++){
        if(!l&&(stair||retail||e===door&&abs(x)<1.618||office&&i===3&&abs(x)<1.615)||office&&i===3&&j>1&&j<5&&l>1)continue
        const y=(office?1.148:.69)+l*step
+       const sill=l?y:max(y,floorAt(e,x-.53,.094)+.242,floorAt(e,x+.53,.094)+.242)
        if(shops&&i===2)panel(m,x,y-.518,.051,d*.62,step,0xc45d33,6)
-       pane(m,x,stair?y-.482:y,.094,stair?.812:court?.944:1.482,1.468,r)
+       pane(m,x,stair?y-.482:sill,.094,stair?.812:court?.944:1.482,1.468+y-sill,r)
        if(!office&&!pair&&i%2===1&&l&&j%5===1){
          trim(m,x,y-.385,.021,d*.983,.143,.675,ash)
          trim(m,x,y-.25,.577,d*.966,.728,.068,l%2?stone:0xb17259,10)

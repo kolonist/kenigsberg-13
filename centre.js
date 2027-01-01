@@ -1111,7 +1111,9 @@ const centre=(()=>{
     ctx.job(x,z,m=>{
       for(let j=0;j<bays;j++){
         const w=(j+.5)*step-L*.5
-        for(let l=0;l<2;l++)pane(m,w,.28+l*2.7,.043,step-.041,2.52,tint(0x48839b,1+.17*sin(x+j*3)),27)
+        const sill=max(.28,grade(w-step/2)+.15,grade(w+step/2)+.15)
+        pane(m,w,sill,.043,step-.041,2.8-sill,tint(0x48839b,1+.17*sin(x+j*3)),27)
+        pane(m,w,2.98,.043,step-.041,2.52,tint(0x48839b,1+.17*sin(x+j*3)),27)
         pane(m,w-step*.5,.25,.053,.061,5.49,0x243849)
       }
       pane(m,0,2.86,.066,L,.288,0x1d3f56)

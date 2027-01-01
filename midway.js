@@ -596,8 +596,8 @@ const midway=(()=>{
    for(let j=0;j<n;j++){
     const X=(j+.5)*pitch-w/2
     const name=i===1?'ESTEL':['ОПТИКА','ВЕРТИКАЛЬ  •  ДВЕРИ','Бутыль','АПТЕКА'][j]
-    shop(m,X,y,.084,pitch-.09,2.184,5,0xa5532d,0x56372e,'',2)
-    m.approach(X,y+.0625,.463,2.13,steel)
+    shop(m,X,e.base(X),.084,pitch-.09,2.184,5,0xa5532d,0x56372e,'',2)
+    m.approach(X,e.base(X)+.0625,.463,2.13,steel)
     for(let q=0;q<4;q++)windowAt(m,X+(q-1.5)*pitch*.23,3.349,.079,pitch*.217,.915,q+j,0x918271,31)
     for(const high of [false,true]){
       const B=high?H-1.383:y+2.151,h=high?1.408:1.034
@@ -1221,7 +1221,9 @@ const midway=(()=>{
       for(let k=entry?1:0;k<N;k++){
         if(shed&&!long)break
         const W=min(d*.605,silo?.795:1.482)
-        windowAt(m,x,k*h+(shed?1.815:.761),.048,W,shed?.704:h-1.026,k+j*3,frame,31)
+        const y=k*h+(shed?1.815:.761)
+        const sill=osm===601604482&&!k?max(y,sillGrade(m,x,.048,W,e.datum)+.208):y
+        windowAt(m,x,sill,.048,W,(shed?.704:h-1.026)+y-sill,k+j*3,frame,31)
         if(mill||silo)cap(m,x,k*h+h-.093,.111,W+.377,.24,0xab644a)
       }
       if(entry){
@@ -1314,7 +1316,8 @@ const midway=(()=>{
   },true)
   const length=max(...edges.map(e=>e.w)),f=edges[face]
   const clinicDoor=district.doors.hospital
-  const g=style==='clinic'?relief.grade(...clinicDoor):relief.grade(f.x,f.z)
+  const origin=style==='clinic'?relief.grade(...clinicDoor):relief.grade(f.x,f.z)
+  const g=['stucco','panels','blue'].includes(style)?facadeDatum(p,origin,.534):origin
   ctx.job(f.x,f.z,m=>{
    m.at(0,0,0,H)
    if(osm===89634558){nurseryRoof(m,p);return}
@@ -1329,7 +1332,7 @@ const midway=(()=>{
    const y=base(0),lo=min(-.11,base(-w/2),base(w/2),y)-.391
    const long=w>=length*.73
    const dx=(clinicDoor[0]-x)*cos(a)-(clinicDoor[1]-z)*sin(a)
-   const e={style,w,i,H,N,nBays,c,col,base,y,front,long,osm,number,text,dx}
+   const e={style,w,i,H,N,nBays,c,col,base,datum:g,y,front,long,osm,number,text,dx}
    ctx.job(x,z,m=>{
     pane(m,0,lo,0,w+.003,H-lo,col,tex,w/4.44,(H-lo)/4.44)
     pane(m,0,lo,.011,w,.445-lo,0x746b63,21,w/2,.521)

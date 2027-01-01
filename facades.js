@@ -143,6 +143,32 @@ function frontDoor(m,k,style,number,street='',use='',store='',variant=0,porch=''
   }
  }
 }
+// Highest point along an opening, including terrain grid and diagonal
+// crossings. Each interval between crossings is a straight line.
+function facadeCrest(x,z,u,v){
+ let h=max(relief.grade(x,z),relief.grade(u,v))
+ for(const [a,b] of [[x,u],[z,v],[x+z,u+v]]){
+   for(let k=floor(min(a,b)/11)+1;k*11<max(a,b);k++){
+     const t=(k*11-a)/(b-a)
+     h=max(h,relief.grade(mix(x,u,t),mix(z,v,t)))
+   }
+ }
+ return h
+}
+// Local height above the highest ground directly below a sill.
+function sillGrade(m,x,z,w,base){
+ const X=m.x+z*m.s+x*m.c,Z=m.z+z*m.c-x*m.s
+ const u=w*.5*m.c,v=w*.5*m.s
+ return facadeCrest(X-u,Z+v,X+u,Z-v)-base-m.y
+}
+function facadeDatum(p,origin,allowance){
+ let h=origin
+ for(let i=0;i<p.length;i+=2){
+   const j=(i+2)%p.length
+   h=max(h,facadeCrest(p[i],p[i+1],p[j],p[j+1])-allowance)
+ }
+ return h
+}
 function urbanBlock(context,osm,style,n,p,top,door){
  const {wall,spot,light,lineWall,corners}=context
  const seed=osm%1327339,r=rng(seed),landmark=!!door

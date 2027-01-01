@@ -383,17 +383,21 @@ function houseOfSoviets({job,wall,projected,spots,light}){
      m.box(s*4.69,20.39,u*10.67,3.44,33.03,.22,0xbbd1dc,6)
      for(let i=0;i<5;i++)m.box(s*(3.25+i*.714),20.31,u*10.803,.05,33.12,.083,slate)
     }
-    m.box(s*7.61,18.99,0,9.25,31.18,5.647,0x5c7280,6)
-    for(let i=0;i<16;i++){
-      const y=5.21+i*1.856
-      m.box(s*12.28,y,0,.129,1.293,5.51,glass,27)
-      m.box(s*12.59,y-.91,0,.91,.39,5.56,slate,6)
+    // Broad elevations face Shevchenko and Moskovsky. The gaps and
+    // suspended corridors belong to the short ends facing the castle.
+    for(const y of [10.26,27.68]){
+     m.box(s*10.08,y,0,3.54,2.67,6.12,slate,6)
+     m.box(s*11.87,y+.14,0,.106,1.09,5.84,glass,27)
+     for(let i=-6;i<=6;i++)m.box(s*11.944,y+.14,i*.428,.076,1.18,.057,pale)
     }
-    for(let j=-2;j<=2;j++)m.box(s*12.4,19.3,j, .16,30.81,.091,iron)
-    for(let y of [10.26,27.68]){
-     m.box(0,y,s*6.79,6,2.67,3.54,slate,6)
-     m.box(0,y+.14,s*8.59,5.84,1.09,.106,glass,27)
-     for(let i=-6;i<=6;i++)m.box(i*.428,y+.14,s*8.697,.057,1.18,.076,pale)
+    m.box(s*10.62,13,0,7.88,1.96,6.17,0x829caa,6)
+    // Set-back service glazing below the projecting window banks.
+    m.box(s*9.54,3.48,0,7.6,2.36,5.89,0x393e3d,27)
+    for(const y of [2.77,3.64,4.52])m.box(s*13.39,y,0,.23,.112,5.95,pale)
+    m.box(0,19.5,s*6.66,6.1,31.76,7.8,slate,6)
+    for(let i of [-4,4]){
+     m.box(i*1.41,2.484,s*11.64,1.382,2.14,.167,0x484842,10)
+     for(let j=0;j<3;j++)m.box(i*1.41,2.06+j*.48,s*11.739,1.36,.035,.041,0x6a6259)
     }
     m.box(0,2,s*11.54,9.25,3.52,.243,iron)
     m.box(0,1.72,s*11.78,8.48,2.77,.25,glass,27)
@@ -412,14 +416,20 @@ function houseOfSoviets({job,wall,projected,spots,light}){
     for(let j=0;j<3;j++)m.tread(0,.104+j*.137,s*(12.974-j*.393),10.723,.188,.402,0x8c8173,21)
     m.guard(0,s*11.78,9,.51,3)
     for(let u of [-12.2,-7.95])m.box(u*s,4.03,0,.6,3,22.26,0xb7b0a5)
+    for(let j=0;j<4;j++)m.box(s*(8.1+j*1.61),1.81,-11.57,.14,3.52,.23,0xa99884,21)
+    for(let j=0;j<6;j++){
+     const y=37.42+.76*j
+     m.beam([-8-.36*s,y,3],[-8+.36*s,y+.76,3],.053,j%2?pale:0xac3d2c)
+    }
    }
-   for(let j=0;j<9;j++)m.cone(-8,36+j*.67,3,.32-.026*j,.3-.026*j,.69,j%2?pale:0xac3d2c,8)
+   for(const s of [-1,1])m.box(-8+s*.36,39.61,3,.069,4.91,.068,pale)
+   m.box(-8,36.98,3,1.86,1.17,1.76,iron,10)
    m.glow(-8,42,3,1.64,0xff3816)
  })
  // Bevelled precast frames, with recessed pairs of panes and a dark service floor.
- function bank(X,Z,a,side){
+ function bank(X,Z,a,side,center=false){
   job(X,Z,m=>{
-    const bays=side?5:4,pitch=side?1.66:1.982,span=bays*pitch
+    const bays=side?5:center?6:4,pitch=side?1.66:center?2.135:1.982,span=bays*pitch
     m.box(0,19.61,-1.23,span,31.29,2.35,0x626664,21)
     for(let y of [4.03,12.95,35.18])m.box(0,y,0,span+.16,1.927,.742,pale,6)
     for(let i=0;i<bays;i++){
@@ -429,7 +439,7 @@ function houseOfSoviets({job,wall,projected,spots,light}){
       const y=j<3?5.89+j*1.87:14.84+(j-3)*1.844
       const pt=(k,f)=>[x+[-1,1,1,-1][k]*pitch*(f?.323:.5),y+[-1,-1,1,1][k]*(f?.581:.921),f?.027:.441]
       for(let k=0;k<4;k++)m.quad(pt(k,0),pt((k+1)%4,0),pt((k+1)%4,1),pt(k,1),[pale,0xadbabe,0x818e95,0xb8c3c4][k])
-      m.quad(pt(0,1),pt(1,1),pt(2,1),pt(3,1),j===6&&i===1&&!side?0xc68a42:tint(glass,1+.29*sin(i*3+j*2)),27)
+      m.quad(pt(0,1),pt(1,1),pt(2,1),pt(3,1),j===6&&i===1&&!side&&!center?0xc68a42:tint(glass,1+.29*sin(i*3+j*2)),27)
       m.box(x,y,.066,.059,1.167,.081,slate)
      }
     }
@@ -439,6 +449,7 @@ function houseOfSoviets({job,wall,projected,spots,light}){
   },false,a,relief.grade(x,z))
  }
  for(let s of [-1,1]){
+  bank(x,z+s*10.846,s>0?0:PI,false,true)
   for(let u of [-1,1])bank(x+u*10.367,z+s*10.846,s>0?0:PI,false)
   for(let u of [-1,1])bank(x+s*14.622,z+u*6.66,s*PI/2,true)
   light(x,3.11,z+s*12,6,0xc0dcee)
@@ -671,5 +682,258 @@ function littleCitizens({job,wall,spots}){
     }
     castCitizen(m,y,who)
    },false,yaw)
+ }
+}
+
+// Reserve the paved square and the open western range during seeded planting.
+function castleGround(x,z){
+ return x>-166&&x< -3&&z> -264+.155*(x+3)&&z< -195+.143*(x+3)
+}
+function castleHill({job,projected,wall,lineWall,tree,light,corners}){
+ const {cut:[x,z,a,w,d],walk,court,beds,aisle,trees}=district.castleHill
+ const at=(u,v)=>[x+cos(a)*u+sin(a)*v,z-sin(a)*u+cos(a)*v]
+ const snow=0xdce1df,iron=0x293237,stone=0xb6aca0,wood=0x77523c
+ // The survey ring follows the outside of the masonry. Expose a smaller
+ // rectangle within it, with a solid coping tied to the same four edges.
+ const floorY=1.96
+ for(let side of [-1,1])for(let across of [false,true]){
+   const L=across?w:d,count=Math.ceil(L*2/2.5)
+   const edge=u=>across?at(u,side*d):at(side*w,u)
+   lineWall(...edge(-L),...edge(L),.29,1.15)
+   for(let j=0;j<count;j++){
+    const span=L*2/count,mid=-L+(j+.5)*span,[X,Z]=edge(mid)
+    const h=u=>relief.grade(...edge(mid+u)),l=-span/2,r=-l
+    job(X,Z,m=>{
+     const p=(u,v,y)=>[u,h(u)+y,v]
+     const b=(u,v)=>[u,floorY-.1,v]
+     for(const s of [-1,1]){
+      const v=.155*s
+      m.quad(b(l,v),b(r,v),p(r,v,.14),p(l,v,.14),0x726252,21,span/1.5,2)
+      m.quad(p(l,v,-.123),p(r,v,-.123),p(r,v,.152),p(l,v,.152),stone,21)
+     }
+     m.quad(p(l,-.16,.155),p(r,-.16,.155),p(r,.16,.155),p(l,.16,.155),snow,3)
+     for(const y of [.26,.987,1.136])m.beam(p(l,0,y),p(r,0,y),.04,iron)
+     m.box(l,h(l)+.65,0,.065,1.043,.065,iron)
+     for(let k=1;k<14;k++){
+       const u=l+k*span/14
+       m.box(u,h(u)+.605,0,.022,k%3?.77:1.034,.022,iron)
+     }
+    },false,a+(across?0:-PI/2),0)
+   }
+ }
+ // Fieldstone footings, spalled brick courses and irregular snow caps.
+ // Heights in the trench are independent of the street above.
+ function cellar(u,v,fn,detail=false){
+   job(...at(u,v),m=>{m.at(x,z,a);fn(m)},detail,0,floorY)
+ }
+ cellar(0,0,m=>{
+   m.flat(0,0,0,2*w+.2,2*d+.2,0x6a5141,8,2.4)
+   for(const s of [-1,1]){
+     m.box(s*6.66,.25,0,1.07,.59,40.31,0x85705b,21)
+     for(let j=0;j<14;j++){
+      const v=-18.83+j*2.88
+      m.flat(s*6.66,.55,v,1.02,2.61,j%3?0xb7af9f:0x9c9081,3)
+     }
+   }
+   for(const [u,v,l,b] of [[-2,-7,4.7,3.8],[3.6,4.8,3.5,4.4],[-1.3,15.2,5.1,3.2]]){
+    m.flat(u,.036,v,l,b,0x53646c,27)
+    for(let i=0;i<5;i++)m.flat(u-.4+i*.16,.046,v+.46*i-1,.85+.4*sin(i),.04,0xa7b0b0)
+   }
+ })
+ function ruin(u,v,L,along,H,width,seed){
+   const count=Math.ceil(L/.75),step=L/count
+   const pt=(t,s)=>along?[u+s,v+t]:[u+t,v+s]
+   cellar(u,v,m=>{
+    const rand=rng(seed)
+    for(let j=0;j<count;j++){
+     const [U,V]=pt((j+.5)*step-L/2,0)
+     const h=H+rand()*.21+.21*sin(j*.7+seed),b=width+.13*rand()
+     const block=(y,W,B,c,t)=>m.box(U,y,V,along?b:W,B,along?W:b,c,t)
+     block(h*.38-.03,step+.012,h*.76+.06,tint(0x9a8674,.84+rand()*.28),21)
+     block(h*.875,step+.01,h*.25,tint(0xab6142,.74+rand()*.47),7)
+     if(rand()>.15)m.flat(U,h+.012,V,along?b*.88:step,along?step:b*.88,snow,3)
+    }
+   })
+   cellar(u,v,m=>{
+    const rand=rng(seed+803)
+    for(let i=0;i<count*2;i++){
+     const [U,V]=pt((rand()-.5)*L,(i%2?1:-1)*width*.46),r=.13+.196*rand()
+     m.cone(U,.19+rand()*H*.48,V,r,.63*r,r*1.14,tint(0xc3ac91,.63+rand()*.53),6,21)
+    }
+   },true)
+ }
+ for(const s of [-1,1])ruin(s*5.68,1.83,34.4,true,s<0?1.72:2.79,1.02,48+s)
+ ruin(.42,1.4,29.3,true,1.62,.92,921)
+ for(const [i,v] of [-13,-8.6,-2.36,3.7,9.43,14.61,18.68].entries()){
+   ruin(-3.1,v,5.22,false,1.41+.36*(i%3),.84,113+i)
+   if(i!==3)ruin(3.71,v,3.55,false,1.75+.28*(i%3),.76,323+i)
+ }
+ // Curved base of the corner tower. Leave the broken sector open.
+ cellar(-2,-16,m=>{
+   for(let i=0;i<24;i++){
+    const phi=(i-4)*PI/14,H=2.21+.215*sin(i*.671)
+    const p=(k,r,y)=>[-1.47+r*cos(phi+k*PI/14),y,-15.58+r*sin(phi+k*PI/14)]
+    for(const r of [2.83,4.048]){
+     m.quad(p(0,r,0),p(1,r,0),p(1,r,H-.38),p(0,r,H-.38),0xa08c7a,21)
+     m.quad(p(0,r,H-.38),p(1,r,H-.38),p(1,r,H),p(0,r,H),0xa35237,7)
+    }
+    for(const k of [0,1])m.quad(p(k,2.83,0),p(k,4.048,0),p(k,4.048,H),p(k,2.83,H),0x885239,7)
+    m.quad(p(0,2.83,H),p(1,2.83,H),p(1,4.048,H),p(0,4.048,H),i%5?snow:stone,3)
+   }
+ })
+ // Broken barrel vault and the two plank crossings used during excavation.
+ for(const v of [-5.7,12.1])cellar(-2.61,v,m=>{
+   const p=(i,t,r)=>[-2.63+r*cos(i*PI/13),1.07+r*sin(i*PI/13),v+t]
+   for(let j=0;j<13;j++){
+    const back=1.39+.276*sin(j*9+v)
+    for(const r of [1.32,1.607])m.quad(p(j,-1.34,r),p(j+1,-1.34,r),p(j+1,back,r),p(j,back,r),0x965237,7)
+    for(const t of [-1.34,back])m.quad(p(j,t,1.32),p(j,t,1.607),p(j+1,t,1.607),p(j+1,t,1.32),j%3?0xbf714d:0x93492e,7)
+   }
+   for(const s of [-1,1])m.box(-2.63+s*1.47,.52,v,.313,1.13,2.7,0x846450,7)
+ })
+ for(const v of [-10.54,6.21])cellar(4,v,m=>{
+   for(const s of [-1,1]){
+    m.box(3.26,2.99,v+.48*s,6.17,.179,.124,wood,8)
+    for(const u of [.86,5.42])m.box(u,1.51,v+.48*s,.134,3.05,.136,wood,8)
+   }
+   for(let i=0;i<24;i++)m.box(.33+i*.255,3.125,v,.239,.102,1.21,tint(0xa48664,.87+.11*sin(i)),8)
+   for(const s of [-1,1])m.beam([.42,.053,v+s*.245],[1.68,3.4,v+s*.245],.056,iron)
+   for(let j=0;j<12;j++)m.box(.5+j*.103,.26+.273*j,v,.05,.043,.55,iron)
+ })
+ // Stone and granite inlays follow the triangles of the hill. Split long
+ // paving into independently streamed groups and keep world-space UVs.
+ function paving(points,y,color,size){
+   for(let i=0;i<points.length;i+=6){
+    const X=(points[i]+points[i+2]+points[i+4])/3,Z=(points[i+1]+points[i+3]+points[i+5])/3
+    projected(X,Z,m=>{
+      m.at()
+      for(let j=i;j<i+6;j+=2){
+       const U=points[j],V=points[j+1]
+       m.point([U,y,V],color,291,(U+.155*V)/size,(V-.155*U)/size)
+      }
+    })
+   }
+ }
+ paving(court,.038,0xa9a29a,1.38)
+ paving(walk,.044,0xbeb5a8,1.06)
+ for(const ring of beds)corners(ring,(X,Z,U,V,L,A)=>{
+   projected((X+U)/2,(Z+V)/2,m=>{
+    m.flat(0,.054,0,L+.06,.27,0x8b7867,21)
+    m.flat(0,.061,0,L,.131,snow,3)
+   },false,A)
+ },true)
+ function lane(X,Z,U,V,B){
+   const L=hypot(U-X,V-Z),A=Math.atan2(Z-V,U-X)
+   projected((X+U)/2,(Z+V)/2,m=>{
+    m.flat(0,.053,0,L,B,0xaf796d,291,1.06)
+    m.flat(0,.059,0,L,B*.68,0xbfb5aa,291,1.06)
+    for(const s of [-1,1])m.flat(0,.064,s*B*.348,L,.088,0x7d6159,21)
+   },false,A)
+ }
+ lane(-163,-213.88,-89,-204.11,5.55)
+ lane(-146.1,-257.65,-150.49,-212.28,1.49)
+ lane(-92,-207,-88.71,-239,4.27)
+ for(const [X,Z,r] of [[-161.76,-213.84,4.13],[-141.6,-211.13,2.99],[-119.49,-208.17,2.93]]){
+   projected(X,Z,m=>{
+    for(let j=0;j<32;j++){
+     const p=(i,b,y)=>[r*b*cos(i*PI/16),y,r*b*sin(i*PI/16)]
+     m.quad(p(j,.77,.07),p(j,1,.07),p(j+1,1,.07),p(j+1,.77,.07),0xa96758,21)
+     m.tri([0,.071,0],p(j,.77,.071),p(j+1,.77,.071),0xc0ad95,21)
+    }
+   })
+ }
+ // Swan-neck lanterns stand on the inner side of the iron rail.
+ function lantern(X,Z,A){
+   wall(X,Z,.29,.29,4.26)
+   job(X,Z,m=>{
+    m.cone(0,.01,0,.157,.109,.566,iron,8)
+    m.cone(0,.56,0,.074,.048,3.38,iron,8)
+    for(let i=0;i<9;i++){
+      const p=j=>[.497-.497*cos(PI*j/9),3.94+.494*sin(PI*j/9),0]
+      m.beam(p(i),p(i+1),.049,iron)
+    }
+    m.beam([0,3.32,0],[.44,4.41,0],.035,iron)
+    m.cone(.991,3.86,0,.263,.064,.148,iron,8)
+    m.cone(.991,3.54,0,.122,.186,.32,0xffdeb1,8,-1)
+    m.cone(.991,3.47,0,.051,.157,.07,iron,8)
+    m.glow(.991,3.7,0,.9,0xf8c07e)
+   },false,A)
+   light(X+.99*cos(A),3.62,Z-.99*sin(A),6.23,0xffd69a)
+ }
+ for(let j=-2;j<=2;j++)lantern(...at(w+3.28,j*8.46),a+PI)
+ for(let j=0;j<6;j++)lantern(-157+j*11.65,-211.13+j*1.53,PI/2)
+ // Retained fragment along Moskovsky, below the red paving.
+ for(const [X,Z,U,V] of [[-155.6,-210.7,-156.8,-205.9],[-156.8,-205.9,-144.4,-204.7],[-144.4,-204.7,-126.7,-203.7],[-126.7,-203.7,-116.7,-202.2]]){
+   const L=hypot(U-X,V-Z),A=Math.atan2(Z-V,U-X)
+   lineWall(X,Z,U,V,.72,.83)
+   projected((X+U)/2,(Z+V)/2,m=>{
+    const n=Math.ceil(L/.75)
+    for(let j=0;j<n;j++){
+     const u=((j+.5)/n-.5)*L,h=.57+.18*sin(2.42*j)
+     m.box(u,h/2,0,L/n+.01,h,.71,0x966449,7)
+     m.flat(u,h+.008,0,L/n,.64,snow,3)
+    }
+   },false,A)
+ }
+ // The old plan remains reachable on both sides at its saved position.
+ job(-101.81,-203,m=>{
+   for(const s of [-1,1])m.box(1.15*s,.94,0,.085,2.24,.104,iron)
+   m.box(0,1.41,0,2.82,.81,.106,iron)
+   for(const s of [-1,1])m.label(0,1.42,.059*s,2.71,.56,'КОРОЛЕВСКИЙ ЗАМОК','#e6dac2','#50372b',s<0?PI:0,'enamel')
+ })
+ lineWall(-103.19,-203,-100.43,-203,.16,2)
+ // Keep two long aisles open. The row on Shevchenko is separated from
+ // traffic by a grass verge. The central corridor frames the lit windows.
+ const [[X,Z],[U,V]]=aisle,A=Math.atan2(U-X,V-Z)
+ const lot=(u,v)=>[X+u*cos(A)+v*sin(A),Z-u*sin(A)+v*cos(A)]
+ // Older square concrete panels and patched expansion joints under the bays.
+ for(let i=0;i<13;i++)for(let j=0;j<4;j++){
+   projected(...lot(i*5.31+3.46,j*5.31-3.98),m=>{
+     m.flat(0,.042,0,5.29,5.29,tint(0xaca69e,1+.046*sin(i+11*j)),291,1.327)
+     for(const side of [-1,1]){
+       m.flat(side*2.53,.045,0,.173,5.29,0x776e64,21)
+       m.flat(0,.045,side*2.53,4.9,.173,0x776e64,21)
+     }
+   },false,A)
+ }
+ for(const [first,last,v] of [[3,69,-4.36],[5,68,4.03],[5,66,13.69],[-76,-12,.2],[-39,-17,9.5]]){
+   for(let j=first;j<last;j+=2.66){
+    projected(...lot(j,v),m=>{
+     m.flat(0,.048,0,.071,4.6,0xc3bca7,21)
+     m.flat(.266,.049,2.28,.6,.078,0xc3bca7,21)
+     if((j-first)%13<2.66)for(const s of [-1,1])m.flat(.79+s*.55,.054,.1,.077,3.66,0x776b61,1)
+    },false,A)
+   }
+ }
+ for(const [u,v,id,k,plate] of [[9.65,-4.36,4,0xbabab2,'Н 385 АС  39'],[15,4,2,0x46514f,'С 649 ЕХ  39'],[40.2,-4.36,0,0x757887,'К 304 ЕН  39'],[48.89,13.69,5,0x493935,'Е 397 ОХ  39'],[-24.4,.2,9,0x879597,'Т 551 ОН  39'],[-51,.2,1,0x722e25,'А 198 ХЕ  39']]){
+   const [q,b]=lot(u,v),yaw=A+(id%2?PI:0)
+   const [W,L,,,,H]=coachwork[id]
+   lineWall(...lot(u,v-L+W),...lot(u,v+L-W),2*W,H)
+   job(q,b,m=>winterCar(m,id,k,plate),false,yaw)
+ }
+ for(const u of [1,65,-68]){
+   const [q,b]=lot(u,-6.27)
+   wall(q,b,.115,.115,2.76)
+   job(q,b,m=>{
+    m.box(0,1.3,0,.068,2.76,.068,0x657077,10)
+    m.box(0,2.47,0,.697,.711,.069,iron)
+    m.label(0,2.47,-.041,.665,.672,'P','#fafafa','#214f93',PI,'enamel')
+    m.box(0,2.47,.046,.64,.675,.013,0x7f888b,10)
+   },false,A)
+ }
+ // Tall concrete hoarding around the plinth. The gap in front of the
+ // notice stays aligned with the two stair flights and the playable door.
+ for(const s of [-1,1])for(let j=0;j<5;j++){
+   const X=-51+s*(6.85+j*2.21),Z=-236.18
+   lineWall(X-1.11,Z,X+1.11,Z,.191,1.77)
+   job(X,Z,m=>{
+    m.box(0,.85,0,2.19,1.83,.183,0x99978c,21)
+    m.box(1.047,.888,0,.118,1.91,.28,0x666560,21)
+    m.box(0,1.815,0,2.21,.098,.26,snow,3)
+    for(let i=0;i<3;i++)m.box(0,.41+i*.52,-.093,1.923,.401,.032,tint(0x838071,.97+.065*sin(j+i)),21)
+   })
+ }
+ for(const [[q,b],[r,t],n] of [[...trees,10],[lot(7,-8.31),lot(69,-8.31),9]]){
+   for(let i=0;i<=n;i++)tree(mix(q,r,i/n),mix(b,t,i/n),1.15+.19*sin(i*17))
  }
 }

@@ -150,8 +150,11 @@ const {north,victorySquare,motherRussia,memorialGarden,europaSquareDoor,europaPa
     const start=s<0?.42:-1.27
     for(let i=0;i<8;i++){
      const x=start+(i-3.5)*2.144
-     if((s>0&&i===6)||(s<0&&i===4))glassDoor(m,x,.085,.08,1.385,2.107,0xe5dcbe)
-     else windowBay(m,x,.4,.037,1.192,1.82,ivory,29)
+     if((s>0&&i===6)||(s<0&&i===4))glassDoor(m,x,sillGrade(m,x,.08,1.385,base)+.048,.08,1.385,2.107,0xe5dcbe)
+     else{
+      const sill=max(.4,sillGrade(m,x,.037,1.192,base)+.18)
+      windowBay(m,x,sill,.037,1.192,2.22-sill,ivory,29)
+     }
      for(let j=0;j<3;j++)windowBay(m,x,2.843+2.557*j,.047,1.224,1.677,ivory,(i+j*3)%3?30:16)
      windowBay(m,x,10.686,.055,.953,.434,ivory,16,false)
     }
@@ -206,6 +209,45 @@ const {north,victorySquare,motherRussia,memorialGarden,europaSquareDoor,europaPa
  // old façade on the square, and sits on the slope beyond the arcade.
  function railway(ctx,p,t){
   const front=edge(p,2),base=relief.grade(front.x,front.z)
+  // White winter decal across the glass. Leave the mullions and
+  // the door leaves clear on both sides of the entrance.
+  function winter(m,x){
+   const white=0xe7ede9,glass=0x51616a
+   const pt=(u,v)=>[x+u,v,.086]
+   const mark=(u,v,w,h,c=white)=>pane(m,x+u,v,.086,w,h,c)
+   const line=(u,v,a,b,h)=>{
+    m.quad(pt(u,v),pt(a,b),pt(a,b+h),pt(u,v+h),white)
+   }
+   for(let j=0;j<20;j++){
+    const u=j*.18-1.8
+    line(u,.92+.06*sin(j*.91),u+.18,.92+.06*sin((j+1)*.91),.046)
+   }
+   for(const [u,h] of [[-.37,.7],[.18,1.31],[.67,.88],[1.29,1.59],[1.64,.74]]){
+    mark(u,1.002,.054,h*.28)
+    for(let i=0;i<4;i++){
+     const y=1.09+h*i*.22,w=h*(.26-.052*i)
+     m.tri(pt(u-w,y),pt(u+w,y),pt(u,y+.36*h),white)
+    }
+   }
+   mark(-1.16,1.26,1.32,.126)
+   mark(-1.29,1.38,.938,.365)
+   mark(-.735,1.386,.377,.692)
+   mark(-.715,2.079,.535,.059)
+   mark(-1.63,1.73,.124,.345)
+   mark(-1.63,2.027,.215,.067)
+   mark(-1.058,1.715,.167,.147)
+   m.tri(pt(-1.851,1.26),pt(-1.67,1.26),pt(-1.67,1.46),white)
+   pane(m,x-.732,1.817,.089,.215,.194,glass)
+   for(const [u,r] of [[-1.595,.104],[-1.28,.151],[-.763,.184]]){
+    disc(m,x+u,1.216,.091,r,white,12)
+    disc(m,x+u,1.216,.093,r*.61,glass,10)
+    disc(m,x+u,1.216,.095,.033,white,6)
+   }
+   line(-1.59,1.199,-.766,1.199,.035)
+   for(const [u,v,r] of [[-1.49,2.211,.107],[-1.28,2.387,.161],[-.96,2.533,.202],[-.574,2.531,.236],[-.26,2.64,.184],[.084,2.852,.177],[.36,2.899,.102]]){
+    disc(m,x+u,v,.086,r,white,10)
+   }
+  }
   section(ctx,p,t,base,4.14,(f,i)=>{
    face(ctx,f,base,m=>{
     const W=f.L,n=i%2?1:6,step=W/n
@@ -217,6 +259,13 @@ const {north,victorySquare,motherRussia,memorialGarden,europaSquareDoor,europaPa
      pane(m,x,.283,.041,step-.155,2.981,steel)
      for(let k=-2;k<=2;k++)pane(m,x+k*(step-.31)/5,.793,.068,(step-.69)/5,2.384,0x69838c,17)
      pane(m,x,2.626,.09,step-.214,.068,0x42474a)
+     if(i===2&&j===4)winter(m,x)
+     if(i===2&&j===1)for(let k=-1;k<=1;k++){
+      const u=x+k*(step-.31)/5
+      pane(m,u,1.14,.085,.59,1.258,0xe9e9dc)
+      pane(m,u,2.222,.088,.532,.129,0xa43d35)
+      for(let r=0;r<12;r++)pane(m,u,1.24+.079*r,.088,.47,.022,r%4?0x66717b:0x343e45)
+     }
      band(m,x-step*.5+.121,-.931,0,.251,4.32,pale,.178)
      if(i===2&&(j===2||j===3)){
       glassDoor(m,x,-.113,.104,1.927,2.651,steel,0x73838b)
@@ -235,9 +284,24 @@ const {north,victorySquare,motherRussia,memorialGarden,europaSquareDoor,europaPa
    })
   })
   latch(ctx,front,-front.L/12)
+  // Narrow paved strip follows the approach grade, including the sill.
+  ctx.projected(...front.at(0,2.43),m=>{
+   m.flat(0,.042,0,front.L,4.86,0xbcbcc0,291,front.L/1.26,3.86)
+   for(let i=-5;i<=5;i++)for(let j of [-1,1]){
+    m.flat(i*2.35,.052,j*1.28,.848,.848,0x63696c,21)
+   }
+  },false,front.a)
   // Two independent slatted benches, both tucked against the wall.
   for(const s of [-1,1]){
    const u=s*9.472
+   const [X,Z]=front.at(s*6.047,.54)
+   ctx.wall(X,Z,.25,.25,3.94)
+   ctx.job(X,Z,m=>{
+    m.cone(0,-.045,0,.105,.087,3.891,0xb8bec3,8)
+    m.cone(0,-.045,0,.147,.147,.231,steel,8)
+    m.box(0,3.812,0,.643,.128,.302,steel)
+    m.flat(0,3.735,0,.561,.215,warm,-1)
+   },false,front.a)
    ctx.lineWall(...front.at(u-1.534,.54),...front.at(u+1.534,.54),.487,.884)
    face(ctx,front,relief.grade(...front.at(u)),m=>{
     for(const j of [-1,1]){
@@ -245,8 +309,8 @@ const {north,victorySquare,motherRussia,memorialGarden,europaSquareDoor,europaPa
      m.beam([1.176*j,.457,.674],[1.176*j,-.121,.312],.073,steel,10)
      m.beam([1.176*j,.397,.38],[1.176*j,.948,.26],.069,steel,10)
     }
-    for(let n=0;n<6;n++)m.box(0,.468+n*.085,.398-n*.021,3.11,.062,.063,0x9ca5a9,10)
-    for(let n=0;n<4;n++)m.box(0,.446,.411+n*.093,3.11,.058,.081,0xb7bdbe,10)
+    for(let n=0;n<6;n++)m.box(0,.468+n*.085,.398-n*.021,3.11,.062,.063,0xa57e58,10)
+    for(let n=0;n<4;n++)m.box(0,.446,.411+n*.093,3.11,.058,.081,0xb99872,10)
    },true,u)
   }
  }
@@ -317,11 +381,12 @@ const {north,victorySquare,motherRussia,memorialGarden,europaSquareDoor,europaPa
     const n=i?14:3,pitch=w/n
     for(let j=0;j<n;j++){
      const x=(j+.5-n*.5)*pitch
-     pane(m,x,.444,.023,pitch-.126,2.965,0x758588,17)
+     const sill=max(.444,sillGrade(m,x,.023,pitch-.126,base)+.122)
+     pane(m,x,sill,.023,pitch-.126,3.409-sill,0x758588,17)
      for(let r=0;r<4;r++)windowBay(m,x,4.163+2.274*r,.048,pitch*.54,1.716,0xc3ac84,r===2?16:30,r<3)
      if(i===1){
       band(m,x-pitch*.5,3.218,0,.132,10.437,0xb29876,.161)
-      if(j%3===0)glassDoor(m,x,-.037,.148,1.583,2.46,0x5c5140)
+      if(j%3===0)glassDoor(m,x,sillGrade(m,x,.148,1.583,base)+.046,.148,1.583,2.46,0x5c5140)
      }
     }
     for(const [y,h,k] of [[3.396,.264,0x735132],[3.745,.165,ivory],[13.112,.329,0x756049],[13.444,.244,0x977257]]){
@@ -921,23 +986,32 @@ const {north,victorySquare,motherRussia,memorialGarden,europaSquareDoor,europaPa
     m.box(0,.874,s*d,4.134,.69,.237,slate)
    }
   })
-  for(const [X,Z] of [[-522.13,-833.13],[-520.26,-831.94],[-513.55,-829.58]]){
-   const g=axis(X,Z,2.728)
-   ctx.lineWall(...g.at(-.744,0),...g.at(.744,0),.894,1.09)
-   ctx.projected(...g.at(0,12.5),m=>rail(m,.102,26),false,g.a)
-   face(ctx,g,relief.grade(X,Z),m=>{
+  const g=axis(-516.91,-831.46,2.728)
+  const poles=[0,12,24,40,53,66,79,92]
+  const tracks=[[-522.13,-833.13],[-520.26,-831.94],[-513.55,-829.58]].map(([X,Z])=>{
+   const dx=X-g.x,dz=Z-g.z
+   return [dx*cos(g.a)-dz*sin(g.a),dx*sin(g.a)+dz*cos(g.a)]
+  })
+  // The northern rim cuts the three tracks obliquely. Keep the two
+  // lengths of ballast separate and leave the seven-metre fault open.
+  const rim=edge(district.edge,19)
+  const distance=(X,Z)=>(X-rim.x)*sin(rim.a)+(Z-rim.z)*cos(rim.a)
+  const advance=cos(g.a-rim.a)
+  for(const [u,start] of tracks){
+   const cut=-distance(...g.at(u))/advance
+   for(const [from,to] of [[start-.5,cut-.54],[cut+9.4,poles.at(-1)]]){
+    ctx.projected(...g.at(u,(from+to)/2),m=>rail(m,.102,to-from),false,g.a)
+   }
+   ctx.lineWall(...g.at(u-.744,start),...g.at(u+.744,start),.894,1.09)
+   face(ctx,g,relief.grade(...g.at(u,start)),m=>{
     for(const s of [-1,1]){
      m.beam([s*.476,.154,1.217],[s*.476,.987,0],.134,iron)
      m.box(s*.476,.555,0,.115,.938,.13,iron)
     }
     m.box(0,.955,0,1.71,.234,.236,0xb7382d)
     for(const j of [-1,0,1])pane(m,j*.58,.861,-.124,.253,.186,ivory)
-    m.box(0,4.769,12,.028,.022,25,iron)
-    for(let j=0;j<2;j++)m.beam([0,5.494,j*12],[0,4.914,j*12+6],.021,iron)
-    for(let j=0;j<2;j++)m.beam([0,4.914,j*12+6],[0,5.494,j*12+12],.021,iron)
-   })
+   },false,u,start)
   }
-  const g=axis(-516.91,-831.46,2.728)
   // Split platform height and walking surface share the same local datum.
   const [px,pz]=g.at(0,11.44),ph=relief.grade(px,pz)
   ctx.stair?.(px,pz,g.a,-2.052,2.052,-13.4,13.4,.48,1,0,ph)
@@ -951,14 +1025,70 @@ const {north,victorySquare,motherRussia,memorialGarden,europaSquareDoor,europaPa
    }
    for(const s of [-1,1])m.flat(s*1.748,.486,0,.17,26.8,0xffcf5a)
   },false,g.a)
-  for(let j=0;j<3;j++){
-   const [X,Z]=g.at(0,12*j)
-   ctx.wall(X,Z,.32,.32,6)
+  // Barrel roofs end short of the fault and clear the crossarms.
+  // Align the centre supports with the two existing masts.
+  for(const u of [0,7.63]){
+   const W=u?1.46:1.923
+   if(u)ctx.projected(...g.at(u,9.9),m=>{
+     m.flat(.36,.044,0,3.04,23.28,0xaca59c,291,1.08)
+     m.flat(-1.04,.052,0,.14,23.28,0xe3b349)
+   },false,g.a)
+   for(const d of [0,6,12]){
+    const [X,Z]=g.at(u,d)
+    if(u||d===6)ctx.wall(X,Z,.28,.28,4.23)
+   }
+   face(ctx,g,ph,m=>{
+    const rib=(j,z)=>[W*j/4,3.535+.688*(1-(j/4)**2),z]
+    for(let j=-4;j<4;j++){
+     m.quad(rib(j,-1.62),rib(j+1,-1.62),rib(j+1,14.18),rib(j,14.18),
+      j%2?0x4c5c61:0x445861,10,.5,6)
+    }
+    for(const j of [-4,-2,0,2,4])m.beam(rib(j,-1.62),rib(j,14.18),.068,steel)
+    for(const d of [-1.62,0,3,6,9,12,14.18]){
+     for(let j=-4;j<4;j++){
+      const a=rib(j,d),b=rib(j+1,d)
+      m.quad(a,b,[b[0],b[1]-.093,d],[a[0],a[1]-.093,d],steel)
+     }
+    }
+    for(const d of [0,6,12]){
+     if(u||d===6)m.box(0,1.947,d,.168,4.611,.171,0x4d6358)
+     for(const s of [-1,1]){
+      m.beam([0,2.846,d],rib(s*4,d),.087,steel)
+      m.beam([0,3.576,d],rib(s*2,d),.065,steel)
+     }
+     m.box(0,3.613,d,W*1.98,.089,.076,steel)
+    }
+    for(const s of [-1,1]){
+     m.box(s*W,3.496,6.28,.116,.16,15.8,steel)
+     m.box(s*.52,3.807,6.28,.087,.089,15.8,steel)
+     m.flat(s*.52,3.758,6.28,.065,15.79,0xcacccd,-1)
+    }
+   },false,u)
+  }
+  // The longer span clears both banks. Anchor the contact and messenger
+  // wires at the same mast heights, with a dropper at midspan.
+  for(const [i,d] of poles.entries()){
+   const [X,Z]=g.at(0,d),h=relief.grade(X,Z)
+   if(d<=24)ctx.wall(X,Z,.32,.32,6)
    ctx.job(X,Z,m=>{
     m.box(0,2.953,0,.204,6.11,.18,0x4d6358)
-    m.box(1.72,5.431,0,11.43,.123,.119,0x42514b)
+    m.box(1.03,5.431,0,10.38,.123,.119,0x42514b)
     for(const s of [-1,1])m.beam([0,4.37,0],[s*2.236,5.431,0],.107,steel)
-    for(let i of [-3.6,3.58,5.74])m.cone(i,4.711,0,.089,.129,.728,iron,6)
+    for(const [u] of tracks){
+     m.beam([u,4.769,0],[u,5.431,0],.076,iron)
+     if(!i)continue
+     const prev=poles[i-1],L=d-prev,y=relief.grade(...g.at(0,prev))-h
+     const A=[u,5.48+y,-L],B=[u,4.91+y/2,-L/2],C=[u,5.48,0]
+     const wire=(a,b)=>{
+      const side=(p,s)=>[p[0]+s*.016,p[1],p[2]]
+      const up=(p,s)=>[p[0],p[1]+s*.016,p[2]]
+      for(const edge of [side,up])m.quad(edge(a,-1),edge(a,1),edge(b,1),edge(b,-1),iron)
+     }
+     wire(A,B)
+     wire(B,C)
+     wire([u,4.769+y,-L],[u,4.769,0])
+     m.beam(B,[u,4.769+y/2,-L/2],.023,iron)
+    }
    },false,g.a)
   }
  }
@@ -1165,12 +1295,14 @@ const {north,victorySquare,motherRussia,memorialGarden,europaSquareDoor,europaPa
     if(i===5||i===6){
      // The two glazed shop walls turn slightly at the open portico.
      const s=i===6?-1:1,span=w-4.32,x=s*(w-span)/2
-     curtain(m,x,.13,.073,span,8.52,6,6,0x93c5db,0x506365)
+     const sill=max(.13,sillGrade(m,x,.073,span,base)+.146)
+     curtain(m,x,sill,.073,span,8.65-sill,6,6,0x93c5db,0x506365)
      band(m,s*(w/2-.117),0,.113,.253,8.786,nickel,.217)
      const u=-s*span/2
      pane(m,u,-.12,.045,4.32,8.872,0x283335)
-     curtain(m,u,.078,.073,4.29,8.656,4,4,0x567685,steel)
-     glassDoor(m,u,.058,.162,2.369,2.568,0x364548,pale)
+     const edgeSill=max(.078,sillGrade(m,u,.073,4.29,base)+.138)
+     curtain(m,u,edgeSill,.073,4.29,8.734-edgeSill,4,4,0x567685,steel)
+     glassDoor(m,u,max(.058,sillGrade(m,u,.162,2.369,base)+.05),.162,2.369,2.568,0x364548,pale)
      if(i===6){
       disc(m,x-1.837,4.247,.167,.479,0xd78e33)
       disc(m,x-1.837,4.247,.181,.324,0x674529)
@@ -1197,12 +1329,14 @@ const {north,victorySquare,motherRussia,memorialGarden,europaSquareDoor,europaPa
        m.label(u,7.551,.133,6.36,1.281,brand,'#edebd8',j===3?'#3e5b72':'#48403c',0,'glass')
       }
       if(j===5||j===4){
-       curtain(m,u,.343,.057,7.40,5.221,5,3,0x7da2a9,steel)
+       const sill=max(.343,sillGrade(m,u,.057,7.40,base)+.141)
+       curtain(m,u,sill,.057,7.40,5.564-sill,5,3,0x7da2a9,steel)
        glassDoor(m,u,relief.grade(...f.at(u))+.037-base,.123,2.62,2.629,0x796f63,pale)
       }
      }
-     curtain(m,24.234,.053,.077,5.355,2.941,4,2,0x769fa7,steel)
-     glassDoor(m,24.234,.042,.163,2.284,2.382,steel,pale)
+     const sill=max(.053,sillGrade(m,24.234,.077,5.355,base)+.136)
+     curtain(m,24.234,sill,.077,5.355,2.994-sill,4,2,0x769fa7,steel)
+     glassDoor(m,24.234,max(.042,sillGrade(m,24.234,.163,2.284,base)+.044),.163,2.284,2.382,steel,pale)
      m.box(-3.821,3.864,2.736,13.466,.517,5.658,stone,11)
      m.box(-3.821,4.126,2.736,13.571,.077,5.776,snow,3)
      m.label(-3.84,4.795,5.419,5.333,1.278,'Radisson','#ddebeb','#204263',0,'glass')
@@ -1395,17 +1529,18 @@ const {north,victorySquare,motherRussia,memorialGarden,europaSquareDoor,europaPa
   for(let i=0,n=Math.ceil(w/4);i<=n;i++)pane(m,w*(i/n-.5),h,.068,.071,top,pale)
   pane(m,0,h+top-.086,.074,w,.123,snow)
  }
- function bankWing(m,w,H,side){
+ function bankWing(m,w,H,side,base){
   const n=side?3:5,S=w/n,h=8.206
   pane(m,0,-1.47,0,w,H+1.462,0x673f34,7,w/3,H/3)
   pane(m,0,h,.019,w,H-h,0xecd2a2,11,w/7,(H-h)/7)
   for(let j=0;j<n;j++){
    const x=(j-(n-1)*.5)*S
-   curtain(m,x,-.16,.031,S-.527,7.237,4,4,0x70b0aa,0x406267)
+   const sill=max(-.16,sillGrade(m,x,.031,S-.527,base)+.143)
+   curtain(m,x,sill,.031,S-.527,7.077-sill,4,4,0x70b0aa,0x406267)
    band(m,x,2.573,0,S-.125,.319,0x945c46,.172)
    band(m,x,5.08,0,S-.125,.246,0x956356,.172)
    if(j===1&&!side){
-    glassDoor(m,x,.052,.14,2.101,2.428,0x445556,pale)
+    glassDoor(m,x,max(.052,sillGrade(m,x,.14,2.101,base)+.044),.14,2.101,2.428,0x445556,pale)
     m.box(x,2.766,.701,3.664,.271,1.554,0x78554a,11)
     m.box(x,2.944,.659,3.728,.094,1.677,snow,3)
    }
@@ -1534,7 +1669,7 @@ const {north,victorySquare,motherRussia,memorialGarden,europaSquareDoor,europaPa
   section(ctx,p,t,base,H,(f,i)=>{
    const w=f.L
    face(ctx,f,base,m=>{
-    if(i===9)return bankWing(m,w,H,false)
+    if(i===9)return bankWing(m,w,H,false,base)
     if(i===8){
      pane(m,0,-.939,0,w,H+.939,0x967753,11,w/7,H/7)
      for(let j=0;j<4;j++)curtain(m,-2.781+6.029*j,1.47,.055,4.712,11.741,4,6,0x808a84,steel)
@@ -1550,7 +1685,8 @@ const {north,victorySquare,motherRussia,memorialGarden,europaSquareDoor,europaPa
      for(const [j,label] of ['MAAG','ЛЭТУАЛЬ','Спортмастер'].entries())
        brand(m,-9.86+5.25*j,H+.84,4.83,label)
     }else if(i===1||i===10){
-     curtain(m,0,.084,.038,w-.345,13.862,3,8,0x7ca7b4,steel)
+     const sill=max(.084,sillGrade(m,0,.038,w-.345,base)+.188)
+     curtain(m,0,sill,.038,w-.345,13.946-sill,3,8,0x7ca7b4,steel)
     }else if(i===2){
      const pitch=(w/2+4)/7
      for(let j=0;j<7;j++)mallBay(m,-4+(j+.5)*pitch,pitch,level-.063,j)
@@ -1562,7 +1698,10 @@ const {north,victorySquare,motherRussia,memorialGarden,europaSquareDoor,europaPa
      const n=7
      for(let j=0;j<n;j++){
        const u=(j+.5)*w/n-w/2
-       if(j<3)curtain(m,u,-.96,.081,w/n-.86,7.91,4,5,0x61929d,iron)
+       if(j<3){
+        const sill=max(-.96,sillGrade(m,u,.081,w/n-.86,base)+.14)
+        curtain(m,u,sill,.081,w/n-.86,6.95-sill,4,5,0x61929d,iron)
+       }
        else{
         for(let r=0;r<3;r++)curtain(m,u,2.19+r*3.56,.082,w/n-2.37,1.57,5,1,0x536874,steel)
         if(j===5)glassDoor(m,u,-.563,.142,2.41,2.48,iron,pale)
@@ -1582,7 +1721,7 @@ const {north,victorySquare,motherRussia,memorialGarden,europaSquareDoor,europaPa
      ctx.light(u,6.83,v,4.07,0xffd0ae)
     }
    }
-   if(i===8)face(ctx,f,base,m=>bankWing(m,15.867,H,true),false,-w*.5+7.933,.135)
+   if(i===8)face(ctx,f,base,m=>bankWing(m,15.867,H,true,base),false,-w*.5+7.933,.135)
    if(i===0||i===2){
     const l=i===0?-w/2:-4,r=i===0?3.81:w/2
     face(ctx,f,base,m=>screen(m,r-l,H,1.67),false,(l+r)/2)
@@ -1642,7 +1781,8 @@ const {north,victorySquare,motherRussia,memorialGarden,europaSquareDoor,europaPa
   section(ctx,p,t,base,H,(f,i)=>{
    if(i<2||i===3)return
    face(ctx,f,base,m=>{
-    curtain(m,0,-.294,.169,f.L,H+.27,8,7,0x71a1ae,steel)
+    const sill=max(-.294,sillGrade(m,0,.169,f.L,base)+.157)
+    curtain(m,0,sill,.169,f.L,H-.024-sill,8,7,0x71a1ae,steel)
     m.box(0,H,.007,f.L,.23,.676,slate)
     m.box(0,H+.14,.01,f.L+.07,.077,.707,snow,3)
     if(i===2){
@@ -1678,9 +1818,10 @@ const {north,victorySquare,motherRussia,memorialGarden,europaSquareDoor,europaPa
       }
       for(let r=-1;r<=1;r++)pane(m,x+r*.745,12.567,.251,.533,r?.893:1.524,pale)
      }
-     curtain(m,x,g+.112,.114,D*.596,2.328-g,4,1,0x78949a,steel)
+     const sill=max(g+.112,sillGrade(m,x,.114,D*.596,base)+.121)
+     curtain(m,x,sill,.114,D*.596,2.44-sill,4,1,0x78949a,steel)
      fan(m,x,2.443,.121,D*.298,.467,0x586771)
-     if(j%2===0)glassDoor(m,x,g+.058,.197,1.853,2.184,steel)
+     if(j%2===0)glassDoor(m,x,max(g+.058,sillGrade(m,x,.197,1.853,base)+.052),.197,1.853,2.184,steel)
      for(let q=0;q<2;q++){
       const y=3.639+q*3.926
       if(q){
@@ -1715,7 +1856,8 @@ const {north,victorySquare,motherRussia,memorialGarden,europaSquareDoor,europaPa
     m.beam([s*2.08,12.1,.24],[0,15,.24],.181,ivory)
     for(let k=0;k<23;k++)pane(m,s*1.866,3.25+k*.389,.218,.36,.34,pale)
    }
-   curtain(m,0,0,.24,3.53,2.5,6,2,0x86b9c9,iron)
+   const sill=max(0,sillGrade(m,0,.24,3.53,base)+.131)
+   curtain(m,0,sill,.24,3.53,2.5-sill,6,2,0x86b9c9,iron)
    fan(m,0,2.49,.253,1.768,.58,0x436873)
    arch(m,0,2.49,.299,1.77,.58,.21,pale)
    pane(m,0,3.43,.24,2.97,7.19,ivory)
@@ -1846,7 +1988,8 @@ const {north,victorySquare,motherRussia,memorialGarden,europaSquareDoor,europaPa
     for(let j=0;j<7;j++)pane(m,0,5.118+j*2.311,.121,w,.129,0x9ca5b3)
     for(let j=0;j<n;j++){
      const x=((j+.5)/n-.5)*w
-     curtain(m,x,-.149,.058,w/n-.471,4.874,3,2,0x58717d,steel)
+     const sill=max(-.149,sillGrade(m,x,.058,w/n-.471,base)+.132)
+     curtain(m,x,sill,.058,w/n-.471,4.725-sill,3,2,0x58717d,steel)
      if((i===2&&j===0)||(i===3&&j===n-1))glassDoor(m,x,relief.grade(...f.at(x))-base+.086,.177,2.411,2.541,steel,pale)
      if(i!==0&&i!==1&&!(i===2&&j===0||i===3&&j===n-1)){
       band(m,x,5.089,.052,w/n+.041,8.118,stone,.258)

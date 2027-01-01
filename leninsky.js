@@ -141,7 +141,8 @@ function leninsky(ctx,osm,k,n,p,t){
       for(let i=0;i<6;i++){
         const x=(i-2.5)*L/6
         if(abs(x+cx+3.84)<4.96)continue
-        pane(m,x,.271,.034,L/6-.076,2.216,0x888d91,17)
+        const sill=max(.271,sillGrade(m,x,.034,L/6-.076,datum)+.107)
+        pane(m,x,sill,.034,L/6-.076,2.487-sill,0x888d91,17)
         m.box(x-L/12,.996,.112,.166,4.204,.27,0xd7d3cb,11)
         m.box(x,2.64,.177,L/6,.102,.22,bronze)
       }
@@ -167,7 +168,8 @@ function leninsky(ctx,osm,k,n,p,t){
     pane(m,0,-.116,0,9.57,3.186,0x273238)
     for(let s of [-1,1]){
       const x=3.73*s
-      pane(m,x,.165,.025,1.878,2.56,0x8d999e,17)
+      const sill=max(.165,sillGrade(m,x,.025,1.878,datum)+.118)
+      pane(m,x,sill,.025,1.878,2.725-sill,0x8d999e,17)
       trim(m,4.585*s,-.2,0,.369,3.18,.216,stone,21)
       trim(m,3.906*s,-.1,.15,.641,.605,.535,0x6a5542,21)
       for(let j=0;j<3;j++)m.cone(3.9*s,.49+j*.269,.423,.389-j*.084,.019,.63,0x32473e,9)
@@ -211,7 +213,8 @@ function leninsky(ctx,osm,k,n,p,t){
         pane(m,0,-.85,0,length+.01,h+.85,white,11,length/4,h/3)
         pane(m,0,-.72,.012,length,1.13,0x6a6561,21,length/2,.67)
         if(lower){
-          pane(m,0,.32,.035,length-.14,2.36,0x738999,17,2,1)
+          const sill=max(.32,sillGrade(m,0,.035,length-.14,datum)+.149)
+          pane(m,0,sill,.035,length-.14,2.68-sill,0x738999,17,2,1)
           return
         }
         trim(m,0,h-.196,0,length,.218,.221,cap)
@@ -220,7 +223,8 @@ function leninsky(ctx,osm,k,n,p,t){
         if([5,12,14].includes(index))return
         for(let i=0;i<bays;i++){
           const x=(i+.5-bays/2)*length/bays
-          pane(m,x,.324,.039,length/bays-.258,2.656,0x7d8d98,17)
+          const sill=max(.324,sillGrade(m,x,.039,length/bays-.258,datum)+.15)
+          pane(m,x,sill,.039,length/bays-.258,2.98-sill,0x7d8d98,17)
           for(let j=0;j<7;j++)pane(m,x,4.77+j*floorH,.047,length/bays*.769,1.63,0xa4b4c1,16)
         }
         if(index===13){
@@ -331,7 +335,8 @@ function leninsky(ctx,osm,k,n,p,t){
   // Wagner shop units, starting at the crossing.
   for(const [x,w,name,bg] of [[2.3,4.6,'МегаФон   Yota','#166750'],[7.25,5.3,'МТС','#c3202a'],[15.67,11.4,'ГАЗПРОМБАНК','#224588']]){
     at(0,x,m=>{
-      screen(m,0,.03,.074,w-.11,2.73,Math.ceil(w/1.26),1)
+      const sill=max(.03,sillGrade(m,0,.074,w-.11,datum)+.13)
+      screen(m,0,sill,.074,w-.11,2.76-sill,Math.ceil(w/1.26),1)
       m.address(.093,0,3.07,.26,w-.04,.64,name,'#f9f6ec',bg)
       for(let j=-1;j<=1;j++)window(m,j*w*.31,4.17)
       if(x<10)return
@@ -358,7 +363,8 @@ function leninsky(ctx,osm,k,n,p,t){
     const w=r-l,c=(r+l)/2
     at(i,c,m=>{
       screen(m,0,8.94,.054,w,H-9.16,Math.round(w/1.48),3)
-      screen(m,0,deck,.103,w,3.04,Math.ceil(w/1.23),2,0x72828c)
+      const sill=max(deck,sillGrade(m,0,.103,w,datum)+.124)
+      screen(m,0,sill,.103,w,deck+3.04-sill,Math.ceil(w/1.23),2,0x72828c)
       trim(m,0,deck+3.06,.04,w,6.74,.34,cream,11)
       const n=Math.ceil(w/3.5)
       for(let j=0;j<n;j++){
@@ -417,12 +423,12 @@ function leninsky(ctx,osm,k,n,p,t){
   lineWall(...corner(-4.04,0),...corner(-4.04,-5),.21,top)
   spot(...corner(0,.52),'locked',undefined,A)
   mount(X,Z,A,m=>{
-    trim(m,0,-3.9,-5,8.32,top+3.9,5.01,azure,27)
+    trim(m,0,-3.9,-5,8.32,top+3.9,5.01,azure,11)
     screen(m,0,floorY,.036,8.28,cap-floorY,8,9)
     trim(m,0,cap,-6.67,8.32,top-cap,8.63,azure,27)
     screen(m,0,cap,1.98,8.32,top-cap,8,7)
     trim(m,3.54,-2.61,.045,1.26,cap+2.61,1.91,frame)
-    screen(m,3.54,-2.61,1.98,1.26,cap+2.61,1,11)
+    screen(m,3.54,floorY,1.98,1.26,cap-floorY,1,11)
     // Double sliding leaves with transom, warning strip and pull bars.
     for(const s of [-1,1]){
       const x=s*.574
@@ -476,7 +482,8 @@ function leninsky(ctx,osm,k,n,p,t){
     crown(m,8.58,true)
   })
   at(4,20.01,m=>{
-    screen(m,0,-1.7,.12,3.97,3.91,3,1)
+    const sill=max(-1.7,sillGrade(m,0,.12,3.97,datum)+.136)
+    screen(m,0,sill,.12,3.97,2.21-sill,3,1)
     for(const [j,[name,bg]] of [['DNS','#bf501a'],['KDmarket','#ccd5db'],['Л’ЭТУАЛЬ','#26355a'],['zolla','#c6b8ae'],['SUNLIGHT','#9d2630']].entries()){
       const y=j?1.63+j*2.35:2
       m.address(.16,0,y,.31,3.91,j?2.29:.75,name,j%2?'#233852':'#fff2e4',bg)
