@@ -297,9 +297,25 @@ function roomFrames(room,id){
    compose(-2.78,2.54,7.16,1.35,5.21,1.2,2.5,1.56)
    for(let floor=room.lowest;floor<=2;floor++){
      const y=floor*room.storey
-     // The return flight starts on the half landing. Anchor its lens
-     // there so the window and both ends of the flight stay in view.
-     if(floor<2)compose(11.1,2.9,7.04,10,2.55,1.13,1.2,2.12,y+room.storey/2).frame[1]=1.63
+     if(floor<2){
+       const landing=y+room.storey/2
+       const up=compose(11.1,2.9,7.04,10,2.55,1.13,1.2,2.12,landing)
+       up.frame[1]=1.63
+       // On the top turn, avoid picking the ascent shot beside the inner rail.
+       if(floor===1)Object.assign(up.zone,{x:9,w:.2})
+       // Acquire the window view on the descending side of the turn.
+       // Keep the opposite side clear for the approach to the boards.
+       const down=compose(8.64,2.8,-.52,9,1.3,.83,.08,.14,landing)
+       down.frame[1]=1.01
+       Object.assign(down.zone,{x:10.05,z:.69})
+       if(id==='postbox'&&floor===0){
+         // Cut to the basement arrow partway down the last flight.
+         down.zone.leave=(x,z)=>x<8.95&&z>2.91
+         const sign=compose(7.94,2.1,7.24,9.05,3.83,.96,.6,.36,y)
+         sign.frame[1]=2.03
+         Object.assign(sign.zone,{x:7.92,z:3.12,flight:true})
+       }
+     }
      // Sight straight up the next flight, clear of the pendant lamp.
      if(floor===1||id==='postbox'&&floor===0){
        const left=compose(7.94,2.1,7.24,7.88,3.83,1.17,.86,1.9,y)
@@ -314,7 +330,9 @@ function roomFrames(room,id){
      wide(7.92,2.88,-.36,7.92,4.32,1.25,y)
      wide(-6.31,2.67,7.22,0,4.56,1.43,y)
      wide(.15,2.38,7.23,0,2.75,1.38,y)
-     wide(10.92,2.46,6.87,5.1,5.93,1.38,y)
+     const hall=wide(10.92,2.46,6.87,5.1,5.93,1.38,y)
+     // Avoid a second hallway cut just before reaching the exit.
+     if(floor===room.lowest)hall.zone.w=2.85
    }
  }
  for(const view of room.domesticViews||[])wide(...view).zone.w=view[7]??14
@@ -454,6 +472,7 @@ function fixedView(room,{x,y,z},aspect,previous,interest,travelX=0,travelZ=0,id,
  const nearby=cut&&hypot(x-cut.cutX,z-cut.cutZ)<2*overlap
  let best=null,score=Infinity
  function consider(c,hold){
+   if(c.zone.leave?.(x,z))return false
    const rail=c.track?.rail,offset=rail?railPosition(c,x,z):0
    const X=c[0]+(rail?rail.u*offset:0),H=c[1],Z=rail?c[2]+rail.v*offset:shotZ(c,z)
    const h=H+c.zone.y-y,dx=X-x,dz=Z-z,d=hypot(dx,dz)
