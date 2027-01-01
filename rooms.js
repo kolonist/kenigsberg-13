@@ -4422,44 +4422,36 @@ function makeRoom(m,id,items={},saved={}){
     function parking(){
       floor(-1);
       const grey=0x878884,amber=0xeaa339;
-      // The blue outline consists of a deep parking hall and a narrow
-      // diagonal return behind СИН. The two share a flush concrete slab.
+      // Keep the angled edge of the parking bays. The exit grille closes
+      // the nine-metre opening here, before the long return behind СИН.
       const slope=.407,side=z=>7+(z-N)*slope,turn=pit;
+      const end=side(turn),exit=end-4.5;
       tiles(-21,7,N,turn,grey,6);
       along(-21,N,turn,grey);across(N,-21,7,grey);
-      across(turn,-21,-edge,grey);across(turn,edge,side(turn)-9,grey);
+      across(turn,-21,-edge,grey);across(turn,edge,end,grey);
       gate(-10,turn-.12,pi,7.6,'СИН');
-      function skew(n,s,l,r){
-        q([l(s),0,s],[r(s),0,s],[r(n),0,n],[l(n),0,n],grey,6,4,(s-n)/4);
-        q([l(n),H-.2,n],[r(n),H-.2,n],[r(s),H-.2,s],[l(s),H-.2,s],0x686966,6,4,(s-n)/4);
-        cameraZone(l(n),r(s),n,s);
+      q([7,0,turn],[end,0,turn],[7,0,N],[7,0,N],grey,6,4,(turn-N)/4);
+      q([7,H-.2,N],[7,H-.2,N],[end,H-.2,turn],[7,H-.2,turn],0x686966,6,4,(turn-N)/4);
+      cameraZone(7,end,N,turn);
+      const mid=(N+turn)/2,length=(turn-N)*hypot(1,slope);
+      m.at(side(mid),mid,Math.atan(slope),base);
+      b(0,2.06,0,.24,4.12,length+.16,grey,6);
+      b(0,1.05,0,.26,.39,length,amber);
+      reset();
+      const count=Math.ceil((turn-N)/.69),d=(turn-N)/count;
+      for(let j=0;j<count;j++){
+        const z=N+(j+.5)*d;
+        band(side(z),z,.26+slope*d,d);
       }
-      function diagonal(n,s,offset){
-        const x=side(n)+offset,z=(n+s)/2;
-        m.at(side(z)+offset,z,Math.atan(slope),base);
-        b(0,2.06,0,.24,4.12,(s-n)*hypot(1,slope)+.16,grey,6);
-        b(0,1.05,0,.26,.39,(s-n)*hypot(1,slope),amber);
-        reset();
-        const count=Math.ceil((s-n)/.69);
-        for(let j=0;j<count;j++){
-          const d=(s-n)/count;band(x+slope*(j+.5)*d,n+(j+.5)*d,.26+slope*d,d);
-        }
-      }
-      const far=1.6;
-      skew(N,turn,()=>7,side);
-      skew(turn,far,z=>side(z)-9,side);
-      diagonal(N,far,0);diagonal(turn,far,-9);
-      across(far,side(far)-9,side(far),grey);
-      gate(side(far)-4.5,far-.19,pi,8.7,'ВЫЕЗД');
-      for(let z=-91;z<1;z+=6.4){
+      gate(exit,turn-.19,pi,8.7,'ВЫЕЗД ЗАКРЫТ','#942e23');
+      // Reflective strip on the grille and a stop line on the concrete.
+      b(exit,1.16,turn-.31,8.54,.22,.06,red,10);
+      for(let i=-5;i<=5;i++)b(exit+i*.78,1.16,turn-.345,.39,.2,.014,ivory);
+      flat(exit,.014,turn-1.11,7.5,.23,ivory);
+      for(let z=-91;z<turn;z+=6.4){
         const x=side(z)-4.5;
         lamp(x,z,blue,3.72);
         flat(x,.012,z,.127,2.66,ivory,0,1,1,-Math.atan(slope));
-        if(z>turn){
-          const u=side(z)-1;
-          b(u,2,z,.49,4,.54,grey);b(u,1.12,z,.52,.73,.58,amber);
-          band(u,z,.53,.58);
-        }
       }
       for(let x of [-18,-11,-4,3,9])for(let z=-92;z< -56;z+=7.8){
         if(x>side(z)-1.5)continue;

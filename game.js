@@ -175,6 +175,10 @@ function roomFrames(room,id){
    compose(2.62,2.19,1.71,0,5.25,1.12,2.38,2.1,2*H)
    compose(25.28,2.73,-1.63,24.21,-4.76,1.19,1.53,1.4,2*H)
    compose(-10.93,2.15,-77.61,-7.76,-80.3,1.32,2.39,2.1,-H)
+   // Show the closed exit from the parking aisle, including the stop line.
+   room.exitView=wide(15.51,2.69,-65.35,16.51,-57.7,1.08,-H)
+   room.exitView.frame[1]=1.58
+   Object.assign(room.exitView.zone,{w:6.5,d:2.65})
    const lobby=wide(1.68,1.63,7.26,0,1.92,1.04)
    lobby.frame[1]=1.57;lobby.zone.w=2.3
    for(const y of [-H,0,H,2*H]){
@@ -608,6 +612,7 @@ function fixedView(room,{x,y,z},aspect,previous,interest,travelX=0,travelZ=0,id,
      if((previous===c||forward&&!nearby&&(direction<0?z-lo:hi-z)>2.5)&&consider(c,true))return c
    }
  }
+ if(room.exitView&&y===room.exitView.zone.y&&x>10&&z> -60.35&&consider(room.exitView,true))return room.exitView
  if(previous&&!previous.track?.rail&&(!oldLane||nearby)&&consider(previous,true))return previous
  for(const zone of room.plans??=roomFrames(room,id)){
    if(zone.y!==y&&!(zone.flight&&room.onStairs(x,z,y)))continue
