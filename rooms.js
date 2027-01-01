@@ -6426,7 +6426,7 @@ function makeRoom(m,id,items={},saved={}){
     function rest(x,z,a,y,flip){
       m.at(x,z,a,y);
       // Follow the seat edge at the diagonal bench with the paper boat.
-      if(x===-41.5)edge(x-.84*m.c,z+.84*m.s,x+.84*m.c,z-.84*m.s,y,.94,.87);
+      if(x===-41.5||x===-54.13)edge(x-.84*m.c,z+.84*m.s,x+.84*m.c,z-.84*m.s,y,.94,.87);
       else fixture(0,0,2.5,.87,.94);
       for(let s of [-1,1]){
         b(.93*s,.203,0,.11,.4,.655,iron,10);
@@ -6675,6 +6675,30 @@ function makeRoom(m,id,items={},saved={}){
     }
     b(-3.76,2.443,3.47,2.801,.082,1.439,0xb6b0a7,10);
     sign(-2.328,2.571,3.47,1.203,.258,'НАХОДКИ','#ebdfb9','#244643',pi/2,'way');
+    // Claim terminal faces the atrium. Keep the end poster and loose
+    // parking slip on the other face independently reachable.
+    m.at(-3.76,2.775,pi);
+    b(0,1.35,.055,.962,1.194,.118,0x283532,10);
+    b(0,1.35,.119,.911,1.142,.022,0x41645f,10);
+    for(const side of [-1,1]){
+      b(side*.452,1.35,.138,.018,1.142,.024,brass,10);
+      b(0,1.35+side*.56,.138,.91,.018,.024,brass,10);
+    }
+    sign(0,1.758,.159,.762,.165,'ОБРАТНЫЙ БИЛЕТ','#faecc1','#2c362e',0,'mall');
+    for(let i=0;i<18;i++){
+      const u=(i%9-4)*.091,h=i<9?1.438:1.324;
+      disc(u,h,.145,.041,brass,10,12);
+      disc(u,h,.149,.032,0x1e2926,10,12);
+    }
+    for(let i=0;i<4;i++)b((i-1.5)*.069,1.588,.145,.043,.024,.021,0xffbb60,-1);
+    b(0,1.047,.138,.61,.135,.05,iron,10);
+    b(0,1.064,.169,.536,.037,.019,black);
+    b(0,.989,.183,.575,.019,.082,brass,10);
+    m.at();
+    wall(-3.76,2.68,.96,.214,1.953);
+    Object.assign(spot('inspect',-3.76,2.527,[-3.76,1.38,2.59],pi),
+      {id:'claimPanel',label:'Бюро находок · Обратный билет'});
+    light(-3.82,1.92,2.12,2.2,0xffcd86,0);
     door(4.32,'locked','ЛИФТ',true,liftZ,2.218);
     for(let s of [-1,1]){
       wall(4.32+1.878*s,liftZ+.148,1.03,.28,3.28);
@@ -7442,13 +7466,14 @@ function makeRoom(m,id,items={},saved={}){
     stairCore(11.35,-80.5,1.46);
     // Small, optional observations along the through routes. The focus is
     // relative to the floor, just like the mesh in the current transform.
-    function observe(u,h,v,label,text,effect,d,rise,angle=0){
+    function observe(mark,u,h,v,label,effect,d,rise,angle=0){
       const x=m.x+u*m.c+v*m.s,z=m.z-u*m.s+v*m.c,a=Math.atan2(m.s,m.c);
-      Object.assign(spot('inspect',x,z,[x,h,z],a),{y:m.y,label,line:text,effect,study:[x,h,z,d,rise,a+angle]});
+      Object.assign(spot('inspect',x,z,[x,h,z],a),{y:m.y,id:'trip-'+mark,mark,label,line:returnTrip.clues[mark][2],effect,study:[x,h,z,d,rise,a+angle]});
       light(x+.31*m.s,m.y+h+.56,z+.31*m.c,2.13,0xffdb9f,0);
     }
     // A folded paper boat on the bench halfway to the square.
-    m.at(-41.5,-29.47,-.84);
+    rest(-54.13,-45.64,-.84,0,0);
+    m.at(-54.13,-45.64,-.84);
     for(const s of [-1,1]){
       const corner=[.32*s,.769,.07],peak=[0,.864,.07];
       for(const t of [-1,1]){
@@ -7460,7 +7485,8 @@ function makeRoom(m,id,items={},saved={}){
       }
     }
     sign(0,.655,.179,.223,.058,'БАЛТИЙСК','#344165','#f8eaca',0,'mall',.008);
-    observe(0,.711,.191,'Рассмотреть кораблик','Билет до Балтийска. На сгибах проступила соль. От бумаги пахнет морем.','paper',.67,.31,.14);
+    sign(0,.702,.183,.168,.034,'ОБРАТНЫЙ  ↑','#8a281d','#f6e4bc',0,'mall',.008);
+    observe('boat',0,.711,.191,'Рассмотреть кораблик','paper',.67,.31,.14);
     m.at();
     // Display samples in London, seen close up from the Paris gallery.
     m.at(-4.92,-75.91);
@@ -7476,12 +7502,16 @@ function makeRoom(m,id,items={},saved={}){
       }
       for(const [a,r] of [[6.217*pi/6,.081],[13*pi/30,.111]])
         line([u,1.206,.603],[u+sin(a)*r,1.206+cos(a)*r,.603],.012,ink);
-      disc(u,1.206,.612,.018,rust);
+      const a=returnTrip.hands[i+1]*pi/6;
+      line([u,1.206,.613],[u+sin(a)*.128,1.206+cos(a)*.128,.613],.009,0xe03019);
+      disc(u,1.206,.619,.014,rust);
+      disc(u+sin(a)*.119,1.206+cos(a)*.119,.621,.012,0xf54025);
+
     }
-    observe(0,1.233,.637,'Сверить время','На всех трёх шесть тринадцать. Слышно, как тикают.','winder',1.18,.083,.05);
+    observe('watches',0,1.233,.637,'Сверить время','winder',1.18,.083,.05);
     m.at();
     // A strip left in a photo booth on the upper Paris–London gallery.
-    m.at(7.43,-43.1,-pi/2,deck);
+    m.at(6.89,-18.64,-pi/2,deck);
     fixture(0,0,2.24,1.36,2.53);
     b(0,1.22,-.13,2.16,2.44,1.036,0x31535a,10);
     for(let h of [.11,2.37])b(0,h,0,2.22,.209,1.343,trim,8);
@@ -7515,8 +7545,16 @@ function makeRoom(m,id,items={},saved={}){
         face(.57+s*(.021+j*.006),h,.684,.033-j*.009,.092,0x782d39);
       }
       face(.57,h-.019,.682,.044,.012,0xf5c679);
+      const mark=returnTrip.film[j];
+      if(mark==='○')hoop(.57,h,.69,.018,0x90100c,.005,16);
+      else{
+        const a={'→':0,'↑':pi/2,'←':pi}[mark];
+        const point=(u,v)=>[.57+u*cos(a)-v*sin(a),h+u*sin(a)+v*cos(a),.69];
+        for(const [u,v] of [[-.027,0],[.008,.017],[.008,-.017]])
+          line(point(u,v),point(.026,0),.006,0x641419);
+      }
     }
-    observe(.57,1.14,.694,'Посмотреть снимки','Четыре снимка пустой кабинки. С каждым кадром шторка чуть шире отодвинута.','paper',.533,.057,-.09);
+    observe('photos',.57,1.14,.694,'Посмотреть снимки','paper',.533,.057,-.09);
     m.at();
     // Lost keys behind the Berlin arches. Only the thirteenth hook is bare.
     m.at(66.16,-101.78);
@@ -7536,7 +7574,7 @@ function makeRoom(m,id,items={},saved={}){
       const u=(i%9-4)*.218,h=i<9?1.83:1.393;
       b(u,h,-.007,.03,.037,.119,brass,10);
       sign(u,h+.106,-.013,.129,.072,''+(1+i),'#392415','#fff1c8',0,'mall',.029);
-      if(i===12)continue;
+      if(i+1===returnTrip.start)continue;
       hoop(u,h-.05,.044,.054,zinc,.012,12);
       for(let s of [-1,1]){
         const k=u+.032*s,l=h-.138-.009*((i+s+2)%5);
@@ -7545,8 +7583,8 @@ function makeRoom(m,id,items={},saved={}){
         for(let j of [0,1])b(k+.014*s,l-.081+j*.029,.056,.031,.013,.017,brass);
       }
     }
-    observe(-.218,1.44,.073,'Рассмотреть ключи','На каждом кольце пара одинаковых ключей. На тринадцатом крючке осталась только свежая царапина.','winder',1.05,.086,-.12);
-    line([-.239,1.326,-.039],[-.206,1.237,-.039],.006,brass);
+    observe('keys',-.218,1.44,.073,'Рассмотреть ключи','winder',1.05,.086,-.12);
+    hoop(-.218,1.297,-.039,.048,brass,.008,18);
     m.at();
     atlas.flushMall?.();
   }else if(id==='hall'){

@@ -955,11 +955,13 @@ function createGame(){
  function book(){
   sound.fx('paper')
   const list=bookPages()
-  const count=list.length+Number(!!memory.score)
+  const trip=!!(memory.tripStarted||memory.europa?.length)
+  const count=list.length+Number(!!memory.score)+Number(trip)
   function entry(act,n,title,place){
     return button(act,'<i>'+String(n).padStart(2,'0')+'</i><span>'+title+'<small>'+place+'</small></span>')
   }
-  const score=memory.score?entry('score',count,'Проба № 13','Школа искусств · Ноты'):''
+  const itinerary=trip?entry('trip-notes',count,'Обратный билет','Европа · '+(memory.europa?.length||0)+' / 4'):''
+  const score=memory.score?entry('score',list.length+1,'Проба № 13','Школа искусств · Ноты'):''
   const pages=list.map((id,i)=>entry('read-'+id,list.length-i,archive[id][0],archive[id][1])).join('')
   const tools=scene==='play'?button('bag','Сумка')+(memory.chart?button('map','Карта'):''):''
   // Ink study of the cathedral across the river, drawn on the flyleaf.
@@ -970,11 +972,11 @@ function createGame(){
    Array.from({length:7},(_,i)=>'<path d="M'+(157+i*17)+' 126V94m3 25v-16l4 -7 4 7v16zm4 -21v21m-5 4h12m-14 4h15"/>').join('')+
    Array.from({length:26},(_,i)=>'<path opacity=".5" d="M'+(147+i*4)+' 59l14 21"/>').join('')+'</svg>'
   overlay('book','<article class="book"><div class="flyleaf"><h2>Блокнот</h2>'+skyline+'<em>Калининград</em><time>1 января　·　06:13</time></div>'+
-    '<div class="indexLeaf"><header class="count">Записи · '+count+'</header><div class="booklist">'+score+pages+(count?'':'<p>Пока ни одной записи.</p>')+
+    '<div class="indexLeaf"><header class="count">Записи · '+count+'</header><div class="booklist">'+itinerary+score+pages+(count?'':'<p>Пока ни одной записи.</p>')+
     '</div><footer>'+tools+button('back','Закрыть')+'</footer></div></article>')
   if(bookMark){
     const i=list.indexOf(bookMark)
-    if(i>=0)selectIndex(i+Number(!!memory.score))
+    if(i>=0)selectIndex(i+Number(!!memory.score)+Number(trip))
     bookMark=''
   }
  }
@@ -1544,6 +1546,56 @@ function createGame(){
  }
  // A negative kept in the lining of the raincoat. The lock and the
  // session are independent saves so the player can walk away between them.
+ let tripKeys=[]
+ function tripPanel(notes=false){
+   const marks=memory.europa||[],ready=Object.keys(returnTrip.clues).every(k=>marks.includes(k))
+   const log=Object.entries(returnTrip.clues).map(([id,[place,where,line]])=>{
+     const seen=marks.includes(id)
+     const film=seen&&id==='photos'?'<span class="tripFilm">'+returnTrip.film.map(c=>'<i>'+c+'</i>').join('')+'</span>':''
+     return '<div class="'+(seen?'traced':'')+'">'+film+'<b>'+place+'</b>'+(seen?line:where)+'</div>'
+   }).join('')
+   const keys=Array.from({length:18},(_,i)=>button('trip-'+(i+1),i+1)).join('')
+   const use=ready&&!notes
+   const text=memory.found.includes('claimCheck')?'Квитанция в сумке. На ней лишний снимок.':
+     notes?'«Париж», 1 этаж. Пульт на шкафчиках со стороны эскалатора.':
+     ready?'Начни с пустого крючка. На снимках — направление, на часах — длина каждого хода.':'Четыре отметки для выдачи. Перепишу в блокнот, где искать остальные.'
+   tripKeys=[]
+   overlay(notes?'tripNotes':'errand','<article class="claimBoard"><header>Европа　 ·　 Бюро находок</header>'+
+     '<h2>Обратный билет</h2><div class="tripLog">'+log+'</div>'+
+     (use?'<div class="tripSlots"></div><nav class="tripPad">'+keys+'</nav>':'')+
+     '<output aria-live="polite">'+text+'</output><nav class="tripControls">'+
+     (use?button('trip-undo','Стереть')+button('trip-issue','Выдать'):'')+button('back',notes?'В блокнот':'Отойти')+'</nav></article>')
+   if(use)stampTrip()
+ }
+ function stampTrip(){
+   panel.querySelector('.tripSlots').innerHTML=Array.from({length:4},(_,i)=>
+     '<i>'+(tripKeys[i]?String(tripKeys[i]).padStart(2,'0'):'··')+'</i>').join('')
+   panel.querySelectorAll('.tripPad button').forEach((b,i)=>b.classList.toggle('pressed',tripKeys.includes(i+1)))
+ }
+ function pressTrip(a){
+   const out=panel.querySelector('output')
+   if(a==='trip-issue'){
+     if(tripKeys.length<4){
+       out.textContent='Нужны четыре номера. Начальный крючок и три остановки.'
+       return
+     }
+     const miss=returnTrip.route().findIndex((n,i)=>tripKeys[i]!==n)
+     if(miss<0){
+       const saved=record('claimCheck')
+       insert('claimCheck',{},()=>readItem('claimCheck','world',saved))
+       return
+     }
+     sound.fx('locked')
+     out.textContent=miss===0?'Начни с кружка. Где в «Берлине» остался такой же след?':
+       'Сбой на ходу № '+miss+'. Читай снимки от кружка вверх, часы — слева направо. Считай промежутки между кнопками.'
+     tripKeys.length=miss
+   }else{
+     if(a==='trip-undo')tripKeys.pop()
+     else if(tripKeys.length<4)tripKeys.push(+a.slice(5))
+     out.textContent=tripKeys.length===4?'Маршрут набран. Нажми «Выдать».':'От кружка по снимкам. Каждая красная стрелка отсчитывает свой ход.'
+   }
+   stampTrip()
+ }
  let tumblers
  function chairLabel(){
    if(!memory.found.includes('seatStrip'))return 'Проверить карман плаща'
@@ -2359,6 +2411,11 @@ function createGame(){
    if(target.tenant){nightShift.read(target.tenant);return}
    if(keepsakes[target.souvenir]){nightShift.station(target.souvenir);return}
    if(id==='plazaUp'||id==='plazaDown'||id==='plazaFob'){plazaScene(id);return}
+   if(id==='claimPanel'){
+     if(memory.found.includes('claimCheck')){readItem('claimCheck','world');return}
+     if(!memory.tripStarted){memory.tripStarted=true;write(saveKey,memory)}
+     tripPanel();return
+   }
    if(id==='cinemaSeat'){chair();return}
    if(kind==='inspect'&&id==='rupp'){
      direct('rupp',rupp.x,rupp.z,'Юлиус Рупп… На камне иней, а бронза тёплая.',4.39)
@@ -2379,6 +2436,12 @@ function createGame(){
      write(saveKey,memory)
    }
    if(kind==='inspect'){
+     if(room==='mall'&&target.mark&&!memory.europa?.includes(target.mark)){
+       const marks=memory.europa??=[]
+       marks.push(target.mark)
+       write(saveKey,memory)
+       flashPlace('Обратный билет · '+marks.length+' / 4 · '+(marks.length===4?'К шкафчикам в «Париже»':'В блокноте'))
+     }
      study(target,target.line,4.4);sound.fx(target.effect||'paper',.14,.53)
      if(target.forward)pinAddress(target.forward)
      showInk();return
@@ -2711,6 +2774,8 @@ function createGame(){
     if(a==='skip')leaveShow()
     return
   }
+  if(page==='book'&&a==='trip-notes'){tripPanel(true);return}
+  if(page==='errand'&&a.startsWith('trip-')&&panel.querySelector('.tripPad')){pressTrip(a);return}
   if(page==='errand'&&(a==='openSeat'||/^wheelSeat-[0-2]$/.test(a))){turnSeat(a);return}
   if(take?.id==='mechanism'){
     if(a==='skip'&&take.t>.15)finishInsert()
@@ -2966,7 +3031,8 @@ function createGame(){
       if(r<range){door=id;range=r}
       active=hasFinds(id)
     }else if(s.kind==='inspect'){
-      active=!!(s.id==='cinemaSeat'||s.id==='plazaFob'&&!memory.plazaThirteen||s.loose||keepsakes[s.souvenir]||s.id==='valves'&&!memory.water?.full&&!collected('floatKey')||
+      active=!!(s.id==='claimPanel'&&!memory.found.includes('claimCheck')||room==='mall'&&s.mark&&!memory.europa?.includes(s.mark)||
+        s.id==='cinemaSeat'||s.id==='plazaFob'&&!memory.plazaThirteen||s.loose||keepsakes[s.souvenir]||s.id==='valves'&&!memory.water?.full&&!collected('floatKey')||
         s.id==='basin'||s.id==='tackle')
     }else if(s.kind==='story'&&id==='loft')active=!memory.modelLit
     else if(s.kind==='lineTest'||s.kind==='piano')active=!memory.resonance
@@ -3077,6 +3143,7 @@ function createGame(){
     }
     if(target.label)label=target.label
     if(target.id==='plazaFob'&&memory.plazaThirteen)label='Проверить брелок'
+    if(target.id==='claimPanel'&&memory.found.includes('claimCheck'))label='Перечитать квитанцию'
     if(target.id==='cinemaSeat')label=chairLabel()
     if(target.id==='basin'||target.id==='tackle')label=waterworks.label(target.id)
     if(keepsakes[target.souvenir]&&collected(target.souvenir))label='Вспомнить историю'

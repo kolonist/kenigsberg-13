@@ -27,6 +27,7 @@ const mechanisms=(()=>{
    lecture:[4.05,[.32,'swing'],[1.13,'paper'],[1.89,'lidStop'],[2.62,'rustle'],[3.01,'unfold']],
    trains:[4.35,[.81,'key'],[1.4,'winder'],[2.03,'click'],[2.47,'ticket'],[3.01,'swing']],
    etude:[4.29,[.51,'winder'],[1.21,'rustle'],[2.02,'paper'],[2.69,'smallstep',-.5],[2.98,'smallstep'],[3.25,'smallstep',.5]],
+   claimCheck:[4.35,[.12,'click'],[.32,'click'],[.52,'click'],[.72,'relay13'],[.91,'winder'],[1.52,'ticket'],[2.62,'rustle'],[3.43,'shutter',0,.35]],
    loft:[4.8,[.34,'click'],[.67,'lamp'],[1.1,'lamp'],[1.49,'lamp'],[2.03,'tram'],[3.57,'bell']]
  }
  // Keep the longer hold for reading the notes and watching the print develop.
@@ -173,6 +174,35 @@ const mechanisms=(()=>{
    let warm=0xffc18c,cool=0x9ac4dc
    const lights=[]
    m.at()
+   if(kind==='claimCheck'){
+     const pull=ease(2.62,3.54),feed=.46*ease(.91,1.44)+.54*ease(1.52,2.22)
+     eye=[.06-.065*u,.11-.12*u,.83-.16*u]
+     aim=[0,.058-.12*ease(.9,2.2)+.066*pull,.03+.18*pull]
+     box(0,0,-.17,3,2,.22,0x1d2829,317)
+     panel(0,.02,0,.81,.94,0x29544b,317)
+     const route=returnTrip.route()
+     for(const j of route.keys())lamp((j-1.5)*.064,.247,.009,t>=.12+.2*j)
+     for(let i=0;i<18;i++){
+       const x=(i%9-4)*.078,y=i<9?.148:.065
+       disc(x,y,.008,.035,.017,brass,320,18)
+       disc(x,y,.025,.029,.012,black,307,18)
+       const a=route.indexOf(i+1)
+       if(a>=0&&t>=.12+.2*a)disc(x,y,.037,.021,.002,0xf2ba60,-1,18)
+     }
+     box(0,-.037,.023,.47,.091,.03,iron,317)
+     box(0,-.041,.039,.398,.028,.008,black)
+     for(const s of [-1,1])screw(s*.215,-.04,.04)
+     box(0,-.067,.049,.411,.009,.021,brass,320)
+     if(feed>0){
+       // Feed the lower edge first, revealing the same print that goes in the bag.
+       const layer=atlas.paper('claimCheck'),w=.201,h=w*1.5
+       const top=-.043-.036*sin(PI*pull)+.188*pull,z=.051+.195*pull
+       for(const [a,b] of [[0,0],[0,1],[1,1],[0,0],[1,1],[1,0]])
+         m.point([(a-.5)*w,top-b*h*feed,z+b*.064*feed],0xfff5df,layer,a,1-feed+b*feed)
+       grip(w*.47,top-h*feed+.048,z+.059,ease(2.15,2.62),1,.59)
+     }
+     return view()
+   }
    // Match the miniature to the same hull and cabin pitch as the quay.
    if(kind==='ships'&&t>=3.55){
      oceanLiner(m)

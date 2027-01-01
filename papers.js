@@ -96,6 +96,53 @@ function paperArt(id,canvas) {
   c.setTransform(w/420,0,0,h/630,0,0);c.lineJoin='round';c.lineCap='round';
   page(C);
   switch(id) {
+    case 'claimCheck': {
+      page('#e0d4b8');frame(U,1,16);frame(U,2,21);
+      for(let y=13;y<630;y+=19)for(const x of [6,414])disc(x,y,3,'#554c3c');
+      text('Е В Р О П А     /     Б Ю Р О   Н А Х О Д О К',49,18,U,'a');
+      rect(32,69,356,3,U);
+      lineText(34,100,'КВИТАНЦИЯ',33,D,'h');text('№ 0613',101,27,R,'m',140,321);
+      rules(130,4,30,U);
+      lineText(36,146,'01.01   06:13      хранение',19,D);
+      lineText(36,175,'Сумка, чёрная.  Ключ, соль.',19,D);
+      lineText(36,204,'Снимки моста ........ 31 шт.',19,D);
+      perforate(526,U);barcode(39,552,144,31,D);text('0 1 0 1  6 1 3',594,14,D,'m',151,110);
+      stamp('ВЫДАНО',295,574,-.09,162,28,'#9b3930');
+      at(212,369,-.046,()=>{
+        rect(-173,-125,354,276,'#30281a6a');rect(-177,-129,354,276,W);
+        c.save();c.beginPath();c.rect(-166,-118,332,222);c.clip();
+        rect(-166,-118,332,222,grad(-103,72,'#37505e','#c3caca'));
+        // A winter print from behind the front seats. Both railings converge
+        // on the dark opening at the other end of the bridge.
+        path('M-166 20V-19H-127V-36H-85V-20H-51V-34L-28 -49L4 -34V-23H37V-67L47 -99L57 -67V-25H110V-39H166V20Z','#4a5a62');
+        path('M-166 0L-19 -16H25L166 8V77H-166Z','#a7b3b8');
+        path('M-136 72L-19 -16H27L136 72Z','#677980');
+        for(const s of [-1,1]){
+          ln(W,2,22*s,-16,144*s,78);
+          ln(K,4,23*s,-21,156*s,12);
+          ln(W,2,23*s,-24,156*s,9);
+          for(let i=0;i<8;i++){
+            const t=2.1*i*i;
+            ln(K,2,(23+t)*s,-21+t*.24,(23+t)*s,-15+t*.67);
+          }
+          for(const x of [48,97]){
+            const a=x*s,y=10-x*.85;
+            ln(K,2,a,y,a,-13+(x-21)*.51);
+            disc(a,y,5,W);disc(a,y,11,'#fffbea44');
+          }
+        }
+        for(let i=0;i<218;i++)disc(rand()*330-165,rand()*172-83,rand()*1.7,'#ffffffaa');
+        path('M-166 -118H166V-60Q0 -96 -166 -60Z M-166 104V28Q0 8 166 32V104Z','#1d252c');
+        ln(K,5,0,-94,0,-68);rect(-32,-70,64,18,K);rect(-29,-67,58,11,'#819097');
+        path('M-166 104V-39Q-166 -57 -149 -57H-103Q-83 -56 -83 -37V0Q-84 16 -113 16V35Q-38 37 -42 104Z M166 104V-43Q166 -58 148 -58H105Q80 -56 80 -37V0Q80 13 113 13V34Q43 38 40 104Z','#10161c');
+        ln('#7a8382',2,80,-28,80,3,86,10,106,13);
+        rect(-28,37,56,30,'#384651');text('06:13',52,14,W,'m',43,0);
+        c.restore();
+        text('Медовый мост',126,18,D,'i',183,-61);text('№ 32',125,24,R,'m',97,117);
+        ln('#7c796f',4,-124,-139,-124,-98,-115,-93,-110,-98,-110,-120);
+      });
+      break;
+    }
     case 'seatStrip': {
       page('#b6ac8b');frame(D,1,16);
       text('ЗАЛ  6     /     КОНТРОЛЬ',57,22,D,'m');
@@ -972,7 +1019,7 @@ function paperView(id,foot='',atSource=false) {
       if(id==='console')tapeTransport(canvas)
     }
   },0);
-  const exhibit=id==='police'?'<button type="button" class="recorder" data-act="recorder" aria-label="Запись с моста. Пауза или продолжение"><video src="exhibit.mp4?v=f619db0209631d30" muted autoplay playsinline loop></video><span>Ⅱ　·　R</span></button>':'';
+  const exhibit=id==='police'?'<button type="button" class="recorder" data-act="recorder" aria-label="Запись с моста. Пауза или продолжение"><video src="exhibit.mp4?v=c2e9cc7417edd02d" muted autoplay playsinline loop></video><span>Ⅱ　·　R</span></button>':'';
   const tape=id==='console'?'<button type="button" class="tapeReplay" data-act="recorder" aria-label="Перемотать и воспроизвести с начала">↺　·　R</button>':''
   return '<article class="paperArt '+mode+'"><div class="paperImage"><canvas width="720" height="1080" data-paper="'+id+'" aria-label="'+type+' — '+title+'"></canvas>'+exhibit+tape+'</div>'+
     '<div class="paperWords"><div class="paperMeta"><strong>'+type+'</strong><span>'+place+'</span></div><h3>'+title+'</h3>'+

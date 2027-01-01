@@ -116,7 +116,7 @@ function hasFinds(site){
  if(missing(site)||missing(site+'+')||extraSlips.some(s=>s.room===site&&missing(s.id)))return true
  if(things.some(s=>s.site===site&&!collected(s.id)))return true
  if(cabinets[site]&&missing(cabinets[site].page))return true
- if(site==='mall'&&missing('locker')||site==='school'&&!memory.cloakNote)return true
+ if(site==='mall'&&(missing('locker')||missing('claimCheck'))||site==='school'&&!memory.cloakNote)return true
  if(site==='postbox'&&(!memory.water?.plumber||!memory.water?.open||!collected('floatKey')))return true
  for(const [id,k] of Object.entries(apartmentKeys)){
    if(k.site===site&&!collected(id))return true

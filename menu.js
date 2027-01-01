@@ -87,7 +87,7 @@ function overlay(id,html){
 }
 function simple(id,title,content){overlay(id,'<div class="panel"><h2>'+title+'</h2>'+content+'</div>')}
 const back='<button class="back" data-act="back">Назад</button>'
-function hasProgress(){return memory.phone||memory.chart||memory.wireFound||memory.score||memory.houseSeen||memory.found.length||memory.items?.length||memory.marks?.length}
+function hasProgress(){return memory.phone||memory.chart||memory.wireFound||memory.score||memory.tripStarted||memory.europa?.length||memory.houseSeen||memory.found.length||memory.items?.length||memory.marks?.length}
 function mainMenu(){
  if(rehearsal){
   rehearsal=false
@@ -123,7 +123,7 @@ function goBack(){
  if(page==='slip'){game.command('close-slip');return}
  if(page=='inspect')game.examine.back()
  else if(page==='pair')game.command('bag')
- else if(page==='score'&&returnPage==='book')game.book()
+ else if(page==='tripNotes'||page==='score'&&returnPage==='book')game.book()
  else if(['errand','cloakNote','piano','score','fit','bag','passage','exhibit','directory','west','supper'].includes(page))resume()
  else if(page=='error')mainMenu()
  else if(page=='pause'||page==='tools')resume()
@@ -329,6 +329,12 @@ document.addEventListener('keydown',e=>{
     return
   }
   let d=['ArrowDown','KeyS'].includes(k)?1:['ArrowUp','KeyW'].includes(k)?-1:0
+  if(page==='errand'&&panel.querySelector('.tripPad')){
+    if(['ArrowRight','KeyD'].includes(k))d=1
+    else if(['ArrowLeft','KeyA'].includes(k))d=-1
+    else if(d&&activeIndex<18)d=d>0&&activeIndex>=9?19-activeIndex:activeIndex<9&&d<0?-1-activeIndex:d*9
+    else if(d<0)d=9-activeIndex
+  }
   if(page==='tenant'||page==='valves'){
     if(['ArrowRight','KeyD'].includes(k))d=1
     if(['ArrowLeft','KeyA'].includes(k))d=-1
