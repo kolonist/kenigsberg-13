@@ -490,7 +490,36 @@ function fixedView(room,{x,y,z},aspect,previous,interest,travelX=0,travelZ=0,id,
    if(cost<score){score=cost;best=c}
    return false
  }
- if(previous&&consider(previous,true))return previous
+ // The escalator well separates two long lanes. Hold the lens on its
+ // own side of the well. A short reversal retraces the current shot.
+ const oldLane=previous?.track?.direction
+ const forward=abs(travelZ)>abs(travelX)*1.25
+ if(id==='plaza'&&y>=0&&y%room.deck===0&&!prop&&abs(x)<4.62&&
+    (oldLane||forward&&(!cut||hypot(x-cut.cutX,z-cut.cutZ)>1.18))){
+   const lane=abs(x)<1.76?0:Math.sign(x)
+   const level=Math.round(y/room.deck)
+   const near=z>-21
+   const lo=lane?[-58,-45.42,-64][level]:near?-17.32:[-47.4,-41.41,-64][level]
+   const hi=lane||near?(level===2?5.08:7.04):-26.23
+   let direction=oldLane||Math.sign(travelZ)
+   if(oldLane&&forward&&oldLane*z<cut?.highWater-1.23)direction=-oldLane
+   const offset=direction*4.86
+   if(z>lo&&z<hi&&z-offset>lo-1.35&&z-offset<hi+1.35&&
+      (lane||level!==1||z>-39.9)&&!(level===0&&lane<0&&z> -13.1&&z< -2.72)){
+     const key=[level,lane,lo,direction].join('/')
+     const plans=room.aisles??=new Map()
+     if(!plans.has(key)){
+       const X=lane*3.13
+       const c=[X,2.38,hi]
+       c.frame=[X,1.21,hi+direction*5.42];c.fov=1.42;c.zone={y};c.main=true
+       c.track={direction,width:lane?1.57:1.88,start:hi+offset+.75,end:lo+offset-.75,rate:1}
+       plans.set(key,c)
+     }
+     const c=plans.get(key)
+     if((previous===c||forward&&!nearby&&(direction<0?z-lo:hi-z)>2.5)&&consider(c,true))return c
+   }
+ }
+ if(previous&&(!oldLane||nearby)&&consider(previous,true))return previous
  for(const zone of room.plans??=roomFrames(room,id)){
    if(zone.y!==y&&!(zone.flight&&room.onStairs(x,z,y)))continue
    if(abs(zone.x-x)>zone.w+.45||abs(zone.z-z)>zone.d+.45)continue
@@ -3616,6 +3645,8 @@ function createGame(){
    if(!interest&&target?.pos&&abs((target.y||0)-y)<.2&&dist(target.x,target.z)<2.2)interest={prior:target.pos}
    const plan=fixedView(inside,P,innerWidth/innerHeight,previous,interest,dx*ahead,dz*ahead,room,previous&&cam)
    const Z=shotZ(plan,z),moving=previous===plan&&cam[2]!==Z
+   const direction=plan.track?.direction
+   const highWater=direction&&max(z*direction,previous===plan?cam.highWater:-Infinity)
    if(previous!==plan||moving){
      const base=plan.zone.y
      const cutX=moving?cam.cutX:x,cutZ=moving?cam.cutZ:z
@@ -3628,6 +3659,7 @@ function createGame(){
    }
    cam.backdrop=!moving
    cam.lastX=x;cam.lastZ=z
+   if(direction)cam.highWater=highWater
  }
  function indoorCamera(dest,focus,dt){
    const {x,z,y}=P,space=inside.lensSpace(y,x,z)
