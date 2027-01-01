@@ -338,7 +338,7 @@ function textures(gl){
    page.ctx.drawImage(canvas,0,0,256,84,left,top,W,H)
    // The mall submits hundreds of labels in one mesh. Upload a full
    // page once and flush its last partial page before returning the room.
-   if(type!=='mall'||page.slot===size){
+   if((type!=='mall'&&type!=='plaza')||page.slot===size){
      ct.drawImage(page.ctx.canvas,0,0);uploadSlice(page.layer)
    }
    const id=[page.layer,(top+1.5)/S,(top+H-1.5)/S,(left+1.25)/S,(left+W-1.25)/S]
@@ -567,7 +567,7 @@ function paintSign(ct,text,fg,bg,type,aspect){
    ct.restore()
 }
 function signCapacity(text,type){
-   if(type==='plaza')return 18
+   if(type==='plaza')return text.length<=10?36:24
    if(type==='mall')return text.length<=10?36:24
    // Half-width glass fasciae and short storefront names. Keep the larger
    // slots for registration plates, enamel numbers and clue graphics.
@@ -945,7 +945,7 @@ function streetMaterials(gl,program){
  gl.uniform1i(gl.getUniformLocation(program,'detailMap'),5)
  gl.activeTexture(gl.TEXTURE5)
  gl.bindTexture(target,gl.createTexture())
- gl.texStorage3D(target,11,gl.RGBA8,W,H,11)
+ gl.texStorage3D(target,11,gl.RGBA8,W,H,12)
  gl.texParameteri(target,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE)
  const rect=(k,x=0,y=0,w=W,h=H)=>{g.fillStyle=k;g.fillRect(x,y,w,h)}
  const stroke=(k,w,...p)=>{
@@ -1161,6 +1161,87 @@ function streetMaterials(gl,program){
    g.drawImage(print,i%3*W/3,floor(i/3)*H/2,W/3,H/2)
  })
  save(10)
+ // One sheet for the printed surfaces of Plaza's merchandise. Keep the
+ // spines, confectionery, accessories and posters on separate UV bands.
+ g.save()
+ const ink=(str,x,y,w,font,col='#ffedc4')=>{
+   g.font=font;g.textAlign='center';g.fillStyle=col;g.fillText(str,x,y,w)
+ }
+ const dot=(k,x,y,a,b=a)=>{
+   g.fillStyle=k;g.beginPath();g.ellipse(x,y,a,b,0,0,2*PI);g.fill()
+ }
+ const colors=['#7b2030','#22454f','#deb576','#1b364c','#a7452a','#90a28a','#44384b','#dbcdb1']
+ rect('#261d21')
+ for(let j=0;j<4;j++)for(let x=256*j,i=0;x<256*j+246;i++){
+   const w=min(256*(j+1)-x,10+floor(r()*13)),h=89+r()*36
+   rect(colors[(i+j*3)%8],x,128-h,w-1,h);rect('#fff4',x+1,128-h,1.8,h)
+   for(let d of [137-h,141-h,114,118])rect('#eebc7a',x+2,d,w-4,1)
+   g.save();g.translate(x+w/2,69);g.rotate(-PI/2)
+   ink(['ПРУССИЯ','БАЛТИКА','Сказки','Город','ЯНТАРЬ','ВОДА'][i%6],0,4,h-32,'bold 11px Georgia')
+   g.restore();x+=w
+ }
+ for(let i=0;i<8;i++){
+   const x=i*64
+   rect(['#a11621','#f9e4b7','#5c3524','#095466','#dc8b56','#f1b995','#33334d','#930f36'][i],x,128,64,128)
+   g.strokeStyle='#ffcd75';g.lineWidth=2;g.strokeRect(x+4,133,56,117)
+   rect('#632622',x+3,156,58,18)
+   ink(i%2?'POMATTI':'МАРЦИПАН',x+32,169,54,'bold 11px Georgia')
+   dot('#f6d995',x+32,202,24,22);dot('#613627',x+32,202,21,19)
+   for(let t of [-1,1]){
+     g.save();g.translate(x+32+t*6,202);g.rotate(t*.49)
+     dot('#cc7836',0,0,6,14);dot('#ffbc68',-2,0,2,11);g.restore()
+   }
+   ink('Königsberg',x+32,239,52,'italic 12px Georgia')
+ }
+ for(let j=0;j<2;j++)for(let i=0;i<12;i++){
+   const x=513+i*42.5,y=129+j*63
+   rect('#e6e2d9',x,y,40,60);rect(i%3?'#1e2b3c':'#d85217',x,y,40,9)
+   rect('#c2c2c2',x+16,y+2,9,3)
+   if(i%2){
+     rect(colors[(i+j)%8],x+9,y+12,23,37);dot('#11181a',x+14,y+17,3)
+   }else{
+     g.lineWidth=3;g.strokeStyle='#32313c';g.beginPath();g.arc(x+19,y+31,13,PI,2*PI);g.stroke()
+     for(let k of [-1,1])dot('#2d3340',x+19+k*12,y+34,5,9)
+   }
+   rect('#232937',x+8,y+53,24,3)
+ }
+ for(let j=0;j<4;j++){
+   g.save();g.translate(j*256,256);g.beginPath();g.rect(0,0,256,256);g.clip()
+   const sky=g.createLinearGradient(0,0,0,256)
+   sky.addColorStop(0,['#0f3b61','#59213b','#1c545a','#be541b'][j])
+   sky.addColorStop(.58,['#8fc9d3','#ffb278','#f6cc92','#dfa957'][j])
+   sky.addColorStop(1,'#0e2938');rect(sky)
+   dot('#fff8d5',166,93,32)
+   for(let k=0;k<3;k++){
+     g.beginPath();g.fillStyle=['#486072','#324451','#172939'][k]
+     for(let x=0;x<=258;x+=2)g.lineTo(x,136+k*23+18*sin(x*.02+k)+7*sin(x*.052+j)+r()*3)
+     g.lineTo(256,256);g.lineTo(0,256);g.fill()
+   }
+   if(j===0||j===2){
+     for(let i=0;i<16;i++){
+       const x=i*18,y=160-r()*32
+       rect('#233342',x,y,17,45);stroke('#422732',5,x,y,x+8,y-10,x+17,y)
+       for(let v=0;v<3;v++)rect('#eabc6d',x+5+v*4,y+6,2,4)
+     }
+     rect('#192c3b',64,99,23,80);stroke('#192c3b',6,64,99,76,53,86,99)
+     dot('#ffca7b',75,112,5)
+     for(let i=0;i<70;i++)rect('#ffe6b666',r()*256,180+74*r(),r()*25,1)
+   }else if(j===1){
+     for(let i=0;i<24;i++){
+       const x=r()*256,y=176+r()*82
+       for(let t=0;t<6;t++)stroke('#121d28',3,x-3-t*2,y-46+t*6,x,y-60+t*6,x+3+t*2,y-46+t*6)
+     }
+   }else{
+     for(let i=0;i<17;i++){
+       const x=r()*256,y=60+r()*190
+       dot('#842e1a',x,y,30);dot(i%2?'#f8ae25':'#df5f22',x,y-3,28)
+       dot('#fff1aa99',x-11,y-15,7,4);dot('#465721',x+7,y-28,16,6)
+     }
+   }
+   ink(['ПОРТ','СНЕГ','ОТЛИВ','ФРУКТЫ'][j],128,41,207,'bold 35px Oswald, sans-serif','#fff5dc')
+   g.restore()
+ }
+ g.restore();save(11)
  gl.generateMipmap(target)
  gl.activeTexture(gl.TEXTURE0)
 }
@@ -1735,7 +1816,7 @@ function renderer(canvas){
     return;
   }
   vec3 st=tex;
-  if((m>=257.&&m<=271.)||(m>=281.&&m<=288.)||m==292.)st.z=0.;
+  if((m>=257.&&m<=273.)||(m>=281.&&m<=288.)||m==292.)st.z=0.;
   // Concrete flags measured in metres, with lighter worn lips and dirty joints.
   bool sidewalk=m==291.;
   if(sidewalk){m=2.;st.z=2.;}
@@ -1762,6 +1843,14 @@ function renderer(canvas){
       float band=min(border.x,border.y);
       if(band<.039)albedo*=vec3(.39,.46,.54)+.73*step(.41,cos(379.*band));
     }
+  }
+  if(m==272.)albedo=c*texture(detailMap,vec3(tex.xy,11.),-.5).rgb*1.22;
+  if(m==273.){
+    // Suspended ceiling panels and their narrow metal seams, in world metres.
+    vec2 grid=v.xz/.6;
+    vec2 line=abs(fract(grid+.5)-.5)/max(fwidth(grid),vec2(.0001));
+    float edge=1.-smoothstep(.0,.9,min(line.x,line.y));
+    albedo=c*(.96-.24*edge+.065*hash(floor(grid)));
   }
   if(m==270.){
     vec3 goods=textureSize(pantry,0).x>1?texture(pantry,tex.xy,-.54).rgb:texture(detailMap,vec3(tex.xy,4.)).rgb;
@@ -2564,7 +2653,7 @@ function renderer(canvas){
    preparePlate(id)
    if(preparing?.light===roomPlate)return preparing
    const materials=[plates.finishes]
-   if(id==='market'||id==='pantry'||id==='sweet')materials.push(plates.pantry)
+   if(id==='market'||id==='pantry'||id==='sweet'||id==='plaza')materials.push(plates.pantry)
    const set=preparing={light:roomPlate,materials}
    set.ready=Promise.all([set.light.ready,...materials.map(m=>m.load())]).then(()=>{set.done=true})
    return set
