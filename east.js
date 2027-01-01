@@ -379,6 +379,10 @@ function east(ctx,osm,k,n,p,t){
      return
    }
    const blank=house&&(i===2||i===6||i===0||i===11)
+   if(court&&i===3){
+     panel(m,0,.378,.037,L,H-.456,0x9c9486,11,L/3.15,H/4.593)
+     panel(m,0,.227,.043,L,2.496,0x72685b,21,L/3.81,.63)
+   }
    if(mos&&(i===9||i===11)){
      // Seen over the slope from Moskovsky Prospekt.
      panel(m,0,.154,.032,L,H-.328,0xd1d2c8,11,L/3.2,H/3.5)
@@ -399,7 +403,16 @@ function east(ctx,osm,k,n,p,t){
        const x=d*(j+.5-count/2)
        if(!f&&e===door&&abs(x)<1.852)continue
        const width=d*(house?.853:mos?.622:.693)
-       if(court&&j%4===1&&(f>0||e!==door)){
+       if(court&&i===3&&f>0&&j%3!==0){
+         // Enclosed galleries share a dark front across two bays.
+         const shade=f===1?0x64564d:0x73675b
+         panel(m,x,y-.431,.087,d,.825,shade,11)
+         if(j%3===1){
+           raised(m,x+d*.5,y-.527,.074,d*1.988,.639,.526,shade,11)
+           strip(m,x+d*.5,y+.104,.554,d*1.963,1.493,6,f%2?0xa9a8a0:ash)
+           panel(m,x+d*.5,y+.127,.602,d*1.977,.043,pearl)
+         }
+       }else if(court&&j%4===1&&(f>0||e!==door)){
          raised(m,x,y-.536,.038,d*.922,.637,.532,0x887d70,11)
          strip(m,x,y+.126,.483,d*.91,1.632,3,pearl)
        }else pane(m,x,y,.076,width,house?1.859:1.55,r)

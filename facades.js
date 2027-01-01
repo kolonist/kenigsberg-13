@@ -199,8 +199,8 @@ function urbanBlock(context,osm,style,n,p,top,door){
  // Visible end walls and intact shop floors on the Ivannikova,
  // Universitetskaya and General Sommer streets (survey/centre.md).
  const specific={90441090:0x728a75,105154962:0xd9c7b1,105730105:0xdacdb9,105730123:0xceb29e,
-  90441104:0xb1b1a2,95930524:0xa9a89a,90441075:0xaf4b34,90441061:0xc2bdb2,
-  105154973:0xd4bea1,90441050:0xbe735b,90443445:0xdec89e,105154980:0xdbc69e,
+  90441104:0xc3b39c,95930524:0xa9a89a,90441075:0xaf4b34,90441061:0xc2bdb2,
+  105154973:0xd2a47d,90441050:0xb96751,90443445:0xe6d6ad,105154980:0xdbc69e,
   102611477:0xb0b9a2,102611479:0xaeaea3,102611488:0xb48073,90443448:0xe5e6d9}
  const col=specific[osm]||({school:0xb5775e,hospital:0xc2a182,hall:0xe0dccf,market:0xcacaba,police:0xbab19e})[style]||hues[color]||facade[osm%facade.length]
  const tex=brick?7:modern?11:6,trim=modern?0x9ca6aa:timber?0x54382d:0xf4e8cf
@@ -298,6 +298,18 @@ function urbanBlock(context,osm,style,n,p,top,door){
         panel(0,j*hgt+.22,.022,length,1.92,osm===90441090?0x657766:0xa29381,11,length/3,.43)
         m.box(0,j*hgt+.17,.116,length,.23,.269,0xd0cec2,21)
        }
+     }
+     // Smooth gable ends on the inner row off Leninsky. The projecting
+     // balconies belong to the long sides, opposite the stair doors.
+     if(osm===90443445&&L<9){
+       panel(0,.587,.021,length,h-.762,0xe5d6ab,6)
+       panel(0,.587,.026,length*.322,h-.762,0xbfaa9e,6)
+       panel(0,.035,.029,length,2.494,0x97857c,21)
+     }
+     if(osm===105154973&&L<9)panel(0,.035,.025,length,.913,0xe5dfcf,21)
+     if(osm===95930524){
+       m.box(0,h-.523,.049,length,.198,.223,0xbeb9ac,21)
+       for(let i=first;i<last;i++)panel(-X+(i-first+.5)*w,h-.852,.047,.433,.192,0x4c4945,23)
      }
      if(municipal){
        panel(0,.488,.018,length,2.184,0xd3d0c6,21,length/2,.83)
@@ -465,6 +477,14 @@ function urbanBlock(context,osm,style,n,p,top,door){
      // Recesses already have stone returns on the base mesh. Only draw
      // the visible lips and sash faces in the near-detail pass.
      const face=(x,y,z,w,h,c,t=0)=>m.quad([x-w/2,y,z],[x+w/2,y,z],[x+w/2,y+h,z],[x-w/2,y+h,z],c,t)
+     if([90441050,90441061,90441090,90441104,102611477,102611479,105154973,105154980,105154962,90443445].includes(osm)){
+       for(const s of [-1,1]){
+         const x=s*(X-1.25)
+         if(X<2.6||abs(x-doorX)<2.64)continue
+         const g=relief.grade(cx+x*dx,cz+x*dz)-hf
+         foundationShrubs(m,x,g,.692,3,.714,osm===90441050?1.713:.964)
+       }
+     }
      if(!modern&&!hanse&&w>2.5&&last-first>=3){
        const span=(last-first)*w
        const cable=f=>[-X+span*f,3.126+.46*(2*f-1)**2,.206]
@@ -486,7 +506,8 @@ function urbanBlock(context,osm,style,n,p,top,door){
             m.quad([mid-w/14,2.33,.75],[mid+w/14,2.33,.75],[mid+w/14,2.66,.08],[mid-w/14,2.66,.08],f%2?0x702d24:0xbda381,5)
          }
        }
-       if(j>0&&(j>1||abs(b-doorX)>1.87+.46*w)&&L>5&&(hanse&&i%3==0||!style&&!commercial&&i%4==1&&n>=4||style=='white'&&i%3==1)){
+       const plainEnd=L<9&&(osm===90443445||osm===105154973||osm===95930524)
+       if(!plainEnd&&j>0&&(j>1||abs(b-doorX)>1.87+.46*w)&&L>5&&(hanse&&i%3==0||!style&&!commercial&&i%4==1&&n>=4||style=='white'&&i%3==1)){
         m.box(b,y-.42,.39,w*.92,.17,.888,0x909597,21)
         if(modern||high){
           m.box(b,y+.72,.441,w*.876,2.29,.733,0x607382,10)
@@ -1001,6 +1022,24 @@ function ivannikovaDrive(ctx,p,job,H,base){
      face(0,clearance,0,L,H-clearance,peach,6)
      m.box(0,H-.124,0,L+.01,.215,.349,stone,21)
      m.flat(0,H-.011,0,L+.02,.36,0xdedee1,3)
+     // The stair towers stand above the tiled roof. Their lower returns
+     // stop at the portal jambs, leaving the full road clearance.
+     if(west){
+       for(const side of [-1,1]){
+         const t=offset+side*2.9
+         m.box(t,H+.532,-.976,2.77,1.173,2.336,0xdac0ab,6)
+         m.flat(t,H+1.128,-.976,2.874,2.451,0xd9d9db,3)
+         for(const d of [-1,1])face(t+d*.464,H+.427,.209,.101,.329,coal)
+         m.box(t,H*.5,.014,2.827,H,.071,0xcea88f,6)
+       }
+       for(const j of [2,3,4]){
+         const y=.923+j*2.674
+         m.box(offset,y+.441,.236,2*radius-.155,2.176,.471,0x977967,6)
+         glazing(offset,y-.082,.482,2*radius-.22,1.529)
+         for(const k of [-1,1])face(offset+k*.764,y-.082,.514,.053,1.529,ivory)
+         m.box(offset,y-.247,.251,2*radius-.078,.278,.556,0xcdbca6,21)
+       }
+     }
      for(const [A,B,sign] of [[-L/2,l,-1],[r,L/2,1]]){
        const mid=(A+B)*.5,w=B-A
        face(mid,-.72,0,w,clearance+.72,peach,6)
@@ -1035,7 +1074,7 @@ function ivannikovaDrive(ctx,p,job,H,base){
        }
      }
      face(offset,clearance,.026,3.237,.212,0xc88f74,21)
-     for(let j=0;j<3;j++)glazing(offset,6.248+2.674*j,.074,1.562,1.411)
+     if(!west)for(let j=0;j<3;j++)glazing(offset,6.248+2.674*j,.074,1.562,1.411)
    },false,a)
  }
  const [[a,b],[d,c]]=portals

@@ -793,6 +793,14 @@ const exchange=(()=>{
    m.box(0,H+.05,-D/2,W+.29,.096,D+.312,basalt)
    m.box(0,H+.128,-D/2,W+.322,.077,D+.338,ice,3)
    m.box(0,1.481,-D/2,W+.043,3.126,D+.058,basalt)
+   if(corner){
+    // Roof screen over the short return to Leninsky, 93.
+    for(const z of [.064,-D-.064]){
+      rect(m,0,H+.156,z,W,.663,0x879697,23)
+      for(let j=0;j<=8;j++)rect(m,W*(j/8-.5),H+.153,z+.013,.055,.701,iron)
+      rect(m,0,H+.819,z,W,.052,iron)
+    }
+   }
    for(let j=0;j<sections;j++){
     const t=W*((j+.5)/sections-.5)
     m.box(t,H+.342,-D*.631,1.716,.464,1.128,slate,6)
@@ -816,7 +824,7 @@ const exchange=(()=>{
   }
   function windows(m,j){
    const darkWing=corner||j===2
-   const skin=darkWing?petrol:pearl,base=darkWing?0x2d3e48:silver
+   const skin=darkWing?petrol:j===0?0xd4ac76:pearl,base=darkWing?0x2d3e48:silver
    const width=W/sections
    rect(m,0,3.013,.044,width,H-3.013,skin)
    rect(m,0,H-2.644,.051,width,2.664,base)
@@ -973,7 +981,10 @@ const exchange=(()=>{
      rect(m,1.45,y,.094,1.18,1.23,silver,16)
      rect(m,-1.23,y,.094,1.69,1.27,pearl,16)
     }
-    for(let b of [-2.84,-.023,2.798])rect(m,b,3.015,.145,.345,H-3.45,pearl)
+    for(let b of [-2.84,-.023,2.798])rect(m,b,3.015,.145,.247,H-3.45,0xa6b8ad)
+    rect(m,0,H+.156,.053,D,.663,0x879697,23)
+    for(let k=0;k<=7;k++)rect(m,D*(k/7-.5),H+.153,.064,.052,.701,iron)
+    rect(m,0,H+.819,.065,D,.052,iron)
     for(let k=0;k<3;k++)rect(m,0,H-2.996+.298*k,.179,D,.115,basalt)
    })
    spot(...point(W/2+.51,-D/2),'locked',undefined,yaw+PI/2)

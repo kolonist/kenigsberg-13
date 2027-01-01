@@ -255,11 +255,12 @@ const uptown=(()=>{
    }
   })
  }
- function railing(m,x,y,w){
+ function railing(m,x,y,w,flat=false){
   m.box(x,y,.351,w+.043,.152,.79,ecru)
   for(let s of [-1,1]){
    const X=x+s*w*.49
-   m.box(X,y+.949,.326,.038,.054,.805,dark)
+   if(flat)m.quad([X,y+.919,.728],[X,y+.919,0],[X,y+.971,0],[X,y+.971,.728],dark)
+   else m.box(X,y+.949,.326,.038,.054,.805,dark)
    for(let j=0;j<5;j++){
     const z=.717-j*.177
     m.quad([X,y+.097,z-.016],[X,y+.097,z+.016],[X,y+.946,z+.016],[X,y+.946,z-.016],steel)
@@ -287,6 +288,24 @@ const uptown=(()=>{
   }else{
    for(let j=0;j<7;j++)pane(m,x+(j/6-.5)*w,y+rim,.729,.031,.27,steel)
    m.box(x,y+.935,.727,w+.078,.049,.053,dark)
+  }
+ }
+ // Three rendered gables above the shopfronts at Teatralnaya 13–19.
+ function theatreCrown(m,w,h,lip){
+  for(const s of [-1,0,1]){
+   const x=s*(w/2-2.27),y=h-.334
+   const outline=[[-2.13,0],[-2.13,.718],[-1.661,.718],[-1.47,1.2],[-1.06,1.67],[-.65,2.13],[0,2.28],[.65,2.13],[1.06,1.67],[1.47,1.2],[1.661,.718],[2.13,.718],[2.13,0]]
+   const pt=([u,v],d=.167)=>[x+u,y+v,d]
+   for(let j=0;j<outline.length-1;j++){
+    const a=outline[j],b=outline[j+1]
+    m.tri(pt([0,.474]),pt(a),pt(b),0xc9ae89)
+    m.quad(pt(a),pt(b),pt(b,-.206),pt(a,-.206),0x926f57)
+    if(j&&j<outline.length-2)m.quad(pt(a,.19),pt(b,.19),pt([b[0],b[1]-.118],.19),pt([a[0],a[1]-.118],.19),lip)
+   }
+   pane(m,x,y+.775,.206,1.05,.771,lip)
+   pane(m,x,y+.858,.218,.818,.588,0x4a5254,16)
+   pane(m,x,y+.858,.227,.061,.588,lip)
+   pane(m,x,y+.551,.216,3.713,.117,lip)
   }
  }
  // The three blocks have different front/back assignments and construction
@@ -319,7 +338,7 @@ const uptown=(()=>{
      return
    }
    if(shops||theatre){
-    pane(m,0,.659,.015,w,2.548,theatre?0xf0dfc0:0xc3b4a9,11,w/4,.7)
+    pane(m,0,.659,.015,w,2.548,theatre?0xc1aa92:0xc3b4a9,11,w/4,.7)
     strip(m,0,shops?2.894:3.127,-.043,w,shops?.461:.191,shops?dark:lip,.27)
    }
    for(let s of [-1,1]){
@@ -328,7 +347,7 @@ const uptown=(()=>{
     for(let g of [1.971,stop-1.771])m.box(X,g,.113,.154,.079,.173,dark)
    }
    if(shops){
-    for(let q=0;q<41;q++)pane(m,0,3.396+q*.181,.012,w,.012,0xcac1b2)
+    for(let q=0;q<24;q++)pane(m,0,3.396+q*.312,.012,w,.012,0xcac1b2)
     for(let j=0;j<6;j++)pane(m,0,.733+j*.416,.031,w,.014,steel)
     if(long)for(let s of [-1,0,1]){
      const X=s*w*.349
@@ -354,16 +373,25 @@ const uptown=(()=>{
     return
    }
    const b=w/bays
+   if(theatre&&shopRow)theatreCrown(m,w,stop,lip)
    for(let j=0;j<bays;j++){
     const x=(j+.5-bays/2)*b,g=relief.grade(...f.at(x))-base
     const hasBay=theatre?j%4===0||j===bays-1:shops?j===1||j===4||j===6:j%4===1||j%4===2
-    if(shops)for(let r=1;r<storeys;r++)strip(m,x,5.336+(r-1)*step,-.025,b*.739,.146,pale)
+    if(shops)for(let r=1;r<storeys;r++)pane(m,x,5.336+(r-1)*step,.103,b*.739,.146,pale)
     if(theatre&&j%4===2)pane(m,x,3.309,.016,b*.521,stop-3.7,0xf5ebd7)
+    if(theatre&&shopRow){
+     for(const s of [-1,1])pane(m,x+s*.779,3.382,.064,.149,stop-3.671,lip)
+     for(let r=1;r<storeys;r++){
+      const y=3.848+(r-1)*step
+      pane(m,x,y+1.505,.094,b*.801,.131,lip)
+      pane(m,x,y+1.632,.092,b*.669,.098,0xbba48c)
+     }
+    }
     if((f!==front||Math.abs(x)>1.39)&&(!shops||!shopRow||Math.abs(x)>1.42)){
-     if(shopRow&&(shops||theatre)){
+     if(shopRow){
       glazing(m,x,g+.424,.044,b-.356,2.091,0xa3a5a3,3)
       pane(m,x,g+2.02,.079,b-.354,.052,ecru)
-      strip(m,x,g+2.572,-.021,b-.051,.377,shops?dark:0xd9cfcb,.388)
+      pane(m,x,g+2.572,.189,b-.051,.377,shops?dark:theatre?0xd9cfcb:0x646764)
       if(!shops&&j%3===0)for(let k=0;k<6;k++)pane(m,x,g+.472+.311*k,.069,b-.385,.302,0xafa89a,10)
      }else lightwell(m,x,.938,b*.652,1.426,29+j%4,.022)
     }
@@ -375,7 +403,7 @@ const uptown=(()=>{
      }
      lightwell(m,x,y-.456,b*.688,1.943,30,.023)
      const kind=(j+r*2)%4
-     if(shops)railing(m,x,y-.525,b*.821)
+     if(shops||theatre&&shopRow)railing(m,x,y-.525,b*.821,true)
      else balcony(m,x,y-.525,b*.821,kind===3?0:kind,kind===2?ecru:kind===1?0x606f5b:plate)
     }
    }
@@ -594,7 +622,7 @@ const uptown=(()=>{
    const P=(i,d)=>[x+s*path[i][0]*width,H+path[i][1],d],a=P(j-1,.17),b=P(j,.17)
    m.quad([a[0],H-.265,.17],[b[0],H-.265,.17],b,a,ecru)
    m.quad(a,b,P(j,-.224),P(j-1,-.224),0xa69779)
-   m.beam(a,b,.088,pale)
+   if(j===1||j===3||j===6||j===9||j===11)m.beam(a,b,.088,pale)
   }
   pane(m,x,H+.276,.184,width*.212,1.281,0xddc886)
   pane(m,x,H+1.763,.184,width*.241,.254,0xddc886)
@@ -625,7 +653,7 @@ const uptown=(()=>{
     strip(m,0,3.124,-.054,w+.038,.106,ecru,.216)
    }
    for(let j=0;j<bays;j++){
-    const x=(j-(bays-1)/2)*b,cap=i===3||i===4&&j===5
+    const x=(j-(bays-1)/2)*b,cap=i===3||i===4&&(j===0||j===5||j===12)
     if(cap)scroll(m,x,H,2.793)
     if(main){
      pane(m,x,3.226,.041,1.335,6.841,0xe4c377)

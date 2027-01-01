@@ -34,7 +34,7 @@ const midway=(()=>{
   1031947490:['attic',2,0xd0a367,5,0x874738,1.9],
  // Supplement — frontage, unbroken bays, roof, use, number and observed floors.
   77691330:['standards',0,0xe2c499,5,0xa54e43,2.369,'',[],'',4],
-  77691333:['ochre',1,0xc59974,5,0x974537,0,'',[],'20',4],
+  77691333:['ochre',1,0xe6d7bf,5,0x974537,0,'',[],'20',4],
   77691334:['classic',0,0xceb08f,7,0x8c5344,1.303,'',[],'',3],
   77691336:['flights',0,0xb6ac9c,4,0x926f57,0,'',[],'6',4],
   77691337:['flights',1,0xc3b9ab,4,0x705543,1.194,'',[],'8',4],
@@ -51,7 +51,7 @@ const midway=(()=>{
   133035102:['stucco',2,0xd5cfc4,6,0x685b47,1.1,'',[],'21',3],
   133035106:['stucco',2,0xd8b58c,7,0x845334,1.21,'',[],'',4],
   133035107:['ribbon',3,0xdedcda,5,0xebbe4d,0,'',[],'37',9],
-  133035108:['stucco',1,0x98c9a7,7,0x75584c,.83,'',[],'',4],
+  133035108:['stucco',1,0xa0c9ac,7,0xd3ddd4,.83,'',[],'',4],
   133035111:['ribbon',3,0xe4ddd0,6,0xe9b746,0,'',[],'35',9],
   133035113:['stucco',1,0xdab5ab,7,0x97605b,.91,'',[],'',4],
   133035117:['stucco',1,0xabc4a8,7,0x71574b,.85,'',[],'',4],
@@ -456,6 +456,23 @@ const midway=(()=>{
   const L=e.long,step=(H-.392)/N,n=L?nBays:Math.max(1,Math.floor(w/2.87))
   const end=!L&&w>5,brick=style==='brick',tier=style==='panels',slab=style==='slab'
   if(w<2.32)return
+  if(osm===90446015&&i===1){
+   // The end facing the lane on Zvyozdnaya has only one stack of
+   // narrow openings. The lighter repair patches stop at the first floor.
+   pane(m,0,.387,.022,w,H-.412,0xa47758,6,w/4.61,H/4.71)
+   pane(m,0,.364,.04,w,2.301,0xcac1b2,6,w/4,.72)
+   pane(m,-w*.315,.357,.049,w*.37,1.94,0xaaa19b)
+   pane(m,w*.294,.397,.048,w*.41,2.262,0xbbb2a7)
+   for(let q=0;q<N;q++){
+    const y=.899+step*q
+    windowAt(m,-.323,y,.066,.864,1.268,q+1,0xd3cfc6,16)
+    pane(m,-.323,y+.934,.132,.866,.047,0xe5e0d3)
+    pane(m,-.323,y-.046,.159,.987,.052,0x88847d)
+   }
+   for(let q=1;q<N;q++)pane(m,0,step*q,.054,w,.029,0x95816e)
+   for(const sign of [-1,1])pane(m,sign*(w/2-.117),.419,.059,.059,H-.509,0x765c4a)
+   return
+  }
   if(osm===89558764&&i===0){
    for(let s of [-1,1]){
     foundationShrubs(m,s*w*.326,y,.544,5,.794,1.34)
@@ -463,6 +480,88 @@ const midway=(()=>{
    }
   }
   if(shopfront)shop(m,0,y,.113,w-.111,2.454,Math.round(w/1.826),c,lead,text,floor(Math.round(w/1.826)/2))
+  if(front&&osm===138936603){
+    // Ground floor at 71A–73A. Only the centre has a glazed vestibule.
+    const u=w/Math.round(w/1.826)
+    const x=Math.round(w/1.826)%2?0:u*.5
+    for(const s of [-1,1]){
+      const l=s<0?-w*.5:x+u*.58,r=s<0?x-u*.58:w*.5
+      const centre=(l+r)*.5
+      pane(m,centre,y,.338,r-l,3.257,0xd0b588,6,(r-l)/4,.74)
+      pane(m,centre,y,.344,r-l,.383,0x966d5c,21)
+      for(let j=0;j<3;j++){
+        const X=l+(r-l)*(j+.5)/3
+        windowAt(m,X,y+.794,.351,1.399,1.527,j,0xdedbd2,16)
+      }
+      pane(m,x+s*(u*.5+.021),y+.082,.367,.12,2.589,0xe5e4d7)
+      pane(m,x+s*.493,y+.322,.369,.052,1.719,0xe4e0d9)
+    }
+    pane(m,x,y+2.271,.377,u+.026,.103,0xe0dfd2)
+    pane(m,x,y+2.462,.328,u+.169,.753,0xbfb39b)
+    cap(m,x,y+2.745,.458,u+.441,.781,0xb2aba2)
+  }
+  if(front&&osm===152625436){
+    // The top storey steps between tall bands of blue glazing.
+    const pitch=w/nBays
+    for(let j=1;j<nBays;j+=4){
+      const x=pitch*(j+.5)-w/2
+      pane(m,x,3.167,.463,pitch*1.697,H-3.258,0x798590,11,pitch,H/3.37)
+      for(let k=1;k<N;k++){
+        const y=k*step+.767
+        pane(m,x,y,.502,pitch*1.617,1.452,0x88a2b3,27)
+        for(let l=-2;l<=2;l++)pane(m,x+l*pitch*.269,y,.526,.049,1.452,0xb8c3cd)
+        pane(m,x,y+1.436,.538,pitch*1.643,.039,0xb3b6b7)
+        pane(m,x,y-.534,.515,pitch*1.656,.518,0x5c697d,11)
+      }
+      for(const s of [-1,1])pane(m,x+s*pitch*.851,3.172,.545,.066,H-3.214,0xd6d2c7)
+      m.box(x,H+.284,.143,pitch*1.767,.519,1.139,0x6e5541,7)
+      cap(m,x,H+.586,.186,pitch*1.795,1.321,lead)
+    }
+  }
+  if(front&&osm===133035093){
+    const step=w/Math.round(w/1.826)
+    const x=Math.round(w/1.826)%2?0:step/2
+    for(const s of [-1,1]){
+      const u=x+s*(step*.5-.089)
+      m.box(u,y+1.219,.281,.171,2.434,.157,0xb42b22)
+      pane(m,u,y+.234,.372,.128,2.176,0xd13623)
+    }
+    pane(m,x,y+2.473,.253,step+.372,.707,0xd12f23)
+    pane(m,x,y+2.484,.297,step+.317,.078,0xeaa636)
+  }
+  if(front&&osm===133035094){
+    for(let j=0;j<Math.ceil(w/.677);j++){
+      const x=-w*.5+.114+j*.677
+      pane(m,x,y+2.439,.259,.023,.731,0x222531)
+    }
+    pane(m,0,y+.024,.251,w,.362,0x864939,7,w/3,.19)
+    for(let j=0;j<Math.round(w/1.826);j++){
+      const x=w*((j+.5)/Math.round(w/1.826)-.5)
+      pane(m,x,y+.128,.273,.148,2.317,0x9b5b43,7)
+    }
+  }
+  if(front&&osm===133035096){
+    pane(m,-w*.344,y+.098,.273,w*.309,2.387,0xbaa990,6,w/9,1)
+    pane(m,-w*.344,y+.041,.288,w*.309,.62,0x995b72)
+    pane(m,-w*.273,y+.369,.295,1.948,1.782,0x50403d)
+    pane(m,-w*.271,y+.425,.302,1.727,1.695,0x818b93,17)
+    for(let j=0;j<6;j++)pane(m,-w*.271,y+.482+j*.248,.313,1.689,.043,0x867174)
+  }
+  if(front&&osm===90307973){
+    pane(m,0,.456,.023,w,2.692,0xaaa69c,6,w/4,1)
+    pane(m,0,3.012,.051,w,.112,0xb4a38d)
+  }
+  if(osm===77691333){
+    // Red brick base and narrow red returns on the plastered wall at No. 20.
+    pane(m,0,.421,.016,w,2.411,0x984932,7,w/3.2,1.12)
+    for(let j=1;j<n;j++)pane(m,w*(j/n-.5),2.848,.018,.193,H-2.946,0xb16450,7)
+    for(let k=1;k<N;k++)pane(m,0,k*step+.191,.023,w,.286,0xc69180,7,w/3,.18)
+  }
+  if(front&&osm===90442539){
+    const u=w*.289
+    pane(m,u,y+2.344,.271,w*.241,.186,0x456d41)
+    pane(m,u,y+2.531,.268,w*.241,.042,0x9ca78a)
+  }
   if(tier){
     for(let j=1;j<N;j++)pane(m,0,j*step,.018,w,.059,0xe4ddca)
     for(let j=1;j<n;j+=2)pane(m,w*(j/n-.5),0,.017,.041,H,0xe4ddca)
@@ -481,6 +580,7 @@ const midway=(()=>{
    const bay=modern&&(j%4===1||j%4===2),can=L&&!(med||brick||link||style==='office'||style==='ochre'||style==='clinicblock'||style==='villa')&&pitch>1.59
    const hasDoor=front&&!shopfront&&j===floor(n/2)
    if(bay)m.box(X,H*.5+1.382,.167,pitch,H-3.403,.454,0xd7b594,6)
+   if(bay&&front&&osm===152625436&&j%4===1)continue
    if(hasDoor){
      const u=base(X)
      door(m,X,u,.048,brick?0x8c4334:0x764133,modern||slab)
@@ -510,9 +610,27 @@ const midway=(()=>{
        m.quad(P(a,.027),P(b,.027),P(b,.168),P(a,.168),tint(col,q%2?1.23:.98))
      }
     }
-    if(cab)balcony(m,X,Y-.803,pitch*.942,(k+j)%4?c:steel,k*2+j)
+    if(cab){
+      const lining=front&&osm===90307973?k===1?0x864941:k===2?0x93bac0:chalk:
+       front&&osm===133035094?k===1?0xe4ddca:0xaa6745:
+       front&&osm===133035096?k===1?0xe3e1d8:0xb0a76e:(k+j)%4?c:steel
+      balcony(m,X,Y-.803,pitch*.942,lining,k*2+j)
+      if(front&&osm===90307973&&k===2)pane(m,X,Y-.626,.726,pitch*.879,.474,0x83aabc)
+      if(front&&(osm===133035094||osm===133035096)&&k===1)
+        pane(m,X,Y-.636,.728,pitch*.912,.493,0xe3dbce)
+    }
     if(bay&&k>0)cap(m,X,Y+1.544,.264,pitch,.578,cream)
    }
+  }
+  if(front&&osm===90307978){
+    // Blue-green edge strip and white jambs of the narrow shop bays.
+    const n=Math.round(w/1.826),d=w/n
+    for(let j=1;j<n;j++){
+      const x=d*(j-n*.5)
+      pane(m,x,y+.276,.276,.098,2.217,0xcfcac3)
+    }
+    pane(m,-w*.246,y+2.372,.274,w*.329,.137,0x318e86)
+    pane(m,w*.283,y+2.374,.274,w*.346,.137,0x4c6c8c)
   }
   if(L&&w>8){
    for(const s of [-1,1])m.box(s*(w/2-.157),H*.492,.075,.097,H*.97,.121,steel)
@@ -601,9 +719,19 @@ const midway=(()=>{
      cap(m,X-span*.43,H+.112,.196,span*.208,.78)
     }
     const wide=(j+(front?1:0))%3!==0,wd=span*(wide?.781:.651)
-    if(wide)m.box(X,H*.528,.068,wd+.09,H*.937,.282,red?0xae7a67:0xacb5b4,11,4.1)
+    if(wide)m.box(X,H*.528,.068,wd+.09,H*.937,.282,red?0xae7a67:row?0xd4cdc0:0xacb5b4,11,4.1)
     for(let k=0;k<N;k++){
       const Y=k*gap+.856
+      if((row||e.osm===133035111)&&front&&wide){
+        // Deep horizontal strips between the yellow stair pilasters.
+        const x=X-.016,depth=.224
+        pane(m,x,Y-.043,depth,wd+.027,1.56,0xaba8a1,11)
+        pane(m,x,Y+.388,depth+.019,wd-.034,.918,0xc0c9d1,17)
+        for(let l=-1;l<=1;l++)pane(m,x+l*wd*.242,Y+.386,depth+.04,.063,.939,0xeee9e1)
+        pane(m,x,Y+.384,depth+.041,wd,.043,0xe9e9e3)
+        pane(m,x,Y+1.314,depth+.043,wd,.062,0xe8e5d9)
+        continue
+      }
       if(wide){
         const open=k>1&&(j*3+k*7+i)%11<2
         if(open){
@@ -1402,6 +1530,17 @@ const midway=(()=>{
       const variant=style==='ochre'||osm===133035119?2:
          [133035094,133035096,133035113,90307979,90446002,90446015,90442539].includes(osm)?1:0
       courtElevation(m,{osm,axes:stairs,w,h:H,n:N,grade:base,paint:col,accent:c,variant,service:front})
+      // Kopernika 8–10. Enclosed balcony beside the second landing,
+      // open railings at the other end. Keep both approaches unobstructed.
+      if(osm===133035108&&i===3){
+        const step=(H-.39)/N
+        for(const [,u,no] of stairs){
+          const x=u+(no==='10'?-2.263:2.247)
+          for(let j=1;j<N;j++)balcony(m,x,j*step+.069,2.127,0xe3e1d5,no==='10'?1:4)
+          const b=u+(u<0?-2.468:2.227)
+          foundationShrubs(m,b,base(b),.557,4,.663,.964)
+        }
+      }
       return
     }
     if(style==='bolnichnaya')redClinic(m,e)

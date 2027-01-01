@@ -710,13 +710,24 @@ const lowbank=(()=>{
     strip(m,j*L*.33,.454,.044,L*.276,2.398,4,iron)
     for(let k=0;k<4;k++){
      const x=j*(k+.966)*L*.1095
-     pane(m,x,3.281,.049,.681,2.082,16)
+     if(i===0&&k===0){
+      pane(m,x,3.298,.049,.621,1.569,16)
+      lip(m,x,4.963,.046,.948,.121,.378,0xb6aea1)
+      m.flat(x,5.095,.226,.963,.391,snow)
+     }else{
+      pane(m,x,3.281,.049,.681,2.082,16)
+      if(i===0)panel(m,x,4.477,.084,.686,.047,white)
+     }
      lip(m,x,3.129,.034,1.02,.108,.174,zinc)
     }
    }
    front(m,0,0,.073,e===door?2.185:1.817,coal)
    if(i===0)courtNumber(m,1.352,1.827,.107,'8А')
    lip(m,0,2.361,0,3.084,.134,.557,coal)
+   if(i===0)for(let s of [-1,1]){
+    panel(m,s*1.713,.411,.037,.239,2.418,chalk)
+    panel(m,s*1.619,3.104,.031,.056,2.361,0xc6b7a3)
+   }
   })
   const {job,L}=edges[0],D=5.76
   job(m=>{
@@ -1123,7 +1134,7 @@ const lowbank=(()=>{
   })
  }
  function bTower({edges,door,shell}){
-  const dark=0x5d5e60,c=0xdfd5c1,ochre=0xbf9075,H=31.255,h=2.547
+  const dark=0x445774,c=0xe8e5de,ochre=0xa9744f,H=31.255,h=2.547
   shell(H,c,11,lead)
   for(const e of edges){
    const {i,L,job,level}=e,N=max(1,Math.round(L/2.292)),w=L/N
@@ -1140,10 +1151,12 @@ const lowbank=(()=>{
       const y=.831+r*h
       if(gallery){
        panel(m,x,y,.086,w-.059,1.645,white,31)
-       panel(m,x,y-.131,.127,w,.088,iron)
+       if(r>0)panel(m,x,y,.098,.041,1.645,0xaeb9c4)
+       panel(m,x,y-.131,.127,w,.088,0x223650)
       }else panel(m,x,y,.117,w*.629,1.505,white,30)
      }
     }
+    if(i===7||i===6)for(let sign of [-1,1])panel(m,sign*(L*.5-.129),2.811,.146,.248,H-2.952,c)
     if(i===7||i===6)lip(m,0,1.147,.151,.415,H-1.228,.266,zinc,11)
     if(i===4){
      strip(m,0,.318,.106,L-.571,1.947,7,iron)
@@ -2354,6 +2367,14 @@ const lowbank=(()=>{
     for(let [x,W,word,colour] of [[-5.556,6.224,'РУССКИЙ ХЛЕБ',0x654130],[1.193,7.284,'СИНДБАД',0xa12f27],[7.993,6.151,'КАНЦТОВАРЫ',0x27508a]]){
      panel(m,x,.179,B,W,2.745,0x51433b,11)
      strip(m,x,.405,B+.04,W-.193,1.997,6,white)
+     if(word==='СИНДБАД'){
+      for(let j=1;j<=5;j++){
+       const u=x+(j-2.5)*(W-.193)/6
+       if(u<.77)continue
+       panel(m,u,.567,B+.062,.947,1.256,0x337cad,6)
+       panel(m,u,1.638,B+.064,.944,.168,0xe6e1d7)
+      }
+     }
      lip(m,x,2.337,.133,W,.658,.724,ivory)
      m.label(x,2.669,.884,W*.759,.431,word,'#fff6db','#'+colour.toString(16))
     }
@@ -2849,7 +2870,7 @@ const lowbank=(()=>{
   }
  }
  function parus({shell,door,edges}){
-  const stucco=0xe2c69d,tan=0xb08a70,brown=0x594637,H=15.948
+  const stucco=0xede8e1,tan=0xb59982,brown=0x594637,H=15.948
   shell(H,stucco,6,0x615048,lead)
   for(let e of edges){
    const {i,L,job,level}=e,N=Math.round(L/2.264),w=L/N
@@ -2868,14 +2889,21 @@ const lowbank=(()=>{
       panel(m,0,y+.224,.621,L,2.306,stucco,6,L/3,.9)
       for(let j=0;j<N;j++){
        const x=w*(j+.5-N/2)
-       if(abs(x)>2.519)pane(m,x,y+.551,.669,1.074,1.582,16)
+       if(abs(x)>2.519&&abs(x)<L*.5-4.25)pane(m,x,y+.551,.669,1.074,1.582,16)
       }
-      // Curved strip glazing over the stairs.
-      const pt=(j,Y,d)=>[j*.627,Y,.697+d*(1-j*j/16)]
-      for(let j=-4;j<4;j++){
-       m.quad(pt(j,y,.574),pt(j+1,y,.574),pt(j+1,y+.503,.574),pt(j,y+.503,.574),tan)
-       m.quad(pt(j,y+.503,.568),pt(j+1,y+.503,.568),pt(j+1,y+2.519,.568),pt(j,y+2.519,.568),0xc7d7e6,17)
-       panel(m,j*.627,y+.503,pt(j,y,.568)[2]+.021,.052,2.028,brown)
+      // Twin rounded bays flank the central pair of windows.
+      for(let s of [-1,1]){
+       pane(m,s*1.102,y+.551,.669,.943,1.582,16)
+       const pt=(j,Y)=>[s*(L*.5-2.13)+j*.693,Y,.686+.801*(1-j*j/9)]
+       for(let j=-3;j<3;j++){
+        m.quad(pt(j,y),pt(j+1,y),pt(j+1,y+.447),pt(j,y+.447),brown)
+        m.quad(pt(j,y+.447),pt(j+1,y+.447),pt(j+1,y+2.519),pt(j,y+2.519),0xc7d7e6,17)
+        panel(m,pt(j,y)[0],y+.447,pt(j,y)[2]+.021,.052,2.028,brown)
+       }
+       if(r===4)for(let j=-3;j<3;j++){
+        const a=pt(j,y+2.519),b=pt(j+1,y+2.519)
+        m.quad(a,b,[b[0],b[1],.626],[a[0],a[1],.626],snow,3)
+       }
       }
      }else{
       for(let j=0;j<N;j++)pane(m,w*(j+.5-N/2),y+.608,.047,1.044,1.529,30+(j%3))
@@ -2891,7 +2919,7 @@ const lowbank=(()=>{
       m.beam([x,1.49,.098],[x,.885,1.216],.059,iron)
       for(let r=0;r<4;r++)m.box(x,1.026-r*.106,.131+r*.345,.059,.836,.047,iron)
      }
-     m.label(0,3.328,1.303,2.914,.383,'ПАРУС','#eee4ce','#755443')
+     m.label(0,3.328,.742,2.914,.383,'ПАРУС','#eee4ce','#755443')
      m.flat(0,H-.211,.414,L,.893,snow)
     }
    })
@@ -3506,7 +3534,7 @@ const lowbank=(()=>{
   lip(m,x,y+H-.124,d-.186,w+.136,.14,.322,lead)
  }
  function parus29({edges,shell,door}){
-  const peach=0xe5b499,blue=0xa7b7c1,almond=0xe6d6c6,H=26.291
+  const peach=0xe5b499,blue=0xbeb9ad,almond=0xe6d6c6,H=26.291
   shell(H,peach,6,0x806968,0x89756d)
   for(const e of edges){
    const {i,L,job,level}=e,a=L/2
@@ -3540,7 +3568,17 @@ const lowbank=(()=>{
      }
      let u=s*3.646
      lip(m,u,.372,.036,2.546,H+.175,.469,blue,6)
-     for(let f=0;f<10;f++)pane(m,u,.95+2.55*f,.526,1.273,1.417,29+(f+i)%4)
+     for(let f=0;f<10;f++){
+      const y=.95+2.55*f
+      if(i!==3||!f){
+       pane(m,u,y,.526,1.273,1.417,29+(f+i)%4)
+       continue
+      }
+      panel(m,u,y-.047,.524,2.293,1.538,white,29+(f+i)%4)
+      for(let k=-2;k<=2;k++)panel(m,u+k*.572,y-.049,.54,.052,1.543,almond)
+      panel(m,u,y-.761,.546,2.358,.682,0xd3c5b7,6)
+      panel(m,u,y-.135,.553,2.391,.078,white)
+     }
      panel(m,u,H-.333,.556,1.931,.035,0x71777d)
      m.box(u,H+.158,-.566,2.546,.79,1.969,blue)
      m.flat(u,H+.574,-.563,2.659,2.073,snow)
@@ -3557,7 +3595,7 @@ const lowbank=(()=>{
  }
  function newVal(site,lower){
   const {edges}=site
-  const paint=lower?0xd4c4a4:0xb5c4a3
+  const paint=lower?0xd4c4a4:0xe1dfd4
   const face=lower?'wt.wtw.twt.w':'w.twt.wttw.twt.w'
   walkup(site,paint,0xcdc6b8,['.',face,'.',lower?'wewwwewwwew':'wewwwewwwewwwew'],[[1,lower?3:4,lower?8.21:8.98]])
   for(let i of [0,2])edges[i].job(m=>{
@@ -3570,7 +3608,11 @@ const lowbank=(()=>{
    const x=east.L*((j+.5)/face.length-.5)
    east.job(m=>{
     pane(m,0,.811,.073,1.503,1.423,29)
-    winterLoggia(m,0,2.784,lower?2.611:3.34,4,j,0xd1d3cb,.569,!lower)
+    winterLoggia(m,0,2.784,lower?2.611:3.34,4,j,lower?0xd1d3cb:0xf0f0ea,.569)
+    if(!lower)for(let f=0;f<4;f++){
+     const y=2.924+2.55*f
+     panel(m,0,y,.628,3.221,.724,0xe4e4dd,11,3,1)
+    }
    },x)
   }
  }
@@ -3897,7 +3939,10 @@ const lowbank=(()=>{
    panel(m,0,.457,.049,6.081,2.573,0xc19873,6)
   })
   const {job,L}=site.edges[2]
+  // Narrow fascia stripes under the three signs, visible through the trees.
   for(let n of [-1,0,1])job(m=>{
+   panel(m,0,2.411,.251,L/3-.17,.13,n<0?0xc84332:0x397754)
+   for(let x of [-1,1])panel(m,x*(L/6-.093),.211,.117,.127,2.156,0xcacbc6)
    // Shallow steps and individual utility boxes, clear of the street.
    m.tread(0,.067,.346,1.699,.117,.448,zinc,21)
    m.flat(0,.135,.352,1.725,.451,snow)
@@ -3927,8 +3972,19 @@ const lowbank=(()=>{
   })
  }
  function serp3(site){
-  const red=0x9d665b
-  slab(site,5,0xa87a6a,red,7,['..n','wewwwewwwewwweww','.n.','babwtwawwtwabttw'],[[1,7.556,.862,0x974944,0,0,4]])
+  const red=0x8c766b
+  slab(site,5,0x9f9485,red,7,['..n','wewwwewwwewwweww','.n.','babwtwawwtwabttw'],[[1,7.556,.862,0x974944,0,0,4]])
+  const west=site.edges[3]
+  for(let i=0;i<16;i++){
+   const x=west.L*((i+.5)/16-.5)
+   if(west===site.door&&abs(x)<1.57)continue
+   west.job(m=>{
+    const w='babwtwawwtwabttw'[i]==='t'?1.925:1.393
+    panel(m,0,.782,.084,.052,1.507,white)
+    for(let side of [-1,1])panel(m,side*w*.5,.752,.083,.061,1.571,white)
+    panel(m,0,2.289,.083,w+.061,.059,white)
+   },x)
+  }
   const {L,job}=site.edges[1]
   job(m=>{
    lip(m,0,13.143,.016,L,.167,.174,0x744838)

@@ -547,6 +547,7 @@ const westend=(()=>{
       if(!j&&f.door&&abs(x)<1.487)continue
       const isBay=street&&i in stacks,glass=(j===1?stacks[i]&1:j===2?stacks[i]&2:stacks[i]&4)
       windowBay(m,x,y+.51,min(1.232,bay*.7),1.386,(i+j*7+front)%37===2?12:29+(i+3*j)%4,.011,ivory,true)
+      if(shoes&&street&&!isBay&&i<5)panel(m,x,y+.51,.065,.042,1.386,ivory)
       if(isBay)balcony(m,x,y+.073,bay*(corner&&!i?.864:1.047),glass?trim:rail,glass,!glass&&(j===3||corner&&(!i||i===5)))
      }
     }
@@ -570,8 +571,13 @@ const westend=(()=>{
       }
       if(shoes&&!name){left+=size;continue}
       panel(m,x,2.543,.108,size,.502,k)
+      if(osm===99248195){
+       panel(m,x,2.378,.241,size,.724,0xbdb9b4,11,size/2,.12)
+       for(let j=1;j<span;j++)panel(m,left+bay*j,2.38,.246,.035,.711,0x93908d)
+       panel(m,x,2.374,.248,size,.044,0x8c8580)
+      }
       cap(m,x,3.064,.248,size-.013,.082,iron)
-      if(name)signed(m,x,2.801,.157,min(size*.909,4.114),.389,name)
+      if(name)signed(m,x,2.801,osm===99248195?.269:.157,min(size*.909,4.114),.389,name)
       left+=size
      }
     }
@@ -594,10 +600,10 @@ const westend=(()=>{
   }
  }
  plans[99248186]=ivanElevation(3,0xe4cc89,0x717766,12,null,{0:2,3:0,5:4,8:2,11:4},metal)
- plans[99248188]=ivanElevation(3,0xe2b16d,0x7f9172,12,[
+ plans[99248188]=ivanElevation(3,0xe7be82,0x8b9b7c,12,[
   [3,.222,iron,'САЛОН'],[3,.59,trim,null],[3,.044,0x937156,''],[3,.661,sage,'ПРОДУКТЫ']
- ],{0:2,3:4,7:5,10:1},0x817771)
- plans[99248195]=ivanElevation(1,0xcac6ba,0x8e8d82,18,[
+ ],{0:0,3:4,7:5,10:1},0x817771)
+ plans[99248195]=ivanElevation(1,0xd4d0c8,0x928d83,18,[
   [6,.415,metal,'ИМИДЖ'],[3,.37,0x9a785b,'САЛОН'],[4,.418,burgundy,'МОДА'],[5,.548,sky,'ОПТИКА']
  ],{0:3,4:2,6:3,10:0,12:1,16:3},0x817b73)
  plans[1547150912]=({faces,top,face})=>{
@@ -695,8 +701,9 @@ const westend=(()=>{
     const a=front?j:i===0?2-j:i===1?2:0
     const x=(j-(n-1)/2)*u,c=[0xc9c5b5,0xdac6a0,brown][a],edge=a===2?green:a===1?0x5c5753:ivory
     panel(m,x,.388,.031,u,h-.402,c,a===2?7:6,u/3.9,h/3.9)
-    panel(m,x,2.532,.078,u,.467,a===2?green:trim)
+    panel(m,x,2.532,.078,u,a===2?.604:.467,a===2?green:trim)
     if(a===2){
+     if(front)panel(m,x+u*.496,.388,.092,.091,h-.388,0xb45339)
      panel(m,x,7.891,.061,u,h-7.902,green,6)
      for(let v of [7.921,8.156,8.422])panel(m,x,v,.089,u,.069,0x556b63)
     }else{
@@ -2736,7 +2743,7 @@ const westend=(()=>{
     const B=w/3,D=B/5
     for(let u=0;u<3;u++){
      const X=(u-1)*B,orange=west&&u===0,sculpted=west&&u>0,dark=!west&&u<2
-     const P=orange?0xc85f39:sculpted?0xb7af8e:dark?0x564f48:0xd9d3c7
+     const P=orange?0xd45d34:sculpted?0xb7af8e:dark?0x665d54:0xd9d3c7
      panel(m,X,.297,.035,B,h-.326,P,orange||dark?11:6,B/3,3.54)
      panel(m,X,.2,.04,B,orange?5.023:2.604,orange?0x997d65:sculpted?0x73683e:0x57534f,11)
      if(!orange&&!dark)cap(m,X,h-.144,.394,B+.069,.222,sculpted?0x96895b:ivory)
@@ -2782,7 +2789,13 @@ const westend=(()=>{
        }else shop(m,x,.163,.362,D-.026,2.084,k,j===-1&&u!==2)
       }
       const bg=u===1?'#862823':'#414343'
-      signed(m,X,2.727,.567,B-.119,.544,['ЯРОСЛАВНА','ТРИКОТАЖ','NAIL & BEAUTY'][u],bg)
+      signed(m,X,2.727,.567,B-.119,u===2?.682:.544,['ЯРОСЛАВНА','ТРИКОТАЖ','NAIL & BEAUTY'][u],bg)
+      if(u===2)for(let j=-2;j<=2;j++){
+       const x=X+j*D
+       if(j===-2)continue
+       panel(m,x,.292,.399,D-.093,.694,0x797671,11)
+       panel(m,x,.962,.409,D-.085,.056,0x887965)
+      }
       cap(m,X,3.107,.561,B+.038,.108,0x3c3936)
       for(let s of [-1,1])m.box(X+s*(B/2-.046),1.389,.268,.086,3.23,.399,0x564f43)
      }
@@ -3218,12 +3231,13 @@ const westend=(()=>{
  plans[101820194]=flats({front:0,paint:0xbba783,rail:0x628179,foot:0x875648,
   axes:['ombonobmoongoomongoo','no','nomosnomosonmosnomso','on'],details:[0,2],shade:{1:0xb6aba0}})
  plans[99248189]=({faces,face,top})=>{
-  const h=12.867,P=0xb96d50
+  const h=12.867,P=0xa66650
   top(h)
   for(const f of faces)face(f,m=>{
    const w=f.L,i=f.i,front=i===1,k=i===2?0xb7a58f:P
    wall(m,f,h,k,11,0x844430)
-   const axes=['oo','mooogooomooogoom','no','onmosomnoosonmosn'][i]
+   if(i!==3)panel(m,0,.468,.016,w,2.247,0xcdab83,6)
+   const axes=['oo','gooogooomooogoom','no','onmosomnoosonmosn'][i]
    row(m,f,axes,{step:2.471,h,foot:0x764d3d,paint:k,rail:0x677156,tiles:true,shade:0x995e48,detail:front},5)
    if(front){
     for(let i=0;i<5;i++){
@@ -3344,7 +3358,7 @@ const westend=(()=>{
  plans[101820216]=flats({front:3,foot:0x734738,paint:0xbd8b70,rail:0x90614a,vents:3,shade:{1:0xbb7d5e},
   axes:['oo','omsooomsoomo','oo','onmboongoomo'],details:[3,2],
   stores:{3:[[1,0x774231,.295],[2,0x8c654d,.499],[1,0x675241,.724],[1,0x745342,.453]]}})
- plans[99248190]=flats({front:0,foot:0x7d695b,paint:0xc3a17b,rail:0x6f5845,
+ plans[99248190]=flats({front:0,foot:0x7d695b,paint:0xc6a687,rail:0x796456,
   axes:['onomgoobonobomgo','oo','onsoomsonomsomso','on'],details:[0,3]})
  // The square inside the fence by DKBF is a covered steel frame.
  // The original footprint stays solid. Its old door is a service gate.
@@ -3622,6 +3636,7 @@ const westend=(()=>{
       if(!(j%4===2||q===0))panel(m,x,y,.032,b,2.376,j%4===1?0xabafb1:0xb1b5b6)
       const narrow=j%4===2
       windowBay(m,x,y+.539,narrow?.911:1.361,1.342,q===1&&j===5?12:30,.057,ivory,true)
+      if(narrow)panel(m,x,y+.252,.049,b,.049,grey)
      }
     }
    }

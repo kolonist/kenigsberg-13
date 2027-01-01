@@ -222,6 +222,11 @@ function pond(ctx,osm,k,n,p,t){
      panel(m,0,.574,.021,L,H-.722,0xd3a997,21,L/5,H/6)
      panel(m,0,.574,.028,L,2.338,0xa86653,21,L/5,.647)
    }
+   if(clinic&&access){
+     // The white tiled band continues behind the tree line.
+     panel(m,0,2.964,.031,L,H-3.148,0xe2ddd1,11,L/4.46,H/4.02)
+     for(let j=1;j<5;j++)panel(m,0,2.848+j*2.554,.045,L,.062,0xa69b91)
+   }
    const width=L/count,axes=access?courtAxes(osm,i):[]
    if(!brick){
      const xCount=endWall?2:count*3
@@ -367,6 +372,12 @@ function pond(ctx,osm,k,n,p,t){
    const porch=porches[i],hidden=i>=7,blank=i===1||i===7
    const wing=i===3||i===5||i===0
    const count=blank?0:wing||L>8?4:3,d=L/(count||1)
+   const courtyard=site==='quay74'&&(i===5||i===6)
+   const river=site==='quay64'&&(i===5||i===6||i===8)
+   if(courtyard||river){
+     panel(m,0,.436,.019,L,H-.652,courtyard?0x9d8c84:0xb8aa98,11,L/4.55,H/4.6)
+     for(let j=1;j<=3;j++)panel(m,0,H-.34-j*.175,.031,L,.052,0xe1dfd7)
+   }
    if(!hidden)panel(m,0,.131,.039,L,1.08,0x875143,21,L/3,.55)
    for(let l=0;l<=12;l++)panel(m,0,.304+l*2.37,.029,L,.043,0x75716c)
    for(let j=1;j<count;j++)panel(m,-L*.5+j*d,1.205,.037,.056,H-1.45,0x74716e)
@@ -389,7 +400,13 @@ function pond(ctx,osm,k,n,p,t){
          const X=balconyX,open=r()<.43
          panel(m,X,y,.069,w,2.239,0x5d5652)
          panel(m,X,y+.644,open?.087:.436,open?w*.811:w-.107,1.564,open?0x928879:r()<.4?0xbbcad0:white,r()<.581?16:30,span)
-         panel(m,X,y,.462,w-.044,.767,r()<.421?0x928573:concreteTint(l),6)
+         const color=r()<.421?0x928573:concreteTint(l)
+         panel(m,X,y,.462,w-.044,.767,courtyard&&l%3!==0?0xd4d3cc:color,6)
+         if(courtyard||river){
+           panel(m,X,y+.748,.49,w-.022,.049,0xebe7dc)
+           panel(m,X,y+.103,.491,w-.018,.056,0x858483)
+           if(!open)panel(m,X,y+1.837,.487,w-.114,.059,ivory)
+         }
          panel(m,X,y+.766,.481,w,.075,stone)
          m.flat(X,y,.228,w,.472,iron)
          const bars=open?2:span*3
@@ -613,6 +630,18 @@ function pond(ctx,osm,k,n,p,t){
    const stairs=long?courtAxes(osm,i).map(([,u,id])=>[u,id]):bend&&({2:[[4.13,'85'],[-4.18,'87']],3:[[.02,'89']],4:[[5.73,'91'],[-5.63,'93']]})[i]
    const floors=end?12:9,step=end?2.387:2.442
    const front=long&&i===5||bend&&(i===6||i===0||i===9||i===8)
+   if(long&&i===5||bend&&i===6){
+     // White tiled piers separate the recessed loggias. The stairwell
+     // ribbon comes forward slightly at the top of each section.
+     const finish=long?0xd4c7bd:0xe1dfd8
+     panel(m,0,.444,.022,L,H-.531,finish,11,L/3.6,H/4.27)
+     for(let j=0;j<count;j++){
+       if(j%7!==2&&j%7!==6)continue
+       const x=(j+.5-count/2)*d
+       trim(m,x,.272,.038,.157,H-.362,.134,0xe6e1d8)
+       for(let f=1;f<floors;f++)panel(m,x,f*step+.114,.18,.151,.034,0xb7aaa4)
+     }
+   }
    for(let j=0;j<count;j++){
      let x=(j+.5-count/2)*d,glazed=j%7>2&&j%7<6
      if(long&&stairs.some(([u])=>abs(u-x)<1.718))continue
@@ -626,6 +655,11 @@ function pond(ctx,osm,k,n,p,t){
          panel(m,x,sill-.198,.072,d-.067,1.787+y-sill,open?0x544d46:0xc2c4cd,open?10:17)
          if(open)panel(m,x,sill+.019,.089,d*.589,1.151+y-sill,0x73706c,16)
          panel(m,x,sill-.18,.111,d,.079,white)
+         if(!open&&(long&&i===5||bend&&i===6)){
+           panel(m,x,sill-.088,.114,d-.057,.524,0xbcbbb7,11)
+           for(let k=-1;k<=1;k++)panel(m,x+k*d*.245,sill+.412,.127,.046,1.161+y-sill,white)
+           panel(m,x,sill+1.231,.136,d-.071,.05,white)
+         }
        }else pane(m,x,sill,.078,j%3===0?1.291:.981,1.236+y-sill,r)
      }
    }

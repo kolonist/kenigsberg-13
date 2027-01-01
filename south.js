@@ -66,7 +66,7 @@ const south=(()=>{
    pane(m,0,-.619,0,w+.011,H+.619,0xefe9d8,11,w/7,H/7)
    pane(m,0,-.621,.016,w,5.673,0x3a4242)
    for(let j=0;j<7;j++)pane(m,0,1.113+j*.594,.041,w,.22,0xe5dfcf)
-   pane(m,0,H-4.303,.029,w,4.267,teal,11,w/7,.608)
+   pane(m,0,H-4.303,.029,w,4.267,0x35615d,11,w/7,.608)
    strip(m,0,H-.246,-.091,w+.139,.217,green,.332)
    strip(m,0,H-.031,-.103,w+.149,.074,fog,.356)
    for(let j=0;j<6;j++)pane(m,0,H-1.026+j*.125,.079,w-.689,.042,0x21403c)
@@ -227,10 +227,10 @@ const south=(()=>{
     }
    },false,X,back-depth,true)
    face(f,m=>{
-    pane(m,0,plinth-.043,0,width+.006,H-plinth+.049,grey?0xb7b8ad:0xc2ceb7,11,.94,3.46)
+    pane(m,0,plinth-.043,0,width+.006,H-plinth+.049,grey?0xc8cac4:0xd9dbd2,11,.94,3.46)
     for(let q=-1;q<=1;q++){
      const x=q*width/3
-     if(q===0)strip(m,x,plinth-.037,-.036,1.571,H-plinth,grey?0xa49686:teal,.221)
+     if(q===0)strip(m,x,plinth-.037,-.036,1.571,H-plinth,grey?0x9c9b96:0x708485,.221)
      for(let r=0;r<9;r++){
       const y=plinth+.67+r*step
       pane(m,x,y,q===0?.194:.036,q?1.461:1.188,1.422,0xb9c2c7,j===4&&r===1&&q===1?12:(j*7+r+q)%2?29:30)
@@ -258,7 +258,7 @@ const south=(()=>{
   }else pane(m,x,y+.708,z+.016,size+.042,.064,dark)
  }
  function avenue({frames,id,front,face,base,roof}){
-  const H=13.42,ochre=0xc67338,grey=0x9c9083
+  const H=13.42,ochre=0xd77a32,grey=0x9c9083
   const west=id===90681714,arches=id===90681751,beyond=id===90681694
   const main=frames[beyond?2:0]
   roof(H)
@@ -270,6 +270,15 @@ const south=(()=>{
     pane(m,0,-.682,.024,w,3.664,street?(arches?0xaea793:grey):0x776a5d,11,w/7,.53)
     strip(m,0,H-.174,-.11,w+.224,.167,steel,.383)
     strip(m,0,H-.006,-.144,w+.255,.061,fog,.436)
+    if(street&&!beyond){
+     // The lightly projecting eaves continue over the recessed loggias.
+     strip(m,0,H-.468,-.032,w+.111,.181,0xafa79b,.539)
+     for(let v=1;v<bays;v+=4){
+       const x=D*(v-bays/2)
+       m.box(x,H+.24,-1.276,.578,.499,.667,0x81796a,21)
+       m.flat(x,H+.496,-1.276,.663,.719,fog,3)
+     }
+    }
     if(beyond&&i===0){
      // Four courtyard stairs, OSM 1523123638/662/684/720. The
      // central service door retains its existing interaction.
@@ -310,12 +319,14 @@ const south=(()=>{
         m.tri(point(k),point(k+1),[x,11.538,.027],ochre)
        }
       }else if(street&&west){
-       const color=j%8<3?0xc4704c:j%8===5?0xc89438:0xe8d3b1
+       const color=j%8<3?0xc67855:j%8===5?0xcf9837:0xe8d3b1
        pane(m,x,3.001,.023,D-.015,9.082,color,6,.426,1.82)
        if(j%8<3)pane(m,x,11.894,.03,D-.015,1.012,0xd39737)
       }else if(street&&!arches&&!beyond){
        if(j===6)pane(m,x,2.944,.034,D+.106,10.155,0xc79936)
        if(j>0&&j<5)for(let k=0;k<3;k++)pane(m,x,5.118+k*2.3,.031,D,1.033,0xc09041)
+       if(j>=8&&j<12)pane(m,x,3.027,.031,D,7.378,0xd7b39a,6)
+       if(j===15)pane(m,x,3.027,.031,D,9.862,0xdecaba,6)
       }
       pane(m,x,12.737,.046,.16,.14,dark)
       for(let r=0;r<4;r++){
@@ -346,7 +357,7 @@ const south=(()=>{
      if(street&&!beyond){
       strip(m,0,2.962,-.033,w+.089,.122,ecru,.206)
       const title=west?'ЗОЛОТОЙ':arches?'ПОЧТА БАНК':'АПТЕКА',x=west?w*.35:arches?w*.409:-w*.324
-      m.label(x,2.612,.114,4.744,.552,title,'#f1deb3',west?'#943829':arches?'#bd5825':'#3e5b42',0,'glass')
+      m.label(x,2.612,.114,4.744,.552,title,arches?'#325496':'#f1deb3',west?'#943829':arches?'#e7e5d7':'#3e5b42',0,'glass')
      }
     }
     if(f===front||street&&!beyond){
@@ -542,7 +553,7 @@ const south=(()=>{
    for(let j=0;j<9;j++){
     const u=(j-4)*D
     face(f,m=>{
-     pane(m,0,-.33,0,D+.004,H+.323,j%2?0x707d7d:0x848887,11,D/7,H/7)
+     pane(m,0,-.33,0,D+.004,H+.323,j%2?0xa4a8a6:0xb7b8b2,11,D/7,H/7)
      pane(m,0,-.347,.031,D,plinth+.349,teal,11,D/7,.38)
      strip(m,0,H-.186,-.094,D,.185,steel,.293)
      strip(m,0,H-.012,-.11,D,.105,fog,.379)
@@ -568,14 +579,14 @@ const south=(()=>{
       const x=s*2.868
       // The stack is full depth from the plinth to the roof, with no gaps
       // behind the sides or under the lower edge.
-      strip(m,x,plinth-.047,-.034,2.793,H-plinth+.046,teal,.298)
+      strip(m,x,plinth-.047,-.034,2.793,H-plinth+.046,i?0xabb3b1:teal,.298)
       pane(m,x,.57,.047,.911,.511,0x1c2a2a)
       for(let r=0;r<levels;r++){
        const y=plinth+.794+r*step
        pane(m,x,y,.281,2.527,1.382,(j*r+s)%7===0?0xd4bea0:0xc2cbcb,17,2,1)
        for(let v=-1;v<=1;v++)pane(m,x+.62*v,y,.298,.061,1.388,(r+j*3+s)%5===0?steel:pale)
        pane(m,x,y-.079,.302,2.646,.093,pale)
-       if((r+j)%7===1)pane(m,x,y-.72,.298,2.572,.627,0xcacdd1)
+       if(i||(r+j)%7===1)pane(m,x,y-.72,.298,2.572,.627,(r+j)%4?0xcacdd1:0x989d99)
        pane(m,s*5.066,y,.052,1.474,1.333,0xc4c6c5,j===2&&r===3&&s===1?12:(r+j)%2?30:16)
       }
      }

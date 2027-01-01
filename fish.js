@@ -363,18 +363,34 @@ function fish(ctx,osm,k,n,p,t){
              // The white and blush crenellations surround a row of balconies.
              const open=r()<.227
              panel(m,x,y+.257,.075,d-.214,1.825,open?0x584c42:0xc4c7cc,open?10:r()>.5?16:29)
-             const c=r()<.42?pale:0xe1cecb
+             if(!open)panel(m,x,y+.481,.096,.056,1.594,white)
+             const c=r()<.42?pale:0xd7d5d3
              panel(m,x,y,.142,d,.377,c)
              for(let s of [-1,1]){
                const b=x+s*d*.5
                m.tri([b,y+.36,.142],[b-s*.327,y+.36,.142],[b,y+.691,.142],c)
              }
              m.flat(x,y+.382,.129,d,.323,pale)
+           }else if(eight&&l>2){
+             // The upper return faces the court. Keep the two faces of
+             // the slab and glass, using the existing window texture.
+             const c=r()<.86?pale:ash
+             panel(m,x,y,.438,d-.065,.829,c,6)
+             panel(m,x,y+.823,.411,d-.071,step-.936,0xb6c1cb,17)
+             panel(m,x,y+.822,.448,.048,step-.937,c)
+             m.flat(x,y+step-.112,.218,d-.035,.445,stone)
+             for(let sign of [-1,1]){
+               const u=x+sign*(d-.065)*.5
+               m.quad([u,y,.03],[u,y,.438],[u,y+step,.438],[u,y+step,.03],stone,6)
+             }
            }else balcony(m,x,y,d-.065,court?0x99978c:tile?0xd4d4ca:stone,r,court&&r()<.21)
          }else{
            let w=i%4===0?.978:d*.665
-           windowBay(m,x,y+.316,.073,w,court?1.361:1.324,r)
+           if(eight&&l>3)panel(m,x,y+.316,.073,w,1.324,pale,29+floor(r()*4))
+           else windowBay(m,x,y+.316,.073,w,court?1.361:1.324,r)
+           if(eight&&isFront&&l>1)panel(m,x,y+.317,.091,.044,1.321,pale)
            if(slab&&i%3===2)panel(m,x,y+.316,.112,.033,1.328,pale)
+           if(court&&l>0)panel(m,x,y+.316,.092,.044,1.364,pale)
          }
        }
      }
@@ -401,7 +417,9 @@ function fish(ctx,osm,k,n,p,t){
    function modern(m,L,j,r){
      const river=tall?7:5,core=tall?[5,1]:[3],top=H-.479
      if(j===river||j===0||(j===1&&L>12)){
-       const left=0x7890a8,right=0xd4dadf
+       const left=0x647489,right=0xe6e6e2
+       // The bright orange return separates each pair of glazed volumes.
+       if(j===river)for(let side of [-1,1])panel(m,side*L*.447,2.603,.333,L*.091,H-2.807,rust,11,1,7)
        for(let s of [-1,1]){
          let w=L*.328,x=s*L*.324
          const part=s<0?left:right
@@ -416,7 +434,7 @@ function fish(ctx,osm,k,n,p,t){
              const [a,z]=profile[i],[b,t]=profile[i+1]
              const A=[x+a,y,z],B=[x+b,y,t]
              m.quad(A,B,[x+b,y+.843,t],[x+a,y+.843,z],i===1?c:tint(c,.871))
-             m.quad([x+a,y+.851,z],[x+b,y+.851,t],[x+b,y+.851,.23],[x+a,y+.851,.23],pale)
+             if(l<3)m.quad([x+a,y+.851,z],[x+b,y+.851,t],[x+b,y+.851,.23],[x+a,y+.851,.23],pale)
              if(i!==1){
                m.quad([x+a,y+.827,z],[x+b,y+.827,t],[x+b,y+step,t],[x+a,y+step,z],0x526576,16)
              }
@@ -424,11 +442,12 @@ function fish(ctx,osm,k,n,p,t){
            if(r()<.149)windowBay(m,x,y+.872,.397,w*.69,1.281,r)
            else panel(m,x,y+.837,.685,w-.63,step-.788,r()<.36?0xb7c7d9:0xe1e7eb,r()<.61?16:31)
            panel(m,x,y-.082,.714,w-.574,.121,steel)
+           if(j===river)for(let sign of [-1,1])panel(m,x+sign*w*.14,y+.842,.708,.053,step-.907,white)
          }
          raised(m,x,top-.713,.267,w,.284,.469,part)
        }
-       panel(m,0,.331,.033,L*.317,top-.1,0xc3cdd5)
-       panel(m,-L*.068,3.126,.04,L*.105,top-3.171,0xa6aeb8)
+       panel(m,0,.331,.033,L*.317,top-.1,j===river?rust:0xd9dfe2)
+       panel(m,-L*.068,3.126,.04,L*.105,top-3.171,j===river?0xd0633c:0xa6aeb8)
        for(let l=1;l<n;l++){
          const y=.889+l*step
          for(let s of [-1,1])windowBay(m,s*L*.067,y,.076,s>0?.71:.584,1.279,r)
@@ -447,7 +466,9 @@ function fish(ctx,osm,k,n,p,t){
        if(accent)panel(m,x,.358,z-.021,w+.134,H-.97,i%2?0xa9a7a5:0x8f9eae)
        for(let l=0;l<n;l++){
          if(l===0&&edges[j]===door&&abs(x)<1.407)continue
-         windowBay(m,x,.777+l*step,z,w,1.355,r)
+         const y=.777+l*step
+         if(l<3)windowBay(m,x,y,z,w,1.355,r)
+         else panel(m,x,y,z,w,1.355,pale,29+floor(r()*4))
        }
      }
      if(accent){
@@ -641,10 +662,16 @@ function fish(ctx,osm,k,n,p,t){
        for(let l=1;l<n;l++){
          const y=l*step+.731
          if(!bay){
-           panel(m,x,y-.227,.052,d*.816,2.06,0x966343)
+           if(l===1)panel(m,x,y-.227,.052,d*.816,2.06,0x966343)
            windowBay(m,x,y,.087,d*.696,1.586,r)
          }else{
-           strip(m,x,y-.069,.453,d*.913,1.913,3,white,r()<.194?12:16)
+           const mat=r()<.194?12:16
+           if(l===1)strip(m,x,y-.069,.453,d*.913,1.913,3,white,mat)
+           else{
+             // Keep the continuous mullions on the distant upper bays.
+             panel(m,x,y-.069,.453,d*.913,1.913,white,mat)
+             panel(m,x,y-.069,.473,.051,1.913,pale)
+           }
            panel(m,x,y+.572,.479,d,.062,pale)
          }
        }

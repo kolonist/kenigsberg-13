@@ -8,20 +8,20 @@ const centre=(()=>{
        moss=0xb9c68a,red=0x993c2d,wood=0x654032,oil=0x202c30,snow=0xd4d8de
  const old={
  // Normal azimuth, frontage width, paint, type of crowning detail and shops.
-  90442353:[123,8.52,[0xe4c6a9,0xecd6bd,0xf0cd8b,0xdb9473],'dvdd',['ЦВЕТОЧНАЯ ЛАВКА','ОПТИКА','ОБУВЬ','КОФЕ']],
-  90442351:[136,11.72,[0xd99c68,0xe9c18c,0xeecf9e],'stt',['RUMORS','СТОМАТОЛОГИЯ','АПТЕКА']],
+  90442353:[123,8.52,[0xe4c6a9,0xecd6bd,0xe4c7b6,0xe1bda4],'tvdt',['ЦВЕТОЧНАЯ ЛАВКА','ОПТИКА','ОБУВЬ','КОФЕ']],
+  90442351:[136,11.72,[0xe8dfce,0xe7d7ad,0xe8dfce],'aba',['RUMORS','СТОМАТОЛОГИЯ','АПТЕКА']],
   102611497:[130,9,[linen,rose],'dt',['КОФЕ','ЧАСЫ']],
   102611492:[130,9,[linen,0xd3a477],'td',['САЛОН','ОБУВЬ']],
   102611490:[150,9,[0xb46246,0xb46246],'dd',['ОПТИКА','ЯНТАРЬ']],
-  102611484:[-66,9.5,[moss,0xedc6a4],'ts',['АПТЕКА','ПЕКАРНЯ']],
-  102611496:[-64,9.1,[0xecc899,0xeddec2],'dv',['ЧАСЫ','САЛОН']],
-  102611487:[-64,9.28,[0xeabb55,0xebd2b2,0xeabb55],'dsp',['МУЖСКАЯ ОДЕЖДА','КОМИССИОННЫЙ','ЛОМБАРД']],
-  102611480:[-50,11.73,[0xd49d81,0xd5a689,0xd19b79],'ddd',['ОПТИКА','САЛОН','БУЛОЧНАЯ']],
-  90442540:[-45,13.1,[0xe8982b,0xeab13e],'pd',['КОФЕ','КОРЕЙСКАЯ ЯРМАРКА']],
-  90442349:[-44,8.07,[0xcc794a,0xd78148,0xe5d9c6,moss,0xf0d99c,blue,0xebc288,0xd49261,0xe8c783,0xe5c8ac,0xe3bc7d,0xc0c97a],'sdstvdstsdvt',
+  102611484:[-66,9.5,[0xe8b84d,0xe9c160],'rr',['АПТЕКА','ПЕКАРНЯ']],
+  102611496:[-64,9.1,[0x92b0bc,0x8eacbf],'rr',['ЧАСЫ','САЛОН']],
+  102611487:[-64,9.28,[0xedd38d,0xf4dfa0,0xedd38d],'sss',['МУЖСКАЯ ОДЕЖДА','КОМИССИОННЫЙ','ЛОМБАРД']],
+  102611480:[-50,11.73,[0xd7b18b,0xd5a689,0xd19b79],'dts',['ОПТИКА','САЛОН','БУЛОЧНАЯ']],
+  90442540:[-45,13.1,[0xef9f31,0xecad44],'ff',['КОФЕ','КОРЕЙСКАЯ ЯРМАРКА']],
+  90442349:[-44,8.07,[0xe1ab40,0x849365,0xd17a5e,0xe4c6a9,0xe7e2ce,0x7baa77,0xd77d60,0xe6d6c6,0xe8c783,0xe5c8ac,0xe3bc7d,0xc0c97a],'gvstsgvtsdvt',
    ['СТУДИЯ','ОПТИКА','ЯНТАРНАЯ ЛАВКА','АПТЕКА','ЧАСЫ','КОФЕ','ПЕКАРНЯ','КНИГИ','АНТИКВАРИАТ','ЦВЕТЫ','ОБУВЬ','ПЕЧАТЬ']],
-  134757758:[-44,8.38,[0xdb8168,0xcbd48e,0xe59a81],'tvp',['САЛОН','ЯНТАРЬ','ЦВЕТЫ']],
-  134757757:[-45,8.89,[0xf1c5a5,0xe1d7bc,0xdb8768],'sdv',['ПЕКАРНЯ','ЧАСЫ','КОФЕ']],
+  134757758:[-44,8.38,[0xc97a55,0xa9bf83,0xd67f57],'vtv',['САЛОН','ЯНТАРЬ','ЦВЕТЫ']],
+  134757757:[-45,8.89,[0xe8d8ae,0xeddfc1,0xe8d8ae],'fff',['ПЕКАРНЯ','ЧАСЫ','КОФЕ']],
   105154977:[-44,8.8,[0xe9cab1,0xdda17e],'st',['МОДА','ЦВЕТЫ']]
  }
  const rad=PI/180
@@ -107,6 +107,37 @@ const centre=(()=>{
    }
    m.tread(x,y+.057,z+.15,1.876,.114,.36,0x8b8178,21)
  }
+ // Rounded dormers on the ochre and blue houses across the avenue.
+ function archDormer(m,x,h,w,c){
+   const edge=(t,r,z)=>[x+w*r*cos(t),h+.12+.87*r*sin(t),z]
+   for(let j=0;j<10;j++){
+     const a=j*PI/10,b=(j+1)*PI/10
+     m.tri([x,h+.12,.097],edge(a,1,.097),edge(b,1,.097),c,6)
+     m.quad(edge(a,1,.11),edge(b,1,.11),edge(b,1,-1.62),edge(a,1,-1.62),tile,25)
+     m.quad(edge(a,1,.126),edge(b,1,.126),edge(b,.88,.126),edge(a,.88,.126),linen)
+   }
+   m.box(x,h+.064,.078,w*2,.14,.155,c)
+   pane(m,x,h+.13,.158,.67,.514,coal,16)
+   pane(m,x,h+.13,.167,.051,.514,chalk)
+ }
+ // Three brick gables at 10–14. The outer two have a broad stair-stepped cap.
+ function brickCrown(m,w,h,c,outer){
+   const W=w*(outer?.456:.353),height=outer?3.02:2.68
+   const outline=outer?[[1,0],[.57,1.84],[.57,2.24],[.37,2.24],[.37,2.61],[.19,2.61],[.19,height],[0,height]]:[[1,0],[.22,2.15],[.22,height],[0,height]]
+   for(const s of [-1,1]){
+     const pt=([x,y])=>[s*x*W,h+y,.229]
+     for(let j=1;j<outline.length;j++){
+       const a=pt(outline[j-1]),b=pt(outline[j])
+       if(a[0]!==b[0])m.quad([a[0],h-.19,.229],a,b,[b[0],h-.19,.229],c,6)
+       m.quad(a,b,[b[0],b[1],-.282],[a[0],a[1],-.282],red,7)
+       m.beam(a,b,.163,red)
+     }
+   }
+   for(let j=-3;j<=3;j++)pane(m,j*W*.164,h-.093,.248,.111,1.744-.29*abs(j),red)
+   pane(m,0,h+.943,.255,W*1.23,.117,red)
+   disc(m,0,h+1.896,.267,.257,red)
+   disc(m,0,h+1.896,.276,.153,linen)
+ }
  function traditional(m,d,w,h,n,i,delta,depth,osm){
   const [,pitch,palette,forms,stores]=d
   const c=palette[i%palette.length],f=forms[i%forms.length],label=stores[i%stores.length]
@@ -115,7 +146,15 @@ const centre=(()=>{
   const b=w/nb,shopBase=delta+.015,lintel=2.541+min(.3,delta)
   const random=rng(osm+i*3901),B=(...params)=>m.box(...params)
   pane(m,0,2.81,.025,w,h-2.81,c,6,w/4.5,h/4.45)
-  pane(m,0,delta-.13,.037,w,3.18-delta,tint(c,.73),21,w/4.1,.94)
+  if(osm===90442351){
+    pane(m,0,3.228,.034,w,floorH,0xe7c16c,6)
+    pane(m,0,h-.84,.034,w,.47,0xdab55e,6)
+  }
+  if(osm===102611487)pane(m,0,3.123,.036,w*.65,h-3.142,0xeee3d7,6)
+  if(osm===90442540)pane(m,0,h-floorH-.184,.034,w,floorH,0xe3d5bf,6)
+  if(osm===134757757||f==='r')for(let j of [-1,1])
+    pane(m,j*w*.421,3.221,.039,w*.078,h-3.398,0xeee0c4,6)
+  pane(m,0,delta-.13,.037,w,3.18-delta,osm===90442353?0xa64c33:osm===90442351?0x79564a:tint(c,.73),21,w/4.1,.94)
   for(const s of [-1,1]){
     B(s*(w/2-.14),h*.5+1.35,.124,.25,h-2.88,.184,accent)
     B(s*(w/2-.183),(3+delta)/2,.095,.35,3.11-delta,.25,tint(c,.84),21)
@@ -128,7 +167,7 @@ const centre=(()=>{
    const Y=3.35+floorH*j
    for(let v=0;v<nb;v++){
     const axis=i?nb-1-v:v,x=(v-(nb-1)/2)*b
-    const bal=paired?axis===0||axis===4:v===(nb-1)/2&&(f!=='s'||j===0)
+    const bal=paired?axis===0||axis===4:f==='a'?v===1||v===3:f==='b'?false:osm===102611487?v!==1:f==='f'||f==='r'?v===1||v===nb-2:v===(nb-1)/2&&(f!=='s'||j===0)
     if(paired&&[0,2,4,5].includes(axis))pane(m,x,Y-.071,.036,b*.837,floorH,0xe6cc9f,6)
     const ww=b*(bal?.687:.563),dh=bal?.45:0
     const light=random()<.045
@@ -168,9 +207,27 @@ const centre=(()=>{
     disc(m,u,h+1.414,.467,.297,linen)
     disc(m,u,h+1.414,.476,.201,0x405467)
     B(u,h+2.863,.43,.064,.561,.069,coal)
-  }else if(f!=='p'&&f!=='d')gable(m,w,h,c,f)
+  }else if(f==='a'||f==='b')brickCrown(m,w,h,c,f==='a')
+  else if(f==='r')for(const s of [-1,1])archDormer(m,s*w*.232,h,w*.146,c)
+  else if(f==='g'){
+    m.tri([-w/2,h-.1,.109],[w/2,h-.1,.109],[0,h+3.038,.109],c,6)
+    for(const s of [-1,1])m.beam([s*w/2,h,.156],[0,h+3.061,.156],.16,i?linen:red)
+    if(i){
+      disc(m,0,h+1.314,.159,.446,linen)
+      disc(m,0,h+1.314,.17,.333,0x354956)
+      pane(m,0,h+.969,.18,.042,.685,linen)
+    }else{
+      for(const y of [.347,.901])pane(m,0,h+y,.121,w*(.94-y*.32),.127,red,7)
+      pane(m,0,h+.376,.14,.379,1.103,coal,16)
+    }
+  }else if(!'pdf'.includes(f))gable(m,w,h,osm===102611487?0xeee3d7:c,f)
   if(depth>0){
-    tileRoof(m,w,h,depth)
+    if(f==='f'){
+      const ridge=1.29
+      for(const z of [0,-depth])m.quad([-w/2,h,z],[w/2,h,z],[w/2,h+ridge,-depth/2],[-w/2,h+ridge,-depth/2],osm===90442540?0x53736b:0x746e63,25)
+      for(const s of [-1,1])m.tri([s*w/2,h,0],[s*w/2,h,-depth],[s*w/2,h+ridge,-depth/2],c)
+      m.box(w*.241,h+1.298,-depth*.41,.318,.962,.398,0x745e50,7)
+    }else tileRoof(m,w,h,depth)
     if(f==='p'||f==='d'){
      for(let j of [-1,1]){
       const x=w*(paired?.19:.222)*j
@@ -832,7 +889,7 @@ const centre=(()=>{
           }else{
            // Enclosed in different years. Mixed aluminium frames and vinyl
            // sashes sit above either painted concrete or solid white panels.
-           const frame=random()<.37?0xe0ded4:0x565b60
+           const frame=random()<.71?0xe0ded4:0x565b60
            B(x,Y+H/2,.241,k-.049,H-.092,.453,0x283435,10)
            B(x,Y+.387,.491,k-.073,.714,.107,random()<.16?0xf2eee6:tint(tone,.92),11)
            pane(m,x,Y+.793,.487,k-.092,H-.971,0x9ca5a9,random()<.05?12:16)
@@ -1171,6 +1228,23 @@ const centre=(()=>{
             for(let v=1;v<4;v++)B(u,Y+.525,z+v*(1.09-z)/4,.022,.78,.024,coal)
           }
           if(!publicSide&&r()<.32)pane(m,x,Y+.938,.947,bw,1.461,0x9ca6a3,31)
+        }
+      }
+      if(L>11){
+        // Raised stair heads and the shallow arch of the central parapet.
+        const w=L/13
+        for(const s of [-1,1]){
+          const x=s*3.36*w
+          B(x,h+.454,-.367,w*2.39,1.096,2.139,salmon,11)
+          B(x,h+1.008,-.367,w*2.48,.138,2.214,mortar)
+          B(x,h+1.109,-.367,w*2.49,.068,2.231,snow,3)
+          for(const j of [-1,1])pane(m,x+j*w*.472,h+.248,.713,w*.493,.371,coal,16)
+        }
+        const curve=i=>[w*(i-5)*.381,h+.701-.027*(i-5)**2,.134]
+        for(let i=0;i<10;i++){
+          const a=curve(i),b=curve(i+1)
+          m.quad([a[0],h-.17,.134],a,b,[b[0],h-.17,.134],plaster)
+          m.beam(a,b,.116,mortar)
         }
       }
       if(L>11&&door){

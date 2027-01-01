@@ -25,7 +25,7 @@ function island(ctx,osm,k,n,p,t){
   ash=0x928e88,slate=0x75808f,rust=0xbe5c3a,brick=0x934635,gold=0xdbaa65,patina=0x5d988e
  const wall={blue:0xd9e6ef,lime:0xe6e8df,mint:0xe1d5c6,pavlova12:0xe9ebef,
   pavlova14:0xefe9dc,pavlova22:0xe7e6dd,pavlova30:0xc2a687,grocer:0x606166,kiosk:0x674331,
-  garden:0xffefcf,five:0xc4c6b7,nine:0xc5d5d9,oct53:0xe3e1dc,copper:patina,
+  garden:0xffefcf,five:0xd9dde1,nine:0xd6e1e7,oct53:0xe3e1dc,copper:patina,
   rotunda:0xf7f8fa,tower21:0xd68159,tower15:0xe6976e,long:0xaa5e42,
   garage:0x78797e,turret:0xb95e47,spar:0x97756b}[site]
  const accent=blue?0x8db6d2:site==='lime'?0xa6c683:site==='mint'?0xb97156:
@@ -250,7 +250,13 @@ function island(ctx,osm,k,n,p,t){
      const peak=[10,14,17,21,26].includes(i)||i===25&&b===2
      const bright=[12,19,23,4].includes(i)||i===25&&b%2===1
      if(peak)gable(m,x,d-.035)
-     else if(bright)projecting(m,x,.434,.014,d-.053,H-.537,.081,ivory,6)
+     else if(bright){
+       projecting(m,x,.434,.014,d-.053,H-.537,.081,0xeee7d9,6)
+       if(i===25){
+         for(let sign of [-1,1])panel(m,x+sign*(d*.5-.064),2.591,.106,.106,H-2.704,0x6da29c)
+         panel(m,x,H-.871,.108,d-.121,.777,0x73a69e,11)
+       }
+     }
      else for(let j=x-d*.5+.242;j<x+d*.5;j+=.558)panel(m,j,2.6,.035,.038,H-2.773,0x346958)
      const z=peak?.242:bright?.151:.081
      if(!(e===door&&abs(x)<1.9)){
@@ -555,6 +561,34 @@ function island(ctx,osm,k,n,p,t){
    projecting(m,0,7.697,.002,L+.126,.231,.187,ochre,7)
    panel(m,0,7.516,.035,L,.126,ochre)
    const u=dir*(L*.5-.231)
+   // The end towards the bridge is almost blind. Only one stack of
+   // casements interrupts the masonry, below a small rounded attic light.
+   if(i===0){
+     const x=L*.09
+     for(let side of [-1,1]){
+       for(let j=0;j<26;j++)panel(m,side*(L*.5-.227),.505+j*.373,.051,.445+(j%2)*.195,.375,ochre,7)
+     }
+     panel(m,0,.49,.044,L,.143,ochre)
+     for(let j=0;j<3;j++){
+       const y=.981+2.406*j
+       panel(m,x,y-.122,.052,1.016,1.573,ochre)
+       panel(m,x,y,.068,.798,1.196,0xaab4bb,17)
+       panel(m,x,y,.085,.043,1.193,0x56352a)
+       panel(m,x,y+.765,.086,.807,.041,0x56352a)
+       panel(m,x,y-.048,.092,1.007,.071,0x654236)
+     }
+     panel(m,x,8.589,.048,.946,.681,ochre)
+     panel(m,x,8.644,.064,.713,.348,iron)
+     for(let j=0;j<6;j++){
+       const point=t=>[x+.357*cos(PI*t/6),8.992+.131*sin(PI*t/6),.065]
+       m.tri([x,8.992,.065],point(j),point(j+1),iron)
+     }
+     for(let j=0;j<16;j++){
+       const u=(j/15-.5)*(L-.76)
+       for(let y of [7.315,H-.453])panel(m,u,y,.064,.129,.233,0x8c563d)
+     }
+     return
+   }
    if(corner){
      for(let j=0;j<18;j++)panel(m,u+dir*(j%2)*.083,.503+j*.384,.035,.47+(j%2)*.164,.387,ochre,7)
      if(i===1){
@@ -728,6 +762,20 @@ function island(ctx,osm,k,n,p,t){
    if(axes.length){
      const grade=u=>relief.grade(x+u*cos(a),z-u*sin(a))-ground
      courtElevation(m,{osm,axes,w:L,h:H,n:floors,grade,paint:wall,accent:0x859591,variant:high?1:2,service:e===door})
+     // Pale concrete panels and horizontal half-landing lights on the
+     // two stair shafts. Keep the existing door axes and thresholds.
+     if(high){
+       for(let j=1;j<9;j++)panel(m,0,j*2.68+.277,.073,L,.046,0x8d999e)
+       for(let k=1;k<11;k++)panel(m,L*(k/11-.5),.373,.062,.032,H-.651,0x9ca7ac)
+       for(const [,u] of axes){
+         for(let j=1;j<9;j++){
+           const y=2.851+(j-1)*2.68
+           panel(m,u,y-.172,.231,1.681,1.787,0xbcc5c6,11)
+           panel(m,u,y+.356,.251,1.382,.671,0x98afb8,17)
+           for(let s of [-1,1])panel(m,u+s*.233,y+.347,.268,.056,.684,white)
+         }
+       }
+     }
      for(let [j,[,u]] of axes.entries()){
        if(short){
          // Small slab balcony beside each stair opening. Keep the existing
@@ -740,6 +788,12 @@ function island(ctx,osm,k,n,p,t){
            panel(m,X,y+.086,.659,1.682,.679,c,10)
            for(let s of [-1,1])m.quad([X+s*.841,y+.092,.056],[X+s*.841,y+.092,.656],[X+s*.841,y+.835,.656],[X+s*.841,y+.835,.056],c)
            m.flat(X,y+.795,.659,1.728,.097,snow)
+           // Two glazed enclosures among the open parapets.
+           if(j===1&&f===4||j===3&&f===3){
+             panel(m,X,y+.795,.647,1.692,1.787,0xb7c5c6,17)
+             for(let k=-2;k<=2;k++)panel(m,X+k*.397,y+.799,.676,.048,1.787,pearl)
+             panel(m,X,y+2.529,.674,1.701,.066,pearl)
+           }
          }
        }
        m.box(u,H+(high?.714:.286),-1.583,high?2.583:1.291,high?1.481:.598,1.498,ash,21)
@@ -806,6 +860,12 @@ function island(ctx,osm,k,n,p,t){
      for(let q=1;q<=count;q++){
        panel(m,(q-.5-count/2)*d,H-.581,.056,d-.136,.236,iron)
      }
+   }
+   if(end&&i===3){
+     // White cap over the dark glazed bays at the street corner.
+     panel(m,0,H-1.046,.044,L,1.135,0xe5e7e5,6)
+     panel(m,0,H+.071,.059,L,.111,0x81929c)
+     for(let j=1;j<levels;j++)panel(m,0,j*2.68+.362,.029,L,.089,0xabb3b5)
    }
    if(end&&i===5){
      // East service face of No. 53, looking into the passage to No. 55.
