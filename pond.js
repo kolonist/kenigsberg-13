@@ -35,12 +35,21 @@ function pond(ctx,osm,k,n,p,t){
  // entrance as well when the two are on different streets.
  for(const e of new Set([door,diner?edges[1]:youth?edges[22]:door]))
    ctx.spot(e.x+.47*sin(e.a),e.z+.47*cos(e.a),'locked',undefined,e.a)
+ // The river wing and the recessed court are separate staircases.
+ // Numbered entrances are projected from the OSM nodes on each edge.
+ const porches=site==='quay68'?{0:[.69,'70'],3:[-1.08,'68'],5:[-2.37,'66']}:
+   site==='quay64'?{0:[1.05,'64'],3:[-.33,'62'],5:[-1.93,'64']}:
+   site==='quay74'?{3:[.52,'74']}:null
+ if(site==='quay68'){
+   const e=edges[3],u=porches[3][0]
+   ctx.spot(e.x+u*cos(e.a)+.47*sin(e.a),e.z-u*sin(e.a)+.47*cos(e.a),'locked',undefined,e.a)
+ }
  const ash=0x9b9791,stone=0xc9c5bc,coal=0x343338,snow=0xe6e5e2,steel=0x596068,iron=0x424044,bronze=0xad8253,
   ivory=0xf6edda,sage=0xc6d4c7,white=0xf7f8f6,yellow=0xffc054,red=0xb53f39,green=0x3e7561
- const H=row?row[1]:office?14.384:tower?29.86:youth?5.916:station?4.749:wash?4.118:garage?4.603:diner?3.981:store?5.933:wedding?5.318:
+ const H=row?row[1]:office?14.384:tower?29.86:youth?5.916:station?4.749:wash?4.118:garage?6.607:diner?3.981:store?5.933:wedding?5.318:
    long||bend?23.393:end?29.685:11.869
  const paint=row?row[2]:office?0x9b9792:tower?site==='quay74'?0xdacfb7:0xb8ab99:youth?yellow:wedding?sage:station?white:wash?0xad6957:
-   garage?ash:diner?0x384043:store?0x797875:shops?0xf9bd57:court?0xe9c9ad:0xe9e5db
+   garage?0xe1cfac:diner?0x384043:store?0x797875:shops?0xf9bd57:court?0xe9c9ad:0xe9e5db
 
  function job(e,fn,near=false,x=0){
    const u=cos(e.a)*x,v=-sin(e.a)*x
@@ -126,7 +135,7 @@ function pond(ctx,osm,k,n,p,t){
    trim(m,0,H-.15,-.045,L+.093,.191,courtHouse?.329:.218,steel)
    m.flat(0,H+.051,.081,L+.152,.452,snow,3)
    if(L<2.1)return
-   if(door===e&&(!row||site==='nursery'))entry(m,0,.074,station||store||diner?steel:long||wedding?white:0x4c4947,!diner&&!store&&!station)
+   if(door===e&&!tower&&(!row||site==='nursery'))entry(m,0,.074,station||store||diner?steel:long||wedding?white:0x4c4947,!diner&&!store&&!station)
  }
  // Shallow steps follow the road slope while the canopy keeps a level lintel.
  function vestibule(m,e,x,c,gable=false){
@@ -308,39 +317,56 @@ function pond(ctx,osm,k,n,p,t){
  }
  function towerWall(m,e,r){
    const {i,L}=e
-   const front=i===5||i===9,blank=i===1||i===7,wide=L>8
-   const count=blank?0:front?4:wide?4:3,d=L/(count||1)
-   // Exposed panel joints, projecting balconies on the right of each wing,
-   // and the small repeating slots just below the concrete cap.
+   const porch=porches[i],hidden=i>=7,blank=i===1||i===7
+   const wing=i===3||i===5||i===0
+   const count=blank?0:wing||L>8?4:3,d=L/(count||1)
+   if(!hidden)panel(m,0,.131,.039,L,1.08,0x875143,21,L/3,.55)
    for(let l=0;l<=12;l++)panel(m,0,.304+l*2.37,.029,L,.043,0x75716c)
-   for(let i=0;i<=count;i++)panel(m,-L*.5+i*d,.4,.037,.056,H-.545,0x74716e)
+   for(let j=1;j<count;j++)panel(m,-L*.5+j*d,1.205,.037,.056,H-1.45,0x74716e)
    for(let x=-L*.5+.197;x<L*.5;x+=.429){
      panel(m,x,H-1.144,.045,.086,.78,ash)
      panel(m,x,H-.84,.061,.123,.212,steel)
    }
-   const hidden=[7,8,9,10,11].includes(i)
-   const balcony=front?count-1:i===0||i===4||i===6?0:-1
+   // The long galleries turn the corner towards the embankment.
+   // Their painted parapets are shared by pairs of adjacent windows.
+   const start=i===3||i===5?0:i===0?2:i===4||i===6||i===9?0:-1
+   const span=wing?2:1,balconyX=d*(start+(span-count)/2),w=d*span-.11
+   if(start>=0)for(let s of [-1,1])trim(m,balconyX+s*w*.49,2.64,.015,.083,H-3.432,.437,paint)
    for(let b=0;b<count;b++){
      const x=d*(b+.5-count/2)
-     if(b===balcony){
-       for(let s of [-1,1])trim(m,x+s*d*.46,2.64,.015,.083,H-3.432,.437,paint)
-     }
      for(let l=hidden?2:0;l<12;l++){
-       if(!l&&e===door&&abs(x)<1.718)continue
+       if(!l&&(porch&&abs(x-porch[0])<1.88||e===door&&abs(x)<1.718))continue
        const y=.321+2.37*l
-       if(l&&b===balcony){
-         const open=r()<.237
-         panel(m,x,y,.069,d*.907,2.239,0x5d5652)
-         panel(m,x,y+.603,open?.087:.436,open?d*.622:d*.873,1.629,open?0x928879:r()<.4?0xbbcad0:white,r()<.581?16:30)
-         panel(m,x,y,.462,d*.895,.81,r()<.421?0x928573:concreteTint(l),6)
-         panel(m,x,y+.774,.481,d*.978,.075,stone)
-         m.flat(x,y,.228,d*.964,.472,iron)
-       }else{
-         pane(m,x,y+.381,.061,b===1?.927:d*.532,1.261,r)
-       }
+       if(l&&start>=0&&b>=start&&b<start+span){
+         if(b!==start)continue
+         const X=balconyX,open=r()<.43
+         panel(m,X,y,.069,w,2.239,0x5d5652)
+         panel(m,X,y+.644,open?.087:.436,open?w*.811:w-.107,1.564,open?0x928879:r()<.4?0xbbcad0:white,r()<.581?16:30,span)
+         panel(m,X,y,.462,w-.044,.767,r()<.421?0x928573:concreteTint(l),6)
+         panel(m,X,y+.766,.481,w,.075,stone)
+         m.flat(X,y,.228,w,.472,iron)
+         const bars=open?2:span*3
+         for(let j=1;j<bars;j++)panel(m,X+w*(j/bars-.5),y+.832,.469,.047,1.36,open?steel:ivory)
+       }else pane(m,x,y+.381,.061,b===1?.927:d*.532,1.261,r)
      }
    }
-   if(e===door)m.address(0,1.39,1.877,.04,.609,.376,site.slice(4),'#ededda','#3d5067',0,'street')
+   // Retain the centre lock in the recessed bay as a service door.
+   if(e===door){
+     if(porch)vestibule(m,e,0,steel)
+     else entry(m,0,.074,steel)
+   }
+   if(!porch)return
+   const [x,num]=porch,h=floorAt(e,x,.154),rust=0x75392d
+   trim(m,x,h-.18,.032,1.96,2.48,.093,0x603a31)
+   panel(m,x,h+.176,.137,1.48,2.025,0x622b21,23)
+   panel(m,x+.337,h+.176,.151,.027,2.02,coal)
+   trim(m,x+.251,h+1.073,.143,.044,.268,.083,bronze)
+   trim(m,x+.813,h+1.134,.14,.196,.408,.067,iron)
+   panel(m,x+.813,h+1.463,.221,.106,.022,0xd78e55,-1)
+   trim(m,x,h+2.519,.024,2.222,.116,.917,rust)
+   m.flat(x,h+2.641,.494,2.274,.958,snow,3)
+   for(let j=0;j<3;j++)m.tread(x,h+.136-j*.065,.308+j*.212,1.817,.134,.233,rust,21)
+   courtNumber(m,x-.572,h+1.837,.184,num)
  }
  function concreteTint(i){return i%3===0?0xcbb9a5:0xb5b0aa}
  function centre(m,e){
@@ -351,6 +377,10 @@ function pond(ctx,osm,k,n,p,t){
    for(let j=0;j<count;j++){
      const x=(j+.5-count/2)*d
      if(e===door&&abs(x)<1.699||principal&&abs(x)<4.96)continue
+     if(!front&&i>3&&i<17){
+       trim(m,x-d*.499,.237,.039,.127,5.481,.166,white)
+       continue
+     }
      if(j%4!==0){
        panel(m,x,.591,.05,d*.732,4.933,0xbeb99e,16,1,2)
        panel(m,x,2.936,.073,d,.182,ivory)
@@ -416,19 +446,56 @@ function pond(ctx,osm,k,n,p,t){
      trim(m,0,4.39,.025,L,.121,d+.032,snow)
      return
    }
-   if(wash||garage){
+   if(garage){
+     // No. 83A climbs the slope. The workshop opens below a glazed
+     // showroom while the rear elevation meets the raised square.
+     const street=i>=1&&i<=6,face=i===2
+     if(street){
+       const colour=i%2?0xa82e26:0x478336
+       panel(m,0,-.415,.028,L,3.664,colour,11,L/1.76,1.58)
+       if(face||i===3||i===6){
+         const y=floorAt(e,0,.088)-.127
+         const w=min(3.54,L-.431)
+         trim(m,0,y,.031,w,2.748-y,.089,0x293533)
+         panel(m,0,y+.056,.128,w-.184,2.519-y,0x3e4c49,10)
+         for(let j=1;j<=6;j++)panel(m,0,y+j*.362,.145,w-.162,.023,steel)
+         for(let t of [-1,1])trim(m,t*(w/2+.065),y,.045,.154,2.915-y,.211,red)
+         trim(m,0,2.867,.018,w+.402,.115,.761,green)
+         m.flat(0,2.989,.392,w+.412,.769,snow,3)
+       }
+     }
+     if(L>1.101){
+       const n=Math.max(1,Math.round(L/3.91)),d=L/n
+       for(let j=0;j<n;j++){
+         const x=d*(j+.5-n/2)
+         strip(m,x,3.774,.053,d-(street?.139:.589),2.293,ivory,Math.ceil(d/.92),27)
+         if(!street)trim(m,x-d*.48,3.167,.013,.205,3.192,.174,ivory)
+       }
+     }
+     if(face){
+       trim(m,0,3.219,.018,L,.568,.161,ivory)
+       m.label(0,3.507,.208,5.534,.5,'ШИНДОРАДО','#b71b1d','#d5d4ce',0,'glass')
+     }
+     trim(m,0,H-.35,.012,L,.134,.358,steel)
+     if(!street&&L>8)for(let k=0;k<2;k++){
+       trim(m,L*.4,1.372+k*.698,.041,.684,.506,.258,stone)
+       panel(m,L*.4,1.468+k*.698,.311,.433,.317,steel,23)
+     }
+     return
+   }
+   if(wash){
      if(L<3.12)return
      const count=Math.max(1,Math.floor(L/3.859)),d=L/count
      for(let j=0;j<count;j++){
        const x=d*(j+.5-count/2)
        if(e===door&&abs(x)<2)continue
-       const h=garage?3.266:2.923,y=floorAt(e,x,.087)-.231
+       const h=2.923,y=floorAt(e,x,.087)-.231
        trim(m,x,y,.021,d*.823,h-y,.124,steel,10)
        for(let v=y+.251;v<h;v+=.361)panel(m,x,v,.161,d*.821,.041,iron)
        strip(m,x,h-.961,.175,d*.641,.666,ash,3)
      }
-     trim(m,0,H-.812,.014,L,.252,.32,garage?0x5d5a5a:red)
-     if(wash&&e===door)m.label(0,H-.4,.153,4.434,.426,'БЛЕСК-АВТО','#c3b9a2','#64302c',0,'glass')
+     trim(m,0,H-.812,.014,L,.252,.32,red)
+     if(e===door)m.label(0,H-.4,.153,4.434,.426,'БЛЕСК-АВТО','#c3b9a2','#64302c',0,'glass')
      return
    }
    if(diner){
@@ -443,7 +510,7 @@ function pond(ctx,osm,k,n,p,t){
          }
        }else strip(m,x,h+.224,.077,d-.331,2.357-h,steel,4,17.17)
        trim(m,x-d*.472,.013,.043,.341,3.66,.214,0x35404a)
-       trim(m,x-d*.472,3.374,.125,.18,.47,.369,iron)
+       for(let offset of [-.143,.143])trim(m,x-d*.472+offset,3.177,.122,.163,.526,.386,iron)
      }
      trim(m,0,2.697,.036,L,.722,.211,0x455b52)
      if(i===1){
@@ -482,6 +549,9 @@ function pond(ctx,osm,k,n,p,t){
          m.beam([x-.062,4.658,.827],[x-.062+s*.548,5.662,.827],.158,0xffdb94)
          m.beam([x-.062+s*.548,5.662,.827],[x-.062+s*.563,4.638,.827],.158,0xfac885)
        }
+       // Five-point star in the crest above the M.
+       const rim=j=>[x-.062+sin(j*PI/5)*(j%2?.103:.24),5.759+cos(j*PI/5)*(j%2?.103:.24),.846]
+       for(let j=0;j<10;j++)m.tri([x-.062,5.759,.846],rim(j),rim(j+1),0xffce73)
        m.glow(x-.062,5.068,1.032,2.534,0xc58237)
      }
    }else if(L>5)for(let y of [2.41,4.024])strip(m,0,y,.049,L*.763,.736,steel,Math.ceil(L/1.527))
@@ -491,13 +561,15 @@ function pond(ctx,osm,k,n,p,t){
    // The upper dwellings run behind the independent low plinth of the
    // registry office and the supermarket. Keep the two roof lines apart.
    const count=Math.max(2,Math.round(L/1.927)),d=L/count
+   // Entrances 85–93 are behind the supermarket in the bent block.
+   const stairs=bend&&({2:[[4.13,'85'],[-4.18,'87']],3:[[.02,'89']],4:[[5.73,'91'],[-5.63,'93']]})[i]
    const floors=end?12:9,step=end?2.387:2.442
    const front=long&&i===5||bend&&(i===6||i===0||i===9||i===8)
    for(let j=0;j<count;j++){
      let x=(j+.5-count/2)*d,glazed=j%7>2&&j%7<6
      if(glazed)panel(m,x,.238,.041,d,H-.423,0xbfb8af,11,d/6,H/6)
      for(let l=0;l<floors;l++){
-       if(!l&&abs(x)<1.814&&door===e||front&&l<2)continue
+       if(!l&&(abs(x)<1.814&&door===e||stairs&&stairs.some(([u])=>abs(u-x)<1.756))||front&&l<2)continue
        const y=.819+step*l
        if(end&&i===4&&j>0&&j<3||glazed){
          const open=r()<.128
@@ -508,6 +580,12 @@ function pond(ctx,osm,k,n,p,t){
      }
    }
    for(let y=.275;y<H-.44;y+=step)panel(m,0,y,.093,L,.083,white)
+   if(stairs)for(const [x,num] of stairs){
+     vestibule(m,e,x,0x665045)
+     courtNumber(m,x-.922,1.941,.068,num)
+     trim(m,x-.925,1.091,.033,.417,.602,.075,steel)
+     panel(m,x-.945,1.128,.128,.296,.459,ivory,14)
+   }
    if(end&&i===4)m.box(0,H+.656,-1.543,1.192,1.315,1.841,ash)
  }
  function palace(m,e){
@@ -580,8 +658,15 @@ function pond(ctx,osm,k,n,p,t){
      }
    }
    if(office&&i===3){
-     entry(m,0,.078,iron)
-     trim(m,0,-.194,.047,2.426,.264,.378,stone,21)
+     // The west end is downhill of the principal lock. Set the canopy,
+     // steps and jambs against this edge's grade, not the roof datum.
+     const y=floorAt(e,0,.203)
+     trim(m,0,y-.274,.043,2.088,2.589,.137,iron)
+     strip(m,0,y+.144,.211,1.72,2.044,ivory,2)
+     trim(m,0,y-.194,.047,2.426,.296,.473,stone,21)
+     trim(m,0,y+2.356,.021,3.498,.159,1.064,iron)
+     m.flat(0,y+2.519,.561,3.564,1.103,snow,3)
+     courtNumber(m,1.321,y+1.814,.111,'95')
    }
    if(retail)m.label(L*.318,2.731,.161,3.187,.412,'CELEBRATE LIFE','#ebe5dc','#444140',0,'glass')
    if(court||shops){

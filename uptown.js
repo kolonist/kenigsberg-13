@@ -287,6 +287,12 @@ const uptown=(()=>{
    let w=f.L,shopRow=i===pilot,long=w>10
    wall(m,w,stop,colour,shops?11:6,shops?0x514f50:theatre?0x997c66:0x815042,.671)
    strip(m,0,stop-.389,-.029,w,.222,lip,.194)
+   const entries=courtAxes(id,i)
+   if(entries.length&&!shopRow){
+     courtElevation(m,{osm:id,axes:entries,w,h:stop,n:storeys,grade:u=>relief.grade(...f.at(u))-base,
+       paint:colour,accent:plate,variant:shops?1:theatre?2:0,service:f===front})
+     return
+   }
    if(shops||theatre){
     pane(m,0,.659,.015,w,2.548,theatre?0xf0dfc0:0xc3b4a9,11,w/4,.7)
     strip(m,0,shops?2.894:3.127,-.043,w,shops?.461:.191,shops?dark:lip,.27)

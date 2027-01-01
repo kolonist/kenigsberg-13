@@ -264,7 +264,39 @@ function fish(ctx,osm,k,n,p,t){
      curve(m,-1.892,3.071,.12,1.147,1.241,.065,navy,true,12)
      disc(m,-1.91,3.169,.126,.461,.421,shade,true,5)
    }
+   // The basketball court sees the stair screens, not the mural.
+   // Their four square openings form a single full-height concrete grid.
+   function screens(m,L,r){
+     const n=3,d=L/n
+     for(let k=0;k<n;k++){
+       const x=(k-1)*d,w=d*.195
+       raised(m,x,k===1?2.894:.358,.031,w,k===1?H-2.924:H-.388,.551,pale)
+       for(let f=k===1?1:0;f<10;f++){
+         const y=.582+step*f,t=f<5?0x89a9c5:0xd9e4ed
+         panel(m,x,y,.611,w,2.496,t)
+         panel(m,x,y+.318,.639,w*.828,1.821,0x263344)
+         for(let q=-1;q<=1;q++)panel(m,x+w*q*.207,y+.315,.655,.105,1.834,t)
+         for(let v of [.906,1.548])panel(m,x,y+v,.668,w*.846,.129,t)
+       }
+       raised(m,x,H-.118,.014,w+.219,.256,.683,steel)
+       for(let a of [-1,1]){
+         const u=x+a*d*.201
+         raised(m,u,.465,.038,d*.192,H-.649,.236,0xc0d0da)
+         for(let f=0;f<10;f++){
+           const y=.734+f*step
+           panel(m,u,y,.307,d*.187,1.58,r()<.166?0x60727d:white,29+floor(r()*4))
+           panel(m,u,y-.247,.319,d*.195,.18,white)
+           for(let v of [x+a*d*.359,x+a*d*.451]){
+             if(!f&&abs(v)<1.718)continue
+             panel(m,v,y-.181,.041,d*.098,2.536,(f+k)%3?0xcadbe7:0x9dbbd1)
+             windowBay(m,v,y,.079,d*.076,1.364,r)
+           }
+         }
+       }
+     }
+   }
    function soviet(m,L,j,r){
+     if(six&&j===2){screens(m,L,r);return}
      if(L<8.5){
        if(six&&j===3)football(m,L)
        if(eight&&j===3)for(let s of [-1,1])panel(m,s*L*.388,.351,.038,L*.179,H-.513,s===1?steel:ash,6,1,H*.15)
@@ -289,7 +321,7 @@ function fish(ctx,osm,k,n,p,t){
          panel(m,x,.344,.026,d-.012,H-.474,glazed?navy:i%3===1?0x92acbc:0x96bac7,6,d*.24,H*.18)
          if(glazed)panel(m,x-d*.494,.31,.05,.083,H-.466,0x25364e)
        }
-       if(eight&&glazed)panel(m,x,.358,.031,d,H-.561,i%2?0xc1b3ac:0xc2bbb3,6,.426,H*.19)
+       if(eight&&glazed)panel(m,x,.358,.031,d,H-.561,i%2?0xd4cdc3:0xc2bbb3,6,.426,H*.19)
        if(tile&&i%5===1)panel(m,x,.411,.036,d,H-.626,0xc0c0b9,6,.463,H*.144)
        for(let l=0;l<n;l++){
          const y=.328+l*step
@@ -317,6 +349,14 @@ function fish(ctx,osm,k,n,p,t){
            if(slab&&i%3===2)panel(m,x,y+.316,.112,.033,1.328,pale)
          }
        }
+     }
+     if(isFront&&eight){
+       for(let k of [-1,0,1]){
+         const x=k*L*.324
+         m.box(x,H+.352,-1.57,2.193,.721,2.202,stone,11)
+         m.flat(x,H+.737,-1.57,2.287,2.282,snow)
+       }
+       for(let i=0;i<count;i++)panel(m,(i+.5-count/2)*d,H-.582,.037,d-.091,.217,iron)
      }
      if(isFront&&six){
        for(let i of [1,6,14,19]){
@@ -408,6 +448,33 @@ function fish(ctx,osm,k,n,p,t){
    }
    function gym(m,L,j,r){
      const front=j===1,sections=front?16:Math.ceil(L/2.57),d=L/sections
+     if(j===2){
+       // The north wing faces Solnechny. Both rows of tall hall windows
+       // and the rounded stair at the joint read from across the boulevard.
+       const x=-L*.086
+       panel(m,0,.395,.034,L,3.021,0x803c37)
+       panel(m,L*.174,3.389,.035,L*.652,2.991,0xd96e56)
+       panel(m,-L*.302,3.382,.039,L*.394,5.91,0xf2e5ca)
+       for(let i=0;i<9;i++){
+         const a=L*(-.475+i*.0418)
+         for(let h of [1.223,5.038]){
+           strip(m,a,h,.084,1.142,3.179,2,white,16)
+           panel(m,a,h+1.431,.129,1.132,.075,white)
+         }
+       }
+       raised(m,x,.359,.044,2.345,H-.341,.292,0x963c3b)
+       disc(m,x,H-.007,.404,2.387,1.131,slate)
+       curve(m,x,H-.007,.435,2.478,1.176,.126,pale)
+       for(let f=0;f<3;f++)strip(m,x,.989+step*f,.405,1.811,1.833,2,white,16)
+       for(let i=0;i<8;i++){
+         const a=L*(.041+i*.06)
+         for(let f=0;f<3;f++)if(f||i!==5)windowBay(m,a,1.226+f*step,.098,1.476,1.679,r)
+       }
+       doorSet(m,L*.341,.076,1.587,2.427,wine)
+       raised(m,L*.341,2.549,.037,2.238,.131,.774,wine)
+       m.label(L*.179,3.116,.123,6.127,.615,'ГИМНАЗИЯ № 22','#e4e6ed','#863e32',0,'glass')
+       return
+     }
      panel(m,0,.371,.038,L,1.114,wine,7,L/2,.619)
      for(let i=0;i<sections;i++){
        const x=(i+.5-sections/2)*d
@@ -462,6 +529,12 @@ function fish(ctx,osm,k,n,p,t){
        return
      }
      if(kiosk){
+       if(j===1){
+         panel(m,0,.352,.036,L,H-.612,0x9eb8ce,11,3,1)
+         raised(m,L*.434,.163,.069,.481,3.239,.261,steel)
+         raised(m,0,3.102,.045,L,.287,.179,slate)
+         for(let x of [-1.184,1.184])m.box(x,H+.276,-.919,.717,.58,.679,ash,10)
+       }
        if(j!==4&&j!==0&&j!==1)return
        const count=Math.floor(L/2.886)
        for(let i=0;i<count;i++){

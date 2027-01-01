@@ -907,6 +907,7 @@ const exchange=(()=>{
     const [u,v]=point(t,1.071)
     light(u,2.017,v,4.064,0xe0ab85)
    }
+   if(!corner)continue
    at(t,-D,PI,m=>{
     const w=W/sections
     rect(m,0,.197,.052,w,2.76,0xb7b2a5,6,4,1)
@@ -924,6 +925,44 @@ const exchange=(()=>{
     m.box(w*.465,5.931,.211,.117,11.645,.119,iron)
    })
    spot(...point(t-(2-(count-1)/2)*bay,-D-.4),'locked',undefined,yaw+PI)
+  }
+  if(!corner){
+   // The four shop groups facing the square do not determine the six
+   // stairwells behind them. Local +X in this elevation points east.
+   const stairs=[-22.13,-13.28,-4.45,4.44,13.29,22.17]
+   for(const [i,t] of stairs.entries()){
+    const width=W/6
+    at(-t,-D,PI,m=>{
+     rect(m,0,.138,.049,width,2.882,0xb7b2a5,6,2,1)
+     rect(m,0,2.997,.059,2.045,H-3.193,i%2?0xa2b4ac:0x8c9f96,11,.74,2)
+     for(let j=0;j<5;j++){
+      const y=.811+j*dh
+      if(j){
+       rect(m,0,y-.17,.078,1.149,1.326,0x687a80,16)
+       m.flat(0,y-.19,.122,1.305,.24,pearl)
+      }
+      for(const s of [-1,1]){
+       const u=s*2.437
+       rect(m,u,y,.091,1.672,1.271,0xc0c6c8,(j+i+s+2)%4+29)
+       rect(m,u,y-.053,.11,1.793,.068,silver)
+       m.flat(u,y-.011,.128,1.812,.274,pearl)
+      }
+     }
+     const door=i%3===0?0x5d493b:i%3===1?0x375050:0x41494b
+     m.box(0,1.112,.144,1.489,2.186,.151,jamb,10)
+     rect(m,0,.122,.236,1.19,1.96,door,10)
+     m.box(.463,1.026,.304,.033,.356,.104,steel)
+     m.box(-.749,1.285,.185,.131,.246,.105,iron)
+     m.box(0,2.371,.587,2.012,.133,1.275,slate,10)
+     m.flat(0,2.448,.587,2.029,1.264,ice,3)
+     for(const s of [-1,1])m.beam([s*.819,2.293,.958],[s*.819,1.884,.054],.044,iron)
+     m.box(0,.078,.469,1.781,.104,.796,ash,21)
+     m.box(4.127,5.931,.211,.117,11.645,.119,iron)
+     if(i!==2)courtNumber(m,1.136,1.713,.117,['91','89','','85','85А','85Б'][i])
+    })
+    // Keep four closed-door actions on the closest corresponding porches.
+    if(i!==1&&i!==4)spot(...point(-t,-D-.4),'locked',undefined,yaw+PI)
+   }
   }
   if(corner){
    at(W/2,-D/2,PI/2,m=>{

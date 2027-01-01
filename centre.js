@@ -242,6 +242,42 @@ const centre=(()=>{
    const h=n*2.52+.83
    shell(ctx,p,t,h,d[2][0],6,(x,z,a,L,g,at,grade)=>{
     const main=cos(a-rad*d[0])>.978&&L>10
+    if(osm===102611497&&!main&&L>10){
+     // The 6–8 block has two stairs on the courtyard side. OSM nodes
+     // 1319818916 and 1319818912. The playable door remains on the avenue.
+     for(const [u,no] of [[-2.99,'6'],[3,'8']]){
+      const q=grade(u)
+      ctx.job(...at(u),m=>{
+       pane(m,0,q,.028,2.127,h-q-.236,0xc1aa91,6,.59,2.13)
+       pane(m,0,q,.057,1.58,2.21,coal)
+       pane(m,0,q+.08,.075,1.33,2.029,no==='6'?0x485a55:0x60473a,10)
+       m.box(.428,q+1.052,.128,.045,.367,.115,brass)
+       m.box(-.676,q+1.21,.122,.121,.268,.067,oil)
+       courtNumber(m,1.091,q+1.76,.116,no)
+       m.box(0,q+2.331,.543,2.182,.135,1.241,0x817566,21)
+       m.flat(0,q+2.408,.543,2.203,1.264,snow,3)
+       for(let v of [-.854,.854])m.beam([v,q+2.213,1.035],[v,q+2.824,.04],.046,coal)
+       for(let j=0;j<3;j++){
+        const y=2.988+2.55*j
+        pane(m,0,y,.057,1.184,1.415,chalk,16)
+        m.box(0,y-.06,.088,1.36,.109,.238,linen)
+       }
+       m.tread(0,q+.035,.166,1.853,.071,.522,0x847b70,21)
+      },false,a,g)
+     }
+     ctx.job(x,z,m=>{
+      for(let u of [-7.64,-5.27,-.88,.88,5.27,7.64]){
+       for(let j=0;j<4;j++){
+        const y=.676+j*2.72,w=abs(u)<1?1.196:1.591
+        pane(m,u,y,.048,w,1.427,chalk,29+(Math.round(abs(u)*3)+j)%4)
+        m.box(u,y-.054,.078,w+.123,.081,.217,mortar)
+        if(j>0&&abs(u)===5.27)balcony(m,u,y-.43,1.983,linen)
+       }
+      }
+      for(const u of [-6.44,6.44])m.box(u,h/2,.155,.095,h-.187,.123,0x675a4b)
+     },false,a,g)
+     return
+    }
     if(!main){back(ctx,x,z,a,L,h,n,g,d[2][0],osm);return}
     const count=Math.round(L/d[1]),w=L/count
     const depth=({90442353:7.25,90442351:9.1,90442349:7.92,102611480:6.14,90442540:6.95})[osm]||6.68
@@ -322,7 +358,7 @@ const centre=(()=>{
  // Polychrome glass fins at #16, the corner drum of #7/9, the hotel
  // garden and the telephone building share almost no cladding.
  const shops={
-  138936591:['copper',140,4,0x307478,''],
+  138936591:['copper',140,5,0x307478,''],
   138936604:['copper',113,2,0x395d5f,''],
   105154968:['drum',-68,5,0xd1d4d7,'Европа'],
   102611494:['ribs',126,4,0xe8dfce,''],
@@ -499,6 +535,14 @@ const centre=(()=>{
           B(0,h-H-.061,.141,W,.152,.19,blue)
           B(0,h-2*H-.339,.145,W,.481,.42,0x4092ba)
         }
+        // Open decks have low rails. Keep the return next to the blue
+        // curtain wall closed around the vertical service shaft.
+        if(kind==='garage'&&front&&q===count-1){
+          const X=W*.31,d=W*.296
+          B(X,h*.5,.197,d,h,.383,0xb6b5b3,11)
+          for(let j=0;j<floors;j++)bars(m,X,j*H+1.514,.414,d*.681,.683,4,0x588090)
+          B(X,h-.264,.379,d,.468,.152,blue)
+        }
         if(front&&q===0)m.address(.27,0,2.61,.376,1.1,1.11,name,'#fff9ee','#2a5587',0,'enamel')
       }else if(kind==='copper'){
         const strip=Math.ceil(W/.533),w=W/strip
@@ -514,9 +558,15 @@ const centre=(()=>{
           }
           if(end===h)B(x-w*.5,(h+2.64)/2,.195,.026,h-2.64,.103,0x203c43)
         }
+        if(long&&n>2){
+         // Three ribbons on the tall wing, with a projecting roof edge.
+         B(W*.087,h-.113,.39,W*.844,.173,.914,0x465b63,10)
+         m.flat(W*.087,h-.018,.39,W*.848,.934,snow,3)
+         B(-W*.315,(h+5.4)/2,.247,.194,h-5.4,.155,0x9f4d36,7)
+        }
         if(long&&n>2)for(let j=2;j<n;j++){
          bars(m,W*.087,j*H-.294,.156,W*.809,2.244,bays*2,0x5c8290)
-         B(W*.087,(j+1)*H-.56,.166,W*.812,.532,.282,0xb7bdbe,11)
+         B(W*.087,(j+1)*H-.415,.166,W*.812,.912,.282,0xe2e1d8,11)
         }
         bars(m,0,base+.115,.062,W-.103,2.389,bays*2,0x7d604e,17)
         if(front&&n>2)entrance(m,0,base,.167,wood)
@@ -586,6 +636,7 @@ const centre=(()=>{
         B(0,h-.314,.121,W,.659,.32,drum?coal:ibis?0x988369:c,11)
         B(0,2.925,.162,W,ibis?.55:.419,.384,drum?coal:0x979594,11)
         if(front&&ibis&&q===count-1){
+          for(let x of [-.938,.938])B(W*.204+x,h+.15,.085,.083,1.154,.152,coal)
           B(W*.204,h+.311,.236,2.508,1.32,.144,0xb72929)
           m.label(W*.204,h+.312,.313,2.395,1.154,'ibis','#f6f6ef','#ca2631',0,'shop')
         }
@@ -1109,6 +1160,12 @@ const centre=(()=>{
     m.label(0,5.176,1.361,4.196,.571,'БИЗНЕС-ЦЕНТР','#eeede1','#817b73',0,'office')
     m.box(0,4.449,1.111,3.719,.071,.202,0xffe6bd,-1)
     m.flat(0,6.813,.605,8.307,1.426,snow,3)
+    // The lines of bright flagpoles flank the curved entrance on both sides.
+    for(let s of [-1,1])for(let j=0;j<3;j++){
+      const x=s*(4.813+j*.658),z=-.184-j*.346
+      m.cone(x,floor,z,.047,.034,5.832,silver,8)
+      m.cone(x,floor,z,.108,.085,.359,mortar,8)
+    }
     m.box(0,floor+.04,1.109,5.387,.1,.689,0x8e8881,21)
   },false,A,G)
   ctx.spot(cx+sin(A)*1.61,cz+cos(A)*1.61,'locked',undefined,A)

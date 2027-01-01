@@ -19,13 +19,13 @@ function island(ctx,osm,k,n,p,t){
   garage=site==='garage',turret=site==='turret',spar=site==='spar'
  const snow=0xe7e9eb,ivory=0xf5ebce,white=0xf7f8f6,iron=0x32353a,lead=0x4c5258,pearl=0xc6c7c7,
   ash=0x928e88,slate=0x75808f,rust=0xbe5c3a,brick=0x934635,gold=0xdbaa65,patina=0x5d988e
- const wall={blue:0xd9e6ef,lime:0xe6e8df,mint:0xe2e5e3,pavlova12:0xd7d8db,
-  pavlova14:0xe9bc81,pavlova22:0xdfccb6,pavlova30:0xe2d6c9,grocer:0x606166,kiosk:0x674331,
+ const wall={blue:0xd9e6ef,lime:0xe6e8df,mint:0xe1d5c6,pavlova12:0xe9ebef,
+  pavlova14:0xefe9dc,pavlova22:0xe7e6dd,pavlova30:0xc2a687,grocer:0x606166,kiosk:0x674331,
   garden:0xffe6b5,five:0xd4cdc1,nine:0xc2c3be,oct53:0xe3e1dc,copper:patina,
   rotunda:0xf7f8fa,tower21:0xd68159,tower15:0xe6976e,long:0xaa5e42,
   garage:0x78797e,turret:0xb95e47,spar:0x97756b}[site]
- const accent=blue?0x8db6d2:site==='lime'?0xa6c683:site==='mint'?0x9cc7b1:
-  site==='pavlova12'?0x859bac:site==='pavlova14'?0xb86c50:site==='pavlova22'?0x9d8273:
+ const accent=blue?0x8db6d2:site==='lime'?0xa6c683:site==='mint'?0xb97156:
+  site==='pavlova12'?0x536986:site==='pavlova14'?0x667c91:site==='pavlova22'?0x7793a9:
   site==='pavlova30'?0x979392:end?0x576a7a:garden?0xf27d4b:0x868885
  const edges=[],hull=n*(n===1?3.62:k==='white'?2.89:2.68)+.34
  ctx.corners(p,(x,z,u,v,L,a)=>{
@@ -95,7 +95,7 @@ function island(ctx,osm,k,n,p,t){
  function shell(m,e){
    const {L,i}=e
    const shade=copper&&[10,14,17,21,26].includes(i)?0x604741:wall
-   const tex=copper&&shade!==wall||turret||twin||long||spar?7:kiosk?8:market||rotunda||copper||quay||garage||end||site==='pavlova12'?11:6
+   const tex=copper&&shade!==wall||turret||twin||long||spar?7:kiosk?8:market||rotunda||copper||quay||garage||end||pav&&site!=='pavlova30'?11:6
    panel(m,0,-.478,0,L+.006,H+.478,shade,tex,L/(tex===7?2.54:6.16),H/(tex===7?2.11:5.82))
    panel(m,0,-.2,.018,L,garden?1.087:.798,garden?brick:lead,garden?7:21,L/2.22,.47)
    if(L<.8)return
@@ -316,6 +316,11 @@ function island(ctx,osm,k,n,p,t){
        for(let t of [-1,1])panel(m,x+t*w*.173,y,.103,.057,1.745,white)
        panel(m,x,y+1.217,.118,w,.056,white)
      }
+     if(i===18&&j!==pos){
+       panel(m,x,H-1.024,.048,d,.387,ivory)
+       panel(m,x,3.349,.051,d,.143,0xf5c794)
+       panel(m,x,6.014,.051,d,.143,0xf5c794)
+     }
      if(j%4===0)projecting(m,x-d/2,.254,.027,.117,H-.319,.122,0x7d7772)
    }
    if(e===door){
@@ -329,6 +334,32 @@ function island(ctx,osm,k,n,p,t){
    if(market){
      const green=0x248946,orange=0xe57730,front=i===4||i===6
      panel(m,0,H-.982,.037,L,.812,green)
+     // Service yard facing the cathedral. Leave the existing door clear.
+     if(i===0){
+       m.label(-8.66,H-.58,.061,4.52,.779,'Пятёрочка','#fffbec','#1e8241',0,'glass')
+       for(let j=0;j<6;j++){
+         const x=-11.61+j*1.669
+         panel(m,x,1.447,.05,.972,.388,ash)
+         panel(m,x,1.496,.07,.852,.284,iron)
+       }
+       for(let x of [3.62,8.48]){
+         projecting(m,x,3.319,.008,3.889,.142,.949,lead,10)
+         m.flat(x,3.473,.471,3.906,.971,snow,3)
+         if(x<5){
+           projecting(m,x,.08,.037,3.491,1.406,.82,slate,10)
+           projecting(m,x,1.571,.036,2.964,1.156,.681,pearl)
+           for(let j=-1;j<2;j++)for(let v=0;v<8;v++){
+             const pt=u=>[x+j*.955+.43*cos(u*PI/4),2.151+.43*sin(u*PI/4),.742]
+             m.tri([x+j*.955,2.151,.742],pt(v),pt(v+1),iron)
+           }
+         }else{
+           strip(m,x,3.663,.057,1.25,1.164,2,white)
+           projecting(m,x,.123,.032,2.97,3.191,.218,iron)
+           for(let j=0;j<12;j++)panel(m,x,.238+j*.249,.276,2.74,.224,lead)
+         }
+       }
+       for(let x of [-9,-3,3,9])m.box(x,H+.158,-2,.323,.311,.322,lead)
+     }
      if(!front&&i!==7)return
      if(i===4){
        panel(m,0,.26,.033,L,3.719,0x444346,11,5,1.52)
@@ -587,9 +618,10 @@ function island(ctx,osm,k,n,p,t){
    for(let f=start;f<n;f++){
      const a=.318+2.68*f
      if(type===2){
+       const mesh=blue&&f>=5?0xd4e3ec:c
        panel(m,x,a+.041,d-.1,w*.828,2.428,0x434d5b)
-       for(let j=-1;j<2;j++)panel(m,x+j*w*.207,a,d-.075,w*.054,2.503,c)
-       for(let k=0;k<4;k++)panel(m,x,a+.55+k*.607,d-.064,w*.941,.134,c)
+       for(let j=-1;j<2;j++)panel(m,x+j*w*.207,a,d-.075,w*.054,2.503,mesh)
+       for(let k=0;k<4;k++)panel(m,x,a+.55+k*.607,d-.064,w*.941,.134,mesh)
        panel(m,x,a+.046,d-.056,w,.071,pearl)
      }else if(type===1){
        panel(m,x,a+.203,d-.087,w*.746,2.091,0x383940,17)
@@ -610,21 +642,78 @@ function island(ctx,osm,k,n,p,t){
    projecting(m,x,H-.131,-.085,w+.168,.168,d+.255,pearl)
    m.flat(x,H+.048,d/2,w+.199,d+.364,snow,3)
  }
+ // The four parallel blocks on Pavlova have fully blind ends. No. 30
+ // retains its panel joints. The other three have insulated patchwork ends.
+ const raw=site==='pavlova30',twelve=site==='pavlova12',fourteen=site==='pavlova14'
+ function pavlova(m,e,r){
+   const {i,L}=e
+   if(L<8){
+     if(raw){
+       panel(m,0,H-3.24,.037,L,3.015,0xe7dfd2,6,2,1)
+       for(let j=1;j<4;j++)panel(m,L*(j/4-.5),.624,.058,.081,H-.944,ivory)
+       for(let j=1;j<10;j++)panel(m,0,.33+j*2.68,.061,L,.091,ivory)
+     }else{
+       // Offsets and widths in fractions of the gable, heights in metres.
+       const squares=twelve?[[.18,.58,.64,2.39],[-.10,.58,.52,5.67],[-.27,5.14,.46,5.76],[.294,13,.258,3.51],[-.174,17.1,.254,3.53],[.213,22.64,.177,2.58]]:
+         fourteen?[[-.11,.58,.78,3.92],[.32,.58,.36,7.23],[-.31,9.43,.38,3.14],[.223,14.61,.226,3.31],[-.182,17.33,.291,3.42],[.273,22.572,.134,1.498]]:
+         [[.035,.58,.544,4.14],[.162,4.31,.676,3.034],[.018,4.21,.19,5.48],[.246,10.82,.156,2.26],[-.29,13.21,.242,3.36],[.273,18.79,.188,2.518],[-.329,23.653,.143,1.726]]
+       squares.forEach(([x,y,w,h],j)=>panel(m,L*x,y,.032+.006*j,L*w,h,j%3===1?accent:j%3===0?0xbac7d3:0x97abba))
+     }
+     return
+   }
+   const glazed=twelve?sin(e.a)>0:sin(e.a)<0
+   const bays=glazed?'aaNanaaaanaNaa':'waanwawwanawa'
+   const d=L/bays.length
+   for(let b=0;b<bays.length;b++){
+     const x=d*(b+.5-bays.length/2),kind=bays[b],stair=b===4||b===(glazed?9:8),port=e===door&&abs(x)<1.9
+     if(kind==='a'&&!stair){
+       const w=d-.042,depth=raw?.396:.31
+       projecting(m,x,port?3.024:.59,.019,w,H-(port?3.362:.938),depth,raw?0x8e8073:pearl,11)
+       for(let j=port?1:0;j<10;j++){
+         const y=.43+j*2.68,z=depth+.069
+         const c=raw?(r()<.21?0x827464:0xb8aa98):r()<.77?0xdbdfe3:0xa7b0be
+         panel(m,x,y+.193,z,w,.69,c,10)
+         panel(m,x,y+.892,z,w-.058,1.609,r()<.157?0x697381:white,29+floor(r()*4))
+         panel(m,x,y+.208,z+.011,w,.096,white)
+         if(j<5)for(let k of [-1,1])panel(m,x+k*w*.245,y+.894,z+.016,.039,1.611,c)
+       }
+     }else{
+       const W=kind==='w'?1.457:kind==='N'?1.141:.808
+       if(stair){
+         projecting(m,x,.157,.021,d,H-.31,.21,raw?0xab9b8a:b===4?accent:0xb6c1cb,11)
+         if(glazed){
+           m.box(x,H+.78,-1.634,2.879,1.716,3.256,raw?0x8b7b68:slate,21)
+           m.flat(x,H+1.655,-1.634,3.042,3.381,snow,3)
+           panel(m,x,H+1.021,.023,1.831,.335,lead)
+         }
+       }
+       for(let j=port?1:0;j<10;j++){
+         const y=1.011+2.68*j,z=stair?.266:.074
+         pane(m,x,y,z,W,1.384,r)
+         if(raw)panel(m,x,y-.718,.027,d,.053,ivory)
+       }
+     }
+   }
+   if(e===door)for(let a of [-1,1]){
+     panel(m,1.364*a,.772,.049,.485,.233,iron)
+     for(let q=-1;q<2;q++)panel(m,1.364*a+q*.118,.785,.066,.028,.216,lead)
+   }
+ }
  function layout(e){
    const {L,i}=e
    const count=max(1,Math.round(L/(quay?2.611:2.572))),d=L/count
-   const section=quay&&i===0||blue&&i===3||site==='nine'?6:quay?5:4
+   const inner=quay&&!blue&&i===2,section=blue||i===0?6:5
    const slots=[]
    if(L>=7.7||end)for(let b=0;b<count;b++){
      const x=d*(b+.5-count/2)
-     const stair=quay&&b%section===2
+     const stair=quay&&!inner&&b%section===2
      const balcony=end?count>=3&&(i===3?b===count-1:b===0):
-       quay?b%section===1||b%section===3:
+       inner?b%5!==2:quay?b%section===1||b%section===3:
        site==='five'?b%4===2:(b%5===1||b%5===3)&&L>=10
-     const open=site==='five'||site==='pavlova14'&&b%3===0
+     const open=site==='five'
      const type=stair?2:balcony?Number(open):-1
      slots.push({b,x,type,w:d*(stair?.809:.929),start:e===door&&abs(x)<2.241?1:0,
-       d:type===1?.851:type===2?.562:.726,c:quay||pav?accent:end?0x465668:0x8e8982})
+       d:type===1?.851:type===2?.562:.726,c:inner?0xd5d4ce:quay?accent:end?0x465668:0x8e8982})
    }
    return {slots,count,d}
  }
@@ -637,6 +726,11 @@ function island(ctx,osm,k,n,p,t){
      for(let k=0;k<3;k++){
        const point=(j,w)=>[L*(j/24-.5),11.388+3.86*k+sin(j*.228+k*.37)*3.16+w,.063+.007*k]
        for(let j=0;j<24;j++)m.quad(point(j,0),point(j+1,0),point(j+1,2.224),point(j,2.224),[white,0x3684ad,0xd95141][k])
+     }
+   }
+   if(blue&&i===1){
+     for(let q=1;q<=count;q++){
+       panel(m,(q-.5-count/2)*d,H-.581,.056,d-.136,.236,iron)
      }
    }
    if(!quay&&!end){
@@ -655,7 +749,12 @@ function island(ctx,osm,k,n,p,t){
        if(i!==3)continue
      }
      if(end&&i===3&&b===count-2)continue
-     if(quay&&type>=0||pav&&b%5===2){
+     if(quay&&!blue&&i===2&&type<0){
+       panel(m,x,.383,.044,d,H-.543,site==='mint'?wall:accent,11,1,7)
+       projecting(m,x,H,-1.92,d-.143,1.211,1.778,lead,11)
+       m.flat(x,H+1.232,-1.021,d+.082,1.921,snow,3)
+     }
+     if(quay&&type>=0){
        panel(m,x,.464,.033,d,H-.676,accent,11,1,7)
      }
      if(type===2){
@@ -664,11 +763,14 @@ function island(ctx,osm,k,n,p,t){
        m.flat(x,H+1.689,-.867,d+.076,1.853,snow,3)
      }else if(type>=0){
        bay(m,slot,r)
+       if(site==='mint'&&i===2)for(let f=slot.start;f<10;f++){
+         panel(m,x,.956+2.68*f,slot.d-.021,slot.w,.198,r()>.18?accent:ash)
+       }
      }else{
        for(let l=0;l<levels;l++){
          if(e===door&&!l&&abs(x)<1.789)continue
          const y=.947+2.68*l
-         const w=min(d*.77,1.591)
+         const w=quay&&!blue&&i===2?1.071:min(d*.77,1.591)
          pane(m,x,y,.077,w,1.428,r)
        }
      }
@@ -683,7 +785,7 @@ function island(ctx,osm,k,n,p,t){
        for(let j=0;j<4;j++){
          const a=y+.55+j*.607
          m.flat(x,a+.131,d-.019,w*.941,.126,pearl)
-         panel(m,x,a+.046,d+.044,w*.935,.087,c)
+         panel(m,x,a+.046,d+.044,w*.935,.087,blue&&f>=5?0xd4e3ec:c)
        }
      }else{
        for(let j of [-1,1])panel(m,x+j*w*.25,y+.909,d-.037,.044,1.618,pearl)
@@ -696,7 +798,7 @@ function island(ctx,osm,k,n,p,t){
  if(garden)gardenRoof()
  for(const e of edges){
    if(garage&&e.i<4)continue
-   const bays=rotunda||copper||garden||market||kiosk||garage||turret||twin||spar||long?null:layout(e)
+   const bays=pav||rotunda||copper||garden||market||kiosk||garage||turret||twin||spar||long?null:layout(e)
    job(e,m=>{
      const r=rng((osm+e.i*73)%1034179)
      shell(m,e)
@@ -709,6 +811,7 @@ function island(ctx,osm,k,n,p,t){
      else if(copper)riverHouses(m,e,r)
      else if(garden)nursery(m,e,r)
      else if(market||kiosk)trade(m,e)
+     else if(pav)pavlova(m,e,r)
      else slab(m,e,r,bays)
    })
    if(bays){

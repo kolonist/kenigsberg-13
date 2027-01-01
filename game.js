@@ -490,6 +490,15 @@ function createGame(){
   memory.passages??=[]
   pulling=extending=0;scarfAt=-100;scarfTick=-1;memory.yards??=[];turnLock=reaction=null
   callback=null;memory.lines??=memory.phone?[memory.phone]:[]
+  // Keep old street discoveries when a closed door gains an interior.
+  // The artist's door was originally marked in the neighbouring stairwell.
+  const entrances=city.spots.filter(s=>s.kind==='enter'&&visits[s.id])
+  for(const mark of memory.marks){
+    const oldArtist=mark.kind==='enter'&&mark.id==='homepaint'&&hypot(mark.x-192.82,mark.z+141)<.02
+    if(!oldArtist&&mark.kind!=='locked')continue
+    const to=entrances.find(s=>oldArtist?s.id==='homepaint':hypot(mark.x-s.x,mark.z-s.z)<.02)
+    if(to)Object.assign(mark,{kind:'enter',id:to.id,x:to.x,z:to.z})
+  }
   charted=new Set(memory.marks.map(markID));lastCheck=[1e6,1e6]
   gallery=shot=null
   callbackBell=knocks=lastRing=bellTime=traces=tramLight=pager=steam=-100;footTick=-1

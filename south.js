@@ -90,6 +90,22 @@ const south=(()=>{
      }
     }
    }
+   // The ceramic rainscreen on the two exposed faces of No 34.
+   if(i===1||i===2){
+    for(let s of [-1,1]){
+     const x=s*w*.446
+     for(let j=0;j<16;j++){
+      const y=4.96+j*.603
+      pane(m,x,y,.086,.741,.582,j<13?0xebdfc5:0x344946,11)
+     }
+     for(const j of [0,1,2,3,4,5]){
+      const y=3.463+j*level
+      pane(m,s*w*.349,y+1.106,.108,1.017,.049,ecru)
+      m.flat(s*w*.349,y-.037,.121,1.027,.239,ecru)
+     }
+    }
+    for(let j=-4;j<=4;j++)pane(m,j*.693,H-2.962,.089,.02,2.617,0x254638)
+   }
    if(i===2){
     gate(m,0,.066,.132,1.628,teal)
     m.box(0,2.495,.557,2.303,.176,1.354,0x364c43)
@@ -234,7 +250,34 @@ const south=(()=>{
     pane(m,0,-.682,.024,w,3.664,street?(arches?0xaea793:grey):0x776a5d,11,w/7,.53)
     strip(m,0,H-.174,-.11,w+.224,.167,steel,.383)
     strip(m,0,H-.006,-.144,w+.255,.061,fog,.436)
-    if(blank){
+    if(beyond&&i===0){
+     // Four courtyard stairs, OSM 1523123638/662/684/720. The
+     // central service door retains its existing interaction.
+     const stairs=[-10,-2.435,5.129,12.694]
+     for(let j=0;j<4;j++){
+      const x=stairs[j],g=relief.grade(...f.at(x))-base
+      pane(m,x,2.573,.04,1.821,H-2.815,0xc99065,6,.45,2)
+      gate(m,x,g+.042,.086,1.378,j%2?0x4e5e56:0x6f5542,false)
+      strip(m,x,g+2.361,-.053,1.981,.136,0x736d62,1.097)
+      m.flat(x,g+2.508,.522,2,1.092,fog,3)
+      courtNumber(m,x+1.056,g+1.793,.128,String(60+2*j))
+      for(let r=0;r<4;r++){
+       const y=2.98+r*2.381
+       pane(m,x,y,.061,1.152,1.211,ecru,16)
+       pane(m,x,y-.083,.083,1.328,.086,pale)
+      }
+     }
+     for(let x of [-16.19,-13.343,-7.53,-5.093,.138,2.612,7.618,10.184,15.292]){
+      for(let r=0;r<5;r++){
+       if(!r&&abs(x)<1.618)continue
+       const y=r?3.665+(r-1)*2.351:.848
+       pane(m,x,y,.051,1.484,1.282,0xbbc5c6,29+(Math.round(abs(x))+r)%4)
+       pane(m,x,y-.084,.063,1.597,.075,ecru)
+       m.flat(x,y-.018,.135,1.598,.279,ecru)
+      }
+     }
+     for(let x of [-11.694,-3.882,6.571,14.093])m.box(x,H*.5,.16,.109,H-.321,.127,0x665342)
+    }else if(blank){
      for(let j=0;j<4;j++)for(let s of [-1,1])pane(m,1.687*s,3.676+j*2.365,.04,1.057,1.273,0xb7bbb4,29)
     }else{
      for(let j=0;j<bays;j++){

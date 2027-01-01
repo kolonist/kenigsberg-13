@@ -176,15 +176,21 @@ function leninsky(ctx,osm,k,n,p,t){
     for(let i=0;i<10;i++)m.box((i-4.5)*.877,4.161,-.6,.035,.336,.039,0x828381)
   })
   door(...address(-3.782,4.948),A,5.206,bronze,1.094)
-  // Freestanding lettering and a maintenance walkway on the roof.
-  at(8.82,-.56,m=>{
-    for(let y of [.286,.937])m.box(0,H+y,0,24.16,.061,.111,frame)
-    for(let j=0;j<12;j++){
-     let x=(j-5.5)*2.12
-     m.box(x,H+.645,0,.069,1.29,.072,0x6a7175)
-     m.beam([x,H+.89,-.043],[x,H,-1.09],.063,steel)
+  // The hotel name sits in two rows on a raised white panel above
+  // the entrance. Leave the corner strips blue down to the shop floor.
+  at(-3.782,0,m=>{
+    trim(m,0,H-1.397,-1.149,13.716,3.394,1.539,white,11)
+    m.flat(0,H+2.033,-.397,13.823,1.683,ice,3)
+    sign(m,'ГОСТИНИЦА',0,H+.604,.532,9.746,.849,0xc32c29,.174)
+    sign(m,'КАЛИНИНГРАД',0,H-.922,.566,12.363,1.066,0xc32c29,.162)
+  })
+  for(const s of [-1,1])at(s*22.557,0,m=>{
+    for(let j=0;j<7;j++){
+     const y=4.225+j*floorH
+     trim(m,0,y,.118,1.934,.48,.246,0x4c9cbc,11)
+     pane(m,0,y+2.183,.219,1.937,.426,0x448fae,11)
     }
-    sign(m,'КАЛИНИНГРАД',0,H+.29,.241,23.51,1.382,0xe9e9dc,.156)
+    trim(m,0,22.352,.111,1.942,.917,.221,0x4792ab,11)
   })
   at(-4,-3.987,m=>{
     m.box(0,H+.67,0,7,1.334,3,stone,11)
@@ -298,6 +304,30 @@ function leninsky(ctx,osm,k,n,p,t){
        else{
         trim(m,0,H-.182,-.034,span,.19,.211,ice)
         if(index!==7&&index!==6)return
+        // Zhytomyrska side. Blank panels, small punched windows and
+        // shuttered loading docks, separate from the public glass arcade.
+        if(index===7){
+         pane(m,0,slope,.024,span,H-.235-slope,0xe5d9bb,11,span/4.2,4.754)
+         trim(m,0,3.864,.022,span,.213,.222,0xb6a98d)
+         for(let j=0;j<4;j++)for(let i=0;i<size;i+=3){
+          const u=(i+.5-size/2)*w,y=4.483+j*3.096
+          if((first+i+j)%5===1)continue
+          pane(m,u,y,.053,.933,1.478,0x5c758a,16)
+          trim(m,u,y-.081,.042,1.034,.077,.131,metal)
+         }
+         if(first===20||first===30){
+          const y=grade(pt,x)
+          trim(m,0,y,.029,span*.777,3.734-y,.217,metal,10)
+          for(const s of [-1,1]){
+           const u=s*span*.168
+           pane(m,u,y+.331,.267,span*.304,2.978-y,carbon)
+           pane(m,u,y+.446,.284,span*.271,2.733-y,0x939391,5)
+           trim(m,u,y+.196,.265,span*.328,.21,.537,0x686967,21)
+           for(let j=1;j<11;j++)pane(m,u,y+.443+j*(2.728-y)/11,.297,span*.266,.023,frame)
+          }
+         }
+         return
+        }
         for(let j=0;j<5;j++){
           const y=.42+j*3.431
           pane(m,0,y,.034,span,1.509,blue,27,size*.25,.333)

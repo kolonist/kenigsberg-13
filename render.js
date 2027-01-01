@@ -391,7 +391,11 @@ function paintSign(ct,text,fg,bg,type,aspect){
      }
    }
    rect(bg)
-   if(type==='electric'){
+   if(type==='houseDigit'){
+     ct.save();ct.translate(128,42);ct.scale(4.86,1)
+     ct.font='bold 73px Arial';ct.textAlign='center';ct.textBaseline='middle'
+     ct.fillStyle=fg;ct.fillText(text,0,3,48);ct.restore()
+   }else if(type==='electric'){
      rect('#eab72b',0,0,50,84)
      polygon('#201e19',25,5,47,75,3,75)
      polygon('#f6cb45',25,14,43,70,7,70)

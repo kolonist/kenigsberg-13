@@ -199,9 +199,25 @@ function urbanBlock(context,osm,style,n,p,top,door){
   if(top.length)for(let i=0;i<top.length;i+=6)f(i,i+2,i+4,top)
   else {f(0,2,4,p);if(p.length>6)f(0,4,6,p)}
  })
+ let wallIndex=0,courtDoor=false
  corners(p,(x,z,u,v,L,a)=>{
+   const side=wallIndex++
    lineWall(x,z,u,v,.063,h)
    const theta=a+PI,dx=cos(theta),dz=-sin(theta),sx=sin(theta),sz=cos(theta)
+   const entries=courtAxes(osm,side)
+   if(entries.length&&specific[osm]&&[102611477,102611479,102611488,90441104,90441061,90441050,105154973,105154980,90443445].includes(osm)){
+     const X=(x+u)/2,Z=(z+v)/2,grade=q=>relief.grade(X+dx*q,Z+dz*q)-hf
+     const service=entry&&abs(entry[0]-X)+abs(entry[1]-Z)<.16
+     if(service)courtDoor=true
+     job(X,Z,m=>{
+       const y=min(-.31,grade(-L/2)-.18,grade(L/2)-.18)
+       m.quad([-L/2,y,0],[L/2,y,0],[L/2,h,0],[-L/2,h,0],col,tex,L/4,h/4)
+       m.box(0,h-.039,0,L+.03,.17,.409,0x737475,10)
+       m.flat(0,h+.053,.04,L+.08,.51,0xd4d8da,3)
+       courtElevation(m,{osm,axes:entries,w:L,h,n,grade,paint:col,accent:tint(col,.71),variant:osm%3,service})
+     },false,theta)
+     return
+   }
    const bays=max(1,Math.round(L/(modern?3.36:2.72))),w=L/bays
    let count=Math.ceil(bays/6)
    const seed2=seed+floor((x+760)*817+z*8191)
@@ -434,7 +450,31 @@ function urbanBlock(context,osm,style,n,p,top,door){
   const era=(floor(osm/7)+osm)%4
   const porch=style||commercial||store||longest<6.2?'':brick&&n<6?'arched':
     high?['bow','vestibule','slab','slab'][era]:['bow','','slab',''][era]
-  context.job(x,z,m=>frontDoor(m,'',style,number,longest>7?street:'',use,store,osm%5,porch),false,a)
+  if(osm===90443448){
+   // Leninsky 28. Blue VTB24 fascia, white frames and the paired
+   // wall-mounted condensers above the old bank entrance.
+   context.job(x,z,m=>{
+    frontDoor(m,'',style,number,street,'office','',1)
+    m.box(0,2.809,.288,8.524,.659,.627,0x214996,10)
+    m.label(.018,2.812,.608,4.677,.514,'ВТБ24     БАНК','#f6f7fc','#194899',0,'glass')
+    for(let i=0;i<3;i++)m.box(-2.516-i*.05,2.693+i*.119,.623,.486,.053,.019,0x9cd6f8)
+    for(const [u,y] of [[-.496,3.575],[.496,3.575],[2.312,2.086],[2.312,1.495]]){
+     m.box(u,y,.314,.802,.531,.406,0xe7e6df,10)
+     for(let i=0;i<12;i++){
+      const pt=j=>[u-.093+cos(j*PI/6)*.214,y+sin(j*PI/6)*.214,.528]
+      m.tri([u-.093,y,.528],pt(i),pt(i+1),0x363f45)
+     }
+     for(let i=-2;i<=2;i++)m.box(u-.093,y+i*.067,.537,.398,.018,.017,0xabaeab)
+     m.box(u,y-.254,.244,.821,.057,.509,0x75797c)
+    }
+    for(let u of [-2.471,3.602]){
+     m.box(u,1.419,.094,1.762,2.023,.196,0xe3e1da,11)
+     m.box(u,1.431,.198,1.562,1.851,.034,0x748e9c,17)
+     m.box(u,2.053,.237,1.576,.066,.059,0xe3e1da)
+     m.box(u,1.197,.229,1.268,1.235,.028,0xa5bed2,14)
+    }
+   },false,a)
+  }else if(!courtDoor)context.job(x,z,m=>frontDoor(m,'',style,number,longest>7?street:'',use,store,osm%5,porch),false,a)
   spot(x+sin(a)*.47,z+cos(a)*.47,'locked',undefined,a)
   if(r()<.59)light(x+sin(a),2.7,z+cos(a),4.5,0xc08d60)
  }
@@ -686,5 +726,108 @@ function shopDisplay(m,x,y,z,w,h,kind,seed){
  if(books||food){
    m.glow(x,y+h-.109,z+.376,.773,0xf09a46)
    if(w>1.51&&kind!=='bakery'&&kind!=='food')m.decal(x-w*.289,y+h*.581,z+.342,.327,.423,books?2:3)
+ }
+}
+
+// Blue enamel plates share glyphs in the sign atlas. A new combination
+// (e.g. 26А) does not reserve a whole new tile on each worker.
+function courtNumber(m,x,y,z,text){
+ if(!text)return
+ const nums=String(text),w=.15+.16*max(1.5,nums.length)
+ m.box(x,y,z-.027,w+.036,.343,.048,0xc0c7c7)
+ m.box(x,y,z-.01,w,.305,.018,0x1d4261)
+ for(let i=0;i<nums.length;i++)m.label(x+(i-(nums.length-1)/2)*.16,y,z,.163,.287,nums[i],'#f6f1db','#1d4261',0,'houseDigit')
+}
+// Project the actual entrance axes onto a wall section. The interval
+// between adjacent landings determines how many apartment windows fit.
+function courtAxes(id,edge){
+ return (staircaseOSM[id]||[]).filter(s=>s[0]===edge)
+}
+function courtElevation(m,{osm,axes,w,h,n,grade,paint,accent,variant=0,service=false}){
+ const steel=0x343b3e,frost=0xd7dcdc,band=tint(paint,.82),step=(h-.39)/n
+ const pane=(x,y,z,W,H,c,t=0)=>m.quad([x-W/2,y,z],[x+W/2,y,z],[x+W/2,y+H,z],[x-W/2,y+H,z],c,t,W*.64,H*.64)
+ const jamb=(x,y,z,W,H,C)=>pane(x,y,z,W,H,C,10)
+ const primer=[0x3e554e,0x424e5b,0x674038,0x4f5659,0x534635]
+ const landing=(x,y,num,j)=>{
+   const tone=primer[(osm+j*3)%primer.length],wide=variant===1,frame=wide?accent:tint(paint,.71)
+   const W=wide?2.16:1.88,d=wide?.29:.16
+   m.box(x,y+1.12,d/2-.022,W,2.526,d+.051,frame,21)
+   jamb(x,y+.045,d+.011,1.35,2.226,0x1b2122)
+   jamb(x,y+.09,d+.026,1.211,2.124,tone)
+   jamb(x-.405,y+.09,d+.034,.038,2.108,steel)
+   m.box(x+.442,y+1.07,d+.102,.05,.361,.102,0x979586)
+   m.box(x-.711,y+1.335,d+.06,.164,.296,.091,steel)
+   for(let q=0;q<3;q++)jamb(x-.711,y+1.238+q*.044,d+.108,.099,.013,0xb7b6ac)
+   if(wide)for(const dx of [-.26,.27])pane(x+dx+.09,y+1.595,d+.052,.427,.453,0x80969b,16)
+   const depth=variant===2?.935:1.17
+   m.box(x,y+2.416,depth/2-.018,W+.324,.141,depth,variant===2?steel:0x9a9587,21)
+   m.flat(x,y+2.489,depth/2-.018,W+.361,depth+.045,frost,3)
+   if(variant!==1)for(const s of [-1,1])m.beam([x+s*.843,y+1.907,d],[x+s*.843,y+2.359,depth-.088],.046,steel)
+   m.tread(x,y-.027,.454,W+.16,.167,.954,0x777677,21)
+   m.flat(x,y+.061,.621,1.04,.486,0x464344,5)
+   m.shadow(x,y+.027,.68,2.84,1.681)
+   courtNumber(m,x,y+2.102,d+.098,num)
+   if(variant===0||wide){
+    const u=x+(x>0?-1:1)*1.309
+    if(abs(u)+.32<w/2){
+     m.box(u,y+1.445,.061,.551,.759,.104,steel)
+     pane(u,y+1.116,.117,.477,.652,0x817460,21)
+     for(let q=0;q<4;q++)pane(u+.108*(q%2?1:-1),y+1.177+floor(q/2)*.287,.126,.177,.223,q===j%4?0xdbb87e:0xd9d4c3)
+    }
+   }
+ }
+ const windowPane=(x,y,W,H,stair,salt)=>{
+   const frame=stair?0xc6c6bf:salt%9?0xe0dfd6:0x785849
+   jamb(x,y-.052,.066,W+.135,H+.117,frame)
+   const lit=stair?salt%8===1:salt%23===1
+   pane(x,y,.077,W,H,lit?0xffdda5:stair?0x8e999b:0xcdc8be,lit?12:stair?16:29+salt%4)
+   if(stair)jamb(x,y+H*.676,.084,W,.063,frame)
+   else jamb(x-W*.105,y,.084,.049,H,frame)
+   m.box(x,y-.064,.105,W+.212,.091,.224,0x93918a)
+   m.flat(x,y-.016,.111,W+.239,.216,frost,3)
+ }
+ pane(0,-.076,.042,w,.657,variant===1?accent:0x77706a,21)
+ const stops=[-w/2,...axes.map(q=>q[1]),w/2]
+ for(const [j,[,x,num]] of axes.entries()){
+   const y=grade(x)
+   pane(x,.514,.054,1.845,h-.734,variant===1?tint(paint,1.075):band,variant===2?7:6)
+   landing(x,y,num,j)
+   for(let q=1;q<n;q++){
+     const Y=2.851+(q-1)*step
+     windowPane(x,Y,variant===1?1.293:.901,variant===2?1.16:1.388,true,osm+q+j*3)
+     if(variant===1)pane(x,Y+1.53,.057,1.83,.396,accent,11)
+   }
+ }
+ // The old inspection point is a small basement hatch if it lies
+ // between two numbered entrances. Never add duplicate action targets.
+ if(service&&!axes.some(q=>abs(q[1])<1.53)){
+   const y=grade(0)
+   m.box(0,y+.98,.096,1.372,2.047,.212,steel,23)
+   pane(0,y+.145,.21,1.134,1.692,0x525658,23)
+   m.box(.467,y+1.01,.248,.055,.23,.087,0xb4ad9a)
+ }
+ for(let q=1;q<stops.length;q++){
+   const l=stops[q-1]+(q===1?.34:1.13),r=stops[q]-(q===stops.length-1?.34:1.13)
+   if(r-l<1.067)continue
+   const bays=max(1,Math.round((r-l)/2.535)),pitch=(r-l)/bays
+   for(let k=0;k<bays;k++){
+     const x=l+pitch*(k+.5),W=min(pitch*.69,((k+q+variant)%3===1)?1.696:1.302)
+     for(let f=0;f<n;f++){
+       if(!f&&service&&abs(x)<1.53)continue
+       const Y=.831+f*step
+       windowPane(x,Y,W,min(1.439,step-.745),false,osm+q*7+k*31+f*13)
+       if(!f&&(k+q)%2)jamb(x,.193,.072,min(.751,W*.631),.246,steel)
+     }
+   }
+ }
+ for(const s of [-1,1]){
+   const X=s*(w/2-.165)
+   m.box(X,h*.5,.111,.099,h,.113,0x686967)
+   for(let y=.868;y<h;y+=step)m.box(X,y,.116,.148,.066,.136,steel)
+ }
+ if(variant===0){
+   const H=2.69
+   m.box(0,H,.166,w,.052,.054,0xb1934c)
+   for(const [,x] of axes)m.box(x+.914,1.54,.166,.057,2.347,.057,0x9d8041)
  }
 }

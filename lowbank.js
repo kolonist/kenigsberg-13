@@ -951,11 +951,14 @@ const lowbank=(()=>{
   for(const e of edges){
    const {i,L,job,level}=e,num=south?3:2
    if(L<10){
-    const art=south?i===1:i===2
+    const art=!south||i===1
     const spots=south?[[.29,.21,.17,.13,periwinkle],[-.19,.326,.272,.164,0xc0c7d1],[-.392,.38,.222,.087,periwinkle],[.331,.718,.223,.118,pink],[.103,.761,.293,.161,0x939bb9],[-.395,.86,.079,.061,0x9ca7bd]]:
      [[-.289,.216,.184,.131,periwinkle],[.351,.296,.212,.142,0xb7bdca],[.147,.486,.302,.163,periwinkle],[-.227,.514,.103,.071,0xabbad0],[-.158,.747,.185,.103,pink],[.322,.867,.126,.112,0xadbac8],[.411,.939,.077,.068,periwinkle]]
     job(m=>{
-     if(art)for(let [x,y,w,d,c] of spots)panel(m,x*L,(y-.5*d)*H,.043,w*L,d*H,c,11,1,1)
+     if(!south&&i===0){
+      for(let [x,y,w,c] of [[-.19,4.52,.374,periwinkle],[.144,10.48,.24,0x9ca9bb],[-.212,15.836,.202,0x8394ae],[.255,16.963,.082,0x65738c],[.084,21.011,.168,0xa0abb5]])
+       panel(m,x*L,y,.046,w*L,w*H*.703,c)
+     }else if(art)for(let [x,y,w,d,c] of spots)panel(m,x*L,(y-.5*d)*H,.043,w*L,d*H,c,11,1,1)
      else for(let j=0;j<10;j++)panel(m,0,.733+j*h,.049,1.202,1.551,white,30)
      for(let s of [-1,1])m.box(s*(L/2-.095),H/2,.095,.089,H-.105,.117,zinc)
     })
@@ -986,6 +989,9 @@ const lowbank=(()=>{
         panel(m,u,Y+.327,.069,ww,1.795,open?0x66696e:white,open?17:31)
         panel(m,u,Y+.357,.093,ww,.161,0xc4c8cb)
         if(!open)panel(m,u-.244*ww,Y+.558,.103,.048,1.542,white)
+       }else if(south&&(k===0||k===3)){
+        panel(m,X,Y+.293,.071,ww,1.913,white,30+(f+k)%3)
+        panel(m,X,Y+.091,.084,ww,.469,f===4&&j===0?0x729eb2:0xbdb9be,11)
        }else panel(m,X,Y+.435,.059,1.594,1.527,white,30+(f+k)%3)
       }
      }
@@ -1416,6 +1422,34 @@ const lowbank=(()=>{
   const e=site.edges[east],w=e.L/2,H=23.551,Y=2.732
   slab(site,9,plaster,rails,11,faces,[],{},[east])
   if(e===site.door)e.job(m=>lobby(m,0,e.level(0),lead))
+  // Winter view looking east over the yards. Narrow paired lights
+  // flank the banks of loggias. The two lobby hoods sit well below them.
+  const west=site.edges[(east+2)%4],yellow=east===3
+  west.job(m=>{
+   for(let j=0;j<12;j++){
+    const x=(j-5.5)*west.L/12
+    panel(m,x,H-1.11,.052,west.L/12-.054,.779,yellow?0xc6ab7e:0x9ca4a3)
+    if(j===1||j===10)panel(m,x,H-.769,.086,.371,.282,iron)
+   }
+   for(const a of [-1,1]){
+    const x=west.L*(a<0?-.314:.283)
+    panel(m,x,.272,.097,3.027,2.068,yellow?0xbd9a63:0x95a3a4,11)
+    lobby(m,x,west.level(x),iron)
+    lip(m,x,2.458,.031,3.291,.175,.866,white)
+    for(const dir of [-1,1])panel(m,x+dir*1.471,.252,.222,.102,2.147,zinc)
+   }
+  })
+  if(yellow){
+   const end=site.edges[0]
+   end.job(m=>{
+    lip(m,0,.191,.047,2.943,H-.843,.187,0xdedacc,6)
+    for(let i=0;i<9;i++){
+     const y=i*2.55+.679
+     panel(m,0,y,.251,2.752,1.532,white,30+i%3)
+     panel(m,0,y-.315,.272,2.916,.256,i<2?0x73937e:zinc)
+    }
+   })
+  }
   for(let bank=0;bank<2;bank++)e.job(m=>{
    const t=w*(bank?.098:.114),a=w*.217
    for(let f=0;f<=8;f++)panel(m,0,Y+f*2.55,.028,w,.049,0x776e62)
@@ -1462,6 +1496,32 @@ const lowbank=(()=>{
   const shops=trade?{3:[['ПРОДУКТЫ',0x5b7367]],0:[['OZON',0x224688]]}:{}
   slab(site,levels,c,rails,7,faces,[],shops,[1])
   const e=site.edges[1],Y=trade?3.21:2.732,H=Y+2.55*(levels-1)+.419,w=e.L/3
+  const corner=site.edges[2]
+  if(faces[2]!=='.'){
+   // No. 40, south face seen beyond the end of the last grey slab.
+   corner.job(m=>{
+    const x=corner.L*.343
+    lip(m,x,.119,.022,2.658,H-.237,.244,0xb0a18a,7)
+    for(let f=0;f<8;f++)for(let a of [-1,1]){
+     const y=.957+2.55*f
+     panel(m,x+a*.542,y,.294,.533,.761,white)
+     panel(m,x+a*.542,y+.061,.309,.436,.637,iron)
+     panel(m,x+a*.542,y+.314,.325,.428,.059,zinc)
+    }
+    for(let a of [-1,1]){
+     const u=-corner.L*.333+a*.866
+     lip(m,u,H-2.125,.039,1.347,1.596,.197,zinc)
+     panel(m,u,H-1.775,.264,.871,.729,lead,16)
+    }
+   })
+  }else{
+   // Stepped returns towards the five-storey neighbours at 26 and 34.
+   const flank=site.edges[3]
+   flank.job(m=>{
+    for(let j=0;j<4;j++)panel(m,(j-1.5)*flank.L/4,H-.781,.076,flank.L/4-.086,.564,trade?0xb7afa4:0xd9cbb2)
+    m.box(-1.322,H+.341,-1.834,1.921,.764,1.429,zinc,21)
+   })
+  }
   e.job(m=>{
    for(let j=-1;j<2;j++){
     const x=w*j,B=w*.843
@@ -2489,16 +2549,41 @@ const lowbank=(()=>{
   for(let e of edges){
    const {i,L,level,job}=e,N=L>20?17:4,w=L/N
    const chief=i===3
+   // The 111–117 court has four stairs, separate from the central
+   // service entrance. Local offsets follow OSM nodes 1497256637–40.
+   if(i===1){
+    const stairs=[10.813,3.459,-3.944,-11.298]
+    for(const [j,x] of stairs.entries()){
+     job(m=>{
+      const g=level(x)
+      lip(m,0,.334,.036,2.181,H-.61,.148,base,6)
+      front(m,0,g,.209,1.568,wood,false)
+      lip(m,0,g+2.332,.138,2.16,.177,.939,lead)
+      m.flat(0,g+2.526,.542,2.19,1.122,snow,3)
+      for(let s of [-1,1])m.beam([s*.87,g+2.331,.961],[s*.87,g+1.875,.193],.052,iron)
+      courtNumber(m,1.396,g+1.772,.173,String(111+j*2))
+      for(let r=0;r<3;r++){
+       const y=3.073+2.785*r
+       strip(m,0,y,.211,1.202,1.844,2,wood)
+       lip(m,0,y-.103,.186,1.383,.11,.203,dark)
+      }
+      lip(m,0,H-.443,.133,2.29,.226,.194,dark)
+     },x)
+    }
+   }
    for(let j=0;j<N;j++){
     const x=(j+.5-N/2)*w
     job(m=>{
      panel(m,0,.377,.043,w,2.874,0xe0d5bd,21,1,1)
+     if(i===1&&[2,3,6,9,10,13,14].includes(j))return
+     if(chief)for(let k=1;k<7;k++)panel(m,0,.377+k*.407,.061,w,.022,0x89715c)
      for(let r=1;r<4;r++){
       const y=1.173+2.805*r
       panel(m,0,y-.123,.064,1.411,2.101,dark)
       pane(m,0,y,.09,1.116,1.802,29+(r+j)%4)
       if(r===1&&chief)archTop(m,0,y+1.904,.092,1.357,dark,0,.411)
       if(chief||i===0)lip(m,0,y+1.921,.095,1.589,.095,.193,dark)
+      if(chief)lip(m,0,y-.149,.074,1.475,.093,.162,base)
      }
      if(j===0||j===N-1||chief&&abs(j-8)===3)lip(m,w*.484,3.198,.03,.184,9.078,.123,dark)
      if(chief){
@@ -2619,6 +2704,12 @@ const lowbank=(()=>{
      }
      lip(m,0,glazing,.069,L+.125,.763,.245,band,10)
      if(name)m.label(0,glazing+.387,.334,min(L-.461,.515*name.length+.693),.507,name,'#fdf5db','#'+band.toString(16).padStart(6,'0'))
+     if(name==='ФЬЮЖН'){
+      const x=e.i===i?-L*.358:L*.358
+      lip(m,x,.292,.089,w*.785,glazing-.306,.181,c)
+      lip(m,x,H-.578,.118,w*.916,.506,.29,0xccc8c2,10)
+      if(e.i===i)courtNumber(m,x,1.964,.328,'42В')
+     }
     }else if(L>5.43){
      for(let x of [-L*.292,L*.292])pane(m,x,H-1.812,.038,1.441,.985,16)
     }
@@ -2643,6 +2734,7 @@ const lowbank=(()=>{
     const palette=['#b82725','#ec6928','#efc329','#258031','#1c92b6','#343da9','#733b80']
     for(let j=0;j<7;j++)m.label(X+(j-3)*.455,3.165,.61,.419,.611,'КОМФОРТ'[j],'#fff9ec',palette[j])
     m.label(-X*.724,3.185,.609,3.424,.512,'КЕРАМИКА','#fffefa','#494858')
+    for(let k=0;k<4;k++)panel(m,(k-1.5)*L*.243,2.903,.595,.036,.61,iron)
     for(let j=0;j<3;j++){
      const x=-X*.728+(j-1)*1.748
      strip(m,x,.987,.049,1.451,1.588,3,white)
@@ -3483,6 +3575,7 @@ const lowbank=(()=>{
   })
   const {job,L}=site.edges[0]
   for(let j of [-3,0,3])job(m=>{
+   for(let s of [-1,1])panel(m,s*.809,.216,.122,.157,2.021,wood)
    for(let f=0;f<3;f++)m.tread(0,.044+.054*f,.444-.147*f,1.877,.086,.291,zinc,21)
    m.box(.624,2.058,.136,.221,.101,.124,lead)
    panel(m,.624,2.03,.206,.175,.057,white,-1)
@@ -3691,7 +3784,7 @@ const lowbank=(()=>{
     m.box(.736,H+.738,-2.253,.329,1.371,.358,0xa53436,10)
     m.flat(.736,H+1.436,-2.253,.368,.395,snow)
    }else if(i===3)front(m,0,0,.043,1.293,0x71654d,false,2.06)
-   else if(i===1)for(let j=0;j<4;j++)panel(m,(j-1.5)*.881,.322,.03,.021,H-.525,0xccc6bb)
+   else if(i===1||i===0)for(let j=1;j<5;j++)panel(m,L*(j/5-.5),.322,.03,.028,H-.525,0xbeb9b1)
   })
  }
  function malyShed(site){
@@ -3787,7 +3880,7 @@ const lowbank=(()=>{
  // The narrow white gable of No. 16 is seen between the taller
  // sections. The two staggered window widths distinguish its south side.
  function pavlov16(site){
-  walkup(site,0xe3decd,0xbcb7a9,['.','wawewwewaa','.','nawnwaawnw'],[[1,3,6.19]])
+  walkup(site,0xe3decd,0xc9c9bd,['.','wewwwewwwew','.','wnawnaaawnaw'],[[1,3,6.19]])
   site.edges[0].job(m=>{
    panel(m,0,.307,.037,6.151,12.848,0xdedbc9,6)
    for(let j=1;j<5;j++)panel(m,0,.215+2.587*j,.052,6.149,.045,0xbcb7a7)
@@ -3796,6 +3889,17 @@ const lowbank=(()=>{
  }
  function mos42(site){
   slab(site,9,0xb2aaa4,0x988b81,11,['waewwaewwaew','.','atwwgwwgwwta','.'])
+  // Three narrower entrance strips on the court side, opposite the bank.
+  const west=site.edges[0]
+  for(let j=0;j<3;j++){
+   const x=west.L*((2.5+j*4)/12-.5)
+   west.job(m=>{
+    for(let k=0;k<8;k++)panel(m,0,3.531+k*2.55,.098,.993,.067,white)
+    for(let s of [-1,1])lip(m,s*.868,2.596,.034,.118,20.837,.178,0xa18e7a,11)
+    lip(m,0,2.479,.025,2.353,.117,.785,0x78797e)
+    m.flat(0,2.602,.41,2.394,.835,snow)
+   },x)
+  }
   const {L,job}=site.edges[3]
   job(m=>{
    panel(m,0,13.094,.038,L-.067,10.024,0xd8c8bc,11)
@@ -3978,18 +4082,18 @@ const lowbank=(()=>{
   90861318:[pirate],
   90861345:[newVal,false],
   90861350:[mansard],
-  90909997:[bridgeFlats,0,0xbfbeb6,0x964832,['.','.','aawwwawwwwaw','.']],
-  90910002:[bridgeFlats,2,0xbcbeb6,0x9a442b,['aawwwawwwwaa','.','.','.']],
-  90910004:[bridgeFlats,3,0xc3bfb4,0xa8a15b,['a..','waawwwawwaaw','.','.']],
+  90909997:[bridgeFlats,0,0x99b2b4,0x843d31,['.','.','wanwaawaawnnnnaw','.']],
+  90910002:[bridgeFlats,2,0xc4c5be,0x96422b,['wanwaawaawnnnnaw','.','.','.']],
+  90910004:[bridgeFlats,3,0xd1ae73,0xad6c42,['.','wawnnaaaannnaw','.','.']],
   90910012:[bridgeCorner,7,0xb49b77,0xc35627,['aeww','.','.','awtg'],true],
   90910014:[pavlov32],
   90910023:[pavlov16],
-  90910025:[walkup,0xc9c5b8,0xb8a38b,['wewwwewwwew','.','wabwwbaabw','.'],[[0,3,5.81]]],
+  90910025:[walkup,0xd8d4c8,0xc6bda8,['wewwwewwwew','.','wnawtbaatnw','.'],[[0,3,5.81]]],
   90910033:[solar,true],
   90910042:[solar,false],
   90910044:[blueStation],
   90910045:[pavlovShop],
-  90910055:[bridgeCorner,8,0xb69c7b,0xbca482,['n...','.','gweag','waww']],
+  90910055:[bridgeCorner,8,0xada18d,0xcac0ad,['n...','.','awwn..','waww']],
   90910065:[powerCourt,false],
   90910068:[flatPlant,0],
   90910081:[bridgeCorner,8,0xbdb7a5,0xa89368,['agwa','.','.','aaeww']],

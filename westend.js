@@ -201,7 +201,7 @@ const westend=(()=>{
   ctx.corners(p,(x,z,u,v,L,rot)=>{
    const a=rot+PI,C=cos(a),S=sin(a),cx=(x+u)/2,cz=(z+v)/2
    function at(b,d=0){return [cx+C*b+S*d,cz-S*b+C*d]}
-   const f={i:faces.length,L,a,at,x:cx,z:cz}
+   const f={i:faces.length,L,a,at,x:cx,z:cz,osm}
    faces.push(f)
    if(!main||main.L<L)main=f
    ctx.lineWall(x,z,u,v,.063,H)
@@ -1991,14 +1991,19 @@ const westend=(()=>{
    signed(m,1.369,3.488,.188,3.344,.382,'ГАЗПРОМБАНК')
   })
  }
- plans[105154972]=wings(2,0xa37e70,6,0x88564a,[2,3,2,4],[[3,6.836,1.435,clay]],(m,f,h)=>{
+ plans[105154972]=wings(2,0x725046,6,0x88564a,[2,3,2,4],[[3,6.836,1.435,clay]],(m,f,h)=>{
   if(f.i===2||f.door){
    for(let x of [-1.766,1.766]){
     windowBay(m,x,.861,.922,1.226,30,.038,trim,true)
     windowBay(m,x,3.537,.96,1.306,16,.072,trim,true)
    }
    door(m,0,0,.122,1.479,cedar,true)
-   canopy(m,0,2.74,2.371,0x49543f)
+   canopy(m,0,2.74,2.371,0x453531)
+   // Painted-metal outer frame and closer under the courtyard hood.
+   for(const s of [-1,1])m.box(s*.879,1.261,.186,.148,2.592,.245,0x49332d,10)
+   m.box(0,2.493,.19,1.875,.214,.294,0x45332c,10)
+   m.box(.337,2.487,.38,.627,.112,.105,0xadada7,10)
+   m.beam([.437,2.431,.391],[.141,2.308,.452],.027,iron)
    m.box(-1.442,.567,.224,.642,.492,.244,stone,10)
    panel(m,-1.442,.419,.353,.449,.321,iron,23)
    return true
@@ -2017,8 +2022,23 @@ const westend=(()=>{
   for(const f of faces)face(f,m=>{
    const w=f.L,front=f.i===1,n=front?11:w>8?8:3
    wall(m,f,h,red,7,0x674338,.546)
+   // Keep the pale brick string course continuous around the court.
+   cap(m,0,h-.259,.227,w+.112,.113,trim)
+   cap(m,0,5.839,.168,w,.093,0xb97859)
+   if(f.i===3){
+    // Offset stair lights and a broken band of brick dentils on
+    // the opposite side of the schoolhouse (PhotoBuildings 3953).
+    for(let x of [-2.886,-1.754]){
+     for(let q=0;q<3;q++)windowBay(m,x,1.116+q*2.821,.573,1.51,16,.049,ivory,true)
+    }
+    for(let [x,W] of [[-5.276,4.981],[3.973,7.618]]){
+     cap(m,x,8.589,.173,W,.138,trim)
+     for(let j=0;j<Math.floor(W/.248);j++)panel(m,x-W/2+.116+j*.248,8.287,.157,.104,.18,ivory)
+    }
+   }
    for(let j=0;j<n;j++){
     const x=w*((j+.5)/n-.5)
+    if(f.i===3&&(j===3||j===4))continue
     if(!front||j!==5){
      for(let q=0;q<4;q++){
       if(!q&&f.door&&abs(x)<1.426)continue
@@ -2699,12 +2719,33 @@ const westend=(()=>{
  function row(m,f,schedule,options,section=0){
   const {step=2.44,h,foot,paint,rail,tiles,shops,shade,slab=0,grade=.693,detail=false}=options
   const w=f.L,b=w/schedule.length,bal=step<2.34?.982:1
+  const axes=!shops&&courtAxes(f.osm,f.i)
+  // Place landings on the numbered axis. Retain the surveyed balcony
+  // schedule and brick screens wherever they clear the stair windows.
+  if(axes.length){
+    for(const [,x,num] of axes){
+     const y=f.g(x)
+     panel(m,x,.075,.039,1.66,h-.216,tint(paint,.858),11)
+     door(m,x,y,.081,1.262,foot)
+     canopy(m,x,y+2.439,2.214,metal)
+     courtNumber(m,x+.987,y+1.949,.186,num)
+     for(let q=1;q<5;q++){
+       const Y=q*step+.422
+       panel(m,x,Y-.06,.063,1.114,1.335,ivory)
+       panel(m,x,Y,.074,1.026,1.208,0xa7b0b3,16)
+       panel(m,x,Y+.818,.094,1.027,.049,ivory)
+       m.flat(x,Y-.05,.108,1.159,.226,snow)
+     }
+    }
+  }
+  const service=f.door&&(!axes.length||!axes.some(q=>abs(q[1])<1.73))
   const lit=(i,q)=>((i*17+13*q+section*23+f.i*37)%47===2)
   if(tiles)for(let y=2.806;y<h-.351;y+=step)panel(m,0,y,.031,w,.041,shade)
   if(shops)stores(m,f,shops,.051,2.788)
   for(let i=0;i<schedule.length;i++){
    const symbol=schedule[i],x=(i+.5-schedule.length/2)*b
-   const stair=symbol==='s',entry=stair&&!shops&&!f.door||stair&&!shops&&abs(x)>3.226
+   if(axes.length&&axes.some(q=>abs(q[1]-x)<.96+b*.34))continue
+   const stair=!axes.length&&symbol==='s',entry=stair&&!shops&&!f.door||stair&&!shops&&abs(x)>3.226
    if(tiles&&i)panel(m,x-b/2,.235,.028,.048,h-.261,shade)
    if(symbol==='x')continue
    if(stair)panel(m,x,shops?2.869:.069,.034,b*.817,h-(shops?2.902:.161),tint(paint,.952),11)
@@ -2744,7 +2785,7 @@ const westend=(()=>{
     }
    }
   }
-  if(f.door&&!shops){
+  if(service&&!shops){
    door(m,0,0,.118,1.449,foot)
    canopy(m,0,2.557,2.378,metal)
   }

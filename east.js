@@ -245,7 +245,15 @@ function east(ctx,osm,k,n,p,t){
    cornice(m,L,10.106,white,.191)
    cornice(m,L,H-.492,white,.297)
    const count=front?17:max(1,Math.round(L/2.422)),step=L/count
-   if(front)portico(m)
+   if(front){
+     portico(m)
+     // The brick front has a deep continuous stone course below the arches.
+     for(let side of [-1,1]){
+       const w=L/2-1.837,x=side*(1.837+w/2)
+       raised(m,x,.748,.026,w,.091,.205,pearl,21)
+       panel(m,x,.632,.075,w,.055,iron)
+     }
+   }
    for(let j=0;j<count;j++){
      const x=step*(j+.5-count/2),w=step*.571
      const edge=front&&(j%4===0||j===7||j===9)
@@ -289,6 +297,8 @@ function east(ctx,osm,k,n,p,t){
        if(high){
          raised(m,x,H-.203,-3.941,d,1.955,4.173,paint,7)
          raised(m,x,H+1.692,-4.107,d+.114,.205,4.551,roof)
+         raised(m,x,H-.271,.05,d+.057,.136,.303,plum)
+         panel(m,x,H+1.496,.254,d,.123,plum)
          pane(m,x,H+.305,.27,d*.604,.998,r,white,true)
        }
        if(e!==door||abs(x)>1.873)panel(m,x,.744,.031,d*.659,8.925,white)
@@ -329,6 +339,8 @@ function east(ctx,osm,k,n,p,t){
      // The light billboard on the end wall is weathered blank.
      raised(m,L*.261,H-5.652,.047,2.781,4.632,.124,ash)
      panel(m,L*.261,H-5.54,.188,2.563,4.402,pearl,6)
+     for(let s of [-1,1])raised(m,L*.261+s*1.193,H-5.971,.024,.094,.36,.158,lead)
+     raised(m,L*.261,H-.997,.034,2.896,.102,.264,iron)
      return
    }
    const blank=house&&(i===2||i===6||i===0||i===11)
@@ -350,12 +362,22 @@ function east(ctx,osm,k,n,p,t){
      }
    }
    if(court&&L>=11){
+     for(let j=1;j<5;j++)panel(m,0,.411+2.673*j,.051,L,.045,0x897f74)
+     if(e===door){
+       raised(m,0,2.447,.021,2.28,.116,.847,slate)
+       m.flat(0,2.566,.432,2.321,.882,snow,3)
+     }
      for(let j=0;j<count;j++)panel(m,(j-count/2)*d,.47,.045,.042,H-.672,ash)
    }
    if(house&&i===1){
      raised(m,0,2.684,-.025,L+.078,.267,.784,pearl,6)
      for(let j=0;j<4;j++)raised(m,L*.5-1.453-j*2.581,H-.011,-2.235,.171,2.668,.173,lead)
      raised(m,0,H,-1.979,L*.774,.792,1.445,paint,6)
+     // The lattice aerial, visible against the sky from the viaduct.
+     for(let i=0;i<5;i++){
+       const y=H+.677+i*.631
+       for(let s of [-1,1])m.beam([-8.495+s*.271,y,-1.266],[-8.495-s*.271,y+.631,-1.266],.038,iron)
+     }
      m.cone(-8.495,H+.598,-1.266,.091,.051,3.221,iron,8)
    }
    if((house||mos)&&!blank){
@@ -419,6 +441,10 @@ function east(ctx,osm,k,n,p,t){
      panel(m,0,.159,.029,L,3.578,pearl,11,L/3,1.974)
      for(let x of [-2.174,0,2.174])strip(m,x,.452,.087,1.88,2.222,2,lead)
      raised(m,0,2.799,.04,L+.08,.226,.572,ash)
+     for(let x of [-3.033,-1.077,1.077,3.033]){
+       raised(m,x,-.147,.176,.066,2.939,.066,white)
+       raised(m,x,2.653,.093,.083,.086,.51,white)
+     }
    }
  }
  // Retain full silhouettes at every distance. Small ironwork and mouldings
