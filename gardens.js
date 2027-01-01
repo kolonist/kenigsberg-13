@@ -82,6 +82,11 @@ function gardens(ctx,nearby,safe){
  function furnish(x,z,a,type,pad){
    const c=cos(a),s=sin(a),at=(u,v)=>[x+u*c+v*s,z-u*s+v*c]
    const edge=(u,v,U,V,w,h)=>lineWall(...at(u,v),...at(U,V),w,h)
+   const seat=v=>{
+     bench(...at(0,v),a)
+     edge(-1.04,v-.32,1.04,v-.32,.13,1)
+     edge(-1.04,v+.21,1.04,v+.21,.11,.52)
+   }
    const draw=fn=>job(x,z,fn,false,a)
    const seed=floor(r()*1e6)
    additions.push([x,z,type,pad,a])
@@ -106,7 +111,7 @@ function gardens(ctx,nearby,safe){
       }
      })
    }else if(type==='rest'){
-     bench(x,z,a)
+     seat(0)
      if(pad>2)shrub(...at(0,-.96),a,3)
      if(pad>2)edge(-1,-.96,1,-.96,.55,.72)
      edge(1.48,0,1.52,0,.36,.78)
@@ -127,7 +132,9 @@ function gardens(ctx,nearby,safe){
    }else if(type==='bins'){
      edge(-1.91,-.97,1.91,-.97,.1,1.58)
      for(const j of [-1,1])edge(j*1.91,-.97,j*1.91,.92,.1,1.58)
-     edge(-1.44,.04,1.44,.04,1.01,1.24)
+     // The bin on the right has rolled forward out of the row.
+     edge(-1.44,-.1,1.44,-.1,1.01,1.32)
+     edge(.77,.59,1.61,.59,.29,1.18)
      draw(m=>{
       m.box(0,.01,0,4,.09,2.24,stone,21)
       const paint=seed%2?0x4a655b:0x546a76
@@ -159,9 +166,10 @@ function gardens(ctx,nearby,safe){
       }
      })
    }else if(type==='play'){
-     bench(...at(0,-3.22),a)
-     edge(-1,-.4,-1,.42,1.52,.88)
-     edge(1.98,-1.13,1.98,1.1,.42,1)
+     seat(-3.22)
+     // Near-zero spine gives the rotating platform a circular footprint.
+     edge(-1,-.01,-1,.01,2.122,1)
+     edge(1.98,-1.18,1.98,1.18,.48,1)
      projected(x,z,m=>{
        m.flat(0,.032,0,6.17,5.5,0xa18b72,1,3)
        for(let j of [-1,1])m.box(0,.069,2.75*j,6.17,.085,.13,stone,21)
@@ -186,7 +194,15 @@ function gardens(ctx,nearby,safe){
      const shape=seed%5,k=[0x4c4948,0x758289,0x7a4036,0x363e4b,0x87857c,0x5b675c][seed%6]
      additions[additions.length-1].push(shape)
      const plate='В '+(810+additions.filter(t=>t[2]==='park').length)+' ХЕ  39'
-     edge(0,-1.38,0,1.38,1.93,coachwork[shape][5])
+     const [width,length,,,,roof,wind]=coachwork[shape]
+     // Keep the corners close to the bumpers, with separate wing mirrors.
+     edge(0,-length+width,0,length-width,2*width,roof)
+     for(const side of [-1,1]){
+       const z=side*(length-.12)
+       edge(-width+.09,z,width-.09,z,.32,1.1)
+       edge(side*(width-.12),.23-length,side*(width-.12),length-.23,.26,1.1)
+       edge(side*width,wind+.24,side*(width+.19),wind+.24,.16,1.2)
+     }
      draw(m=>winterCar(m,shape,k,plate))
      projected(x,z,m=>{
        const f=rng(seed)

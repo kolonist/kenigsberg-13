@@ -3,7 +3,7 @@
 const passageX=-394,passageZ=-606
 // Four service courts. +Z is the open side. Large silhouettes, fixtures and
 // collision proxies persist beyond the nearby chips, wires and snow traces.
-function backyards({job,wall,spot,light,tree,bench}) {
+function backyards({job,wall,lineWall,spot,light,tree,bench}) {
   const ash=0x5b5757, steel=0x34383b, tin=0x94918a, ice=0xe0e5e9, tar=0x252326;
   const rust=0x935039, ruby=0xbe3025, oak=0x926a49, gold=0xffb565, jade=0x507063;
   const tau=Math.PI*2;
@@ -12,6 +12,7 @@ function backyards({job,wall,spot,light,tree,bench}) {
     return {
       draw:(fn,detail=false)=>job(x,z,fn,detail),
       solid:(u,v,w,d,h)=>wall(x+u,z+v,w,d,h),
+      edge:(u,v,U,V,w,h)=>lineWall(x+u,z+v,x+U,z+V,w,h),
       bulb:(u,y,v,r,color)=>light(x+u,y,z+v,r,color),
     };
   };
@@ -103,11 +104,18 @@ function backyards({job,wall,spot,light,tree,bench}) {
   }
   // 01. Locker at the loading quay.
   {
-    const {draw,solid,bulb}=yard(73,88,'Шкаф на причале',.75,-3.57);
+    const {draw,solid,edge,bulb}=yard(73,88,'Шкаф на причале',.75,-3.57);
     solid(0,-4.53,8.48,.46,3.46);solid(-4.12,-.98,.2,6.85,2.28);
     solid(4.09,-1.62,.31,5.76,2.54);solid(-2.39,-3.34,3.15,1.54,1.31);
-    solid(.75,-4.05,1.36,.63,2.15);solid(3.43,-2.16,.83,3.86,.94);
+    solid(.75,-3.98,1.36,.75,2.17);solid(3.43,-2.16,.93,3.86,.94);
+    // The open door stands out from the shelves, beside the low drying line.
+    edge(1.37,-3.78,1.68,-3.26,.06,2.18);
+    edge(2.12,-3.1,3.45,-2.99,.16,2.54);
+    solid(2.84,-4.16,1.46,.28,2.78);
+    solid(3.91,.96,.25,.24,2.68);
     solid(-3.21,1.92,1.76,.97,1.36);
+    const bags=[[-2.67,-2.64,.42],[-3.29,-2.43,.34],[-3.38,-1.85,.29],[-3.86,-1.43,.27],[-3.21,2.56,.36]];
+    for(const [x,z,r] of bags)solid(x,z,r*2,r*2,r*1.82);
     bulb(.82,2.46,-3.41,5.94,0xffbb77);bulb(-2.88,2.81,.85,6.3,0x71a1ad);
     draw(m=>{
       groundwork(m,8.59,9.71);
@@ -155,7 +163,7 @@ function backyards({job,wall,spot,light,tree,bench}) {
       chain(m,-2.92,2.71,-3.921,1.36);chain(m,-2.57,2.71,-3.907,.87,.024);
       cord(m,[-4.096,2.32,2.41],[-3.63,3.22,-4.27],.35,.022,tar);
       drain(m,-1.05,-1.65,1.7);
-      for(const [x,z,r] of [[-2.67,-2.64,.42],[-3.29,-2.43,.34],[-3.38,-1.85,.29],[-3.86,-1.43,.27],[-3.21,2.56,.36]])refuse(m,x,z,r);
+      for(const [x,z,r] of bags)refuse(m,x,z,r);
       for(let i=0;i<4;i++)m.flat(-2.91+i*.54,.075,.22+sin(i*4.6)*.8,.25,.32,ice,14,.32);
     },true);
   }
@@ -167,10 +175,15 @@ function backyards({job,wall,spot,light,tree,bench}) {
     // Missing bay at the lit end of the run. Make the collision match the
     // mesh so a player behind the seats can reach the pavement directly.
     solid(4.62,-.91,.19,3.43,2.13);
+    solid(4.66,-4.98,.22,.28,2.14);
+    for(let j=0;j<4;j++)solid(-3.48+2.32*j,-5.075,1.92,.36,1.5);
     solid(0,-1.57,3.73,1.03,1.47);
+    // Reserve the full swing arc and trailing scarf on the moving half only.
+    solid(-.82,-1.57,.86,2.46,1.47);
     solid(-3.39,1.54,1.38,.88,.53);
-    for(const s of [-1,1])solid(s*1.94,-1.57,.14,2.39,2.54);
+    for(const s of [-1,1])solid(s*1.94,-1.57,.29,2.59,2.54);
     tree(12.16,163.48,.93);tree(19.81,170.21,.85);bench(14.98,162.51,0);
+    solid(-1.02,-4.55,2.14,.67,1);
     bulb(-2.62,3.14,-4.06,6.37,0xaccfe2);bulb(2.94,1.86,-4.47,4.96,0xffbb78);
     const blue=0x5082a1, ochre=0xcda142;
     draw(m=>{
@@ -283,9 +296,15 @@ function backyards({job,wall,spot,light,tree,bench}) {
     },false,0,origin)
     solid(0,-6,13.55,3.2,5.39);solid(-6.43,-.86,.46,7.84,2.98);
     solid(6.26,-1.23,.92,9.36,3.22);
-    solid(-.05,-4.036,2.56,.86,2.03);solid(-4.82,-2.44,2.34,3.85,3.91);
+    solid(0,-4.22,10,.36,4.1);
+    solid(0,-4.036,2.81,.86,2.03);solid(-4.82,-2.44,2.34,3.85,3.91);
+    // Both wheels project past the pipe. The fuse shelf projects further.
+    for(const x of [-1,1])solid(x,-3.46,.64,.34,1.37);
+    solid(-.74,-3.356,.75,.368,1.1);
     solid(4.62,-2.17,2.52,4.23,1.86);solid(-3.74,2.02,1.48,2.23,1.62);
     for(const x of [-3.35,3.35])solid(x,2.02,.16,.48,3.19);
+    const bricks=Array.from({length:23},(_,i)=>[4.7+1.01*sin(4.53*i),1.05+.285*(i%9),.242+.114*sin(i*56)]);
+    for(const [x,z,w] of bricks)solid(x,z,w,.231,.28);
     bulb(0,2.54,-3.11,5.44,0x994826);bulb(-3.74,3.21,-.13,5.41,0xa8c1c5);
     bulb(4.33,2.9,-1.86,5.1,0xc98256);
     draw(m=>{
@@ -361,10 +380,7 @@ function backyards({job,wall,spot,light,tree,bench}) {
     draw(m=>{
       drain(m,0,-1.69,2.97);
       for(let i=0;i<4;i++)cord(m,[-5.97,4.96,-4.19],[5.87,4.91,-4.21],.45+.076*i,.026,tar);
-      for(let i=0;i<23;i++){
-        const x=4.7+1.01*sin(4.53*i),z=1.05+.285*(i%9);
-        m.box(x,.13+.04*(i%2),z,.242+.114*sin(i*56),.21,.231,i%2?0xa26b58:0x827264,7);
-      }
+      bricks.forEach(([x,z,w],i)=>m.box(x,.13+.04*(i%2),z,w,.21,.231,i%2?0xa26b58:0x827264,7));
       for(const z of [-3.06,-2.54])m.box(-5.84,3.04,z,.078,2.41,.063,rust);
       for(let j=6;j<13;j++)m.box(-5.84,.205+.322*j,-2.80,.056,.052,.63,0x9f7156);
       for(let i=-1;i<=1;i++)m.box(0,.42+.104*i,-3.734,.96,.04,.05,tar);
@@ -375,12 +391,13 @@ function backyards({job,wall,spot,light,tree,bench}) {
 
   // 04. A New Year's passage boarded up from the street side.
   {
-    const {draw,solid,bulb}=yard(passageX,passageZ,'Проезд без номера',.72,-3.14);
+    const {draw,solid,edge,bulb}=yard(passageX,passageZ,'Проезд без номера',.72,-3.14);
     solid(0,-6.27,15.46,3.05,6.09);solid(-7.18,-.34,.72,9.3,3.52);
     // Fill the recess out to the boards across both jambs, beyond the gifts.
     solid(.72,-4.35,4.9,.86,3.7);
     solid(6.96,-1,1.02,8.29,3.71);
-    solid(-3.85,-2.16,2.351,2.36,3.81);solid(.72,-3.73,1.68,1.17,.77);
+    edge(-3.86,-2.16,-3.84,-2.16,2.7,3.81);
+    solid(-2.95,-1.1,.34,.34,.61);solid(.72,-3.73,1.68,1.17,.77);
     solid(4.84,-2.41,2.36,1.63,1.66);solid(-5.43,3.85,3.11,.61,1.54);
     solid(4.92,2.92,3.73,.64,2.47);
     tree(passageX-5.97,passageZ-1.97,1.04);tree(passageX+5.79,passageZ+.54,1.29);
