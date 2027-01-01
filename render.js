@@ -1112,6 +1112,38 @@ function roomCharts(a,n,id,panels=[]){
  }
  return {charts,width,height:y+h}
 }
+// Consecutive ABC ACD faces dominate street geometry. Compact in place
+// after pass sorting, before sign remapping. Compare raw words so seams,
+// signed zero, texture layers and normals cannot accidentally merge.
+function streetMesh(m,bounds){
+ const v=new Float32Array(m.v.length),packed=packMesh(m.v,v)
+ const bits=new Uint32Array(v.buffer),count=v.length/9
+ const order=count<=65535?new Uint16Array(count):new Uint32Array(count)
+ let out=0
+ function equal(a,b){
+   for(let j=0;j<9;j++)if(bits[a+j]!==bits[b+j])return false
+   return true
+ }
+ for(let i=0,j=0;i<v.length;){
+   const quad=i+54<=v.length&&equal(i,i+27)&&equal(i+18,i+36)
+   const a=out/9
+   order[j++]=a;order[j++]=a+1;order[j++]=a+2
+   if(out!==i)for(let k=0;k<27;k++)bits[out+k]=bits[i+k]
+   out+=27;i+=27
+   if(quad){
+     order[j++]=a;order[j++]=a+2;order[j++]=a+3
+     for(let k=0;k<9;k++)bits[out++]=bits[i+18+k]
+     i+=27
+   }
+ }
+ // Revert when the index buffer would cost more than it saves.
+ if(out*4+order.byteLength>=v.byteLength){
+   for(let j=count-1;j>=0;j--)for(let k=8;k>=0;k--)bits[j*9+k]=bits[order[j]*9+k]
+   return {v,packed,bounds,cars:m.cars}
+ }
+ return {v:v.subarray(0,out),packed,bounds,cars:m.cars,order}
+}
+
 function meshBounds(a,g){
  let x=Infinity,y=x,z=x,X=-x,Y=X,Z=X
  for(let i=0;i<a.length;i+=9){
@@ -2937,6 +2969,24 @@ function renderer(canvas){
  const sunView=gl.getUniformLocation(winterSun.p,'sunOrigin')
  const sunSample=gl.getUniformLocation(city.p,'sunOrigin')
  const sunCentre=new Float32Array(3)
+ // Same basis as sunClip. Project the box once per static buffer.
+ // Allow for the 1/32 m texel snap and float precision at city scale.
+ const sunLength=hypot(.72,.59,.60),horizontal=hypot(.60,.72)
+ const sunPlanes=[[.60/horizontal,0,-.72/horizontal,32.05],
+   [.72*.59/(horizontal*sunLength),horizontal/sunLength,.60*.59/(horizontal*sunLength),32.05],
+   [.72/sunLength,-.59/sunLength,.60/sunLength,94.05]]
+ function outsideSun(b){
+   if(!b.bounds)return false
+   if(!b.sunBox){
+     const [x,y,z,w,h,d]=b.bounds
+     b.sunBox=sunPlanes.map(([u,v,t,r])=>[x*u+y*v+z*t,r+w*abs(u)+h*abs(v)+d*abs(t)])
+   }
+   for(let i=0;i<3;i++){
+     const p=sunPlanes[i],q=b.sunBox[i]
+     if(abs(q[0]-(sunCentre[0]*p[0]+sunCentre[1]*p[1]+sunCentre[2]*p[2]))>q[1])return true
+   }
+   return false
+ }
  let streetDepth=null,staticCasters=null
  function allocateStreetDepth(){
    const fbo=gl.createFramebuffer(),depth=gl.createRenderbuffer()
@@ -3250,8 +3300,16 @@ function renderer(canvas){
    gl.uniform3fv(a.front,f);gl.uniform3fv(a.rightV,r);gl.uniform3fv(a.upV,u)
    for(const b of chunks){
      if(!b.n||b.dynamic)continue
-     gl.bindVertexArray(b.vao);gl.drawArrays(gl.TRIANGLES,0,b.n)
+     // Axis-aligned 90 degree cube face. Test the most distant box
+     // corner along the face normal against both lateral intervals.
+     if(b.bounds){
+       const [X,Y,Z,w,h,d]=b.bounds,dx=X-x,dy=Y-y,dz=Z-z
+       const far=dx*f[0]+dy*f[1]+dz*f[2]+w*abs(f[0])+h*abs(f[1])+d*abs(f[2])
+       if(far<0||abs(dx)>far+w||abs(dy)>far+h||abs(dz)>far+d)continue
+     }
+     triangles(b,0,b.n)
    }
+   gl.invalidateFramebuffer(gl.FRAMEBUFFER,[gl.DEPTH_ATTACHMENT])
    gl.bindVertexArray(null);gl.bindFramebuffer(gl.FRAMEBUFFER,null)
    if(++face===6){gl.activeTexture(gl.TEXTURE8);gl.generateMipmap(gl.TEXTURE_CUBE_MAP);gl.activeTexture(gl.TEXTURE0)}
  }
@@ -3269,6 +3327,8 @@ function renderer(canvas){
      for(let [tex,point] of [[colour,gl.COLOR_ATTACHMENT0],[depth,gl.DEPTH_ATTACHMENT]]){
        gl.bindTexture(gl.TEXTURE_2D,tex)
        let rgb=tex===colour
+       // The widest glare tap is LOD 5. The depth sampler only reads level 0.
+       gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAX_LEVEL,rgb?5:0)
        gl.texImage2D(gl.TEXTURE_2D,0,rgb?gl.RGBA8:gl.DEPTH_COMPONENT24,W,H,0,rgb?gl.RGBA:gl.DEPTH_COMPONENT,rgb?gl.UNSIGNED_BYTE:gl.UNSIGNED_INT,null)
        gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,rgb?gl.LINEAR:gl.NEAREST)
        gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,rgb?gl.LINEAR_MIPMAP_LINEAR:gl.NEAREST)
@@ -3288,7 +3348,8 @@ function renderer(canvas){
   let a=m.v,buff=previous||{buf:gl.createBuffer(),vao:gl.createVertexArray()},size=a.length
   if(!m.indexed&&!m.packed&&scratch.length<size)scratch=new Float32Array(max(size,scratch.length*2))
   const data=m.indexed||m.packed?a:scratch
-  buff.indexed=!!m.indexed
+  buff.indexed=!!(m.indexed||m.order&&m.packed)
+  buff.bounds=m.bounds
   Object.assign(buff,m.indexed?m.finishOrder():m.packed||packMesh(a,data))
   buff.cars=m.cars;buff.dynamic=m instanceof FrameMesh&&!m.interior||!!previous
   gl.bindBuffer(gl.ARRAY_BUFFER,buff.buf)
@@ -3337,14 +3398,20 @@ function renderer(canvas){
     gl.bindVertexArray(buff.vao)
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,buff.order??=gl.createBuffer())
     const count=buff.n+buff.ns+buff.ng
-    if(count)gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,m.order,gl.STREAM_DRAW,0,count)
+    let order=m.order
+    if(m.indexed&&size/9<=65535){
+      if(!m.shortOrder||m.shortOrder.length<count)m.shortOrder=new Uint16Array(order.length)
+      m.shortOrder.set(order.subarray(0,count));order=m.shortOrder
+    }
+    buff.indexBytes=order.BYTES_PER_ELEMENT
+    if(count)gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,order,buff.dynamic?gl.STREAM_DRAW:gl.STATIC_DRAW,0,count)
     gl.bindVertexArray(null)
   }
   return buff
  }
  function triangles(b,start,n){
    gl.bindVertexArray(b.vao)
-   if(b.indexed)gl.drawElements(gl.TRIANGLES,n,gl.UNSIGNED_INT,start*4)
+   if(b.indexed)gl.drawElements(gl.TRIANGLES,n,b.indexBytes===2?gl.UNSIGNED_SHORT:gl.UNSIGNED_INT,start*b.indexBytes)
    else gl.drawArrays(gl.TRIANGLES,start,n)
  }
  // A moving part has a fixed triangle count and its contact shadow
@@ -3575,7 +3642,7 @@ function renderer(canvas){
        gl.uniform3fv(sunView,sunCentre)
        gl.bindFramebuffer(gl.FRAMEBUFFER,cache||shadowFbo);gl.clear(gl.DEPTH_BUFFER_BIT)
        staticCasters=cache?list.slice(0,last):null
-       for(const b of staticCasters||list)batch(b,b.n,0)
+       for(const b of staticCasters||list)if(!outsideSun(b))batch(b,b.n,0)
      }
      if(cache){
        gl.bindFramebuffer(gl.READ_FRAMEBUFFER,cache)

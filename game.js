@@ -5422,7 +5422,7 @@ function createGame(){
  const blocksNear=districts(city.chunks,g=>g.x,g=>g.z,88)
  const bulbsNear=districts(city.lights,g=>g[0],g=>g[2],44)
  const lightDistance=([x,y,z])=>(x-P.x)**2+(z-P.z)**2+(y-P.y-1.6)**2
- const active=new Set()
+ const active=new Set(),streamQueue=[]
  let partial=null,streamX=Infinity,streamZ=Infinity,streamRange=0,unfinished=true
  // Keep only a handful of transferable buffers in flight. Local launches,
  // jumps and slow or unavailable workers use the same synchronous generators.
@@ -5462,23 +5462,32 @@ function createGame(){
  }
  function stream(immediate=false){
   const range=fog()
-  if(!immediate&&!unfinished&&abs(P.x-streamX)+abs(P.z-streamZ)<1&&abs(range-streamRange)<1)return
-  streamX=P.x;streamZ=P.z;streamRange=range
-  let queue=[]
-  for(let group of active){
-   const limit=group.detail?67:range+50
-   if((group.x-P.x)**2+(group.z-P.z)**2>limit*limit){
-    active.delete(group);gpu.free(group.gpu);group.gpu=null
-   }
-  }
-  blocksNear(max(range+31,48),group=>{
-   if(group.gpu)return
-   let d=(group.x-P.x)**2+(group.z-P.z)**2,r=group.detail?48:range+31
-   if(d<r*r){group.priority=Math.sqrt(d)+(group.detail?16:0);queue.push(group)}
-  })
-  queue.sort((a,b)=>a.priority-b.priority)
+  const refresh=immediate||abs(P.x-streamX)+abs(P.z-streamZ)>=1||abs(range-streamRange)>=1
+  if(!refresh&&!unfinished)return
   const now=performance.now(),deadline=now+1.25
-  let left=queue.length
+  const queue=streamQueue
+  if(refresh){
+   streamX=P.x;streamZ=P.z;streamRange=range
+   queue.length=0
+   for(let group of active){
+    const limit=group.detail?67:range+50
+    if((group.x-P.x)**2+(group.z-P.z)**2>limit*limit){
+     active.delete(group);gpu.free(group.gpu);group.gpu=null
+    }
+   }
+   blocksNear(max(range+31,48),group=>{
+    if(group.gpu)return
+    let d=(group.x-P.x)**2+(group.z-P.z)**2,r=group.detail?48:range+31
+    if(d<r*r){group.priority=Math.sqrt(d)+(group.detail?16:0);queue.push(group)}
+   })
+   queue.sort((a,b)=>a.priority-b.priority)
+  }else{
+   // While a worker is busy, retain distance order until the next metre.
+   let n=0
+   for(const g of queue)if(!g.gpu)queue[n++]=g
+   queue.length=n
+  }
+  let left=queue.length,uploaded=0
   for(const g of pending.keys())if(!queue.includes(g))pending.delete(g)
   if(ready&&!immediate)for(const g of queue){
     if(pending.size>=4)break
@@ -5497,9 +5506,16 @@ function createGame(){
    if(job?.mesh){
      const m=job.mesh
      while(job.tile<m.tiles.length){
-       applyTile(m.v,m.tiles[job.tile++])
+       const tile=m.tiles[job.tile]
+       applyTile(m.v,tile)
+       m.tiles[job.tile++]=null
        if(!immediate&&performance.now()>deadline){unfinished=true;return}
      }
+     // Do not start a second large allocation on the same frame.
+     // Always allow the first complete cell and urgent approaches.
+     const bytes=m.v.byteLength+(m.order?.byteLength||0)
+     if(!immediate&&g.priority>=36&&uploaded&&uploaded+bytes>524288)break
+     uploaded+=bytes
      for(const record of m.records)g.tasks[record.i].commit(record)
      g.bounds=m.bounds
      g.gpu=gpu.upload(m);active.add(g);left--;pending.delete(g)
@@ -5522,7 +5538,10 @@ function createGame(){
    // Jobs anchored in one cell can span several other cells. Keep the
    // extent with the job, including overhangs, even after freeing its VBO.
    if(!g.bounds)g.bounds=meshBounds(m.v,g)
-   g.gpu=gpu.upload(m);active.add(g);left--;partial=null
+   if(!immediate&&g.priority>=36&&uploaded){unfinished=true;return}
+   const built=streetMesh(m,g.bounds)
+   uploaded+=built.v.byteLength+(built.order?.byteLength||0)
+   g.gpu=gpu.upload(built);active.add(g);left--;partial=null
    if(!immediate&&performance.now()>deadline)break
   }
   unfinished=left>0

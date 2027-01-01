@@ -56,8 +56,8 @@ self.onmessage=({data})=>{
  if(ink)for(const tile of tiles)if(tile.args){
    try{raster(tile)}catch{ink=null;break}
  }
- const v=new Float32Array(m.v.length),packed=packMesh(m.v,v)
+ const mesh=streetMesh(m,meshBounds(m.v,g)),v=mesh.v
  if(tiles.length)for(let i=8;i<v.length;i+=9)if(v[i]>=1000)tiles[v[i]-1000].indices.push(i)
- self.postMessage({id:g.id,v,packed,records,tiles,cars:m.cars,bounds:meshBounds(m.v,g)},
-   [v.buffer,...records.map(r=>r.edges.buffer),...tiles.filter(t=>t.pixels).map(t=>t.pixels.data.buffer)])
+ self.postMessage({id:g.id,...mesh,records,tiles},
+   [v.buffer,...(mesh.order?[mesh.order.buffer]:[]),...records.map(r=>r.edges.buffer),...tiles.filter(t=>t.pixels).map(t=>t.pixels.data.buffer)])
 }
