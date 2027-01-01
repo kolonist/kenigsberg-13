@@ -767,6 +767,12 @@ function courtElevation(m,{osm,axes,w,h,n,grade,paint,accent,variant=0,service=f
    m.flat(x,y+.061,.621,1.04,.486,0x464344,5)
    m.shadow(x,y+.027,.68,2.84,1.681)
    courtNumber(m,x,y+2.102,d+.098,num)
+   m.box(x,y+2.299,d+.162,.347,.069,.216,steel)
+   m.flat(x,y+2.338,d+.16,.351,.226,0x777878)
+   if((osm+j)%4!==2){
+     pane(x,y+2.238,d+.273,.243,.047,0xffdb9c,-1)
+     m.glow(x,y+2.196,d+.292,.344,0xe8c08a)
+   }
    if(variant===0||wide){
     const u=x+(x>0?-1:1)*1.309
     if(abs(u)+.32<w/2){
@@ -783,7 +789,7 @@ function courtElevation(m,{osm,axes,w,h,n,grade,paint,accent,variant=0,service=f
    pane(x,y,.077,W,H,lit?0xffdda5:stair?0x8e999b:0xcdc8be,lit?12:stair?16:29+salt%4)
    if(stair)jamb(x,y+H*.676,.084,W,.063,frame)
    else jamb(x-W*.105,y,.084,.049,H,frame)
-   m.box(x,y-.064,.105,W+.212,.091,.224,0x93918a)
+   jamb(x,y-.11,.217,W+.212,.091,0x93918a)
    m.flat(x,y-.016,.111,W+.239,.216,frost,3)
  }
  pane(0,-.076,.042,w,.657,variant===1?accent:0x77706a,21)

@@ -694,6 +694,8 @@ const lowbank=(()=>{
     panel(m,0,.662,.028,L-.087,2.251,0x514b43)
     for(let s of [-1,0,1])lip(m,s*(L-.183)/2,.551,.04,.177,2.647,.122,chalk)
     lip(m,0,3.019,-.017,L+.131,.214,.296,chalk)
+    for(const s of [-1,1])lip(m,s*(L-.166)*.5,3.217,.026,.097,2.38,.164,white)
+    lip(m,0,5.494,-.012,L+.131,.158,.294,white)
     lip(m,0,H-15.864,.01,L,.121,.241,white)
     return
    }
@@ -711,6 +713,7 @@ const lowbank=(()=>{
     }
    }
    front(m,0,0,.073,e===door?2.185:1.817,coal)
+   if(i===0)courtNumber(m,1.352,1.827,.107,'8А')
    lip(m,0,2.361,0,3.084,.134,.557,coal)
   })
   const {job,L}=edges[0],D=5.76
@@ -718,7 +721,7 @@ const lowbank=(()=>{
    m.flat(0,H,-D/2,L+.212,D+.253,snow,3)
    for(let x of [-2.167,4.632])m.box(x,H+.526,-D/2,1.557,1.106,1.792,coal,10)
   })
-  for(let [e,length,d,dx] of [[edges[0],L,0,0],[edges[1],D,0,0],[edges[2],L,0,1.709],[edges[5],D,-1.45,0]]){
+  for(let [e,length,d,dx] of [[edges[0],L,0,0],[edges[1],D,0,0],[edges[2],L,0,1.709],[edges[5],D,1.45,0]]){
    // Western face extends behind the low annex.
    e.job(m=>{
     const side=e.i%2
@@ -1261,12 +1264,21 @@ const lowbank=(()=>{
       for(let k=0;k<8;k++)panel(m,w*(k/8-.5),3.466,.409,.026,.267,iron)
       if(i===9&&j%3===2&&j<=14)riverMark(m,0,2.713,.571,2.918,.463,floor(j/3))
       if(i===0&&j%5===3)riverMark(m,0,2.738,.575,3.186,.438,4)
-     }else panel(m,0,.733,.072,w*.633,1.709,white,30)
+     }else if((i===2||i===3)&&j%6===2){
+      // The service side of the long stepped block faces the parking court.
+      front(m,0,level(x),.054,1.493,graphite)
+      lip(m,0,2.411,.048,2.267,.154,.774,band,10)
+      m.flat(0,2.578,.446,2.303,.847,snow)
+      panel(m,0,2.787,.071,w-.122,H-2.978,0xc3b7ab,6,1,4)
+     }else{
+      panel(m,0,.733,.072,w*.633,1.709,white,30)
+      if(j%2)panel(m,0,.161,.064,.775,.284,lead)
+     }
      if(screen)return
      const red=street&&(j%8<5&&i!==1),green=i===8&&j<5
      if(red)lip(m,0,3.539,.022,w,H-3.667,.132,brick,7)
      for(let f=0;f<6;f++){
-      let y=3.854+f*h,z=red?.197:.064
+      let y=3.854+f*h,z=red?.197:!street?.103:.064
       if(green)panel(m,0,y-.211,z,w,1.659,0x97ad85,6)
       if(f===0&&red){
        panel(m,0,y-.241,z,w,2.478,cream,6)
@@ -2603,7 +2615,25 @@ const lowbank=(()=>{
   const plum=0xa997b9,c=0xdfddd1,slab=0x9ba6b7,H=15.526
   shell(H,c,6,0x776b79)
   for(const e of edges){
-   if(e.i===0||e.i===1)continue
+   if(e.i===0||e.i===1){
+    // Recessed north return, seen down the gap between Nos. 53 and 55.
+    e.job(m=>{
+     panel(m,0,.329,.037,e.L,2.258,plum,6)
+     if(e.i===0){
+      for(let x of [-1.724,1.724]){
+       panel(m,x,1.391,.074,.845,.463,lead)
+       for(let q=0;q<5;q++)panel(m,x-.313+.151*q,1.391,.088,.028,.464,zinc)
+      }
+      lip(m,0,2.53,.022,e.L,.134,.172,zinc)
+      for(let f=0;f<5;f++){
+       const y=3.181+f*2.519
+       pane(m,-1.521,y,.069,1.682,1.54,30+f%3)
+       pane(m,1.528,y,.069,.947,1.54,31)
+      }
+     }else m.box(.37,H*.5,.111,.115,H-.228,.125,lead)
+    })
+    continue
+   }
    const {i,L,job,level}=e,N=[0,0,3,3,5,3][i],w=L/N
    job(m=>{
     panel(m,0,.323,.037,L,2.284,plum,6,L/2,.854)
@@ -3523,6 +3553,12 @@ const lowbank=(()=>{
      winterLoggia(m,s*a*.5,2.791,a,8,i+3,east?0x928474:0xb5987a,.672,true)
      pane(m,s*a*.5,.809,.064,a-.329,1.49,31)
      m.box(.058,H*.498,.117,.118,H-.227,.106,zinc)
+     if(s<0){
+      const x=-s*a*.438
+      panel(m,x,.559,.062,1.637,.496,0xb5b3a5,21)
+      for(let j=0;j<4;j++)panel(m,x-.531+.362*j,.621,.079,.263,.335,j%2?0xa4a8a4:white)
+      panel(m,x,.092,.076,.809,.325,iron)
+     }
     })
     continue
    }
@@ -3537,7 +3573,14 @@ const lowbank=(()=>{
    }else for(let s of [-1,1]){
     let x=s*L*.286
     job(m=>{
-     lobby(m,0,level(x),lead)
+     const y=level(x)
+     lobby(m,0,y,east?0x67594e:0x43575a)
+     for(let q of [-1,1]){
+      const u=q*.945
+      lip(m,u,y+.086,.036,.129,2.201,.261,mint,6)
+      m.beam([u,y+1.972,.248],[u,y+2.289,.646],.068,iron)
+     }
+     m.tread(0,y+.021,.396,2.034,.135,.834,zinc,21)
      panel(m,0,2.71,.053,1.902,H-2.899,mint,6,1,4)
      for(let f=0;f<8;f++)pane(m,0,3.112+f*2.55,.077,1.03,1.389,30+f%3)
      // Lift headhouses have two colours of metal doors and flat dark caps.
@@ -4095,7 +4138,17 @@ const lowbank=(()=>{
   90910045:[pavlovShop],
   90910055:[bridgeCorner,8,0xada18d,0xcac0ad,['n...','.','awwn..','waww']],
   90910065:[powerCourt,false],
-  90910068:[flatPlant,0],
+  90910068:[site=>{
+   flatPlant(site,0)
+   site.edges[3].job(m=>{
+    for(let s of [-1,1]){
+     const x=1.992*s
+     m.box(x,1.879,.199,.085,3.682,.098,lead)
+     m.beam([x,.061,.243],[x,.206,.193],.089,iron)
+    }
+    lip(m,0,2.834,.022,5.373,.149,.213,zinc)
+   })
+  }],
   90910081:[bridgeCorner,8,0xbdb7a5,0xa89368,['agwa','.','.','aaeww']],
   93893091:[metalStop],
   93893093:[metalStop,true],

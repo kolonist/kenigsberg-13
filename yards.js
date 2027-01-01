@@ -171,7 +171,8 @@ function backyards({job,wall,lineWall,spot,light,tree,bench}) {
   // 02. The school court. A pair of footprints reaches the swing and never returns.
   {
     const {draw,solid,bulb}=yard(16,167,'Качели',-.82,-.96);
-    solid(0,-5.43,9.52,.41,3.98);solid(-4.58,-1.62,.25,7.28,1.94);
+    // End the low wall short of the landing at Epronovskaya 27.
+    solid(0,-5.43,9.52,.41,3.98);solid(-4.58,-2.253,.25,6.014,1.94);
     // Missing bay at the lit end of the run. Make the collision match the
     // mesh so a player behind the seats can reach the pavement directly.
     solid(4.62,-.91,.19,3.43,2.13);
@@ -180,7 +181,7 @@ function backyards({job,wall,lineWall,spot,light,tree,bench}) {
     solid(0,-1.57,3.73,1.03,1.47);
     // Reserve the full swing arc and trailing scarf on the moving half only.
     solid(-.82,-1.57,.86,2.46,1.47);
-    solid(-3.39,1.54,1.38,.88,.53);
+    solid(-3.39,-.81,1.38,.88,.53);
     for(const s of [-1,1])solid(s*1.94,-1.57,.29,2.59,2.54);
     tree(12.16,163.48,.93);tree(19.81,170.21,.85);bench(14.98,162.51,0);
     solid(-1.02,-4.55,2.14,.67,1);
@@ -192,8 +193,8 @@ function backyards({job,wall,lineWall,spot,light,tree,bench}) {
       m.box(0,1.96,-5.43,9.52,3.92,.41,0x9ea797,6,3);
       m.box(0,.67,-5.208,9.56,1.34,.094,0x668483,6,3);
       m.box(0,3.96,-5.43,9.65,.18,.54,ice,3);
-      m.box(-4.58,.95,-1.62,.25,1.9,7.28,0x92867e,6);
-      m.box(-4.58,1.94,-1.62,.32,.073,7.42,ice,3);
+      m.box(-4.58,.95,-2.253,.25,1.9,6.014,0x92867e,6);
+      m.box(-4.58,1.94,-2.253,.32,.073,6.154,ice,3);
       for(let j=0;j<4;j++) {
         const x=-3.48+2.32*j;
         m.box(x,2.43,-5.174,1.74,1.94,.127,0x474b4f,8);
@@ -224,13 +225,13 @@ function backyards({job,wall,lineWall,spot,light,tree,bench}) {
       m.box(-2.62,3.483,-4.07,.036,.54,.036,tar);
       m.cone(-2.62,3.21,-4.07,.31,.061,.215,0x495e63,8);
       m.box(-2.62,3.139,-4.07,.18,.18,.18,0xedfeff,-1);m.glow(-2.62,3.139,-4.05,1.34,0xb6daec);
-      for(const z of [1.32,1.76]){
+      for(const z of [-1.03,-.59]){
         m.box(-3.39,.169,z,1.23,.062,.066,ruby);
         m.beam([-2.79,.16,z],[-2.63,.37,z],.05,ruby);
         for(const s of [-1,1])m.box(-3.33+s*.39,.251,z,.052,.23,.053,ruby);
       }
-      for(let j=-2;j<3;j++)m.box(-3.36,.391,1.54+.117*j,1.03,.063,.107,j%2?ochre:blue,8);
-      m.shadow(-3.31,.068,1.54,1.91,1.29);
+      for(let j=-2;j<3;j++)m.box(-3.36,.391,-.81+.117*j,1.03,.063,.107,j%2?ochre:blue,8);
+      m.shadow(-3.31,.068,-.81,1.91,1.29);
     });
     draw(m=>{
       for(const x of [.47,1.17])chain(m,x,2.8,-1.56,x===.47?.96:2.22,x===.47?.157:0);

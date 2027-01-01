@@ -102,7 +102,14 @@ function crossTown(ctx){
   const p=mix(x,u,(cut-z)/(v-z))
   if(p< -441||p> -112||abs(p+224)<15||found.some(q=>abs(q-p)<8))continue
   found.push(p)
-  for(const s of [-1,1])if(districtContains(district.edge,p,cut+s*4.64))spot(p,cut+s*3.82,'blocked','ridge')
+  for(const s of [-1,1]){
+    // A diagonal lane may terminate against the side of a house at
+    // the rift. Place a hint only on an exposed, walkable bank.
+    const z=cut+s*3.82
+    if(!districtContains(district.edge,p,cut+s*4.64))continue
+    if(district.blocks.some(([,,,ring])=>districtContains(ring,p,z)))continue
+    spot(p,z,'blocked','ridge')
+  }
  }
 }
 // The eastern footway stays open at deck height, separate from the shore.

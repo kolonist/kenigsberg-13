@@ -295,6 +295,32 @@ function fish(ctx,osm,k,n,p,t){
        }
      }
    }
+   function stairs(m,e,axes){
+     const {x,z,a,L}=e
+     const grade=u=>relief.grade(x+u*cos(a),z-u*sin(a))-ground
+     courtElevation(m,{osm,axes,w:L,h:H,n,grade,paint:col,accent:0x8a948e,variant:tile?2:court?0:1,service:e===door})
+     for(let [q,[,u]] of axes.entries()){
+       if(tile){
+         // Centre the concrete ring screens over the mapped door axes.
+         const screen=atlas.art?.('oktyabrskaya-screen',paintRings)??6
+         const w=2.576
+         raised(m,u,step+.153,.011,w,H-step+.207,.562,0xab9a84,6)
+         panel(m,u,step+.293,.592,w,H-step-.209,pale,screen,1,8)
+         raised(m,u,H+.138,.005,w+.166,.123,.798,snow)
+       }
+       m.box(u,H+.299,-1.074,court?1.373:2.181,.692,1.373,ash,21)
+       m.box(u,H+.632,-1.074,court?1.494:2.357,.14,1.464,steel)
+       if(!court)continue
+       for(let f=1;f<5;f++){
+         const y=f*step+.428,X=u+(q%2?1.823:-1.823)
+         const c=(f+q)%3===1?0x80939a:0xaa9f8d
+         m.flat(X,y,.316,1.605,.617,stone)
+         panel(m,X,y,.621,1.604,.688,c,10)
+         for(let t of [-1,1])m.quad([X+t*.802,y,.028],[X+t*.802,y,.619],[X+t*.802,y+.69,.619],[X+t*.802,y+.69,.028],c)
+         m.flat(X,y+.71,.619,1.63,.092,snow)
+       }
+     }
+   }
    function soviet(m,L,j,r){
      if(six&&j===2){screens(m,L,r);return}
      if(L<8.5){
@@ -304,7 +330,10 @@ function fish(ctx,osm,k,n,p,t){
        if(slab){
          for(let l=0;l<n;l++)balcony(m,j===1?-.61:.61,l*step+.317,L*.561,concrete,r,l===5)
        }
-       if(court)panel(m,-L*.2,.689,.029,.033,H-.98,stone)
+       if(court){
+         panel(m,0,.367,.046,L,H-.562,0xd3dadb,6)
+         panel(m,0,H-1.267,.067,L,.061,ash)
+       }
        return
      }
      const count=six?21:eight?18:tile?Math.round(L/2.06):court?18:12,d=L/count
@@ -326,7 +355,6 @@ function fish(ctx,osm,k,n,p,t){
        for(let l=0;l<n;l++){
          const y=.328+l*step
          if(!l&&edges[j]===door&&abs(x)<1.894)continue
-         if(tile&&isFront&&l>0&&[3,8,14,19].includes(i))continue
          if(l&&glazed){
            if(six){
              panel(m,x,y+.164,.078,d-.051,2.214,r()<.381?0x7d8ba5:0x536d8e,r()<.432?16:17)
@@ -362,15 +390,6 @@ function fish(ctx,osm,k,n,p,t){
        for(let i of [1,6,14,19]){
          let x=(i+.5-count/2)*d
          m.box(x,H+.432,-1.621,2.365,.891,2.213,steel,10)
-       }
-     }
-     if(tile&&isFront){
-       const screen=atlas.art?.('oktyabrskaya-screen',paintRings)??6
-       for(let i of [3,8,14,19]){
-         let x=(i+.5-count/2)*d,w=1.293*d
-         raised(m,x,step+.153,.011,w,H-step+.207,.562,0xab9a84,6)
-         panel(m,x,step+.293,.592,w,H-step-.209,pale,screen,1,8)
-         raised(m,x,H+.138,.005,w+.166,.123,.798,snow)
        }
      }
      if(tile||court||slab)for(let i=0;i<Math.floor(L/11);i++){
@@ -431,7 +450,11 @@ function fish(ctx,osm,k,n,p,t){
          windowBay(m,x,.777+l*step,z,w,1.355,r)
        }
      }
-     if(accent)raised(m,0,H+.699,.011,L*.714,.228,.273,steel)
+     if(accent){
+       raised(m,0,H+.699,.011,L*.714,.228,.273,steel)
+       for(let y=step+.243;y<H-.588;y+=step)panel(m,0,y,.237,L*.683,.083,0xc07e55)
+       for(let a of [-1,1])raised(m,L*.363*a,.271,.019,.082,H-.349,.171,steel)
+     }
    }
    function paintRings(ctx,S){
      const R=rng(5658),w=S/4
@@ -618,7 +641,13 @@ function fish(ctx,osm,k,n,p,t){
            panel(m,x,y+.572,.479,d,.062,pale)
          }
        }
-       if(edges[j]!==door||abs(x)>1.906)strip(m,x,.274,.061,d*.904,2.117,3,white)
+       if(j===1&&i%6===2&&abs(x)>1.906){
+         doorSet(m,x,.061,1.412,2.249,slate)
+         raised(m,x,2.366,.059,2.13,.14,.759,iron)
+         m.flat(x,2.521,.399,2.17,.838,snow)
+       }else if(j===1){
+         if(edges[j]!==door||abs(x)>1.906)strip(m,x,1.081,.061,d*.609,1.061,2,white)
+       }else if(edges[j]!==door||abs(x)>1.906)strip(m,x,.274,.061,d*.904,2.117,3,white)
      }
      raised(m,0,2.478,.038,L,.716,.129,0x895451,6)
      if(j===3)for(let i of [-1,1])doorSet(m,i*8*d,.083,1.321,2.237,slate)
@@ -638,6 +667,8 @@ function fish(ctx,osm,k,n,p,t){
        const r=random(j)
        face(m,L,H,col,workshop?0xa05642:row?0x825449:0,workshop?2.16:3.114,corner?7:twin||kiosk||school||shop||six||tile?11:6)
        cap(m,L,H,school?teak:steel)
+       const axes=courtAxes(osm,j)
+       if(axes.length){stairs(m,e,axes);return}
        if(twin)modern(m,L,j,r)
        else if(school)gym(m,L,j,r)
        else if(row)block(m,L,j,r)
@@ -646,7 +677,7 @@ function fish(ctx,osm,k,n,p,t){
        else soviet(m,L,j,r)
        if(e===door)entrance(m,school?1.934:1.393)
      })
-     if(e.L>7)mount(e,(m,L)=>{
+     if(e.L>7&&!courtAxes(osm,j).length)mount(e,(m,L)=>{
        const r=random(j+24)
        let x=L*.5-.216
        m.box(x,H*.488,.111,.103,H*.972,.131,ash,10)

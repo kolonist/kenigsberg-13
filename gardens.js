@@ -1072,6 +1072,77 @@ gardens.survey=function(){
    }
    commit()
   })
+  // Parking envelopes are cut against mapped streets, house walls and
+  // footpaths by survey/entrances.py. Drape every triangle at ground level.
+  for(const [id,x,z,patch] of doorstepsOSM.lots)projected(x,z,m=>{
+    m.at()
+    for(let i=0;i<patch.length;i+=2){
+     const u=patch[i],v=patch[i+1]
+     m.point([u,.012,v],id%2?0x969595:0xa2a09c,1,u/3.7,v/3.7)
+    }
+  })
+  // The door threshold, landing and drive have independent elevations.
+  // Stop each concrete walk at the near edge of the drive.
+  for(const [id,x,z,a,d] of doorstepsOSM.aprons){
+    const F=frame(x,z,a),w=id%3===0?1.52:1.324
+    F.paint(m=>{
+     const count=Math.ceil(d/1.53),step=d/count
+     for(let q=0;q<count;q++){
+       const v=step*(q+.5)
+       m.flat(0,.026,v,w,step-.018,q%3?0xa9a6a0:0xb3ada3,21,1.91)
+       for(let s of [-1,1])m.box(s*(w+.081)*.5,.027,v,.092,.084,step-.023,0xb7b5af,21)
+     }
+     m.flat(0,.032,d-.072,w+.147,.139,0x737474,21)
+    })
+  }
+  // Gate nodes give the centreline. Keep both leaves open along the
+  // drive or leave the barrier arm raised, maintaining the clear span.
+  const gateposts=[]
+  for(const [id,x,z,a,w,lift] of doorstepsOSM.gates){
+    if(safe(x,z)||reserved(x,z)||ctx.spots.some(p=>hypot(p.x-x,p.z-z)<3.15))continue
+    const F=frame(x,z,a),side=max(1.13,w*.5+.189)
+    if(gateposts.some(q=>hypot(x-q[0],z-q[1])<3.65))continue
+    const clear=(u,v)=>{
+      const [X,Z]=F.at(u,v)
+      return free(X,Z,.38)&&!reserved(X,Z)&&nearest(X,Z)[0]>.026
+    }
+    const sign=clear(-side,0)?-1:1
+    if(!clear(sign*side,0)||!lift&&(!clear(-side,0)||!clear(-side,1.13)||!clear(side,1.13)))continue
+    gateposts.push([x,z])
+    const red=0xb43b32,c=id%2?0x345150:0x45484b
+    if(lift){
+     const u=side*sign
+     F.bar(u,0,u,.084,.331,1.17)
+     F.draw(m=>{
+       const y=relief.grade(...F.at(u,0))-relief.grade(x,z)
+       m.box(u,y+.504,0,.341,1.176,.298,red,10)
+       m.box(u,y+1.084,0,.362,.151,.323,steel)
+       m.flat(u,y+1.168,0,.376,.337,snow,3)
+       const N=Math.ceil(side*2/.338)
+       for(let j=0;j<N;j++){
+        const at=i=>[u-sign*(.097+i*.017),y+.92+i*.322,.192]
+        m.beam(at(j),at(j+1),.093,j%2?red:cream)
+       }
+       m.box(u,y+1.208,0,.137,.118,.145,0xd18d37)
+       m.shadow(u,y+.043,.032,1.16,.889)
+     })
+    }else{
+     for(let s of [-1,1]){
+       const u=side*s,len=min(1.17,side-.08)
+       F.bar(u,0,u,len,.086,1.52)
+       F.paint(m=>{
+         m.box(u,.853,0,.142,1.816,.141,c)
+         m.box(u,1.776,0,.193,.069,.189,snow,3)
+         for(let j=1;j<=6;j++)m.box(u,.842,len*j/6,.031,1.276,.033,c)
+         for(const h of [.236,1.392])m.box(u,h,len*.5,.057,.073,len,c)
+         m.beam([u,.263,0],[u,1.371,len],.047,c)
+         m.flat(u,1.43,len*.5,.061,len,snow,3)
+       })
+     }
+    }
+    commit()
+  }
+  ctx.entryGates=gateposts
  }
  return {reserved,install}
 }

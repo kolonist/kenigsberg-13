@@ -511,9 +511,10 @@ const south=(()=>{
     })
     continue
    }
-   const D=w/8
-   for(let j=0;j<8;j++){
-    const u=((j+.5)/8-.5)*w
+   // The nine numbered landings run east to west on this local axis.
+   const D=w/9
+   for(let j=0;j<9;j++){
+    const u=(j-4)*D
     face(f,m=>{
      pane(m,0,-.33,0,D+.004,H+.323,j%2?0x707d7d:0x848887,11,D/7,H/7)
      pane(m,0,-.347,.031,D,plinth+.349,teal,11,D/7,.38)
@@ -527,14 +528,15 @@ const south=(()=>{
       for(let r=-2;r<=2;r++)pane(m,r*.434,plinth+.01,.395,.234,H-plinth-.32,copper)
       for(let q=0;q<22;q++)pane(m,0,plinth+.028+q*step*.5,.402,2.347,q%2?.043:.122,copper)
       gate(m,0,.057,.379,1.397,0x395653,false)
-      strip(m,0,2.339,-.068,2.912,.134,teal,.744)
+      strip(m,0,2.339,-.068,2.912,.134,teal,.944)
+      strip(m,0,2.473,-.068,2.923,.047,fog,.957)
+      courtNumber(m,1.055,1.797,.407,String(18-2*j))
+      strip(m,-.967,1.158,.346,.145,.322,dark,.084)
+      for(let q=0;q<4;q++)pane(m,-.967,1.213+q*.047,.434,.084,.013,pale)
      }else{
       strip(m,0,plinth,-.073,1.496,H-plinth,0x778784,.158)
       for(let s of [-1,1])pane(m,s*1.387,.383,.052,1.016,1.033,0x778c8a,17)
-      if(j===3||j===4){
-       const x=(j===3?1:-1)*D/2
-       if(j===3)gate(m,x,.052,.084,1.686,teal,false)
-      }
+      if(j===4)gate(m,0,.052,.084,1.686,teal,false)
      }
      for(const s of [-1,1]){
       const x=s*2.868
@@ -545,10 +547,10 @@ const south=(()=>{
       for(let r=0;r<levels;r++){
        const y=plinth+.794+r*step
        pane(m,x,y,.281,2.527,1.382,(j*r+s)%7===0?0xd4bea0:0xc2cbcb,17,2,1)
-       for(let v=-1;v<=1;v++)pane(m,x+.62*v,y,.298,.061,1.388,pale)
+       for(let v=-1;v<=1;v++)pane(m,x+.62*v,y,.298,.061,1.388,(r+j*3+s)%5===0?steel:pale)
        pane(m,x,y-.079,.302,2.646,.093,pale)
        if((r+j)%7===1)pane(m,x,y-.72,.298,2.572,.627,0xcacdd1)
-       pane(m,s*5.389,y,.052,1.613,1.333,0xc4c6c5,j===2&&r===3&&s===1?12:(r+j)%2?30:16)
+       pane(m,s*5.066,y,.052,1.474,1.333,0xc4c6c5,j===2&&r===3&&s===1?12:(r+j)%2?30:16)
       }
      }
     },false,u)

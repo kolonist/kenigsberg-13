@@ -669,20 +669,22 @@ const centre=(()=>{
        }
       },false,a,g);return
     }
-    const street=sin(a)>0
+    const stairs=sin(a)>0
     for(let i=0;i<3;i++){
-     const w=L/3,x=(i-1)*w,ground=grade(x)
+     // Nodes 1597534076, 1597534078 and 1597534081 on the court wall.
+     const w=L/3,x=(i-1)*w,X=[-11.42,.41,12.09][i]-x,ground=grade(x+X)
      ctx.job(...at(x),m=>{
       const B=(...v)=>m.box(...v),k=w/6,random=rng(3258+i)
       for(let j=0;j<n;j++){
         const Y=j*H,tone=j===9?0xf5ebd2:j>5?0xefe1b6:j===3?0xc2c3be:0x9b9e9d
         pane(m,0,Y,.034,w-.024,H-.026,tone,11,w/4,.7)
         B(0,Y,.079,w,.058,.099,0x67696b)
-        for(let l=0;l<6;l++){
-          const x=k*(l-2.5),bay=street?(l===0||l===4||l===5):(l===1||l===4)
-          if(!j&&l===2)continue
+        for(let l=0;l<(stairs?5:6);l++){
+          const stair=stairs&&l===2
+          const x=stair?X:stairs?k*[-2.47,-1.34,0,1.33,2.47][l]:k*(l-2.5)
+          const bay=stairs?(l===0||l===4):(l===1||l===4)
+          if(!j&&stair)continue
           if(!bay){
-           const stair=l===2
            pane(m,x,Y+.545,.084,k*.728,stair?.965:1.524,0xeff5f5,random()<.044?12:29+floor(random()*4))
            if(stair)B(x,Y+.425,.164,k*.793,.112,.341,0xd7d6d3)
           }else{
@@ -699,14 +701,18 @@ const centre=(()=>{
           }
         }
       }
-      if(!street){
-       const X=-k*.5
+      if(stairs){
+       B(X,ground+1.18,.107,1.986,2.382,.201,0x656363)
        entrance(m,X,ground,.214,0x382e29)
-       m.address(0,X+1.41,ground+1.74,.184,.692,.41,String(25+i*2),'#f8f8e9','#284562',0,'enamel')
+       courtNumber(m,X+1.31,ground+1.74,.105,String(25+i*2))
        B(X,ground+2.49,.582,2.52,.205,1.344,mortar,21)
-      }else pane(m,-k*.5,.596,.116,1.232,1.129,0xe7d8c1,29)
+       B(X,ground+2.606,.582,2.548,.042,1.361,snow,3)
+       for(let s of [-1,1])m.beam([X+s*1.104,ground+1.993,.042],[X+s*1.104,ground+2.401,1.017],.054,coal)
+       B(X-1.09,ground+1.351,.121,.163,.329,.123,coal)
+       for(let q=0;q<4;q++)pane(m,X-1.09,ground+1.241+q*.045,.189,.088,.016,mortar)
+      }
      },false,a,g)
-     if(!street)ctx.spot(...at(x-w/12,.612),'locked',null,a)
+     if(stairs)ctx.spot(...at(x+X,.612),'locked',null,a)
     }
   })
  }
@@ -1012,6 +1018,7 @@ const centre=(()=>{
         }
       }
       if(L>11&&door){
+        courtNumber(m,1.287,d+1.879,.132,'33')
         // External notice board and telephone entry panel, clear of the sill.
         B(-1.72,d+1.542,.143,.856,.792,.084,0x493f3b)
         for(let q=0;q<5;q++)pane(m,-1.991+q%3*.244,d+1.233+floor(q/3)*.338,.193,.206,.28,q===3?0xe7da9a:0xdfdbd0)

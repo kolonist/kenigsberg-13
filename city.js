@@ -10,7 +10,7 @@ const singleFlats={
  homehive:['Дом с пасекой','Черняховского, 32',-201.87,-767.60,'hive'],
  homebulbs:['Дом садовода','Генерала Галицкого, 1/3',-521.11,-518.37,'bulbs'],
  homechess:['Дом шахматиста','Ленинский проспект, 6',-391.28,-509.20,'chess'],
- homestage:['Дом кукольника','Профессора Севастьянова, 21',-227.32,-518.58,'stage'],
+ homestage:['Дом кукольника','Профессора Севастьянова, 21',-228.838,-522.952,'stage'],
  homeweave:['Дом ткачихи','Генерала Соммера, 32–44',-136.85,-550.44,'weave'],
  homeclocks:['Дом часовщика','Больничная, 6',-366.89,-399.18,'clocks'],
  homescope:['Дом наблюдателя','Пролетарская, 5А',-93.41,-335.42,'scope'],
@@ -976,7 +976,7 @@ function buildCity(){
   else if(hypot(x+480,z+744)<47)name='Площадь Победы'
   return [name,surface,g+.029]
  }
- return {walks,fixtures,walls,additions,clues,steps,stairsAt,treadAt,spots,lights,phones,planted,paths,tracks,blocks,roads,water,buildings,courtWindows,chunks:[...chunks.values()],base,nearby,facesAt,locate,surface,grade}
+ return {entryGates:ctx.entryGates,walks,fixtures,walls,additions,clues,steps,stairsAt,treadAt,spots,lights,phones,planted,paths,tracks,blocks,roads,water,buildings,courtWindows,chunks:[...chunks.values()],base,nearby,facesAt,locate,surface,grade}
 }
 
 function wayUnit(x,z){
