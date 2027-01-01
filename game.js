@@ -76,6 +76,25 @@ function roomFrames(room,id){
      wide(s*5.59,2.32,-11.78,s*5.62,-5.24,1.27,room.deck).zone.w=1.52
      for(const z of [-11.69,6.34])wide(6.89*s,2.04,z,0,z,1.32,room.deck).zone.d=1.3
    }
+ }else if(id==='market'){
+   // Look through the gates on arrival. Each narrow aisle has its own
+   // sightline down the gap between the opposing rows of products.
+   const enter=wide(-.79,1.125,7.07,0,1.06,1.05)
+   enter.frame[1]=1.27
+   enter.zone.w=1.14
+   for(const s of [-1,1]){
+     for(const z of [.675,-1.775]){
+       const view=wide(-.13*s,1.69,z+.38,s*3.32,z,1.24)
+       Object.assign(view.zone,{w:2.08,d:.77})
+     }
+     Object.assign(wide(s*2.28,1.73,7.23,s*3.19,3.39,1.31).zone,{w:2.1,d:1.49})
+   }
+   wide(.17,1.93,3.68,0,-1.57,1.31).zone.w=1.23
+ }else if(id==='pantry'){
+   for(const s of [-1,1]){
+     Object.assign(wide(s*8.01,1.76,7.31,s*5.58,4.76,1.34).zone,{w:2.81,d:1.64})
+     Object.assign(wide(s*8.04,1.53,4.01,s*5.56,2.51,1.21).zone,{w:2.81,d:1.18})
+   }
  }else if(id==='museum'){
    wide(-1.47,2.38,7.02,0,1.6)
    for(const side of [-1,1]){
