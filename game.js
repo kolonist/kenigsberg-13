@@ -301,8 +301,9 @@ function roomFrames(room,id){
        const landing=y+room.storey/2
        const up=compose(11.1,2.9,7.04,10,2.55,1.13,1.2,2.12,landing)
        up.frame[1]=1.63
-       // On the top turn, avoid picking the ascent shot beside the inner rail.
-       if(floor===1)Object.assign(up.zone,{x:9,w:.2})
+       // Keep the ascent shot off the inner rail on the way down from
+       // the boards and on the approach to the basement sign.
+       if(floor===1||id==='postbox'&&floor===0)Object.assign(up.zone,{x:9,w:.2})
        // Acquire the window view on the descending side of the turn.
        // Keep the opposite side clear for the approach to the boards.
        const down=compose(8.64,2.8,-.52,9,1.3,.83,.08,.14,landing)
