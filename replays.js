@@ -87,6 +87,7 @@ function replayCatalogue(city){
  const signs=section('Находки и отголоски')
  for(const [special,name,pose] of [
   ['message','Пейджер'],['increment','Второе число'],['glass','Зеркальное письмо'],
+  ['gust','Зонт над мостом',[5,11,1.57]],['gulls','Улов',[41,61,-.58]],
   ['keeper','Снеговик',[114,71,1.4]],['scope','Перископ',[-363,18,3]],
   ['road','Шум дороги'],['checkout','У кассы'],['station','У перрона']
  ])signs(name,{special,pose,script:mirrorNotes['cellar+'][1]})

@@ -1,7 +1,6 @@
 'use strict'
-// Small outdoor performances, independent of the case, inventory and save.
-// Start only in front of the current camera. Turning away doesn't rewind a
-// flight. A walk out of the neighbourhood arms it again for the return trip.
+// The saved first look or a rehearsal starts the same local timeline.
+// Inactive figures retain their neutral pose, without looping their gag.
 function streetLife(city){
  const acts=[
    [10,11,8.35,5.1,gust],
@@ -16,11 +15,11 @@ function streetLife(city){
  const tau=2*PI,ink=0x20232b,ivory=0xffefce,gold=0xdda455
  function reset(){for(const q of acts)q.start=null}
  // Match the existing brief looks at the tram, cathedral and square.
- function focus(id,time){
-   const actor={tram,bell:clock,square:garland,keeper,scope:periscope}[id]
+ function focus(id,time,side=1){
+   const actor={tram,bell:clock,square:garland,keeper,scope:periscope,gust,gulls}[id]
    const q=acts.find(a=>a.draw===actor)
    if(!q)return
-   q.prev=-1
+   q.prev=-1;q.side=side
    q.start=time+(id==='tram'?.94:0)
  }
  function draw(m,P,cam,look,lights,time,fx,notice){
@@ -32,26 +31,17 @@ function streetLife(city){
      const u=x-cam[0],v=z-cam[2],range=(hypot(u,v)||1)*len
      const facing=(u*dx+v*dz)/range,pan=(v*dx-u*dz)/range
      const ready=d<r&&facing>.79
-     const controlled=q.draw===keeper||q.draw===periscope
-     if(controlled&&q.start===null&&ready&&facing>.89&&notice)notice(q.draw===keeper?'keeper':'scope',pan)
-     if(!controlled&&q.start===null&&ready){
-       q.start=time;q.prev=-1;q.side=P.x>x?1:-1
+     if(q.start===null&&ready&&facing>.89&&notice){
+       const event=q.draw===keeper?'keeper':q.draw===periscope?'scope':q.draw===gust?'gust':q.draw===gulls?'gulls':null
+       if(event)notice(event,pan)
      }
      let t=q.start===null?-1:time-q.start
-     if(t>length){
-       if(controlled||!ready||t<length+4||q.draw===gust||q.draw===gulls)t=-1
-       else{q.start=time;q.prev=-1;t=0}
-     }
+     if(t>length)t=-1
+     if(q.draw===clock&&t>7.69)t=7.69
      if((facing>.15||q.draw===clock&&q.start!==null)&&d<r+10){
        const cue=(at,name,power=1)=>{
          if(q.prev<at&&t>=at&&t-at<.16&&facing>.55)
            fx(name,pan,power*clamp(1.3-d/(r*1.6)))
-       }
-       if(notice&&ready&&facing>.89&&t>1.17&&t<3.64){
-
-
-         if(q.draw===gust&&t<2.1)notice('gust',pan)
-         if(q.draw===gulls&&t<2.8)notice('gulls',pan)
        }
        q.draw(m,t,lights,P,cue,q.side,cam,time)
      }
@@ -151,7 +141,7 @@ function streetLife(city){
    m.shadow(.471,1.659,8.351,.421,.543)
    // Turn towards the bell, cock the head, then settle. Rotate the cap
    // around the same neck joint as the head. Paws stay on the seat.
-   const phase=t>=0?t:time%6
+   const phase=t>=0?t:6
    const alert=smooth((phase-.28)/.56)*(1-smooth((phase-1.76)/.72))
    const yaw=.31*alert+.045*sin(2.8*phase),roll=-.159*alert+.036*sin(4*phase)
    const bend=([x,y,z],w=1)=>{
@@ -451,7 +441,7 @@ function streetLife(city){
    }
  }
  return {reset,draw,focus,release(id){
-   const q=acts.find(a=>a.draw===({keeper,scope:periscope})[id])
+   const q=acts.find(a=>a.draw===({keeper,scope:periscope,gust,gulls})[id])
    if(q)q.start=null
  }}
 }

@@ -1156,17 +1156,19 @@ function createGame(){
   road:'Машины! Совсем рядом… Нет, это из приёмника.',
   station:'Колёса стучат… Откуда здесь поезд?',
   checkout:'Касса пищит. Там кто-то покупает продукты…',
+  gust:'А я-то думал, кто там за перилами…',
+  gulls:'На троих у вас, что ли, одна селёдка?',
   keeper:'Он сейчас взял пенальти?! Снеговик?!',
   scope:'Да он же за мной поворачивается…'
  }
  function special(id,script=''){
    if(!specialLines[id])return
    const [x,y,z]=sights[id]||[P.x,P.y,P.z]
-   direct(id,x,z,specialLines[id],({message:9.6,increment:5.5,glass:5,keeper:4.7,scope:6.7,station:7.5})[id]||5.9)
+   direct(id,x,z,specialLines[id],({message:9.6,increment:5.5,glass:5,gust:4.2,gulls:4.3,keeper:4.7,scope:6.7,station:7.5})[id]||5.9)
    if(!take)return
    take.special=true;take.script=script
    $('cinema').hidden=false;$('hud').hidden=true
-   if(id==='keeper'||id==='scope')street.focus(id,time)
+   if(['keeper','scope','gust','gulls'].includes(id))street.focus(id,time,P.x>10?1:-1)
    else if(id==='message'||id==='increment'||id==='glass'){
      const display=$('handheld')
      display.innerHTML=id==='glass'?'<div class="glassNote"><b>'+script+'</b></div>':collection.screen(memory,id==='message')
@@ -1192,13 +1194,23 @@ function createGame(){
      cam=[q.x-(6.85-2.37*f)*wide,h+2.38,q.z+(.65+1.6*f)*wide]
      look=[q.x-.91,h+1.27,q.z+2.32-1.93*f]
      shot={fov:1.55}
+   }else if(id==='gust'){
+     const side=P.x>10?1:-1,k=smooth((t-.18)/2.98)
+     cam=[10+side*5.7,2.52,10.2]
+     look=[10-side*min(3,t)*.88,1.31+1.63*k,5.91+9.16*k]
+     shot={fov:1.55}
+   }else if(id==='gulls'){
+     const k=clamp(t/3.6),[x,z]=wharf.at(-3.94+11.7*k,-1.56+min(2,1.35*(t-1.6)**2))
+     const [a,b]=wharf.at(-1.22,2.4)
+     cam=[a,2.81,b];look=[x,1.99+1.56*(2*k-1)**2,z]
+     shot={fov:1.95}
    }else if(id==='scope'){
      const a=Math.atan2(P.x-q.x,P.z-q.z)
      cam=[q.x+5.4*sin(a),2.85,q.z+5.4*cos(a)]
      look=[q.x,.84,q.z];shot={fov:1.63}
    }else if(['road','station','checkout'].includes(id)){
      const a=P.a,y=P.y,k=smooth(t/3.2)
-     cam=[P.x-2.2*sin(a)+1.55*cos(a),y+1.96,P.z+2.2*cos(a)+1.55*sin(a)]
+     cam=[P.x+2.28*sin(a)+.98*cos(a),y+1.75,P.z-2.28*cos(a)+.98*sin(a)]
      look=[P.x,y+1.37,P.z];shot={fov:1.75+.48*k,radio:t<.75||t>q.duration-.63?.43:.08}
      reaction={t:clamp(t/2),side:1,alarm:true}
      if(cue(.57))sound.fx(id==='road'?'flyby':id==='station'?'railpass':'scanner',.21)
@@ -2227,19 +2239,15 @@ function createGame(){
    write(saveKey,memory)
  }
  const remarks={
-   keeper:'Он сейчас взял пенальти?! Снеговик?!',
-   scope:'Да он же за мной поворачивается… Эй, хватит!',
    scarf:'Ветра нет. Кто тогда качается?',
-   arches:'Погоди. Это же наш дом… И в моём окне свет.',
+   arches:'В подъезде зажёгся свет. Сразу на всех этажах.',
    flash:'Опять три коротких. Там же за рулём никого…',
    model:'Ух ты, на карусели макет маяка. Даже фонарь горит!',
    beacon:'Такой же маяк я уже видел в другом дворе… Они что, перемигиваются?',
    amber:'Сам открылся?.. Нет уж, забирай своё добро.',
-   gust:'Вот это дунуло…',
-   gulls:'Да забирайте вы эту рыбу, только отстаньте!'
  }
  function noticeOddity(id,pan,q){
-   if(!remarks[id]||events.has('odd-'+id)||scene!=='play'||busy||take||
+   if(!(remarks[id]||specialLines[id])||events.has('odd-'+id)||scene!=='play'||busy||take||page!=='world'||
       reaction||thought||arrival||lineT>.01||gallery)return
    let mark='odd-'+id
    if(id==='beacon'){
@@ -2262,9 +2270,9 @@ function createGame(){
      if(points&&!inSight(q,points))return
    }else if(sights[id]&&!inSight(id))return
    rememberLook(mark)
-   if(id==='keeper'||id==='scope')return special(id)
+   if(['keeper','scope','gust','gulls'].includes(id))return special(id)
    if(q?.kind==='beacon')return showBeacon(q,id)
-   reaction={t:0,side:pan<0?-1:1,alarm:id==='keeper'||id==='scope'}
+   reaction={t:0,side:pan<0?-1:1,alarm:false}
    say(remarks[id],3.45)
  }
  function showBeacon(q,id){
