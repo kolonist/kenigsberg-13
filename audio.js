@@ -540,8 +540,7 @@ const sound = (() => {
       reflections = gain(effects);
       roomResponse();
       duet=players(backing);
-      if(url.protocol!=='file:')fetch(recording('line.mp3'))
-        .then(res=>res.arrayBuffer()).then(buf=>ac.decodeAudioData(buf))
+      recordingBuffer('line')
         .then(buf=>scream=buf).catch(()=>console.warn('Запись таксофона недоступна'));
       noise = ac.createBuffer(1, ac.sampleRate * 5, ac.sampleRate);
       const data = noise.getChannelData(0);
