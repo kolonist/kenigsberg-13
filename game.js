@@ -19136,6 +19136,8 @@ function createGame(){
  }
  function begin(fresh,spawn){
   endReading();clearDisplay();checked=-1;heardCount=collection.totals(memory).count
+  stationPeak=null
+  morningAt=memory.morningPending?3.5:Infinity
   freshInk=[]
   if(page==='home')preview=null
   street.reset();courts.reset();traceAtArch=null
@@ -19970,6 +19972,7 @@ function createGame(){
    $('handheld').hidden=true;$('handheld').replaceChildren()
  }
  function endSpecial(){
+   if(!preview&&take.id==='mobile'&&memory.morningPending)morningAt=signalTime+3.5
    const after=take.after
    street.release(take.id)
    clearDisplay()
@@ -20031,6 +20034,10 @@ function createGame(){
      const message=count>last&&collection.messages(total).get(count)
      if(message){
        memory.mobileAt=count
+       if(count===total&&!memory.morningPlayed){
+         memory.morningPending=true
+         sound.walkSong('morning')
+       }
        write(saveKey,memory)
        special('mobile',{count,...message});return true
      }
@@ -21926,6 +21933,46 @@ function createGame(){
    }
  }
  let ringBelow=0
+ // Along the upper tracks, positive d points out of town. The three
+ // track ends meet the same oblique boundary as the mesh in north.js.
+ let stationPeak=null,morningAt=Infinity
+ function walkMusic(){
+   if(preview||take||busy||scene!=='play'||page!=='world')return
+   if(memory.morningPending){
+     if(signalTime>=morningAt){
+       const walk=memory
+       sound.walkSong('morning',()=>{
+         delete walk.morningPending
+         walk.morningPlayed=true
+         if(walk===memory)write(saveKey,walk)
+       })
+     }
+     return
+   }
+   if(room){stationPeak=null;return}
+   if(!memory.stationSong&&P.z< -820&&abs(P.x+510)<30){
+     const x=P.x+516.91,z=P.z+831.46,c=cos(2.728),s=sin(2.728)
+     const u=x*c-z*s,d=x*s+z*c
+     if(u>=-7&&u<=10&&d>=-4&&P.y>city.grade(P.x,P.z)-1){
+       const edge=district.edge,dx=edge[40]-edge[38],dz=edge[41]-edge[39]
+       const gap=(dx*(P.z-edge[39])-dz*(P.x-edge[38]))/hypot(dx,dz)
+       const cityFacing=cos(P.a+2.728)
+       if(gap>=0&&gap<9&&cityFacing<-.35)stationPeak=max(stationPeak??d,d)
+       const returning=stationPeak!==null&&stationPeak-d>=2&&cityFacing>.35
+       const walk=memory
+       sound.walkSong('further',returning?()=>{
+         walk.stationSong=true
+         if(walk===memory)write(saveKey,walk)
+       }:null)
+       return
+     }
+   }
+   stationPeak=null
+   if(!events.has('bridgeSong')&&viaduct.contains(P.x,P.z,28)){
+     const deck=viaduct.height(P.x,P.z,P.y)
+     sound.walkSong('way',viaduct.songEntry(P.x,P.z,P.y,deck)?()=>events.add('bridgeSong'):null)
+   }
+ }
  function hauntings(dt){
   if(room==='mall'&&P.y===inside.sump&&!memory.deadLine&&time>=ringBelow){
     sound.fx('ring',0,.37+.45*clamp((-P.z-2)/7))
@@ -21942,10 +21989,6 @@ function createGame(){
   if(reaction){reaction.t+=dt/2.5;if(reaction.t>=1)reaction=null}
   if(!room){
    const deck=viaduct.height(P.x,P.z,P.y),pier=wharf.level(P.x,P.z)
-   if(!preview&&!events.has('bridgeSong')&&viaduct.contains(P.x,P.z,28)){
-     const enter=viaduct.songEntry(P.x,P.z,P.y,deck)
-     sound.bridgeSong(enter?()=>events.add('bridgeSong'):null)
-   }
    if(!memory.houseSeen&&dist(-51,-221)<49&&inSight('house')){
      memory.houseSeen=true;write(saveKey,memory);sound.fx('scree',-.3,.5)
      direct('house',-51,-221,'Что за чёрт… Дом Советов? Его же снесли!',5.65)
@@ -23391,7 +23434,7 @@ function createGame(){
         }
       }
     }
-    hauntings(dt);tutorial-=dt
+    hauntings(dt);walkMusic();tutorial-=dt
     const waiting=!pace&&!speed&&!strideSpeed&&abs(turn)<.015&&!pivotPose?.step&&!reaction&&!take&&!crouch
     idle=idleMotion(idle,dt,waiting,!room)
     discover()

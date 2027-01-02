@@ -456,23 +456,28 @@ const sound = (() => {
       if(at>join)point(at,1-i/96)
     }
   }
-  function bridgeSong(onStart){
+  function walkSong(key,onStart){
     if(!enabled()||!music||song||ac.currentTime<retryAt)return
     // Fetch on approach. Decode only on entry, then release on completion.
-    if(!upcoming)upcoming=(async()=>{
-      const src=url.protocol==='file:'?(await graphics).way:recording('way.mp3')
-      const response=await fetch(src)
-      if(!response.ok)throw Error(response.statusText)
-      return response.arrayBuffer()
-    })().catch(err=>{
-      upcoming=null
-      retryAt=ac.currentTime+5
-      console.warn('A Little Way In',err)
-      return null
-    })
+    if(upcoming?.key!==key){
+      const bytes=(async()=>{
+        const src=url.protocol==='file:'?(await graphics)[key]:recording(key+'.mp3')
+        const response=await fetch(src)
+        if(!response.ok)throw Error(response.statusText)
+        return response.arrayBuffer()
+      })().catch(err=>{
+        if(upcoming?.bytes===bytes){
+          upcoming=null
+          retryAt=ac.currentTime+5
+        }
+        console.warn(key,err)
+        return null
+      })
+      upcoming={key,bytes}
+    }
     if(!onStart)return
     const node=song=ac.createBufferSource()
-    upcoming.then(bytes=>{
+    upcoming.bytes.then(bytes=>{
       if(node!==song)return
       if(!bytes)throw Error('Missing recording')
       return ac.decodeAudioData(bytes)
@@ -488,7 +493,7 @@ const sound = (() => {
       onStart()
     }).catch(err=>{
       if(node===song){song=upcoming=null;retryAt=ac.currentTime+5;mix()}
-      console.warn('A Little Way In',err)
+      console.warn(key,err)
     })
   }
   function mix() {
@@ -1550,5 +1555,5 @@ const sound = (() => {
       far = air > .5 ? rnd(18, 38) : rnd(10, 23);
     }
   }
-  return { bridgeSong, prepareScore, found:n=>duet?.find(n), cue:(...args)=>duet?.cue(...args), story:(stage,d,k)=>duet?.story(stage,d,k), enabled, unlock, settings, update, step, fx, muteForTab, tapeTrial, playTape,eject,tapeTime };
+  return { walkSong, prepareScore, found:n=>duet?.find(n), cue:(...args)=>duet?.cue(...args), story:(stage,d,k)=>duet?.story(stage,d,k), enabled, unlock, settings, update, step, fx, muteForTab, tapeTrial, playTape,eject,tapeTime };
 })();
