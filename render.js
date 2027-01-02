@@ -1885,7 +1885,7 @@ function renderer(canvas){
     float depthBand=textureLod(faultMap,(v.xz+vec2(800.,1024.))/vec2(1152.,1408.),0.).r;
     if(m==-7. ? depthBand>.84 : m==-6. ? depthBand<.17 : depthBand>.32)discard;
   }
-  if(groundLayer==1&&abs(v.x+167.)<1.46&&v.z> -387.51&&v.z< -382.18&&abs(v.y-11.38)<.055&&m>=1.&&m<=3.)discard;
+  if(groundLayer==1&&abs(v.x+166.)<1.46&&v.z> -392.51&&v.z< -387.18&&abs(v.y-11.38)<.055&&m>=1.&&m<=3.)discard;
   if(groundLayer==1&&m!=-4.&&abs(v.z+436.)<3.41&&((v.x< -238.&&v.x> -447.)||(v.x> -210.&&v.x< -99.))){
     // At the jack, cut away the pavement (11.54 m) but keep the deployed
     // deck and the traveller above it. The steel toes use the cliff material.

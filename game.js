@@ -19895,8 +19895,8 @@ function createGame(){
      return {eye:[x-3.85+1.51*k,y+1.81,z-2.72+2.01*k],aim:[x+.08,y+1.53,z-.16],fov:1.78+.48*k}
    }
    if(id==='wire'){
-     const y=city.grade(-167,-382)
-     return {eye:[x+.74-.37*k,y+.94,-380.62-.69*k],aim:[x,y+.03,-381.81],fov:1.84}
+     const y=city.grade(bunkerSteps.x,bunkerSteps.z+5.47)
+     return {eye:[x+.74-.37*k,y+.94,bunkerSteps.z+6.85-.69*k],aim:[x,y+.03,bunkerSteps.z+5.66],fov:1.84}
    }
    if(id==='tracks'){
      const d=fromEast?-1:1,u=(fromEast?17.47:5.7)+d*.61*(t/.34-1.45)
@@ -19947,7 +19947,7 @@ function createGame(){
    if(q.id==='lion')exchange.lionWater(m,q)
    if(q.id==='wire'){
      // The cable disappears into the snow on the first bunker tread.
-     m.at(-167,-381.81,0,city.grade(-167,-382))
+     m.at(bunkerSteps.x,bunkerSteps.z+5.66,0,city.grade(bunkerSteps.x,bunkerSteps.z+5.47))
      let last
      for(let i=0;i<=36;i++){
        const u=i/36,arc=sin(PI*u)
@@ -21760,7 +21760,7 @@ function createGame(){
    bell:[...sample(-38,-8.55,1.13,.34),...sample(-36.5,-8.55,1.04)],
    tram:[...sample(37.56,-1.48,2.1,.72),...sample(36.76,-1.49,1.38,.8)],
    tracks:[...sample(7,10.76,.11),...sample(11,11,.11),...sample(15,11.44,.11)],
-   wire:[...sample(-167,-382.51,.13),...sample(-167,-384.5,-.66),...sample(-167,-386,-1.16)],
+   wire:[...sample(bunkerSteps.x,bunkerSteps.z+4.96,.13),...sample(bunkerSteps.x,bunkerSteps.z+2.97,-.66),...sample(bunkerSteps.x,bunkerSteps.z+1.47,-1.16)],
    square:[...sample(-467,-753,4.7,3.8),...sample(-467,-753,6.54,3.25)],
    house:[-1,1].flatMap(i=>[-1,1].flatMap(j=>[
      ...sample(-51+i*10.36,-221+j*11.4,8,.35),...sample(-51+i*15.1,-221+j*6.66,11,.35)])),
@@ -21780,7 +21780,7 @@ function createGame(){
   if(take||events.has(kind)||sights[kind]&&!inSight(kind))return false
   street.focus(kind,time)
   rememberLook(kind);encounter=kind;echoT=duration
-  const focus={bell:[-33,-15],wire:[-167,-386],square:[-480,-744],tram:[37.45,.19],tracks:[11,11],plazaWreck:[-4.45,-8],ward:[-2,-4],school:[-4,-10],lab:[0,-6]}[kind]
+  const focus={bell:[-33,-15],wire:[bunkerSteps.x,bunkerSteps.z+1.47],square:[-480,-744],tram:[37.45,.19],tracks:[11,11],plazaWreck:[-4.45,-8],ward:[-2,-4],school:[-4,-10],lab:[0,-6]}[kind]
   if(focus)direct(kind,...focus,line,duration)
   else say(line,3.8)
   sound.fx(kind=='bell'?'bell':'signal')
@@ -22009,7 +22009,7 @@ function createGame(){
    }
    if(time-knocks>=3.51&&time-knocks-dt<3.51)say('Три удара. И тишина. Опять на той же частоте.',3.4)
    if(lineT<=0&&dist(-33,-8.6)<9.3)haunt('bell','Часы идут… Ногами?! Чё за хрень здесь происходит?!',4.78)
-   if(dist(-167,-386)<9)haunt('wire','Провод под снегом дрожит.',4)
+   if(dist(bunkerSteps.x,bunkerSteps.z+1.47)<9)haunt('wire','Провод под снегом дрожит.',4)
    if(dist(-480,-744)<11)haunt('square','На площади даже эха нет.',4)
    if(dist(37.45,.19)<10&&!events.has('tram')){
      if(haunt('tram','Что?! Кот-водитель?! Ещё и в фуражке…',4.78)){
@@ -22684,8 +22684,8 @@ function createGame(){
     }
     viaduct.boundLens(P,dest)
    }
-   if(!room&&abs(P.x+167)<1.4&&P.z< -381.97&&P.z> -387.5){
-     dest=[-167.88,1.72+city.grade(-167,-383),-381.04]
+   if(!room&&abs(P.x-bunkerSteps.x)<1.4&&P.z<bunkerSteps.z+5.5&&P.z>bunkerSteps.z-.03){
+     dest=[bunkerSteps.x-.88,1.72+city.grade(bunkerSteps.x,bunkerSteps.z+4.47),bunkerSteps.z+6.43]
      focus=[P.x,1.087+P.y,P.z-.58]
    }
    cam=dest;look=focus

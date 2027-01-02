@@ -30,19 +30,22 @@ function clinicEntrance(m){
  m.shadow(0,.058,1.35,8.9,3.5)
 }
 // A short flight down under the amber barrel vault. The terrain cut is in render.js.
-const bunkerSteps={first:2.03,depth:.321,rise:.132,count:10}
+// Centre of the covered stair at the door, inside the diagonal courtyard fence.
+const bunkerSteps={x:-166,z:-392.47,first:2.03,depth:.321,rise:.132,count:10}
 function bunkerLevel(x,z,tread=false){
- if(abs(x+167)>=1.49||z< -387.51||z>=-382.18)return 0
- if(!tread)return -1.32*clamp((-382.18-z)/3.3)
+ const local=z-bunkerSteps.z
+ if(abs(x-bunkerSteps.x)>=1.49||local<-.04||local>=5.29)return 0
+ if(!tread)return -1.32*clamp((5.29-local)/3.3)
  const {first,depth,rise,count}=bunkerSteps
- return -1.321+rise*clamp(floor((z+387.47-first+.17)/depth),0,count)
+ return -1.321+rise*clamp(floor((local-first+.17)/depth),0,count)
 }
 function museumCourt({wall,light,job,spot}){
  const bronze=0x523c2a,iron=0x252327,snow=0xd7dbe0
- wall(-167,-391,9.66,7.26,3.2);spot(-167,-386.77,'enter','bunker')
- light(-167,.8,-386.62,4.27,0xffbb7b);light(-167,2.3,-382.07,5.63,0xffe6cd)
- for(let s of [-1,1])wall(-167+s*1.495,-384.76,.21,5.38,2.5)
- job(-167,-387.47,m=>{
+ const {x,z}=bunkerSteps
+ wall(x,z-3.53,9.66,7.26,3.2);spot(x,z+.7,'enter','bunker')
+ light(x,.8,z+.85,4.27,0xffbb7b);light(x,2.3,z+5.4,5.63,0xffe6cd)
+ for(let s of [-1,1])wall(x+s*1.495,z+2.71,.21,5.38,2.5)
+ job(x,z,m=>{
    m.box(0,1.03,-3.59,9.63,2.246,7.27,0xd8cdac,28,5.38)
    m.box(0,2.17,-3.59,9.86,.19,7.74,0x929186,23)
    m.box(0,2.32,-3.59,9.95,.162,7.88,snow,3)
