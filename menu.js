@@ -1,7 +1,7 @@
 "use strict";
 const $=s=>document.getElementById(s),home=$('home'),panel=$('screen'),stage=$('world'),splash=$('splash')
 const saveKey='kenigsberg-13.v1'
-const accessKey=saveKey+'.line'
+const accessKey='kek_mode',legacyAccessKey=saveKey+'.line'
 let unlocked=false,rehearsal=false
 function read(key,fallback){try{return JSON.parse(localStorage.getItem(key))||fallback}catch{return fallback}}
 // The walking edition starts with a clean journal. Settings and access
@@ -254,7 +254,6 @@ function action(act){
  case 'trial':if(unlocked&&page==='home')start(false,true);break
  case 'disconnect':
   if(rehearsal){
-   try{localStorage.removeItem(accessKey)}catch{}
    unlocked=false;mainMenu()
   }
   break
@@ -412,15 +411,18 @@ applySound();mainMenu();requestAnimationFrame(loop)
 async function listen(){
  const fragment=location.hash.slice(1)
  const install=/^\d{10}$/.test(fragment)
- const token=install?fragment:localStorage.getItem(accessKey)
+ const stored=install?null:localStorage.getItem(accessKey)
+ const token=install?fragment:stored??localStorage.getItem(legacyAccessKey)
  if(!token)return
  const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(token))
  const hash=Array.from(new Uint8Array(bytes),n=>n.toString(16).padStart(2,'0')).join('')
  if(hash!=='6085fee2997a53fe15f195d907590238ec1f717adf6ac7fd4d7ed137f91892aa')return
- if(install){
-  history.replaceState(null,'',location.href.split('#')[0])
+ if(install)try{history.replaceState(null,'',location.href.split('#')[0])}catch{}
+ // A storage failure must not cancel a verified bookmark for this visit.
+ if(!stored)try{
   localStorage.setItem(accessKey,token)
- }
+  localStorage.removeItem(legacyAccessKey)
+ }catch{}
  unlocked=true
  if(page==='home'&&!busy)mainMenu()
 }
