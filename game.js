@@ -19481,10 +19481,12 @@ function createGame(){
  function buildInterior(){
   // Typed storage avoids growing and collecting a multi-million-element
   // JS array just as the player takes the first steps.
-  const m=new FrameMesh()
+  // Both malls use about ten million floats. Avoid five reallocations.
+  const m=new FrameMesh(room==='mall'||room==='plaza'?10*1024*1024:undefined)
   inside=room==='museum'?museumHall(m):makeRoom(m,room,visits[room]?{}:{note:atlas.paper(room),detail:atlas.paper(room+'+')},memory)
   putThings(inside,room)
   inside.plans=roomFrames(inside,room)
+  m.disposable=true
   roomBuffer=gpu.upload(m)
   m.v=new Float32Array(0) // Room callbacks can retain the builder.
  }
@@ -19514,6 +19516,7 @@ function createGame(){
    // Overlap decoding with the fade and room construction. Give slow images
    // at most 300 ms beyond the normal fade, shared by all three textures.
    const ready=id&&Promise.race([gpu.prepareRoom(id).ready,delay(705)])
+   sound.prepareScore(id)
    await Promise.all([id&&loadScript(id==='museum'?'museum':'rooms'),delay(405)])
    // A through building returns to the chosen threshold, even from the crypt.
    if(exit&&portal&&room){
@@ -19578,6 +19581,9 @@ function createGame(){
     // Build the light field, doors, shadow and first camera shot under black.
     camera(1/60);paint(0)
     await new Promise(requestAnimationFrame)
+    // The first callback can still belong to the long upload frame.
+    // Present the mall once before releasing movement and the follow camera.
+    if(room==='mall'||room==='plaza')await new Promise(requestAnimationFrame)
    }
    busy=false;$('black').style.opacity=0
   }catch(e){problem(e)}
@@ -22854,7 +22860,7 @@ function createGame(){
    // Clip the far end at nearby partitions and furniture.
    let extent=reach+.31
    dx/=d;dz/=d
-   for(const [x,z,w,b,h,base=0] of inside.walls){
+   for(const [x,z,w,b,h,base=0] of inside.nearby?.(P.x,P.z)||inside.walls){
      if(base>P.y+.12||base+h<P.y+.3)continue
      const u=(x-P.x)/(dx||1e-6),v=(z-P.z)/(dz||1e-6)
      const a=w*.5/abs(dx||1e-6),c=b*.5/abs(dz||1e-6)

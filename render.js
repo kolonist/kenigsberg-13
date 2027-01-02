@@ -835,7 +835,7 @@ class Mesh{
 // Keep GPU-ready storage across frames. The view still supports in-place edits
 // by collectibles and other models before the next vertex is appended.
 class FrameMesh extends Mesh{
- constructor(){super();this.data=new Float32Array(524288);this.reset()}
+ constructor(capacity=524288){super();this.data=new Float32Array(capacity);this.reset()}
  get v(){return this.data.subarray(0,this.used)}
  set v(value){this.data=value;this.used=value.length}
  reset(){
@@ -999,14 +999,17 @@ function packMesh(a,out){
    else if(a[i]===-3||a[i]===-8||a[i]===-9)ns+=27
  }
  const solid=a.length-ng-ns
- let opaque=0,shade=solid,light=solid+ns
+ // Disposable room meshes can slide solid runs towards the front.
+ // Save only the two smaller passes until their source has been consumed.
+ const tail=a===out?new Float32Array(ns+ng):out
+ let opaque=0,shade=a===out?0:solid,light=shade+ns
  for(let i=0;i<a.length;){
    const t=a[i+8]
-   let dest,end=i+27
+   let dest,end=i+27,target=tail
    if(Math.round(t)===-2){dest=light;light+=27}
    else if(t===-3||t===-8||t===-9){dest=shade;shade+=27}
    else{
-     dest=opaque
+     dest=opaque;target=out
      while(end<a.length){
        const k=a[end+8]
        if(k===-3||k===-8||k===-9||Math.round(k)===-2)break
@@ -1014,10 +1017,13 @@ function packMesh(a,out){
      }
      opaque+=end-i
    }
-   if(end-i>216&&a instanceof Float32Array)out.set(a.subarray(i,end),dest)
-   else for(let j=i;j<end;j++)out[dest++]=a[j]
+   if(target===a){
+     if(dest!==i)a.copyWithin(dest,i,end)
+   }else if(end-i>216&&a instanceof Float32Array)target.set(a.subarray(i,end),dest)
+   else for(let j=i;j<end;j++)target[dest++]=a[j]
    i=end
  }
+ if(a===out)out.set(tail,solid)
  return {n:solid/9,ns:ns/9,ng:ng/9}
 }
 // The collision boxes omit trim, railings and objects mounted above the
@@ -2861,14 +2867,21 @@ function renderer(canvas){
    const c=image.getContext('2d',{alpha:false,willReadFrequently:true})
    c.setTransform(12.8,0,0,12.8,16*12.8,26*12.8)
    c.globalCompositeOperation='lighter'
+   // Canvas spans [-16,24] x [-26,14]. Keep a full metre of padding
+   // around the raster, including walls just outside it that cast shadows.
+   const walls=[]
+   for(const [u,v,w,d,h] of area.walls){
+     if(h>=1.17)walls.push(u-w/2,u+w/2,v-d/2,v+d/2)
+   }
    for(const [x,y,z,r,col] of area.sources||area.lights){
      const reach=Math.min(11,r)
+     if(x+reach< -17||x-reach>25||z+reach< -27||z-reach>15)continue
      const boxes=[],angles=[]
      for(let i=0;i<64;i++)angles.push(i*Math.PI/32-Math.PI)
-     for(const [u,v,w,d,h] of area.walls){
-       const l=u-w/2-x,b=u+w/2-x,n=v-d/2-z,s=v+d/2-z
-       if(h<1.17||l>reach||b< -reach||n>reach||s< -reach||l<.13&&b>-.13&&n<.13&&s>-.13)continue
-       boxes.push([l,b,n,s])
+     for(let i=0;i<walls.length;i+=4){
+       const l=walls[i]-x,b=walls[i+1]-x,n=walls[i+2]-z,s=walls[i+3]-z
+       if(l>reach||b< -reach||n>reach||s< -reach||l<.13&&b>-.13&&n<.13&&s>-.13)continue
+       boxes.push(l,b,n,s)
        for(let X of [l,b])for(let Z of [n,s]){
          const a=Math.atan2(Z,X)
          angles.push(a-.0002,a+.0002)
@@ -2878,7 +2891,10 @@ function renderer(canvas){
      for(const a of angles.sort((a,b)=>a-b)){
        const dx=cos(a)||.00001,dz=sin(a)||.00001
        let t=reach
-       for(const [l,b,n,s] of boxes){
+       for(let i=0;i<boxes.length;i+=4){
+         const l=boxes[i],b=boxes[i+1],n=boxes[i+2],s=boxes[i+3]
+         if(dx>0?b<=0:l>=0)continue
+         if(dz>0?s<=0:n>=0)continue
          const lo=max(dx>0?l/dx:b/dx,dz>0?n/dz:s/dz,0)
          if(lo<min(t,dx>0?b/dx:l/dx,dz>0?s/dz:n/dz))t=lo
        }
@@ -3381,8 +3397,8 @@ function renderer(canvas){
  let scratch=new Float32Array(65536)
  function upload(m,previous){
   let a=m.v,buff=previous||{buf:gl.createBuffer(),vao:gl.createVertexArray()},size=a.length
-  if(!m.indexed&&!m.packed&&scratch.length<size)scratch=new Float32Array(max(size,scratch.length*2))
-  const data=m.indexed||m.packed?a:scratch
+  if(!m.indexed&&!m.packed&&!m.disposable&&scratch.length<size)scratch=new Float32Array(max(size,scratch.length*2))
+  const data=m.indexed||m.packed||m.disposable?a:scratch
   buff.indexed=!!(m.indexed||m.order&&m.packed)
   buff.bounds=m.bounds
   Object.assign(buff,m.indexed?m.finishOrder():m.packed||packMesh(a,data))
@@ -3452,6 +3468,7 @@ function renderer(canvas){
  // A moving part has a fixed triangle count and its contact shadow
  // follows its solid faces in the source mesh.
  function updateParts(buffer,mesh,solid,shade,end){
+   if(scratch.length<mesh.v.length)scratch=new Float32Array(mesh.v.length)
    scratch.set(mesh.v)
    gl.bindBuffer(gl.ARRAY_BUFFER,buffer.buf)
    gl.bufferSubData(gl.ARRAY_BUFFER,solid*4,scratch,0,end)

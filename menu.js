@@ -376,6 +376,10 @@ let frameStart=0,nextFrame=0
 function loop(ms){
  if(ms+.5<nextFrame){requestAnimationFrame(loop);return}
  if(!nextFrame||ms-nextFrame>=frameInterval-.5)nextFrame=ms
+ // Some refresh clocks tick every 16666 microseconds. Without a bounded
+ // rounding correction they lose a whole frame every 10–12 seconds.
+ // Keep the 60 Hz target and never advance by more than one clock unit.
+ else if(nextFrame-ms>.25)nextFrame-=.001
  nextFrame+=frameInterval
  if(pref.fps)frameStart=performance.now()
  const elapsed=(ms-lastTime)*.001

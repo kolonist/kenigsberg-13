@@ -311,8 +311,8 @@ const sound = (() => {
       }
     }
   }
-  // Every recording has the same 86 s master length. Only decode a new
-  // room after the player stays there. Never restart the street's clock.
+  // Every recording has the same 86 s master length. Prepare the next
+  // room during the fade. Keep the dwell time and the street's clock.
   const beds=new Map(), pending=new Set(), unavailable=new Set()
   let origin=0, period=82.8, wanted='waves', active='waves', readyAt=0
   async function loadScore() {
@@ -325,18 +325,43 @@ const sound = (() => {
     if(!result.ok)throw Error(result.statusText)
     return ac.decodeAudioData(await result.arrayBuffer())
   }
-  async function layer(key){
+  let overlap
+  async function prepareLoop(key){
     const buffer=await recordingBuffer(key)
     // Blend the opening into the last three seconds. Looping then skips the
     // already-heard head, so the join happens between adjacent audio samples.
     const fade = Math.min(buffer.length >> 2, Math.floor(3.2 * buffer.sampleRate));
-    for (let ch = 0; ch < buffer.numberOfChannels; ch++) {
-      const samples = buffer.getChannelData(ch);
-      for (let i = 0; i < fade; i++) {
-        const k = buffer.length - fade + i, a = i * Math.PI / (2 * fade);
-        samples[k] = samples[k] * Math.cos(a) + samples[i] * Math.sin(a);
+    if(!overlap||overlap.length!==fade*2){
+      // Every bed is decoded at the same context rate. Compute the curve
+      // once at startup, retaining the original double precision.
+      overlap=new Float64Array(fade*2)
+      for(let i=0;i<fade;i++){
+        const a=i*Math.PI/(2*fade)
+        overlap[2*i]=Math.cos(a);overlap[2*i+1]=Math.sin(a)
       }
     }
+    for(let ch=0;ch<buffer.numberOfChannels;ch++){
+      const samples=buffer.getChannelData(ch),tail=buffer.length-fade
+      for(let i=0;i<fade;i++){
+        samples[tail+i]=samples[tail+i]*overlap[2*i]+samples[i]*overlap[2*i+1]
+      }
+    }
+    return {buffer,fade}
+  }
+  // Decoding an 86 s buffer can block the main thread on completion.
+  // Keep at most one speculative buffer and never wait for it at a door.
+  let prepared
+  function prepareScore(id){
+    const key=scoreKey(id)
+    if(prepared?.key===key)return
+    prepared=null
+    if(!ac||key==='waves'||beds.has(key)||pending.has(key)||unavailable.has(key))return
+    prepared={key,ready:prepareLoop(key).catch(()=>null)}
+  }
+  async function layer(key){
+    const ready=prepared?.key===key?prepared.ready:null
+    if(ready)prepared=null
+    const {buffer,fade}=await ready||await prepareLoop(key)
     const track = ac.createBufferSource();
     track.buffer = buffer;
     track.loopStart = fade / buffer.sampleRate;
@@ -355,9 +380,12 @@ const sound = (() => {
     track.start(time,offset<buffer.duration?offset:track.loopStart+(offset-track.loopStart)%period)
     beds.set(key,{track,level:start.gain})
   }
-  function scoreRoom(id){
-    const key=['cellar','lab','bunker','gilding','redroom','church'].includes(id)?'arches':
+  function scoreKey(id){
+    return ['cellar','lab','bunker','gilding','redroom','church'].includes(id)?'arches':
       /^(home|flat)/.test(id)||['school','etude','hall','lecture','stacks','seam','postbox','plants','shiphome','loft'].includes(id)?'windows':'waves'
+  }
+  function scoreRoom(id){
+    const key=scoreKey(id)
     if(unavailable.has(key)){wanted='waves';return}
     if(wanted===key)return
     wanted=key
@@ -1403,5 +1431,5 @@ const sound = (() => {
       far = air > .5 ? rnd(18, 38) : rnd(10, 23);
     }
   }
-  return { found:n=>duet?.find(n), cue:(...args)=>duet?.cue(...args), story:(stage,d,k)=>duet?.story(stage,d,k), enabled, unlock, settings, update, step, fx, muteForTab, playTape,eject,tapeTime };
+  return { prepareScore, found:n=>duet?.find(n), cue:(...args)=>duet?.cue(...args), story:(stage,d,k)=>duet?.story(stage,d,k), enabled, unlock, settings, update, step, fx, muteForTab, playTape,eject,tapeTime };
 })();

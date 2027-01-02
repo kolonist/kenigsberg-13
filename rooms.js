@@ -9519,7 +9519,18 @@ function makeRoom(m,id,items={},saved={}){
     if(abs(lx-P.x)+abs(lz-P.z)+abs(ly-(P.y||0))<.24)return latest;
     lx=P.x;lz=P.z;ly=P.y||0;
     const dist=a=>((a[0]-lx)**2+(a[2]-lz)**2+1+(residential||gallery?3*(a[1]-ly-1.82)**2:0))/(a[3]*a[3]);
-    return latest=lights.slice().sort((a,b)=>dist(a)-dist(b)).slice(0,8);
+    // Stable top eight. Evaluate each light once and keep ties in source order.
+    const scores=[],best=[];
+    for(const light of lights){
+      const score=dist(light);
+      if(best.length===8&&score>=scores[7])continue;
+      let i=Math.min(7,best.length);
+      while(i>0&&score<scores[i-1]){
+        scores[i]=scores[i-1];best[i]=best[i-1];i--;
+      }
+      scores[i]=score;best[i]=light;
+    }
+    return latest=best;
   }
   const acoustics=id==='plaza'?'mall':visits[id]?(residential?'study':id==='berth'||id==='trains'?'hall':id==='beacon'?'tower':id==='gilding'?'cellar':'school'):id;
   return {walls,domesticViews,screens,mirrors,powerRow,passages,sight:roomSight(m.v),frames:frames.concat(featured,shots),acoustics,doors:doors.leaves.length?doors:null,lostKeys,...(multi?{surface,onStairs,stairView,storey,lowest}:gallery||{}),sources:lights,lights:lightsAt({x:0,z:5}),lightsAt,spots,camera,lensSpace,tread,visible};
