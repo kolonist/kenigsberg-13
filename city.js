@@ -825,9 +825,8 @@ function buildCity(){
  }
  // Expose basement masonry wherever an outline crosses a fracture. Its
  // upper edge sits just inside the plinth, clear of the street texture.
- const seams=[...district.debris,[-447,-436,-238,-436],[-210,-436,-99,-436]]
  const faults=[]
- for(const p of seams)corners(p,(x,z,u,v,L)=>faults.push([x,z,u,v,null,null,0,L]))
+ for(const p of district.debris)corners(p,(x,z,u,v,L)=>faults.push([x,z,u,v,null,null,0,L]))
  const cuts=roadIndex(faults)
  for(const [,,,p] of district.blocks)corners(p,(x,z,u,v,L,a)=>{
    const n=Math.ceil(L/5)
@@ -887,6 +886,8 @@ function buildCity(){
  let vehicle=0
  const letters='АВЕКМНОРСТУХ'
  for(let [x,z,a] of parked){
+  // Retain the plate, shape and paint indices after retiring the north donor.
+  if(vehicle===11)vehicle++
   const n=++vehicle,plate=x===-187?'К 013 КТ  39':letters[n*7%12]+' '+(100+(267+n*193)%900)+' '+letters[(n*5+3)%12]+letters[(n*11+8)%12]+'  39'
   // Keep the double and the rear-window print on the original saloon.
   const donor=bridgeCars.find(c=>c.x===x&&c.z===z)
@@ -1171,12 +1172,7 @@ function tramWires({railPaths,absolute,nearby,roadsAt,railsAt,safe,post}){
      if(d>worst){worst=d;split=k}
    }
    if(split){route(points,i,split);route(points,split,j);return}
-   // Meet the torn ends modelled in crossTown on both lips of the cut.
-   if((p.z+436)*(q.z+436)<0){
-     const lip=s=>({x:mix(p.x,q.x,(-436+s*3.41-p.z)/dz),z:-436+s*3.41})
-     const s=Math.sign(p.z+436)
-     run(p,lip(s));run(lip(-s),q)
-   }else run(p,q)
+   run(p,q)
  }
  for(const line of railPaths){
    const points=line.slice()

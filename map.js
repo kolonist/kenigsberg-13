@@ -169,9 +169,6 @@ async function cityMap(city,player,roomId,memory,jump,newIds=[]) {
   }
   const shortName={postbox:'подъезд',shiphome:'у биржи',redroom:'фотограф',keysdesk:'отель',plants:'лимон',flatsea:'радист',trains:'северный',sweet:'кафе',lecture:'универ',service:'радио',seam:'ателье',stacks:'чеховка',berth:'вокзал',museum:'биржа',church:'собор',tower:'маяк',police:'полиция',market:'виктория',school:'школа',mall:'европа',hall:'мэрия',hospital:'поликлиника',bunker:'бункер'};
   const marks=[];
-  // Older saves have point observations only. Do not join the ends across
-  // an unseen block or across the clinic.
-  const breaks=new Set(memory.rift||[]);
   for(const p of memory.marks||[]){
     if(!p||!Number.isFinite(p.x)||!Number.isFinite(p.z))continue;
     let {kind,id}=p,word='',title='',info='',ink=blue,rank=0,done=false;
@@ -189,23 +186,15 @@ async function cityMap(city,player,roomId,memory,jump,newIds=[]) {
     }else if(kind==='phone'){
       title=saved?'Последнее сохранение':'Таксофон';word=saved?'здесь звонил':'тел.';info=id;
       rank=saved?6:3;
-    }else if(kind==='jack'){
-      kind=memory.gangway?'bypass':'yard';ink=memory.gangway?green:burgundy;rank=6;
-      word=memory.gangway?'трап':'рычаг';title='Спасательный трап';
-      info=memory.gangway?'Через разлом у поликлиники, в обе стороны':'Жёлтый пульт у северного края';
     }else if(kind==='blocked'){
-      if(id==='ridge'&&memory.gangway&&Math.abs(p.x-rescue.x)<19)continue
+      if(id==='ridge')continue // Ignore the retired street closure in older saves.
       if(id==='river'&&(p.x<0||memory.winch)){
         kind='bypass';word='проход';title=p.x>0?'Деревянный мост':'Эстакадный мост';info='Между автобусом и восточными перилами';ink=green;rank=5
         if(marks.some(q=>q.kind===kind&&q.id==='river'&&q.x*p.x>0))continue
       }else{
-      if(id==='ridge'){
-        breaks.add(Math.round(p.x/5)*5)
-        if(marks.some(q=>q.id==='ridge'&&Math.abs(q.x-p.x)<14))continue
-        if(memory.clinicWalk)info='Сквозной ход через поликлинику и санпропускник'
-      }
-      if(id==='river')info=memory.winchBattery?'Аккумулятор для лебёдки у меня':'Жёлтый пульт лебёдки'
-      title=id==='ridge'?'Разлом':id==='bus'||id==='river'?'Опрокинутый автобус':'Обвал';word=id==='ridge'?'провал':id==='river'?'лебёдка':'тупик';rank=2;ink=burgundy;
+      if(id==='river'&&marks.some(q=>q.id==='river'&&q.x*p.x>0))continue
+      if(id==='river')info=memory.winchReady?'Кнопка горит':'Пульт со стороны острова'
+      title=id==='bus'||id==='river'?'Опрокинутый автобус':'Обвал';word=id==='river'?'лебёдка':'тупик';rank=2;ink=burgundy;
       }
     }else if(kind==='locked'){
       title='Дверь заперта';word='закрыто';rank=1;ink='#542e22';
@@ -839,20 +828,6 @@ async function cityMap(city,player,roomId,memory,jump,newIds=[]) {
     }
   }
   function inkLayer(X,Y,k){
-    if(breaks.size){
-      const y=Y(-436),amp=clamp(k*.74,1.33,4.7)
-      c.save();c.strokeStyle=burgundy;c.lineWidth=1.94;c.beginPath()
-      for(const x of breaks){
-        if(memory.gangway&&Math.abs(x-rescue.x)<4)continue
-        const u=X(x),w=2.57*k,r=random(104923+x*15481)
-        c.moveTo(u-w,y);c.lineTo(u-w*.44,y-amp*(.58+r()))
-        c.lineTo(u+w*.29,y+amp*(.74+r()));c.lineTo(u+w,y)
-        if(k>1.82||x%10===0){
-          c.moveTo(u-amp*1.14,y+amp*2.52);c.lineTo(u+amp*.93,y-amp*2.4)
-        }
-      }
-      c.stroke();c.restore()
-    }
     for(const [a,b] of links){
       const x=X(a.x),y=Y(a.z),dx=X(b.x)-x,dy=Y(b.z)-y,len=hypot(dx,dy);
       if(len<32)continue;

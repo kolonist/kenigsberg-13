@@ -1710,7 +1710,6 @@ const midway=(()=>{
        ctx.spot(...at(w*((q+.5)/nBays-.5),.448),'locked',undefined,a)
    }
    const [X,Z]=at(D,.448)
-   if(abs(Z+436)<4.4&&((X> -447&&X< -238)||(X> -210&&X< -99)))return
    ctx.spot(X,Z,'locked',undefined,a)
   })
   if(osm===89634558){

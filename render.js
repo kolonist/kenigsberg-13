@@ -1886,11 +1886,6 @@ function renderer(canvas){
     if(m==-7. ? depthBand>.84 : m==-6. ? depthBand<.17 : depthBand>.32)discard;
   }
   if(groundLayer==1&&abs(v.x+166.)<1.46&&v.z> -392.51&&v.z< -387.18&&abs(v.y-11.38)<.055&&m>=1.&&m<=3.)discard;
-  if(groundLayer==1&&m!=-4.&&abs(v.z+436.)<3.41&&((v.x< -238.&&v.x> -447.)||(v.x> -210.&&v.x< -99.))){
-    // At the jack, cut away the pavement (11.54 m) but keep the deployed
-    // deck and the traveller above it. The steel toes use the cliff material.
-    if(abs(v.x+300.)>1.41||v.y<11.685)discard;
-  }
   float level=storey>0.?clamp(floor((v.y+.04)/storey),lowest,2.):0.;
   float groundY=indoors==0.?v.y-man.y+1.32:v.y-level*storey;
   bool dark=hasField&&v.y<blackout;

@@ -5,6 +5,7 @@ const mechanisms=(()=>{
  const tau=2*Math.PI
  // A cue is fired once on crossing its time, never from a draw call.
  const scenes={
+   winch:[2,[.13,'latch'],[.82,'relay']],
    church:[4.96,[.12,'key'],[.48,'latch'],[.95,'lidStop'],[1.1,'hinge',-.4,.67],[1.68,'leak',-.3,.4]],
    bunker:[2.24,[.08,'ceramic'],[.23,'relay13'],[.55,'lamp'],[.86,'lamp',0,.67],[1.04,'click'],[1.16,'hum'],[1.5,'lamp',0,.4]],
    lab:[2.56,[.09,'click'],[.26,'reel'],[1.16,'breath']],
@@ -42,7 +43,7 @@ const mechanisms=(()=>{
  }
  const labels=['КБ','6 А','РЕЗЕРВ','ОБР. СВЯЗЬ','ЧЁТНЫЕ','ПАЛАТА 13','ВИТЯЗЬ','АТС • 13',
    'КГЦ','КАНАЛ','ПРИЁМ','СЕТЬ','Ж','РЕЧНОЙ','ПЛ. 2','СЕВЕРНЫЙ','СЕМЬ МОСТОВ','НЕЧЁТНЫЕ','ПРОГРАММА','ЭПРОНОВСКАЯ',
-   'ВКЛ','ТРОС','ТРАП','ПУСК','06  13','ФЭД','13','КИЛЬКА','С МОРЯ','1','2','3']
+   'ВКЛ','ТРОС','','ПУСК','06  13','ФЭД','13','КИЛЬКА','С МОРЯ','1','2','3']
  // Four small atlas layers for all inserts, independent of how often the
  // player changes rooms. Lettering is worn through to bare stock at the rims.
  function enamel(page){

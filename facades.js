@@ -616,7 +616,6 @@ function urbanBlock(context,osm,style,n,p,top,door){
   light(x+sin(a),2.5,z+cos(a),7,0xffcf96)
  }else if(longest>5.5){
   const [x,z,a]=edge
-  if(abs(z+436)<4.4 && ((x> -447&&x< -238)||(x> -210&&x< -99)))return
   const era=(floor(osm/7)+osm)%4
   const porch=style||commercial||store||longest<6.2?'':brick&&n<6?'arched':
     high?['bow','vestibule','slab','slab'][era]:['bow','','slab',''][era]

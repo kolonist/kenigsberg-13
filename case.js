@@ -63,7 +63,7 @@ function stopMessage(name){
  const note={
   'Октябрьская улица':'В стекле отражается луна. Это же щит между двумя остановками… Под стеклом открытка.',
   'Рыбная Деревня':'На схеме заклеен маяк. На сгибе мелко подписано «Ласточка», а рядом нарисована лодка.',
-  'гостиница Калининград':'Напротив остановки подписана поликлиника. С обеих сторон провала один и тот же номер дома.',
+  'гостиница Калининград':'Напротив остановки подписана поликлиника. Во двор ведёт санитарный выход.',
   'Гвардейский проспект':'Вместо номера автобуса стоит дата. Сегодняшняя. Во всех трёх графах.',
   'Ленинский проспект':'Отсюда на площадь Победы. У последней остановки кто-то нарисовал циркуль.',
   'СК "Юность"':'На схеме две машины под мостом. У одной обведён номер.'
@@ -199,8 +199,7 @@ function leads(here,room=""){
  const seen=memory.found
  if(!seen.length)return 'Плач доносился с заднего сиденья. Я точно ехал один.'
  const open=memory.passages||[]
- // With the three districts cut apart, a straight-line "nearby" check can send
- // someone across an impassable bridge. Use the same two divides as routes.js.
+ // Only the river separates the two banks.
  const plots={
   church:[-33,-12],cellar:[-33,-12],car:[20,11],lightbox:[25,15],tram:[37,0],
   kant:[-56,19],tower:[39,49],boat:[72,96],school:[20,141],market:[123,72],
@@ -209,7 +208,7 @@ function leads(here,room=""){
   mall:[-479,-665],star:[-468,-740],hall:[-505,-713],police:[-295,-696]
  }
  const [X,Z]=plots[room]||[here?.x??-106,here?.z??(open.includes('hospital')?-446:open.includes('cellar')?-200:11)]
- const area=z=>z< -436?2:z< -80.6?1:0,zone=area(Z)
+ const area=z=>z< -80.6?1:0,zone=area(Z)
  const has=id=>seen.includes(id)
  const hasItem=id=>memory.items?.includes(id)
  if(room==='mall'&&has('mall')&&!memory.liftSeen)return 'В инструкции сказано вернуться к лифту. У кофейной стойки в «Париже» ещё горит кнопка вызова.'
@@ -219,12 +218,9 @@ function leads(here,room=""){
  if(zone===1&&!has('castle')&&hypot(X+99,Z+202)<19)
   return 'У раскопок замка шуршит щит с чертежом. На нём две башни и красный карандашный след.'
  if(has('bunker')&&!memory.slots?.includes('bunker')){
-   if(hasItem('fuse')&&(zone!==2||hypot(X+269,Z+447)<69))
-     return zone===2?'На вставке — 6 А. Совсем как в протоколе дежурного. Отсюда видны окна санпропускника по ту сторону разлома.':'Шесть ампер. Дежурный точно знал, что забрал кочегар. В протоколе есть ещё одно слово — «шлюз».'
-   if(!hasItem('fuse')&&zone===1&&memory.clinicWalk)
-     return 'От трубы до провала рукой подать. Но тележка шла с другой стороны, от санитарного выхода поликлиники.'
+   if(hasItem('fuse'))return 'Шесть ампер. Дежурный точно знал, что забрал кочегар. В протоколе есть ещё одно слово — «шлюз».'
  }
- if(zone===2&&!hasItem('fuse')&&(has('bunker')||has('hospital+')))
+ if(zone===1&&hypot(X+269,Z+447)<85&&!hasItem('fuse')&&(has('bunker')||has('hospital+')))
   return 'Во дворе за поликлиникой на снегу две узкие борозды. В колее крошится уголь. Где-то гудят трубы.'
  if(zone===0&&!hasItem('reel')&&has('lab'))
   return 'Бобина осталась в склепе. Под первой аркой надо открыть дверь справа.'
@@ -232,10 +228,9 @@ function leads(here,room=""){
  if(room==='cellar'&&!open.includes('cellar')&&seen.includes('cellar+'))return 'Знаки оттиска повторяются на трёх кнопках в глубине склепа.'
  if(room==='cellar'&&!open.includes('cellar')&&memory.slots?.includes('church'))return 'По ту сторону решётки капает вода. Из-под штукатурки проступает печать.'
  if(room==='church'&&!memory.slots?.includes('church')&&memory.items?.includes('key'))return has('church')?'Четырёхлистник на ключе. Такой же я видел над решёткой в соборе.':'В навершии ключа — четырёхлистник, как в окне собора на острове.'
- if(!room&&!memory.winch&&hypot(X-27,Z+81)<24)return memory.winchBattery?'Аккумулятор у меня. Подключу его к лебёдке.':'Машина у автобуса стоит с открытым капотом. Лебёдке нужно питание.'
+ if(!room&&!memory.winch&&hypot(X-27,Z+81)<24)return memory.winchReady?'На пульте горит кнопка.':Z< -80.6?'Пульт с другой стороны автобуса.':memory.winchSeen?'Красная клемма и чёрная.':'Снизу на автобусе что-то жёлтое.'
  if(room==='church'&&seen.includes('church')&&!memory.items?.includes('key'))return memory.sawPlan?'Между сеткой и кирпичной стеной висит спасательный круг. На рисунке двор прямо у афиши.':seen.includes('boat')?'Карандаш проступил сквозь бумагу. Что там на обороте «Ласточки»?':'В журнале мелькнула «Ласточка». Со стороны Рыбной деревни виден маяк. На юг от маяка, за причалом с рындой, у набережной стоит щит с расписанием теплохода.'
  if(room==='hospital'&&!open.includes('hospital')&&seen.includes('hospital+'))return 'На двери архива три колёсика. Рядом с ними щель шириной с перфокарту.'
- if(zone===1&&!memory.clinicWalk&&memory.marks?.some(m=>m.id==='ridge'))return 'У поликлиники окна по обе стороны разлома. Может, через неё можно пройти? Вход с Университетской, 1А.'
  if(zone===1&&seen.includes('lab')&&!memory.items?.includes('reel'))return 'Магнитофон внизу пуст. На катушку из крипты подошла бы такая же ось.'
  // A fragment for each unresolved thread. If the player walks past an entrance,
  // the pencil can refer to it even after other districts are visited.
@@ -290,13 +285,8 @@ function leads(here,room=""){
      return text
    }
    if(place===0&&has('hall'))return 'На остров можно вернуться звонком. В письме мэрии есть номер 39-13-01. Подойдёт любой красный таксофон. '+text
-   if(zone===2&&memory.gangway)return 'Трап у поликлиники выдержал. '+text
-   if(zone===2&&memory.marks?.some(m=>m.kind==='jack'))return 'У разлома за поликлиникой жёлтая тумба. Может, рычаг ещё работает? '+text
-   if(zone===2)return 'На старый берег ведёт служебная дверь во дворе поликлиники. За ней длинный коридор. '+text
-   if(memory.winch&&place!==2&&zone!==2)return 'У автобуса на Деревянном мосту остался проход. '+text
-   if(zone===0||place===0)return 'На Эстакадном мосту следы огибают автобус вдоль восточных перил. '+text
-   if(memory.gangway)return 'На север можно пройти по трапу у поликлиники. '+text
-   return memory.clinicWalk?'Из поликлиники есть выход на другую сторону провала. '+text:'Севернее Университетской улица разорвана. Только у поликлиники окна и на той, и на этой стороне.'
+   if(memory.winch)return 'У автобуса на Деревянном мосту остался проход. '+text
+   return 'На Эстакадном мосту следы огибают автобус вдоль восточных перил. '+text
  }
  return 'В телефоне ни одной полоски.'
 }

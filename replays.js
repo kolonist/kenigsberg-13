@@ -17,6 +17,7 @@ function replayCatalogue(city){
  }
  const tenants=section('Ночная смена'),stories=section('Городские истории')
  for(const kind of Object.keys(mechanisms.scenes)){
+  if(kind==='winch')continue // Both steps use the live pendant on the bridge below.
   const location=['church','bunker','loft'].includes(kind)
   const add=errands[kind]||kind==='loft'?stories:keepsakes[kind]||kind==='line'?tenants:puzzle
   const state=kind==='loft'?{found:Object.keys(errands).map(id=>id+'+')}:
@@ -64,17 +65,16 @@ function replayCatalogue(city){
  for(const feed of [false,true])island(feed?'Сом · угощение и часы':'Сом · второй удар колокола',
   {pose:[...wharf.at(-3.9,6.1),-2.332],feed,state:{items:feed?['sprat']:[]}})
  const street=section('На улицах')
- const crossed={passages:['cellar']},north={passages:['cellar','hospital']}
+ const crossed={passages:['cellar']}
  for(const [event,name,pose,state] of [
   ['bell','Шагающие часы',[-32,-1,0]],['tram','Трамвай · кот за рулём',[38,7,0]],
   ['tracks','Следы на Медовом мосту',[2,11,PI/2],{found:['car','church']}],
   ['house','Дом Советов',[-51,-179,0]],['wire','Провод у бункера',[-164,-385,0]],
   ['square','Площадь Победы',[-480,-736,.7]],['lion','Лев у Биржи',[-226,71.5,1.57]],
   ['exposed','Камера на фасаде',[-339,-692,.65]],['motor','Машина под мостом',[-179,-152,-.51]],
-  ['break','Край провала',[-310,-426,0],{sawBreak:false}],
+  ['break','Край провала',[-295,-851,.52],{sawBreak:false}],
   ['cable','Трос под колёсами',[27,-91,PI],crossed],
-  ['retreat','Огонёк у разлома',[rescue.x-2,-448,PI],north],
-  ['coal','Трубы за провалом',[-260,-430,-.64]],['ambulance','Скорая помощь',[-192,-414,-.7]]
+  ['coal','Трубы котельной',[-260,-430,-.64]],['ambulance','Скорая помощь',[-192,-414,-.7]]
  ])street(name,{event,pose,state})
  const beacons=city.additions.filter(q=>q[2]==='play')
  for(const carousel of [0,1]){
@@ -82,8 +82,10 @@ function replayCatalogue(city){
    street(carousel?'Маяки · ответный огонёк':'Маяк на карусели',{carousel,event:carousel?'beacon':'model',
      pose:[x-cos(a)+5*sin(a),z+sin(a)+5*cos(a),-a]})
  }
- street('Деревянный мост · лебёдка',{pose:[21.4,-85.35,PI],use:'winch',state:{winchBattery:'north'}})
- street('Трап через разлом',{pose:[rescue.x-1.62,-442.7,PI],use:'jack',state:north})
+ const pendant={pose:[29.76,-77.74,0],use:'winch'}
+ const battery={winchSeen:true,winchBattery:'south'}
+ street('Деревянный мост · питание',{...pendant,state:battery})
+ street('Деревянный мост · лебёдка',{...pendant,state:{...battery,winchReady:true}})
  const calls=section('Таксофон')
  const [from,to]=city.phones
  for(const [name,state] of [

@@ -1,5 +1,5 @@
 'use strict'
-// The clinic spans the cut. Its back door works from either side.
+// The clinic courtyard door works from either side.
 const crossings={
  hospital:{site:'hospital',entry:[-1.92,-9.62,PI],outer:[-232.98,-445.18,-2.324],title:'Санитарный выход',place:'Двор поликлиники',back:'Войти в поликлинику'}
 }
@@ -55,10 +55,9 @@ function crossTown(ctx){
     if(index===2&&t>4.61)box.winch=true
    }
    if(index===2){
-    ctx.wall(21.65,-83.04,1.46,1.57,1.93)
-    ctx.spots.push({x:21.41,z:-84.44,y,kind:'winch',id:'wooden'})
+    ctx.wall(21.65,-83.04,1.46,1.57,1.19)
+    ctx.spots.push({x:21.41,z:-84.44,y,kind:'blocked',id:'river'})
     ctx.spots.push({x:29.77,z:-78.74,y,kind:'winch',id:'pendant'})
-    ctx.light(21.36,1.69,-84.23,4.01,0xff983a)
     job(u,v,m=>debris(m,-5.27,1.48,1.59,.78,83),false,a,y+.014)
    }else job(u,v,m=>{
     wreck(m,index)
@@ -70,46 +69,6 @@ function crossTown(ctx){
     if(index===1)point.faces=[-6.64,6.64].map(t=>[x+t*Z,z-t*X])
     ctx.spots.push(point)
    }
- }
- const cut=-436
- rescue.prepare(ctx)
- for(let [l,r] of [[-447,-238],[-210,-99]])rift(ctx,l,cut,r,cut,0,true)
- // Pull the four torn conductors down to the iron in the trench.
- for(const s of [-1,1])for(const [x,z,u,v] of ctx.tracks){
-  if((z-cut)*(v-cut)>0||z===v||x< -440||x> -110)continue
-  const p=mix(x,u,(cut+s*3.41-z)/(v-z)),q=(u-x)/(v-z)
-  ctx.job(p,cut+s*3.41,m=>{
-    for(let i of [0,1]){
-     const edge=[0,i?5.75:5.36,0],side=(s+i)*.37
-     let prev=edge
-     for(let j=1;j<=7;j++){
-      const f=j/7,pt=[-q*s*.77*f+side*f,edge[1]-6.48*f*f,-s*(.87+.34*i)*f]
-      m.beam(prev,pt,.035,0x292a2b,-4);prev=pt
-     }
-    }
-    for(let t of [-1,1]){
-      const a=[t*.735,.08,0],b=[t*.735-q*s*1.37,-.107,-s*1.37],c=[t*.92-q*s*2.38,-1.62,-s*2.38]
-      for(let [A,B] of [[a,b],[b,c]]){
-       m.beam(A,B,.105,0x545353,-4)
-       m.beam([A[0],A[1]-.11,A[2]],[B[0],B[1]-.12,B[2]],.087,0x302a29,-4)
-      }
-    }
-  })
- }
- const found=[]
- for(const [x,z,u,v,name,t,w] of ctx.roads){
-  if(t>4||(z-cut)*(v-cut)>0||z===v)continue
-  const p=mix(x,u,(cut-z)/(v-z))
-  if(p< -441||p> -112||abs(p+224)<15||found.some(q=>abs(q-p)<8))continue
-  found.push(p)
-  for(const s of [-1,1]){
-    // A diagonal lane may terminate against the side of a house at
-    // the rift. Place a hint only on an exposed, walkable bank.
-    const z=cut+s*3.82
-    if(!districtContains(district.edge,p,cut+s*4.64))continue
-    if(district.blocks.some(([,,,ring])=>districtContains(ring,p,z)))continue
-    spot(p,z,'blocked','ridge')
-  }
  }
 }
 // The eastern footway stays open at deck height, separate from the shore.
@@ -147,82 +106,16 @@ function debris(m,x,z,w,h,seed){
   if(i%3===0)m.beam([p,.16,q],[p-.53,H+.68,q+.21],.046,0x5a3727)
  }
 }
-function rift(ctx,x,z,u,v,a,deep=false){
+function rift(ctx,x,z,u,v,a){
  const length=hypot(u-x,v-z),n=Math.ceil(length/9),l=length/n
  for(let k=0;k<n;k++){
   const t=(k+.5)/n,X=mix(x,u,t),Z=mix(z,v,t)
   // Follow the terrain at each vertex and never span a river with debris.
-  if(!deep&&district.wet.some(p=>districtContains(p,X,Z))&&!districtContains(district.island,X,Z))continue
+  if(district.wet.some(p=>districtContains(p,X,Z))&&!districtContains(district.island,X,Z))continue
   const seed=floor((X+732)*19+Z*353)
   ctx.projected(X,Z,m=>{
-    const r=rng(seed),dark=0x080910,iron=0x51362b
+    const r=rng(seed)
     const W=l*.5
-    if(deep){
-      // A real cut through the terrain. Concrete skin shears at a different
-      // angle from the soil bed; the exposed face fades to black below.
-      m.flat(0,-7.41,0,l+.012,7.35,0x040609,-4)
-      // Close both ends of each excavated span, including the two faces
-      // against the clinic. The soil folds back beneath the pavement.
-      for(const dir of [-1,1])if(dir<0?k===0:k===n-1){
-        const edge=dir*W,rand=rng(seed+41)
-        let prev
-        for(let i=0;i<=12;i++){
-          const z=(i-6)*.61,h=.041+rand()**3*.205,tear=rand()*.28
-          const section=[[edge+dir*(.27+tear),.039,z],[edge-dir*tear,h,z],
-            [edge-dir*tear,-.19-rand()*.21,z],[edge,-1.23-rand()*.62,z],[edge,-7.58,z]]
-          if(prev){
-            const colors=[0x494447,0x2d292a,0x2a2021,0x09080f]
-            for(let j=0;j<4;j++)m.quad(prev[j],section[j],section[j+1],prev[j+1],tint(colors[j],.78+rand()*.35),-4)
-            if(i%3===1){
-              const tip=[edge-dir*(.3+rand()*.48),-.42,z+.23]
-              m.beam(section[1],tip,.041,0x783c28,-4)
-              m.beam(tip,[tip[0]-.12*dir,-.9-rand(),z],.033,0x512d23,-4)
-            }
-          }
-          prev=section
-        }
-      }
-      for(const s of [-1,1]){
-        const count=11
-        let last
-        for(let i=0;i<=count;i++){
-          const a=(i/count-.5)*l,q=a+X,b=i===0||i===count
-          const d=3.423-.21*(sin(q*1.83+s)+1)-(b?0:r()*.77)
-          const cap=(b?.12:r()**3*.45+.052)
-          const pt=(u,h,f)=>[a+u,h,f*s]
-          const top=pt(0,.039,4.35+(b?0:r()*.82))
-          const edge=pt(0,cap,d),base=pt(b?0:r()*.17-.08,cap-.13-r()*.18,d+.014)
-          const cliff=pt(0,-.8-r()*.51,d+(b?.22:r()*.37))
-          const pit=pt(0,-4.88,d*.83),btm=pt(0,-7.54,d*.7)
-          if(last){
-            const [E,T,B,C,P,F]=last
-            const face=(a,b,c,d,top,bot)=>{
-             const pt=(v,k)=>m.point(v,k,-4,0,0)
-             pt(a,top);pt(b,top);pt(c,bot);pt(a,top);pt(c,bot);pt(d,bot)
-            }
-            const ink=tint(0x505054,.6+r()*.61)
-            face(T,top,edge,E,ink,tint(ink,.68))
-            face(E,edge,base,B,tint(0x494649,.76+r()*.41),0x242327)
-            face(B,base,cliff,C,tint(0x453731,.51+r()*.49),0x181418)
-            face(C,cliff,pit,P,0x17141a,0x050509)
-            face(P,pit,btm,F,0x050507,0x030304)
-            if(r()<.6){
-             const bend=pt(-r()*.62,-r()*.4,d-.46)
-             m.beam(E,bend,.039,0x72442c,-4)
-             m.beam(bend,pt(-r(),-r()*1.14-.433,d-r()*.93),.036,0x51311f,-4)
-            }
-            if(r()<.78){
-             const k=3.79+r()*.91
-             const p=pt(.65*r(),.15+r()*.26,k),b=pt(-.37,.114,k+.53)
-             m.tri(p,b,E,0x888684,21);m.tri(p,b,edge,0x575958,21)
-             m.tri(p,edge,E,0x3e3a32,6)
-            }
-          }
-          last=[edge,top,base,cliff,pit,btm]
-        }
-      }
-      return
-    }
     // The accessible side is +Z along every exterior contour. The surface
     // mask removes a seven metre strip of terrain behind this lip. Broken
     // utility lines and concrete layers hang in space over a second, lower
@@ -401,12 +294,8 @@ function passageLock(id,complete){
  }
 }
 
-// One loose battery on each approach. The liftback and compact are the
-// existing parked vehicles, so the hood, terminals and pickup share a pose.
-const bridgeCars=[
- {id:'south',x:29,z:-73,a:.06,shape:7},
- {id:'north',x:29,z:-93,a:.05,shape:0}
-]
+// Keep the bonnet, collision and loose battery on the same island approach.
+const bridgeCars=[{id:'south',x:29,z:-65,a:.06,shape:7}]
 function donorHood(m,shape,paint){
  const [w,L,,,h,,A]=coachwork[shape]
  const lip=A-.48,top=h+.84
@@ -427,14 +316,14 @@ function donorHood(m,shape,paint){
  m.box(.271,h+.104,A-d*.46,.593,.128,.449,0x3e4246,10)
  for(let i=0;i<6;i++)m.box(.09+i*.07,h+.173,A-d*.46,.037,.021,.34,0x727880)
 }
-function bridgePower(m,t,source,open){
+function bridgePower(m,t,source,open,seen){
  for(const car of bridgeCars){
   const {x,z,a,shape,id}=car,[,L,,,h,,A]=coachwork[shape]
   m.at(x,z,a,relief.grade(x,z)-.209)
   const b=(...args)=>m.box(...args)
   const u=-.428,v=(A-L)*.5
   b(u,h+.063,v,.484,.033,.345,0x16171b)
-  if(source===id)continue
+  if(source||open)continue
   b(u,h+.199,v,.423,.254,.293,0x363b3e,23)
   b(u,h+.323,v,.446,.048,.316,0xe8a72e)
   b(u,h+.206,v-.149,.363,.149,.013,0xb7b8ac)
@@ -443,12 +332,12 @@ function bridgePower(m,t,source,open){
    b(u+s*.112,h+.405,v,.026,.13,.025,0x272423)
   }
   b(u,h+.464,v,.249,.039,.037,0x272423)
-  if(!open&&!source)m.glint(u,h+.489,v)
+  if(seen)m.glint(u,h+.489,v)
  }
  m.at()
 }
 // The emergency reel moves the wreck 1.2 metres clear of the footway.
-function woodenRig(m,q){
+function woodenRig(m,q,powered=false,lit=false){
  const X=27.12,Z=-80.6,a=.076,h=relief.grade(X,Z)+.014
  const tr=(u,v)=>[X+u*cos(a)+v*sin(a),Z+v*cos(a)-u*sin(a)]
  const shift=.349-1.189*q
@@ -457,20 +346,28 @@ function woodenRig(m,q){
  m.at(X,Z,a,h)
  const iron=0x343838,paint=0xda8b27,steel=0x809099
  const box=(...v)=>m.box(...v)
- // The pendant and the lever operate the same reel from opposite banks.
+ // The pendant on the island side is the only control.
  const rail=shift+2.139
  m.beam([rail+.46,2.025,1.04],[rail,1.89,1.72],.055,iron)
  m.beam([rail,1.89,1.72],[rail,1.27,1.77],.034,iron)
  box(rail,1.194,1.794,.327,.614,.191,paint,23)
  box(rail,1.181,1.893,.239,.458,.028,iron)
- box(rail,1.317,1.917,.148,.096,.029,q===1?0x56ca98:0xff7c1c,-1)
- box(rail,1.099,1.961,.131,.112,.156,q===1?steel:0xb02b1a)
+ box(rail,1.317,1.917,.148,.096,.029,lit?0x56ca98:0x293734,lit?-1:10)
+ box(rail,1.099,1.961,.131,.112,.156,lit?0xff5322:0x742721,lit?-1:10)
+ if(lit)m.glow(rail,1.1,2.053,.29,0xff5620)
+ // The battery sits on the bent step below the two clamps.
+ box(rail,.353,1.91,.598,.068,.47,steel,23)
+ if(powered){
+   box(rail,.514,1.91,.423,.254,.293,0x363b3e,23)
+   box(rail,.662,1.91,.446,.048,.316,0xe8a72e)
+   box(rail,.512,2.061,.363,.149,.013,0xb7b8ac)
+ }
  for(const s of [-1,1]){
-   const v=[rail+s*.164,.711,1.886]
+   const v=[rail+s*.159,.711,1.91]
    m.beam([rail+s*.053,.904,1.803],v,.028,iron)
    m.beam(v,[rail+s*.22,.83,1.929],.048,s>0?0xc52c1e:steel)
+   if(powered)box(...v,.074,.054,.084,steel)
  }
- m.glow(rail,1.318,1.99,.436,q===1?0x56ca98:0xff6929)
  // Bedplate with a guarded electric motor on one side and geared drum.
  box(-5.272,.219,-2.841,1.34,.265,1.38,iron,23)
  for(const s of [-1,1]){
@@ -479,13 +376,6 @@ function woodenRig(m,q){
  }
  box(-5.69,.783,-2.813,.469,.778,.751,0xa34b2c,10)
  for(let i=0;i<8;i++)box(-5.694,.76,-3.14+i*.089,.495,.497,.021,iron)
- box(-5.431,1.379,-3.216,.123,1.14,.111,iron)
- box(-5.431,1.521,-3.28,.511,.609,.195,paint,23)
- box(-5.431,1.521,-3.393,.416,.507,.035,0x423e35)
- m.label(-5.431,1.72,-3.421,.363,.109,'ТЯГА','#eee5d7','#3a3230',PI,'enamel')
- box(-5.431,1.379,-3.451,.193,.109,.089,q===1?iron:0xad2921,10)
- box(-5.431,1.565,-3.434,.129,.058,.072,q===1?0x56ca98:0xff6e1d,-1)
- m.glow(-5.431,1.565,-3.49,.513,q===1?0x56ca98:0xff6226)
  const axis=(j,z,r)=>[-5.027+cos(j*PI/8+q*7.1)*r,.781+sin(j*PI/8+q*7.1)*r,z]
  for(let j=0;j<16;j++){
    m.quad(axis(j,-2.54,.224),axis(j+1,-2.54,.224),axis(j+1,-3.14,.224),axis(j,-3.14,.224),steel,10)
@@ -505,91 +395,5 @@ function woodenRig(m,q){
    const t=(q*5+k*.347)%1
    const x=shift+3.99+t*1.04,z=-1.24-.4*t
    m.glow(x,.1+.341*sin(PI*t),z,.094*(1-t),0xff8616)
- }
-}
-
-// The folded gangway and its control are beside the courtyard exit.
-const rescue={
- x:-242,z:-436,
- prepare(ctx){
-  const {x,z}=this
-  const gap=1.177
-  for(const [a,b] of [[-447,x-gap],[x+gap,-99]]){
-   for(let i=a;i<b;i+=4){
-    const w=min(4,b-i),mid=i+w/2
-    ctx.solid(mid,z,w,8.48,6).ground=relief.grade(mid,z)-1.4
-   }
-  }
-  // These boxes sit on terrain. An explicit sixth coordinate describes
-  // a suspended obstacle, which is intentionally walkable underneath.
-  const part=(u,v,w,d,h)=>Object.assign(ctx.solid(u,v,w,d,h),{ground:relief.grade(u,v)})
-  part(x,z,2*gap,7.75,3).rescue=true
-  for(let s of [-1,1])part(x+s*gap,z,.086,10,1.128).openRail=true
-  part(x,z-4.977,2.38,1.04,.854).rescue=true
-  ctx.wall(x-1.621,z-5.156,.602,.693,1.396)
-  ctx.spot(x-1.624,z-5.69,'jack','rescue')
-  ctx.job(x-1.62,z-5.156,m=>{
-   m.box(0,.147,0,.787,.29,.878,0x3c4041,10)
-   m.box(0,.78,0,.47,1.092,.571,0x947534,10)
-   m.box(0,1.11,0,.609,.652,.638,0xd18c2d)
-   m.box(0,1.126,-.33,.464,.514,.052,0x313431,10)
-   m.box(0,1.47,0,.677,.098,.71,0x97928a,10)
-   m.box(0,1.532,0,.661,.037,.73,0xdcdad4,3)
-   m.box(0,1.085,-.413,.051,.056,.197,0x2a2923)
-   m.box(0,1.085,-.501,.228,.076,.081,0xd54226)
-   m.label(0,1.288,-.359,.441,.125,'ТРАП','#e8d889','#433c30',PI)
-   m.label(0,.581,-.291,.405,.218,'МЧС','#f2f1e5','#164c68',PI)
-   m.shadow(0,.023,0,1.46,1.419)
-   for(let q=0;q<7;q++){
-    const P=k=>[k*.128,.063+.631*(k/7)**3,.28*k/7]
-    m.beam(P(q),P(q+1),.049,0x181616)
-   }
-  })
- },
- height(x,z){
-   const u=z-this.z
-   if(abs(x-this.x)>1.21||abs(u)>6.37)return 0
-   const base=relief.grade(this.x,this.z)
-   const top=.483+.016*clamp(floor((u+5.025)/2.43),0,3)
-   const deck=abs(u)<4.85?base+top:mix(base+(u<0?.488:.543),this.toe(u<0?-1:1),(abs(u)-4.85)/1.52)
-   return deck-relief.grade(x,z)
- },
- toe(s){
-   return relief.grade(this.x,this.z+s*6.37)+.037
- },
- draw(m,value){
-   const smooth=q=>q*q*(3-2*q)
-   const {x,z}=this
-   m.at(x,z,0,relief.grade(x,z))
-   const iron=0x56595b,caution=0xd59131,graphite=0x262a2e
-   // Four nested sections, staggered as the travelling beam takes load.
-   for(let j=0;j<4;j++){
-     const slide=smooth(clamp((value-.083*j)/.751))
-     const W=2.402-.077*j,start=-5.025+j*(.08+2.35*slide)
-     const h=.531-(3-j)*.016-(1-slide)*.197*j
-     m.box(0,h-.097,start+1.231,W,.191,2.526,iron,10)
-     if(j===3)m.box(0,h-.031,start+2.538,W,.062,.157,iron,10)
-     for(let q=0;q<9;q++){
-       m.box(0,h-.013,start+.124+q*.272,W-.136,.03,.239,q%3?0x77797c:0x878686,10)
-       for(let s of [-1,1])m.box(s*(W*.5-.161),h+.011,start+.124+q*.272,.195,.017,.154,(j+q)%2?caution:graphite)
-     }
-     for(const s of [-1,1]){
-       const u=(W*.5-.04)*s
-       m.box(u,h-.127,start+1.21,.126,.366,2.59,caution,-4)
-       m.box(u,h-.307,start+1.21,.193,.054,2.616,iron,-4)
-       m.box(u,h+.063,start+1.21,.141,.04,2.615,0xd4d7da,3)
-       const pole=(t,k)=>[u,h+.066+1.003*k,start+t+(1-k)*.478*(t-1.22)]
-       const k=smooth(clamp((value-.715)/.285))
-       for(const t of [.131,1.376,2.33])m.beam(pole(t,0),pole(t,k+.0001),.058,caution)
-       for(let f of [.52,1])m.beam(pole(.11,f*k),pole(2.36,f*k),.052,f===1?caution:iron)
-     }
-   }
-   for(let s of [-1,1]){
-     const a=s<0?1:smooth(clamp((value-.78)/.22))
-     if(a<.003)continue
-     const P=(u,t)=>[u,mix(s<0?.488:.543,this.toe(s)-relief.grade(x,z),t),s*(4.85+t*1.52*a)]
-     m.quad(P(-1.11,0),P(1.11,0),P(1.11,1),P(-1.11,1),0x6a6e71,10)
-     for(let j=0;j<7;j++)m.beam(P(-1.106,j/7),P(1.106,j/7),.033,j%3?graphite:caution)
-   }
  }
 }
