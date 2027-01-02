@@ -19112,9 +19112,18 @@ function createGame(){
  stage.onpointerup=stage.onpointercancel=()=>drag=null
  function flashPlace(s){
   if(!s||lastPlace==s)return
-  where.textContent=lastPlace=s;where.style.opacity=1;titleT=3
+  where.textContent=i18n.text(lastPlace=s);where.style.opacity=1;titleT=3
  }
- function say(s,d=3.35){lineT=d;caption.textContent=s}
+ let spoken=''
+ function say(s,d=3.35){lineT=d;caption.textContent=i18n.text(spoken=s)}
+ function refreshLanguage(){
+   if(caption.textContent)caption.textContent=i18n.text(spoken)
+   where.textContent=i18n.text(lastPlace)
+   guide.textContent=i18n.text(lastGuide)
+   $('torch').textContent=i18n.text(gallery?'Ближе':'Свет')
+   buttonHint.dataset.label=''
+   buttonHint.hidden=true
+ }
  function setPose(x,z,a,y=0){
   endReading();arrival=null
   Object.assign(P,{x,z,a,y:room?y:city.surface(x,z,city.grade(x,z))});stop();climbing=0;boom=1;angleZone=null;camA=a;phase=pan=pitch=viewT=manualT=0;cam=look=null
@@ -19199,7 +19208,7 @@ function createGame(){
    setPose(tel[0],tel[1]+2.32,0);dropped.add(tel[2]);tutorial=5
    say('Линия оборвалась.');flashPlace(memory.phone)
   }
-  $('torch').textContent='Свет';$('torch').classList.remove('active')
+  $('torch').textContent=i18n.text('Свет');$('torch').classList.remove('active')
   stream(true)
  }
  function skipIntro(){
@@ -19579,12 +19588,12 @@ function createGame(){
      room='';inside=null;P.lamp=false
      gallery.view.update(0,0,0,say)
      cam=null;stream(true);flashPlace('Маяк   ·   Смотровая площадка')
-     $('torch').textContent='Ближе'
+     $('torch').textContent=i18n.text('Ближе')
    }else{
      room='tower';inside=gallery.inside
      const {a,lamp}=gallery.view.savedCamera
      setPose(gallery.x,gallery.z,a+PI);P.lamp=lamp;gallery=null
-     $('torch').textContent='Свет';flashPlace(names.tower)
+     $('torch').textContent=i18n.text('Свет');flashPlace(names.tower)
    }
    signal=vision=echoT=0;target=null;busy=false;$('black').style.opacity=0
  }
@@ -19682,13 +19691,13 @@ function createGame(){
    play(n,1)
    if(!heldNote||heldNote===n){
     heldNote=n;key.classList.add('down')
-    out.textContent='Клавиша запала.'
+    out.textContent=i18n.text('Клавиша запала.')
     return
    }
    play(heldNote,.66)
    if(!memory.wireFound||memory.resonance){
      heldNote=0;panel.querySelector('.down').classList.remove('down')
-     out.textContent=memory.resonance?'Теперь это просто старое пианино.':'На вахте что-то дребезжит.'
+     out.textContent=i18n.text(memory.resonance?'Теперь это просто старое пианино.':'На вахте что-то дребезжит.')
      sound.fx('duty',.73,.45);return
    }
    memory.waitingPair=min(n,heldNote)*10+max(n,heldNote)
@@ -19963,7 +19972,7 @@ function createGame(){
    else if(id==='mobile')sound.fx('mobile')
    else if(id==='glass'){
      const display=$('handheld')
-     display.innerHTML='<div class="glassNote"><b>'+script+'</b></div>'
+     display.innerHTML='<div class="glassNote"><b>'+i18n.text(script)+'</b></div>'
      display.hidden=false
      sound.fx('click')
    }else sound.fx('interference',0,.54)
@@ -20082,7 +20091,7 @@ function createGame(){
    const out=panel.querySelector('output')
    if(a==='trip-issue'){
      if(tripKeys.length<4){
-       out.textContent='Четыре окошка. Одно за другим.'
+       out.textContent=i18n.text('Четыре окошка. Одно за другим.')
        return
      }
      const miss=returnTrip.route().findIndex((n,i)=>tripKeys[i]!==n)
@@ -20093,13 +20102,13 @@ function createGame(){
        return
      }
      sound.fx('locked')
-     out.textContent=miss===0?'Короткий гудок. Даже первая лампочка не загорелась.':
-       'Что-то щёлкнуло внутри. Последняя лампочка погасла.'
+     out.textContent=i18n.text(miss===0?'Короткий гудок. Даже первая лампочка не загорелась.':
+       'Что-то щёлкнуло внутри. Последняя лампочка погасла.')
      tripKeys.length=miss
    }else{
      if(a==='trip-undo')tripKeys.pop()
      else if(tripKeys.length<4)tripKeys.push(+a.slice(5))
-     out.textContent=tripKeys.length===4?'Все четыре окошка светятся.':'Внутри переставляются шестерёнки.'
+     out.textContent=i18n.text(tripKeys.length===4?'Все четыре окошка светятся.':'Внутри переставляются шестерёнки.')
    }
    stampTrip()
  }
@@ -20147,11 +20156,11 @@ function createGame(){
      tumblers[i]=(tumblers[i]+1)%10
      const key=panel.querySelector('[data-act="'+a+'"]')
      key.querySelector('span').textContent=tumblers[i]
-     key.setAttribute('aria-label','Разряд '+(i+1)+' · '+tumblers[i])
+     key.setAttribute('aria-label',i18n.text('Разряд')+' '+(i+1)+' · '+tumblers[i])
      sound.fx('click',.3*(i-1),.6)
    }else if(!hallPhoto.rows.every((row,i)=>hallPhoto.bare[row-1].length===tumblers[i])){
      sound.fx('locked')
-     panel.querySelector('output').textContent='Не вышло. Трос даже не дрогнул.'
+     panel.querySelector('output').textContent=i18n.text('Не вышло. Трос даже не дрогнул.')
    }else{
      releaseSeat()
    }
@@ -20804,7 +20813,7 @@ function createGame(){
  let reading=null
  function endReading(){
    if(!reading)return
-   if(caption.textContent===reading.text)say('',0)
+   if(spoken===reading.text)say('',0)
    reading=null;caption.classList.remove('reading')
  }
  function study(s,text,seconds){
@@ -20902,7 +20911,7 @@ function createGame(){
      gallery={deck:true,watch:target.fleet,view:islandView(P,target)}
      P.lamp=false;flashPlace(target.fleet?'Набережная исторического флота':'Вид на остров Канта')
     }
-    $('torch').textContent=gallery?'Ближе':'Свет'
+    $('torch').textContent=i18n.text(gallery?'Ближе':'Свет')
     signal=0;target=null;buttonHint.hidden=true
     return
    }
@@ -21253,6 +21262,7 @@ function createGame(){
   }catch(e){console.error(e);busy=false;endPreview();$('replayList').before('Не удалось открыть сцену. Попробуйте ещё раз.')}
  }
  function command(a){
+  if(a==='language'){refreshLanguage();return}
   if(page==='references')return
   if(a==='tool-notes'){references.open();return}
   if(page==='workbench'&&(a==='leave-work'||a.startsWith('tool-'))){bench.command(a);return}
@@ -21351,7 +21361,7 @@ function createGame(){
     if(!sheet.hasChildNodes())sheet.innerHTML=pairLabels
     sheet.hidden=!sheet.hidden
     toggle.setAttribute('aria-expanded',String(!sheet.hidden))
-    toggle.querySelector('span').textContent=sheet.hidden?'Подсмотреть ноты':'Убрать ноты'
+    toggle.querySelector('span').textContent=i18n.text(sheet.hidden?'Подсмотреть ноты':'Убрать ноты')
     sound.fx('paper')
     return
   }
@@ -21379,9 +21389,9 @@ function createGame(){
     if(!canvas)return
     const reverse=canvas.dataset.back!=='yes'
     canvas.dataset.back=reverse?'yes':'no'
-    canvas.setAttribute('aria-label',reverse?'План двора дежурного, шкаф № 13 справа от баков, слева от спасательного круга':'Афиша «Ласточка»')
+    canvas.setAttribute('aria-label',i18n.text(reverse?'План двора дежурного, шкаф № 13 справа от баков, слева от спасательного круга':'Афиша «Ласточка»'))
     paperArt(reverse?'boat-back':'boat',canvas)
-    panel.querySelector('.reversePaper').textContent=reverse?'Лицевая сторона　·　R':'Перевернуть афишу　·　R'
+    panel.querySelector('.reversePaper').textContent=i18n.text(reverse?'Лицевая сторона　·　R':'Перевернуть афишу　·　R')
     if(reverse&&returnPage!=='book'&&!memory.sawPlan){memory.sawPlan=true;write(saveKey,memory)}
     if(!matchMedia('(prefers-reduced-motion: reduce)').matches)
       canvas.animate([{transform:'perspective(680px) rotateY('+(reverse?-84:84)+'deg)'},{transform:'perspective(680px) rotateY(0deg)'}],{duration:270,easing:'ease-out'})
@@ -21417,7 +21427,7 @@ function createGame(){
   if(a.startsWith('use-')&&page=='fit'){
     const id=a.slice(4),socket=sockets[room]
     if(!socket||id!==socket[2]||!remaining().includes(id)){
-      $('rejection').textContent='Не подходит. Здесь другой след.';sound.fx('locked');return
+      $('rejection').textContent=i18n.text('Не подходит. Здесь другой след.');sound.fx('locked');return
     }
     bench.open(room,socket[0],()=>{
       if(!memory.slots.includes(room))memory.slots.push(room)
@@ -21669,7 +21679,7 @@ function createGame(){
    }
    if(!target&&!room&&abs(strideSpeed)<2.4)target=viaduct.overlook(P)
    if(target){
-    if(caption.textContent==='Здесь ничего нет.')say('',0)
+    if(spoken==='Здесь ничего нет.')say('',0)
     let label={glass:'Достать зеркальце',chart:'Взять план города',lineTest:'Поднять трубку',cloak:memory.resonance?'Прочитать записку':'Открыть шкафчик',piano:'Играть на пианино',score:'Прочитать партию',inspect:'Осмотреть',gallery:'Подняться на смотровую',enter:'Войти · '+names[target.id],phone:rehearsal?'Снять трубку':'Снять трубку · Сохранить',down:'Спуститься',exit:'Выйти',detail:'Рассмотреть плакат',note:'Прочитать',paper:target.id=='car'?'Открыть бардачок':'Рассмотреть',blocked:'Осмотреть',yard:'Осмотреть',locked:'Открыть дверь',final:'Прослушать запись'}[target.kind]
     if(target.kind==='battery')label=memory.winchSeen?'Снять аккумулятор':'Осмотреть под капотом'
     if(target.kind==='winch')label=memory.winchReady?'Нажать кнопку лебёдки':memory.winchBattery?'Установить аккумулятор':'Осмотреть пульт лебёдки'
@@ -21716,7 +21726,7 @@ function createGame(){
     }
     if(target.kind==='story'&&target.id!=='loft'&&memory.found.includes(target.id))label='Перечитать · '+archive[target.id][0]
     if(target.kind==='exit'&&visits[room]?.[1]===null)label='Вернуться · '+names[visits[room][2]]
-    if(buttonHint.dataset.label!=label){buttonHint.dataset.label=label;buttonHint.innerHTML='<kbd>E</kbd>'+label}
+    if(buttonHint.dataset.label!=label){buttonHint.dataset.label=label;buttonHint.innerHTML='<kbd>E</kbd>'+i18n.text(label)}
    }
    buttonHint.hidden=!target
  }
@@ -23319,7 +23329,7 @@ function createGame(){
    signalTime+=dt
    dt=min(dt,.06)
    time+=dt
-   if((lineT-=dt)<0&&caption.textContent)caption.textContent=''
+   if((lineT-=dt)<0&&caption.textContent)caption.textContent=spoken=''
    if((titleT-=dt)<0)where.style.opacity=0
    if(take){
      directFrame(dt);sound.update(dt,inside?.acoustics||room||weatherZone,0,room);paint(dt)
@@ -23380,9 +23390,9 @@ function createGame(){
      }
     }
     if(buttonHint.dataset.label!=='descend'){
-     buttonHint.dataset.label='descend';buttonHint.innerHTML='<kbd>E</kbd>'+(gallery.deck?'Отойти от перил':'Спуститься')
+     buttonHint.dataset.label='descend';buttonHint.innerHTML='<kbd>E</kbd>'+i18n.text(gallery.deck?'Отойти от перил':'Спуститься')
      buttonHint.hidden=false
-     guide.textContent=lastGuide='Потяните за экран или используйте стрелки    ·    F — приблизить'
+     guide.textContent=i18n.text(lastGuide='Потяните за экран или используйте стрелки    ·    F — приблизить')
      $('radio').style.opacity=0
     }
    }else if(scene=='play'&&!busy){
@@ -23395,7 +23405,7 @@ function createGame(){
     }
     if(preview)return
     if(reading){
-      if(lineT<=0||caption.textContent!==reading.text||room!==reading.room||
+      if(lineT<=0||spoken!==reading.text||room!==reading.room||
         hypot(P.x-reading.x,P.z-reading.z)>.22||abs(P.a-reading.a)>.1||drag||
         abs(mx)+abs(my)>.12||['KeyW','KeyS','KeyA','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].some(k=>keys.has(k))){
           endReading()
@@ -23439,7 +23449,7 @@ function createGame(){
     idle=idleMotion(idle,dt,waiting,!room)
     discover()
     let help=tutorial>0?(tutorial>7?'W S  —  шаг     ·     A D  —  поворот     ·     Shift  —  бег':'E  —  действие     ·     F  —  свет     ·     J  —  блокнот'):''
-    if(help!=lastGuide)guide.textContent=lastGuide=help
+    if(help!=lastGuide)guide.textContent=i18n.text(lastGuide=help)
    }
    $('hud').classList.toggle('sequence',!!pulling)
    sound.story(memory.passages.length*.5)

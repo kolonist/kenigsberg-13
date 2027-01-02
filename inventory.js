@@ -244,7 +244,7 @@ function evidence(gpu){
     drag=null
     if(keepsakes[obj]){
       if(cos(pitch)<-.75)nightShift.stamp(obj)
-      else $('pairNote').textContent=note(obj)
+      else $('pairNote').textContent=i18n.text(note(obj))
     }
   }
   pad.onwheel=e=>{e.preventDefault();zoom=clamp(zoom-e.deltaY*.0027,.63,1.45)}
@@ -319,7 +319,7 @@ function evidence(gpu){
    }
    contact=now;resonance=kind
    if(kind==='lost'){
-     sound.fx('click');hint.textContent='Шорох пропал. Похоже, они друг друга не слышат.';return
+     sound.fx('click');hint.textContent=i18n.text('Шорох пропал. Похоже, они друг друга не слышат.');return
    }
    // The line answers the most recently completed pair. Keep the dates
    // and order of all notebook entries intact, including on an old save.
@@ -328,8 +328,8 @@ function evidence(gpu){
    const ok=write(saveKey,memory)
    sound.fx(kind==='hell'?'behind':'signal',.43)
    sound.cue(kind==='hell'?'vault':'open',7.4)
-   hint.textContent=(kind==='hell'?'Нитка натянулась. Слышу шаги. На печати проступила ещё одна бороздка.':
-     'Трещит стекло. В отверстиях вместо звёзд загорелись окна.')+(ok?'':' Только до перезагрузки.')
+   hint.textContent=i18n.text((kind==='hell'?'Нитка натянулась. Слышу шаги. На печати проступила ещё одна бороздка.':
+     'Трещит стекло. В отверстиях вместо звёзд загорелись окна.')+(ok?'':' Только до перезагрузки.'))
  }
  return {draw,show,compare,connect,pair(id){
     if(id!==obj&&memory.pocket.includes(obj)&&memory.pocket.includes(id))show(obj,'bag',id)
@@ -340,10 +340,10 @@ function evidence(gpu){
        const reverse=Math.cos(pitch)>0
        spin=reverse?PI:2*PI;twist=0
        if(reverse)nightShift.stamp(obj)
-       else $('pairNote').textContent=note(obj)
+       else $('pairNote').textContent=i18n.text(note(obj))
      }else spin=pitch+PI
      hold=Infinity
-   },zoom(){zoom=zoom>1?1:1.39;panel.querySelector('[data-act=zoom]').textContent=zoom>1?'Отдалить':'Приблизить'}}
+   },zoom(){zoom=zoom>1?1:1.39;panel.querySelector('[data-act=zoom]').textContent=i18n.text(zoom>1?'Отдалить':'Приблизить')}}
 }
 // Documents keep their own progress flags. Reading a copy never calls the
 // street trigger, awards a second item or changes the order of paired relics.

@@ -20,6 +20,8 @@ function write(key,value){
  try{localStorage.setItem(key,JSON.stringify(value));return true}catch{return false}
 }
 let pref={volume:.85,music:.78,muted:false,quality:'auto',fps:false,...read(saveKey+'.sound',{})}
+const i18n=createLanguage(pref)
+i18n.refresh()
 const qualityNames=['Минимум','Низкая','Экономная','Средняя','Высокая','Улучшенная','Максимум']
 // Older browsers may still have the original two manual presets saved.
 function manualStep(mode){
@@ -34,7 +36,7 @@ let memory=loadWalk(),game=null,page='home',returnPage='home',busy=false,activeI
 function updateVolumeButton(){
  const button=$('volume'),enabled=sound.enabled()
  button.classList.toggle('muted',!enabled)
- button.title=enabled?'Выключить звук':'Включить звук'
+ button.title=i18n.text(enabled?'Выключить звук':'Включить звук')
  button.setAttribute('aria-label',button.title)
 }
 sound.onstatechange=updateVolumeButton
@@ -82,7 +84,7 @@ function selectIndex(i){
  return list[activeIndex]
 }
 function overlay(id,html){
- page=id;panel.innerHTML=html;panel.hidden=false;panel.scrollTop=0;$('hud').hidden=true
+ page=id;panel.innerHTML=html;i18n.render(panel);panel.hidden=false;panel.scrollTop=0;$('hud').hidden=true
  game?.stop();selectIndex(0)
 }
 function simple(id,title,content){overlay(id,'<div class="panel"><h2>'+title+'</h2>'+content+'</div>')}
@@ -97,7 +99,7 @@ function mainMenu(){
  ...(memory.phone?[['continue','Продолжить']]:hasProgress()?[['continue','Вернуться к машине']]:[]),
  ['new','Новая прогулка'],...(memory.found.length||memory.score?[['book','Блокнот']]:[]),['controls','Управление'],['settings','Настройки'],
  ...(unlocked?[['trial','Режим разработчика']]:[])
- ]);splash.hidden=$('utils').hidden=false;$('cinema').hidden=$('hud').hidden=true;$('captions').textContent=''
+ ]);i18n.render(home);splash.hidden=$('utils').hidden=false;$('cinema').hidden=$('hud').hidden=true;$('captions').textContent=''
  selectIndex(0)
 }
 function pause(){
@@ -143,7 +145,10 @@ function controls(){
 function settings(){
  function range(k,title){return '<label class="row">'+title+'<input type="range" min="0" max="1" step=".01" data-set="'+k+'" value="'+pref[k]+'"></label>'}
  const levels=[['auto','Автоматически'],...qualityNames.map((name,i)=>[String(i+1),stepLabel(i+1)+' · '+name])]
- simple('settings','Настройки',range('volume','Общий звук')+
+ const language='<label class="row">Язык<select data-set="language">'+
+   ['ru','en'].map(code=>'<option lang="'+code+'" value="'+code+'" '+(pref.language===code?'selected':'')+'>'+(code==='ru'?'Русский':'English')+'</option>').join('')+
+   '</select></label>'
+ simple('settings','Настройки',language+range('volume','Общий звук')+
  range('music','Музыка')+'<label class="row">Графика<select data-set="quality">'+levels.map(([k,v])=>'<option value="'+k+'" '+(pref.quality===k?'selected':'')+'>'+v+'</option>').join('')+'</select></label>'+
  '<label class="row fps-switch">Счётчик FPS<input type="checkbox" role="switch" data-set="fps" '+(pref.fps?'checked':'')+'></label>'+
  '<p>В блокноте остаются прочитанные объявления. Записки можно перечитать в сумке. Сохранения хранятся в этом браузере.</p>'+back)
@@ -163,7 +168,7 @@ const fpsMeter=(()=>{
    if(box.hidden){
      start=now;frames=previous=peaks.length=0
      box.hidden=false
-     rate.textContent='— FPS';peak.textContent='Макс. за 3 с · — мс'
+     rate.textContent='— FPS';peak.textContent=i18n.text('Макс. за 3 с · — мс')
      peak.classList.remove('slow')
    }else if(now>last){
      const gap=now-last
@@ -178,7 +183,7 @@ const fpsMeter=(()=>{
        start=now;frames=0
      }
      if(refresh||gap>=40&&gap===peaks[0].gap){
-       const text='Макс. за 3 с · '+Math.round(peaks[0].gap)+' мс'
+       const text=i18n.text('Макс. за 3 с · '+Math.round(peaks[0].gap)+' мс')
        if(peak.textContent!==text)peak.textContent=text
        peak.classList.toggle('slow',peaks[0].gap>=40)
      }
@@ -187,8 +192,8 @@ const fpsMeter=(()=>{
    if(previous===factor&&selection===pref.quality&&width===stage.width&&height===stage.height)return
    previous=factor;selection=pref.quality;width=stage.width;height=stage.height
    const manual=manualStep(selection),step=manual||adaptive.step
-   mode.textContent=(manual?'Вручную ':'Авто ')+stepLabel(step)
-   detail.textContent=qualityNames[step-1]+' · '+width+'×'+height
+   mode.textContent=i18n.text(manual?'Вручную ':'Авто ')+stepLabel(step)
+   detail.textContent=i18n.text(qualityNames[step-1])+' · '+width+'×'+height
  }
  return {reset,update}
 })()
@@ -218,7 +223,7 @@ graphics.then(({font:src})=>{
 function preheat(){return Promise.all(assets.map(loadScript))}
 function problem(e){
  console.error(e);busy=false;$('black').style.opacity=0
- simple('error','Ошибка','<p id="issue"></p>'+button('home','В главное меню'));$('issue').textContent=e.message
+ simple('error','Ошибка','<p id="issue"></p>'+button('home','В главное меню'));$('issue').textContent=i18n.text(e.message)
 }
 async function start(fresh,trial=false){
  if(busy)return
@@ -292,6 +297,20 @@ document.addEventListener('click',e=>{let b=e.target.closest('[data-act]');if(b)
 document.addEventListener('input',e=>{
  const k=e.target.dataset.set
  if(!k)return
+ if(k==='language'){
+   const language=e.target.value
+   if(!['ru','en'].includes(language)||pref.language===language)return
+   pref.language=language
+   write(saveKey+'.sound',pref)
+   i18n.refresh()
+   updateVolumeButton()
+   fpsMeter.reset()
+   game?.command('language')
+   if(scene==='menu')mainMenu()
+   settings()
+   panel.querySelector('[data-set="language"]').focus({preventScroll:true})
+   return
+ }
  if(k==='fps'){
    pref.fps=e.target.checked
    write(saveKey+'.sound',pref)

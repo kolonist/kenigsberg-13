@@ -131,7 +131,7 @@ const negatives=(()=>{
        c.onpointerdown=e=>{c.setPointerCapture(e.pointerId);lens(e)}
        c.onpointermove=e=>{if(c.hasPointerCapture(e.pointerId))lens(e)}
      }
-   }).catch(()=>{drawing.textContent='Не удалось загрузить фотографии. Откройте конверт ещё раз.';pending=null})
+   }).catch(()=>{drawing.textContent=i18n.text('Не удалось загрузить фотографии. Откройте конверт ещё раз.');pending=null})
  }
  function paper(m,point){
    if(!plates&&typeof document!=='undefined')return

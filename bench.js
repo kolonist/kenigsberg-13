@@ -23,6 +23,7 @@ const references=(()=>{
   page='references'
   panel.insertAdjacentHTML('beforeend','<section class="referenceSheets"><div class="foot">'+button('back','Вернуться')+'</div>'+
    docs.map(([title,place,type,body])=>'<article><small>'+place+' · '+type+'</small><h3>'+title+'</h3><p>'+body+'</p></article>').join('')+'</section>')
+  i18n.render(panel.lastElementChild)
   panel.scrollTop=0;selectIndex(0);sound.fx('paper')
  }
  function close(){
@@ -44,7 +45,7 @@ const bench=(()=>{
  function draw(index=0){
   const {tool,title,state}=active
   simple('workbench',title,'<div class="workface">'+tool.view(state)+'</div><p role="status" id="reading"></p><div class="foot">'+references.buttonFor(active.id)+back+'</div>')
-  $('reading').textContent=state.msg||''
+  $('reading').textContent=i18n.text(state.msg||'')
   selectIndex(Math.min(index,Math.max(0,panel.querySelectorAll('.workface button').length-1)))
   continueWork()
  }

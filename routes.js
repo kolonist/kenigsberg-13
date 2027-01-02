@@ -263,7 +263,7 @@ function passageLock(id,complete){
    const glass=panel.querySelector('[data-act="dial-glass"]')
    if(!glass)return
    const reflected=panel.querySelector('.fold').classList.toggle('reflected')
-   glass.textContent=reflected?'Убрать зеркальце':'Поднести зеркальце'
+   glass.textContent=i18n.text(reflected?'Убрать зеркальце':'Поднести зеркальце')
    glass.setAttribute('aria-pressed',String(reflected))
    sound.fx('click');return
   }
@@ -273,16 +273,17 @@ function passageLock(id,complete){
      fold.innerHTML=vault?imprint.map(icon).join('')+'<b>КБ ·</b>':strip;fold.hidden=false
      if(vault&&memory.found.includes('mirror'))
        fold.insertAdjacentHTML('afterend','<button class="consult" data-act="dial-glass" aria-pressed="false">Поднести зеркальце</button>')
-     link.textContent='Убрать в блокнот'
+     i18n.render(fold.parentNode)
+     link.textContent=i18n.text('Убрать в блокнот')
    }else{
      panel.querySelector('[data-act="dial-glass"]')?.remove()
      fold.classList.remove('reflected')
-     fold.hidden=true;fold.innerHTML='';link.textContent=hint
+     fold.hidden=true;fold.innerHTML='';link.textContent=i18n.text(hint)
    }
    link.setAttribute('aria-expanded',String(!fold.hidden))
    sound.fx('paper');return
   }
-  if(k==='reset'){combination.length=0;dials.fill(0);show();line.textContent=help;return}
+  if(k==='reset'){combination.length=0;dials.fill(0);show();line.textContent=i18n.text(help);return}
   const i=+k
   if(![0,1,2].includes(i))return
   sound.fx('key')
@@ -295,16 +296,16 @@ function passageLock(id,complete){
   }
   show()
   if(vault?combination.join('')===key.join(''):dials.join('')==='213'){
-    if(!seen){line.textContent=vault?'Щёлкнуло… Без печати не повернуть.':'Щёлкнуло. Из паза выдвинулись три тонких штифта. И тут же ушли обратно.';return}
+    if(!seen){line.textContent=i18n.text(vault?'Щёлкнуло… Без печати не повернуть.':'Щёлкнуло. Из паза выдвинулись три тонких штифта. И тут же ушли обратно.');return}
     complete();return
   }
   if(vault&&combination.length===4){
     sound.fx('locked')
-    line.textContent=seen&&combination.join('')===imprint.join('')?
+    line.textContent=i18n.text(seen&&combination.join('')===imprint.join('')?
       'Странно… Даже буквы на бумаге смотрят не в ту сторону.':
-      'Что-то скребёт за кладкой. Кнопки отскочили.'
+      'Что-то скребёт за кладкой. Кнопки отскочили.')
   }
-  else line.textContent=help
+  else line.textContent=i18n.text(help)
  }
 }
 

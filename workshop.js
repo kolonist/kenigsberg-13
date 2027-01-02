@@ -49,7 +49,7 @@ const workshop=(()=>{
     plate.setAttribute('opacity',Math.min(1,(t/7)**2))
     fog.setAttribute('opacity',Math.min(1,Math.max(0,(t-9)/2)))
     hand.setAttribute('transform',`rotate(${24*t} 314 76)`)
-    clock.textContent=t.toFixed(1).replace('.',',')+' с'
+    clock.textContent=pref.language==='en'?t.toFixed(1)+' s':t.toFixed(1).replace('.',',')+' с'
    }
    function tick(){advance();if(s.elapsed<15000)frame=requestAnimationFrame(tick)}
    tick()

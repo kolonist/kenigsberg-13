@@ -2,6 +2,9 @@
 // A single print master for the atlas and for the inspection view. Paper units
 // are 420 x 630. The atlas stretches the square upload back onto a 2:3 quad.
 function paperArt(id,canvas) {
+  // Static street posters keep their original print. Inspection copies follow settings.
+  const copy=canvas.dataset?.paper||canvas.dataset?.copy
+  const local=copy?i18n.text:s=>s
   const c=canvas.getContext('2d',{willReadFrequently:true}), w=canvas.width, h=canvas.height, tau=Math.PI*2;
   let seed=137;
   for(const s of id) seed=(Math.imul(seed,31)+s.charCodeAt(0))>>>0;
@@ -21,7 +24,7 @@ function paperArt(id,canvas) {
   function disc(x,y,r,k,line=0){c.beginPath();c.arc(x,y,r,0,tau);if(line){c.lineWidth=line;c.strokeStyle=k;c.stroke()}else{c.fillStyle=k;c.fill()}}
   function path(d,k,line=0){const p=new Path2D(d);if(line){c.lineWidth=line;c.strokeStyle=k;c.stroke(p)}else{c.fillStyle=k;c.fill(p)}}
   const text=(s,y,size,k=K,font='h',width=366,x=210,align='center')=>{
-    c.font=face[font].replace('@',size);c.fillStyle=k;c.textAlign=align;c.textBaseline='middle';c.fillText(s,x,y,width);
+    c.font=face[font].replace('@',size);c.fillStyle=k;c.textAlign=align;c.textBaseline='middle';c.fillText(local(s),x,y,width);
   };
   const at=(x,y,a,fn,scale=1)=>{c.save();c.translate(x,y);c.rotate(a);c.scale(scale,scale);fn();c.restore()};
   const grad=(y,Y,a,b)=>{const g=c.createLinearGradient(0,y,0,Y);g.addColorStop(0,a);g.addColorStop(1,b);return g};
@@ -677,7 +680,7 @@ function paperArt(id,canvas) {
        at(63+(3-i)*64,40,.016*i,()=>path(d,D,3))
       // The matrix reads КБ. Ink on the diary page reverses the mark,
       // including the notch on the edge nearest the first punch.
-      at(368,59,-.035,()=>{c.scale(-1,1);c.fillStyle=D;c.font='bold 23px Georgia';c.textAlign='left';c.fillText('КБ',0,8)})
+      at(368,59,-.035,()=>{c.scale(-1,1);c.fillStyle=D;c.font='bold 23px Georgia';c.textAlign='left';c.fillText(local('КБ'),0,8)})
       disc(311,61,4,D)
       for(let i=0;i<3;i++)path('M70 '+(476+i*14)+' q18 -10 36 0 t36 0 t36 0 t36 0 t36 0 t36 0 t36 0 t36 0',R,3);
       text('Под руслом',566,28,K,'i');silverMark(354,446,34);break;
@@ -846,12 +849,12 @@ function paperArt(id,canvas) {
         rules(59,18,30,'#3460944d',0,420);rect(41,0,1.3,630,'#b52f3066')
         disc(205,27,6,'#675638');disc(206,26,3,K)
       }else{
-        frame(D);frame(D,1,24);text(type.toUpperCase(),66,34,D,'h')
+        frame(D);frame(D,1,24);text(local(type).toUpperCase(),66,34,D,'h')
         ln(D,1.5,35,102,385,102);perforate(493,D)
       }
       const ink=hand?'#283c72':K,font=hand?'i':'m',size=hand?23:19
       text(title,hand?107:138,hand?30:24,ink,hand?'i':'h',322)
-      const words=body.split('\n')[0].split(' ')
+      const words=local(body).split('\n')[0].split(' ')
       c.font=face[font].replace('@',size)
       let y=hand?168:196,line=''
       function row(){
@@ -912,7 +915,7 @@ function paperArt(id,canvas) {
           text('К А Л И Н И Н Г Р А Д',524,31,k,'h');text(title,567,23,k,'i');
           stamp('01  •  01',305,90,-.197,127,21,C);text('ЭПРОНОВСКАЯ, 33   •   ЧЕРДАК',599,12,k,'m');
         }else{
-          text(place.toUpperCase(),61,29,k,'h',338);ln(k,1,37,93,382,93);
+          text(local(place).toUpperCase(),61,29,k,'h',338);ln(k,1,37,93,382,93);
           grid(34,112,351,284,'#475e5c27',15);
           at(210,264,(rand()-.5)*.24,()=>{
             rect(-149,-117,304,231,'#331a133b');rect(-154,-123,304,231,W);
@@ -978,7 +981,7 @@ function tapeTransport(canvas){
       g.restore()
     }
     g.restore()
-    btn.textContent=t<0?'↺   Повторить  ·  R':('00:'+String(Math.floor(t)).padStart(2,'0')+'    ↺    '+(t>=13.5?'Ещё раз':'Сначала')+'  ·  R')
+    btn.textContent=i18n.text(t<0?'↺   Повторить  ·  R':('00:'+String(Math.floor(t)).padStart(2,'0')+'    ↺    '+(t>=13.5?'Ещё раз':'Сначала')+'  ·  R'))
   }
   tick()
 }
@@ -999,7 +1002,7 @@ function paperView(id,foot='',atSource=false) {
       if(id==='console')tapeTransport(canvas)
     }
   },0);
-  const exhibit=id==='police'?'<button type="button" class="recorder" data-act="recorder" aria-label="Запись с моста. Пауза или продолжение"><video src="exhibit.mp4?v=1436132aabaf788c" muted autoplay playsinline loop></video><span>Ⅱ　·　R</span></button>':'';
+  const exhibit=id==='police'?'<button type="button" class="recorder" data-act="recorder" aria-label="Запись с моста. Пауза или продолжение"><video src="exhibit.mp4?v=11ce50bcdbe25830" muted autoplay playsinline loop></video><span>Ⅱ　·　R</span></button>':'';
   const tape=id==='console'?'<button type="button" class="tapeReplay" data-act="recorder" aria-label="Перемотать и воспроизвести с начала">↺　·　R</button>':''
   return '<article class="paperArt '+mode+'"><div class="paperImage"><canvas width="720" height="1080" data-paper="'+id+'" aria-label="'+type+' — '+title+'"></canvas>'+exhibit+tape+'</div>'+
     '<div class="paperWords"><div class="paperMeta"><strong>'+type+'</strong><span>'+place+'</span></div><h3>'+title+'</h3>'+

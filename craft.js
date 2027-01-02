@@ -172,7 +172,7 @@ Object.assign(workshop,{
     <rect x="7" y="26" width="106" height="70" rx="8" fill="#224769" stroke="${s.bag===i?'#ffd89c':'#7199ab'}" stroke-width="3"/>
     <path d="M25 27V95M95 27V95" stroke="#563825" stroke-width="10"/>
     ${s.bag===i&&s.under?(i===2&&!s.found?'<path fill="#f3c369" fill-rule="evenodd" d="M45 47L54 54H65L74 47V63H108V76H103V70H99V67H74C69 82 45 80 45 64ZM55 64a5 5 0 1 0 10 0a5 5 0 1 0 -10 0"/><path d="M95 50V80" stroke="#563825" stroke-width="10"/>':''):
-    `<g transform="rotate(${i*14-17} 60 33)"><path d="M60 13V38" stroke="#c1b695"/><rect x="43" y="36" width="34" height="39" fill="#dac795"/><text x="60" y="64" font-size="24" text-anchor="middle" fill="#342d26">${'ЖБЖ'[i]}</text><ellipse cx="57" cy="64" rx="13" ry="9" fill="#817052" opacity=".37"/></g>`}
+    `<g transform="rotate(${i*14-17} 60 33)"><path d="M60 13V38" stroke="#c1b695"/><rect x="43" y="36" width="34" height="39" fill="#dac795"/><text lang="ru" x="60" y="64" font-size="24" text-anchor="middle" fill="#342d26">${'ЖБЖ'[i]}</text><ellipse cx="57" cy="64" rx="13" ry="9" fill="#817052" opacity=".37"/></g>`}
     </g>`),many(3,i=>spot(60+120*i,106,360,125,key('case'+i,i+1,s.bag===i))))
    return panel(bags+(s.bag<0?'С бирок течёт вода.':
     (s.checked?slip(['На коже ни пятнышка.','Ручка обмотана бечёвкой.','В шве застряла рыжая кошачья шерсть.'][s.bag]):'')+

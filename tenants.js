@@ -66,7 +66,7 @@ const nightShift=(()=>{
    if(!done(id)||!keepsakes[id])return
    const fresh=!state(id).stamp
    if(fresh){memory.stampOrder=[...stamps(),id];state(id).stamp=true;write(saveKey,memory)}
-   $('pairNote').textContent=`На обороте две цифры. Мелкая — ${ids.indexOf(id)+1}, крупная — ${keepsakes[id].digit}.`+(fresh&&stamps().length===3?' Мелкие цифры пока ни разу не повторились.':'')
+   $('pairNote').textContent=i18n.text(`На обороте две цифры. Мелкая — ${ids.indexOf(id)+1}, крупная — ${keepsakes[id].digit}.`+(fresh&&stamps().length===3?' Мелкие цифры пока ни разу не повторились.':''))
  }
  const body=text=>text.split('\n\n').map(s=>`<p>${s}</p>`).join('')
  function sheet(heading,title,text,controls){
@@ -79,8 +79,8 @@ const nightShift=(()=>{
    if(!inBag&&!byWindow){s.letter=true;write(saveKey,memory)}
    sound.fx('paper')
    let text=s.letter?t.letter:'В прихожей у двери что-то приколото к стене.'
-   if(done(id))text+='\n\n'+t.finish+'\n\nВ сумке — '+keepsakes[id].title.toLowerCase()+'.'
-   else text+='\n\n'+(s.letter?t.hint+' ':'')+`В дальней комнате у окна — ${t.place.toLowerCase()}.`
+   if(done(id))text+='\n\n'+t.finish+'\n\nВ сумке — '+i18n.text(keepsakes[id].title).toLowerCase()+'.'
+   else text+='\n\n'+(s.letter?t.hint+' ':'')+`В дальней комнате у окна — ${i18n.text(t.place).toLowerCase()}.`
    if(s.stamp)text+='\n\nЛатунные пластинки   '+marks()
    sheet(address(id)+'  /  '+t.paper,t.title,text,button('back',inBag?'В сумку':byWindow?'Отойти':'Сложить листок'))
  }
@@ -108,9 +108,9 @@ const nightShift=(()=>{
    sheet(`${address(current)}  /  ${count()} из 5  ·  ${ok?'В сумке':'До перезагрузки'}`,t.title,t.finish+extra,
      button('tenant-see','Осмотреть · '+instruments[current][0])+button('back','Отойти'))
  }
- const connection='— Алло. Сколько у вас сейчас светится окон?\\n\\nЩёлкают ножницы. Свистит чайник. Гудит пароход. Кто-то переворачивает страницу. Совсем близко щёлкает затвор.\\n\\n— По ведомости пять. А у меня на щите шестое зажглось. Слышите меня?'
+ const connection='— Алло. Сколько у вас сейчас светится окон?\n\nЩёлкают ножницы. Свистит чайник. Гудит пароход. Кто-то переворачивает страницу. Совсем близко щёлкает затвор.\n\n— По ведомости пять. А у меня на щите шестое зажглось. Слышите меня?'
  const replies={
-  speak:'— Я здесь.\\n\\nСразу в пяти трубках раздаётся мой голос. В каждой он заканчивает фразу чуть раньше, чем я.',
+  speak:'— Я здесь.\n\nСразу в пяти трубках раздаётся мой голос. В каждой он заканчивает фразу чуть раньше, чем я.',
   tap:'Стучу два раза. Из трубки отвечают дважды. Подношу её к уху и слышу, как на том конце набирают мой номер.'
  }
  function exchange(dial){
@@ -493,9 +493,9 @@ const waterworks=(()=>{
    panel.querySelectorAll('.manifold button').forEach((b,i)=>{
      const open=!!(mask()&(1<<i))
      b.setAttribute('aria-pressed',open)
-     b.querySelector('small').textContent=open?'Открыт':'Закрыт'
+     b.querySelector('small').textContent=i18n.text(open?'Открыт':'Закрыт')
    })
-   panel.querySelector('output').textContent=pressure()
+   panel.querySelector('output').textContent=i18n.text(pressure())
  }
  function valves(index=0){
    const wheels=names.map((name,i)=>button('wheel-'+i,`
@@ -536,7 +536,7 @@ const waterworks=(()=>{
    const w=memory.water
    if(i===0&&!w.plumber){
      sound.fx('locked')
-     panel.querySelector('output').textContent='Нет штифта. На бирке выцарапано «Первый этаж, у стрелки в подвал».'
+     panel.querySelector('output').textContent=i18n.text('Нет штифта. На бирке выцарапано «Первый этаж, у стрелки в подвал».')
      return
    }
    const bits=mask()^(1<<i)

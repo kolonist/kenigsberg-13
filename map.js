@@ -2,6 +2,9 @@
 // The plate is shared between openings. The pencil layer is rebuilt from the
 // current save only. No undiscovered entrances, passages or items are indexed.
 async function cityMap(city,player,roomId,memory,jump,newIds=[]) {
+  // The lettering is baked into the cached sheet. Keep the saved pan and zoom.
+  const english=pref.language==='en',local=i18n.text
+  if(cityMap.plate?.language!==pref.language)cityMap.plate=null
   const cold=cityMap.plate?.data!==district||!cityMap.plate.base;
   const d=district,pi=Math.PI,TAU=2*pi;
   const {min,max,sin,cos,hypot}=Math;
@@ -159,9 +162,9 @@ async function cityMap(city,player,roomId,memory,jump,newIds=[]) {
   // Names in a saved mark are data, never markup.
   function describe(title,body=''){
     out.replaceChildren();
-    if(!body){out.textContent=title;return}
+    if(!body){out.textContent=local(title);return}
     const a=document.createElement('strong'),b=document.createElement('span');
-    a.textContent=title;b.textContent=body;out.append(a,b);
+    a.textContent=local(title);b.textContent=local(body);out.append(a,b);
   }
   function random(seed){
     let u=seed||13;
@@ -218,7 +221,7 @@ async function cityMap(city,player,roomId,memory,jump,newIds=[]) {
       }
     }else continue;
     const seed=1+Math.abs(Math.round(p.x*1713+p.z*91));
-    marks.push({x:p.x,z:p.z,kind,id,word,title,info,ink,rank,saved,done,seed,back:p.kind==='return'});
+    marks.push({x:p.x,z:p.z,kind,id,word:local(word),title,info,ink,rank,saved,done,seed,back:p.kind==='return'});
   }
   // Draw only a passage the player has used, between observed doors.
   const links=[];
@@ -294,7 +297,8 @@ async function cityMap(city,player,roomId,memory,jump,newIds=[]) {
       if(!roads[type].has(size))roads[type].set(size,new Path2D());
       path(q,roads[type].get(size),false);
       if(!idx||type>5||!d.labels[idx]||d.labels[idx].includes('область'))continue;
-      let name=d.labels[idx].replace('улица','ул.').replace('переулок','пер.').replace('проспект','пр-т').replace('площадь','пл.').replace('набережная','наб.').replace('бульвар','бул.');
+      const name=english?local(d.labels[idx]).replace('Street','St.').replace('Avenue','Ave.').replace('Embankment','Emb.').replace('Boulevard','Blvd.'):
+        d.labels[idx].replace('улица','ул.').replace('переулок','пер.').replace('проспект','пр-т').replace('площадь','пл.').replace('набережная','наб.').replace('бульвар','бул.');
       // Several consecutive short ways often form one straight street. Keep
       // their individual axes for panning, favour the longest visible ones.
       for(let i=2;i<q.length;i+=2){
@@ -320,7 +324,7 @@ async function cityMap(city,player,roomId,memory,jump,newIds=[]) {
       ct.strokeStyle=i%2?'#53311425':'#fffee43b';ct.lineWidth=.2+rand();
       ct.beginPath();ct.moveTo(x,y);ct.lineTo(x+rand()*12-5,y+rand()*6);ct.stroke();
     }
-    return {edge,land,water,greenery,coast,trees,rail,bridges,spans,buildings,roads,words,extent,texture,data:d};
+    return {language:pref.language,edge,land,water,greenery,coast,trees,rail,bridges,spans,buildings,roads,words,extent,texture,data:d};
   }
   if(cityMap.plate?.data!==d)cityMap.plate=prepare();
   const plate=cityMap.plate,[west,top,east,bottom]=plate.extent;
@@ -369,9 +373,10 @@ async function cityMap(city,player,roomId,memory,jump,newIds=[]) {
       const name=fold(entry.name)
       entry.sort=name.replace(/^(улица |набережная |ул\. |пл\. |о\. )/,'')
         .replace(/^(михаила|александра|сергея|виктора|маршала|генерала|генерал-полковника|профессора|подполковника) /,'')
-      entry.find=[name,roman(name),roman(name).replace(/kh/g,'h').replace(/iy/g,'i'),...(aliases[entry.name]||[])]
+      if(english)entry.sort=local(entry.name)
+      entry.find=[name,fold(local(entry.name)),roman(name),roman(name).replace(/kh/g,'h').replace(/iy/g,'i'),...(aliases[entry.name]||[])]
     }
-    return [...table.values()].sort((a,b)=>a.sort.localeCompare(b.sort,'ru'))
+    return [...table.values()].sort((a,b)=>a.sort.localeCompare(b.sort,pref.language))
   }
   function toggleIndex(open){
     index.hidden=!open;btn('index').setAttribute('aria-expanded',String(open))
@@ -396,17 +401,17 @@ async function cityMap(city,player,roomId,memory,jump,newIds=[]) {
     let matched=entries.filter(item=>item.find.some(v=>v.includes(needle)))
     if(!matched.length&&/[a-z]/.test(needle))matched=entries.filter(item=>item.find[0].includes(keyboard(needle)))
     for(const item of matched){
-      const b=document.createElement('button');b.type='button';b.textContent=item.name
+      const b=document.createElement('button');b.type='button';b.textContent=local(item.name)
       b.onclick=()=>focusOn(item);options.append(b)
     }
     // Keep the matches for Мореходная and Мореходный above the aside.
     if(!options.childElementCount||needle==='море'){
       const note=document.createElement('small')
-      note.textContent=needle==='калик'?'Кто-то зачеркнул и сверху написал «Кёниг».':
+      note.textContent=local(needle==='калик'?'Кто-то зачеркнул и сверху написал «Кёниг».':
         needle==='морюшко'?'Море. У нас оно просто море.':
         needle==='море'||needle==='зелик'?'С Северного электричкой. Если сейчас выйти, к лету соберёмся.':
         needle==='янтарная комната'?'Здесь уже искали.':
-        'На этом листе такого названия нет.'
+        'На этом листе такого названия нет.')
       options.append(note)
     }
     options.scrollTop=0
@@ -561,7 +566,7 @@ async function cityMap(city,player,roomId,memory,jump,newIds=[]) {
     c.fillText(txt,x,y,maxWidth);
   }
 
-  // A small single-line Cyrillic alphabet, drawn with the same nib as the
+  // Single-line Cyrillic and Latin alphabets, drawn with the same nib as the
   // little sketches. Coordinates are in mill square units, baseline at y=9.
   const pen={
     'а':'M7 3C4 -1 -1 5 1 9Q4 11 7 3L6 8Q6 10 9 8',
@@ -599,8 +604,18 @@ async function cityMap(city,player,roomId,memory,jump,newIds=[]) {
     '?':'M1 1Q2 -4 7 -2Q11 1 6 3Q3 4 4 6M4 9L4 10',
     '.':'M2 8L2 9'
   };
+  Object.assign(pen,{
+    a:pen.а,c:pen.с,e:pen.е,g:pen.д,h:'M2 -3L1 9Q3 2 6 2Q8 2 7 7Q6 10 9 8',
+    b:'M3 -3L1 9C3 1 9 0 7 6Q6 10 1 9',d:'M8 -3L6 8Q6 10 9 8M7 3C4 -1 -1 5 1 9Q4 11 7 3',
+    f:'M8 -2Q3 -6 3 3L1 14M0 3L7 3',i:'M4 -2L4 -1M3 2L2 8Q2 11 8 7',
+    j:'M5 -2L5 -1M5 2L4 10Q3 16 -1 12',k:'M2 -3L1 9M8 1Q7 4 1 6C7 3 4 10 9 8',
+    l:'M2 7Q8 -4 4 -3Q2 -3 1 7Q1 11 8 7',m:pen.т,n:pen.п,o:pen.о,p:pen.р,
+    q:'M7 3C4 -1 -1 5 1 9Q4 11 7 3L6 14',r:'M1 2L1 9Q3 0 7 3',
+    s:'M7 3C2 0 -1 5 4 6C11 9 4 11 0 8',t:'M4 -2L3 7Q3 11 8 7M0 3L7 3',
+    u:pen.и,v:'M1 2L3 9Q8 4 7 2',w:'M1 2Q0 16 6 2Q3 16 11 2',x:pen.х,y:pen.у,z:'M1 3L7 2L1 9L8 9'
+  })
   const lettering=new Map(Object.entries(pen).map(([key,p])=>[key,new Path2D(p)]));
-  const advance=ch=>ch===' '?5:ch==='.'?4:'юмжтшщыф'.includes(ch)?11.2:8.45;
+  const advance=ch=>ch===' '?5:ch==='.'?4:'юмжтшщыфmw'.includes(ch)?11.2:8.45;
   function hand(word,x,y,unit,angle,color,seed,progress=1){
     const rand=random(seed);
     c.save();c.translate(x,y);c.rotate(angle);
@@ -735,7 +750,8 @@ async function cityMap(city,player,roomId,memory,jump,newIds=[]) {
     taken.push(b);return true;
   }
   function labels(X,Y,k){
-    for(const [txt,x,z] of civic){
+    for(const [title,x,z] of civic){
+      const txt=local(title)
       const size=clamp(10.3+k*.87,11,16),font='bold '+size+'px Arial, sans-serif'
       c.font=font
       const w=c.measureText(txt).width,U=X(x),V=Y(z)
@@ -745,7 +761,8 @@ async function cityMap(city,player,roomId,memory,jump,newIds=[]) {
         break
       }
     }
-    for(const [txt,x,z,a,span,water] of places){
+    for(const [title,x,z,a,span,water] of places){
+      const txt=local(title)
       const U=X(x),V=Y(z),size=clamp(span*k*.126,15,21);
       const font='italic '+size+'px Georgia, serif';
       c.font=font;
@@ -796,7 +813,7 @@ async function cityMap(city,player,roomId,memory,jump,newIds=[]) {
     for(const p of mapDestinations(city,memory)){
       const x=pxOnPaper(p.x),y=pyOnPaper(p.z)
       const marked=visible.some(q=>hypot(q.x-x,q.y-y)<16)
-      const word=shortName[p.id]||p.word,span=[...word].reduce((n,ch)=>n+advance(ch),0)*1.53
+      const word=local(shortName[p.id]||p.word),span=[...word].reduce((n,ch)=>n+advance(ch),0)*1.53
       let best
       for(const a of [-.35,2.88,.41,3.54,-1.03,1.98,-2.16,1.18]){
         const dx=cos(a),dy=sin(a),len=marked?85:71
@@ -954,7 +971,7 @@ async function cityMap(city,player,roomId,memory,jump,newIds=[]) {
         sketch('M15 145Q66 140 80 144M132 145L202 139M25 149L8 151M56 151L35 155M132 157L198 148M154 157L213 152M124 38L189 22M124 42L210 49',.74);
         for(let j=0;j<12;j++){const x=27+rand()*138;hatch(x,151+rand()*7,x+23,151+rand()*7)}
       }
-      hand(shortName[id],78,177,1.75,-.09,ink,365);
+      hand(local(shortName[id]),78,177,1.75,-.09,ink,365);
       sketch('M71 189Q100 182 158 183M98 186L139 188',.89);
       c.restore();
     }
@@ -969,7 +986,7 @@ async function cityMap(city,player,roomId,memory,jump,newIds=[]) {
       nib('M0 -28L4 0L0 2Z',graphite,.86,'#e7dbb9');c.restore();
     }
     oval(0,0,2.5,2.5,ivory);
-    write('С',0,-37,'bold 14px Georgia');
+    write(local('С'),0,-37,'bold 14px Georgia');
     c.restore();
   }
   function border(){
@@ -978,7 +995,7 @@ async function cityMap(city,player,roomId,memory,jump,newIds=[]) {
     const small=H<425,narrow=W<570,title=small?20:narrow?22:30;
     box(L,T,R-L,B-T,graphite,1.48);box(L-3,T-3,R-L+6,B-T+6,graphite,.74);
     const x=(L+R)/2;
-    const label='К А Л И Н И Н Г Р А Д';
+    const label=local('К А Л И Н И Н Г Р А Д');
     c.font='600 '+title+'px Oswald';
     const mw=min(c.measureText(label).width+2,W*.67);
     write(label,x,T*.48,'600 '+title+'px Oswald',graphite,mw);
@@ -989,15 +1006,15 @@ async function cityMap(city,player,roomId,memory,jump,newIds=[]) {
       if(w>219){
         const size=small?12:14;
         rect(L,T*.24,143,T*.56,ivory);rect(R-147,T*.24,147,T*.56,ivory);
-        write('П Л А Н   Ц Е Н Т Р А',L+63,gy,size+'px Georgia',graphite,126);
-        write('Л И С Т    0 1',R-53,gy,size+'px Georgia',graphite,102);
+        write(local('П Л А Н   Ц Е Н Т Р А'),L+63,gy,size+'px Georgia',graphite,126);
+        write(local('Л И С Т    0 1'),R-53,gy,size+'px Georgia',graphite,102);
       }
     }
     if(!narrow&&!small){
-      for(let i=0;i<6;i++)for(const r of [L*.44,R+(W-R)*.56])write('АБВГДЕ'[i],r,T+(B-T)*(i+.5)/6,'12px Georgia');
+      for(let i=0;i<6;i++)for(const r of [L*.44,R+(W-R)*.56])write(local('АБВГДЕ')[i],r,T+(B-T)*(i+.5)/6,'12px Georgia');
     }
     const cy=B+(H-B)*.53,font=small?'11px Arial':narrow?'11.5px Arial':'13px Arial';
-    const credits='© участники OpenStreetMap · ODbL';
+    const credits=local('© участники OpenStreetMap · ODbL');
     c.font=font;const width=min(c.measureText(credits).width+1,W-2*L-(narrow?75:165));
     write(credits,L+width/2,cy,font,graphite,width);
     const scale=small||narrow?.79:.98,u=R-43*scale,v=T+53*scale;
@@ -1016,7 +1033,7 @@ async function cityMap(city,player,roomId,memory,jump,newIds=[]) {
     const span=metres*k*worldScale,sx=R-span-8;
     box(sx,sy,span,4,graphite,.9);
     for(let i=0;i<4;i+=2)rect(sx+span*i/4,sy,span/4,4,graphite);
-    write(metres+' м',sx+span*.5,sy-7,'11px Georgia');
+    write(metres+local(' м'),sx+span*.5,sy-7,'11px Georgia');
     c=paperPen;
   }
   function wear(c,W,H){
