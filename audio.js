@@ -80,7 +80,7 @@ const sound = (() => {
   // MegaSonics Static Attack + Blast C/D with AM flutter and contact faults.
   // Its squelch opens in fits at the fringe, and holds open near a source.
   function makeRadio() {
-    const speaker = gain(pan(field,.14));
+    const speaker = gain(pan(radioBus,.14));
     const body = filter('lowpass',2100,.8);
     const dry = gain(body), backup = gain(body), source = noiseSource();
     const band = filter('bandpass',1170,.88);
@@ -118,8 +118,8 @@ const sound = (() => {
       }
       if (!active) {
         active=true;
-        hit(1930,521,.119,.188,.14,.004,0,.93,field);
-        hit(492,184,.098,.147,.14,.006,.026,1.52,field);
+        hit(1930,521,.119,.188,.14,.004,0,.93,radioBus);
+        hit(492,184,.098,.147,.14,.006,.026,1.52,radioBus);
       }
       // Distance changes wake up the radio. A pause to read or look around
       // leaves a faint carrier, without a new tuning click when it comes back.
@@ -418,7 +418,44 @@ const sound = (() => {
   }
   // Keep the score clock running silently. The song belongs to the walk,
   // independent of room changes, indoor filters and score crossfades.
-  let backing, effects, vocal, song, upcoming, retryAt=0
+  let backing, effects, radioBus, vocal, songFade, song, upcoming, retryAt=0
+  let songStart=0, fading=false
+  // Schedule both ends on the source clock, independently of frames and room
+  // changes. Ease the equal-power angle so neither edge starts with a jump.
+  function crossfade(){
+    const active=!!song?.buffer&&music>0
+    if(active===fading)return
+    fading=active
+    const now=ac.currentTime
+    const lanes=[backing.gain,effects.gain,songFade.gain]
+    for(const lane of lanes){
+      const value=lane.value
+      lane.cancelScheduledValues(now)
+      lane.setValueAtTime(value,now)
+    }
+    function point(at,x){
+      const t=x*x*(3-2*x),angle=t*Math.PI/2
+      backing.gain.linearRampToValueAtTime(Math.cos(angle),at)
+      effects.gain.linearRampToValueAtTime(1-.3*t,at)
+      songFade.gain.linearRampToValueAtTime(Math.sin(angle),at)
+    }
+    if(!active)return point(now+.35,0)
+    const duration=song.buffer.duration
+    const rise=Math.min(16,duration/2),fall=Math.min(12,duration/2)
+    const end=songStart+duration
+    // Rejoining after the music slider was at zero keeps the original timeline.
+    const join=Math.max(songStart,now+.35)
+    if(join>=end)return
+    point(join,Math.min(1,(join-songStart)/rise,(end-join)/fall))
+    for(let i=1;i<=96;i++){
+      const at=songStart+rise*i/96
+      if(at>join)point(at,i/96)
+    }
+    for(let i=0;i<=96;i++){
+      const at=end-fall+fall*i/96
+      if(at>join)point(at,1-i/96)
+    }
+  }
   function bridgeSong(onStart){
     if(!enabled()||!music||song||ac.currentTime<retryAt)return
     // Fetch on approach. Decode only on entry, then release on completion.
@@ -443,9 +480,10 @@ const sound = (() => {
       if(node!==song)return
       upcoming=null
       node.buffer=buffer
-      node.connect(vocal)
+      node.connect(songFade)
       node.onended=()=>{if(song===node){song=null;mix()}}
-      node.start()
+      songStart=ac.currentTime+.01
+      node.start(songStart)
       mix()
       onStart()
     }).catch(err=>{
@@ -458,14 +496,13 @@ const sound = (() => {
     target(main.gain, hidden || muted ? 0 : volume, .028);
     const [base, , wet, , cutoff] = spaces[scene] || spaces.street;
     const level = base;
-    const playing=!!song?.buffer&&music>0
-    target(backing.gain,playing?0:1,playing?.09:.52)
-    target(effects.gain,playing?.7:1,.12)
+    crossfade()
     target(vocal.gain,music*.78,.04)
     duet.mix();
     target(score.gain, level * music, .42);
     target(scoreFilter.frequency, cutoff, .35);
     target(reflections.gain, wet, .18);
+    target(radioBus.gain, scene === 'pause' ? .06 : 1, .16);
     target(field.gain, scene === 'pause' ? .06 : 1, .16);
   }
   function enabled() {
@@ -488,10 +525,12 @@ const sound = (() => {
       backing=gain(limiter,1)
       effects=gain(limiter,1)
       vocal=gain(limiter)
+      songFade=gain(vocal)
       score = gain(backing);
       scoreFilter = filter('lowpass', 16000, -.5);
       scoreFilter.connect(score);
-      field = gain(effects);
+      field = gain(backing);
+      radioBus = gain(effects);
       props = gain(effects, 1);
       reflections = gain(effects);
       roomResponse();
@@ -1471,19 +1510,18 @@ const sound = (() => {
     if (tick > 0) return;
     tick = .065;
     const [, exposure, , hum] = spaces[scene] || spaces.street;
-    const ambient=!(song?.buffer&&music>0)
-    const air = ambient?exposure:0;
+    const air = exposure;
     const gust = .46 + .25 * Math.sin(elapsed * .34) + .21 * Math.sin(elapsed * .79);
     target(windL.level, air * (.13 + .21 * gust), .31);
     target(windR.level, air * (.057 + .084 * gust), .24);
     target(windR.freq, 196 + 226 * gust, .39);
-    target(vent.level, ambient&&hum ? (.39 + .061 * Math.sin(elapsed * 1.37)) * Math.sqrt(136 / hum) : 0, .48);
+    target(vent.level, hum ? (.39 + .061 * Math.sin(elapsed * 1.37)) * Math.sqrt(136 / hum) : 0, .48);
     target(vent.freq, hum || 145, .33);
     const quiet = ['menu', 'pause', 'study', 'lock', 'intro'].includes(scene);
     const signal = quiet ? 0 : sat(radio);
     receiver(signal,.07+.93*sat((ac.currentTime-duckUntil)*1.3+1));
     if (!quiet && far <= 0) {
-      if (ambient && !muted && signal < .53) distant();
+      if (!muted && signal < .53) distant();
       far = air > .5 ? rnd(18, 38) : rnd(10, 23);
     }
   }
