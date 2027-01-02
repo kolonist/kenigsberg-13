@@ -33,7 +33,7 @@ const nightShift=(()=>{
   },
   film:{
    title:'Между поездами',paper:'Конверт из фотолаборатории',place:'Контактная печать',fx:'shutter',
-   letter:'«Фотографировал их на Южном, пока ждали поезд на Балтийск. Девушка просила убрать прохожего. Я его вырезал. Утром он опять был на снимке. А на стекле лупы остался след маленькой ладони».',
+   letter:'«Фотографировал их на Южном, пока ждали поезд на Балтийск. Снял дважды, почти не отпуская затвор. Она даже чемодан переложить не успела. А между снимками кто-то прошёл. Девушка просила убрать прохожего. Я его вырезал. Утром он опять был на снимке. А на стекле лупы остался след маленькой ладони».',
    hint:'На конверте карандашом обведены часы и чемодан. В проходе бумага протёрта ластиком.',
    task:'Выберите два кадра. Ведите лупу по снимкам, чтобы сравнить часы и багаж. Совместите негативы на просвет.',
    finish:'На просвет исчезают вокзал, пара, чемодан. Остаётся только мальчик. Он тянет отца за рукав.\n\nНа обороте штамп лаборатории. «Заказ № 13. Снять повторно. В кадре на одного больше».'
@@ -64,8 +64,9 @@ const nightShift=(()=>{
  }
  function stamp(id){
    if(!done(id)||!keepsakes[id])return
-   if(!state(id).stamp){memory.stampOrder=[...stamps(),id];state(id).stamp=true;write(saveKey,memory)}
-   $('pairNote').textContent=`На обороте две цифры. Мелкая — ${ids.indexOf(id)+1}, крупная — ${keepsakes[id].digit}.`
+   const fresh=!state(id).stamp
+   if(fresh){memory.stampOrder=[...stamps(),id];state(id).stamp=true;write(saveKey,memory)}
+   $('pairNote').textContent=`На обороте две цифры. Мелкая — ${ids.indexOf(id)+1}, крупная — ${keepsakes[id].digit}.`+(fresh&&stamps().length===3?' Мелкие цифры пока ни разу не повторились.':'')
  }
  const body=text=>text.split('\n\n').map(s=>`<p>${s}</p>`).join('')
  function sheet(heading,title,text,controls){
@@ -103,7 +104,7 @@ const nightShift=(()=>{
    })
  }
  function reward(t,ok){
-   const extra=full()?'\n\nВсе пять… А этой записки в сумке раньше не было.':''
+   const extra=count()===2?'\n\nИ здесь такая же латунная пластинка. Даже винтики одинаковые.':full()?'\n\nВсе пять… А этой записки в сумке раньше не было.':''
    sheet(`${address(current)}  /  ${count()} из 5  ·  ${ok?'В сумке':'До перезагрузки'}`,t.title,t.finish+extra,
      button('tenant-see','Осмотреть · '+instruments[current][0])+button('back','Отойти'))
  }
@@ -188,7 +189,7 @@ const nightShift=(()=>{
          ${[9,531].map(x=>[9,201].map(y=>circle(x,y,4,'#291c14')+circle(x,y-1,3,'#b39971')+path('M'+(x-2)+' '+(y+1)+'l4 -4','#25180f',1)).join('')).join('')}
        </g>${targets(w)}</svg>`}
      <output aria-live="polite">${message||p.status(w)}</output>
-     <nav>${keys}</nav><div class="foot">${button('tenant-hint',state(current).letter?'Из записки':'Подсказка')}${button('tenant-reset','Сначала')}${button('back','Отойти')}</div></article>`
+     <nav>${keys}</nav><div class="foot">${button('tenant-hint',state(current).letter?'Осмотреть пометки':'Подсказка')}${state(current).letter?references.buttonFor('flat',[[t.title,address(current),t.paper,t.letter]]):''}${button('tenant-reset','Сначала')}${button('back','Отойти')}</div></article>`
    overlay('tenant',content)
    const drawing=panel.querySelector('.study')
    if(current==='film')negatives.paint(drawing)
@@ -528,7 +529,7 @@ const waterworks=(()=>{
    overlay('valves',`<article class="shift plumbing"><header>Эпроновская, 33　/　Подвал</header>
      <h2>Водомерный узел</h2>
      <nav class="manifold">${wheels}</nav>
-     <output aria-live="polite"></output><div class="foot">${button('back','Отойти')}</div></article>`)
+     <output aria-live="polite"></output><div class="foot">${memory.water?.plumber?references.buttonFor('valves',[['Записка сантехника','Эпроновская, 33','Листок',note]]):''}${button('back','Отойти')}</div></article>`)
    refresh();selectIndex(index)
  }
  function turn(i,s,start){

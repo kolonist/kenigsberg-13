@@ -75,7 +75,7 @@ function weather(t,dt){
  }
 }
 function selectIndex(i){
- let list=Array.from((panel.hidden?home:panel).querySelectorAll('nav button, .workface button, .foot button,.booklist button'))
+ let list=Array.from((panel.hidden?home:panel).querySelectorAll(page==='references'?'.referenceSheets button':'nav button, .workface button, .foot button,.booklist button'))
  activeIndex=(i+list.length)%list.length||0
  list.forEach((b,j)=>b.classList.toggle('chosen',j==activeIndex))
  if(page==='workbench'||page==='replays'||page==='tools'||page=='book'||page==='directory'||page==='bag'||page==='tenant')list[activeIndex]?.scrollIntoView({block:'nearest'})
@@ -112,6 +112,7 @@ function resume(){
  game?.stop()
 }
 function goBack(){
+ if(page==='references'){references.close();return}
  if(page==='workbench'){game.command('leave-work');return}
  if(page==='read')sound.eject()
  if(['read','exhibit','cloakNote','doorSlip'].includes(page)&&game?.command('draw-addresses'))return
@@ -315,6 +316,9 @@ document.addEventListener('keydown',e=>{
   e.preventDefault();if(page!='world')goBack();else if(scene=='play')pause();else game?.command('skip');return
  }
  if(page!='world'){
+  if(page==='references'&&['ArrowDown','ArrowUp','KeyS','KeyW'].includes(k)){
+    e.preventDefault();panel.scrollBy(0,(['KeyS','ArrowDown'].includes(k)?1:-1)*panel.clientHeight*.65);return
+  }
   if(page==='piano'&&k==='KeyJ'){e.preventDefault();game.command('peek-score');return}
   if(page==='piano'&&/^(Digit|Numpad)[1-5]$/.test(k)){
    e.preventDefault();game.command('tone-'+k.slice(-1));return

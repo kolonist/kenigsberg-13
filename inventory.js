@@ -5,7 +5,7 @@ const instruments={
  watch:['Карманные часы','Из-под стекла вытекает вода. Шесть тринадцать. Секундная стрелка идёт назад. На крышке выбито «13 13».'],
  key:['Латунный ключ','Бородка сточена с одной стороны. В навершии — четырёхлистник, как в окне собора. Зубцы разной высоты.'],
  fuse:['Фарфоровая вставка','На глазури две синие полосы и клеймо «6 А». Между колпачками натянута тонкая серебряная нить.'],
- reel:['Магнитная лента','На ракорде видна надпись «Обратная связь». Отверстие со скошенным краем. На коробке штамп «Университетская, 2А».']
+ reel:['Магнитная лента','На красном ракорде надпись «Обратная связь». Заводская наклейка «19 см/с». Отверстие со скошенным краем. На коробке штамп «Университетская, 2А».']
 }
 // The tag identifies a specific cylinder. These never occupy a plot socket
 // or count as a relic. The player can find the key before seeing its lock.
@@ -224,10 +224,11 @@ function animateThings(m,P,time,room,inside,closeup=false){
 function evidence(gpu){
  let obj,buffer,twist=0,pitch=0,mode='world',zoom=1,hold=0,drag=null,spin=false
  const note=id=>instruments[id]?.[1]||archive[id]?.[3].split('\n\n')[0]
- let other=null,contact=0,resonance=''
+ let other=null,contact=0,resonance='',rimStart=-Infinity
  function show(id,from='world',second=null){
   other=second;contact=0;resonance=''
   obj=id;mode=from;twist=-.18;pitch=.025;zoom=1;drag=null;hold=performance.now()+800;spin=false
+  rimStart=keepsakes[id]&&!memory.tenants?.[id]?.stamp&&memory.items.find(k=>keepsakes[k])===id?performance.now():-Infinity
   const get=mode=='world',extra=!instruments[id]
   const pairable=!get&&extra&&memory.pocket.length>1
   const title=objectName(id)+(other?' · '+objectName(other):'')
@@ -237,7 +238,7 @@ function evidence(gpu){
    '<h2>'+title+'</h2><div class="turntable" aria-label="Вращение предмета"></div><footer><div class="examHelp">Тянуть — повернуть &nbsp; · &nbsp; колесо — приблизить</div><p id="pairNote" aria-live="polite">'+(other?'Шорох стал громче. Они будто слышат друг друга.':note(id))+'</p><nav>'+
    choice+button('flip','Перевернуть')+(other?'':button('zoom','Приблизить'))+button('back',get?'Оставить':mode==='gift'||mode==='tenant'?'Закрыть':'Назад')+'</nav></footer></article>')
   const pad=panel.querySelector('.turntable')
-  pad.onpointerdown=e=>{drag=[e.clientX,e.clientY];spin=false;pad.setPointerCapture(e.pointerId)}
+  pad.onpointerdown=e=>{rimStart=-Infinity;drag=[e.clientX,e.clientY];spin=false;pad.setPointerCapture(e.pointerId)}
   pad.onpointermove=e=>{if(!drag)return;twist-=(e.clientX-drag[0])*.012;pitch+=(e.clientY-drag[1])*.016;drag=[e.clientX,e.clientY];hold=Infinity}
   pad.onpointerup=pad.onpointercancel=()=>{
     drag=null
@@ -294,7 +295,10 @@ function evidence(gpu){
          }
        }
      }
-   }else placeModel(shape,obj,0,.934+.52*shift,-.854*shift,k*zoom,now,twist,pitch+.000001)
+   }else{
+     const edge=sin(PI*clamp((performance.now()-rimStart)/1580))**2
+     placeModel(shape,obj,0,.934+.52*shift,-.854*shift,k*zoom,now,twist,pitch+.000001-edge*1.09,0,edge>.88?'rim':undefined)
+   }
    buffer=gpu.upload(shape,buffer)
    gpu.draw([buffer],[0,2.214,.774],[0,.934,0],{x:0,z:0,lamp:false,a:0},performance.now()*.001,true,[[-1.03,1.86,.55,2.59,0xffd49c],[1.26,.95,-.64,2.75,0x94b9d1],[0,.27,.12,1.62,0x966147]],{fov:2.16,radio:0,snow:0})
  }
@@ -331,6 +335,7 @@ function evidence(gpu){
     if(id!==obj&&memory.pocket.includes(obj)&&memory.pocket.includes(id))show(obj,'bag',id)
    },back(){if(mode==='bag')game.command('bag');else resume()},
    flip(){
+     rimStart=-Infinity
      if(keepsakes[obj]){
        const reverse=Math.cos(pitch)>0
        spin=reverse?PI:2*PI;twist=0

@@ -702,6 +702,23 @@ const sound = (() => {
     for(const [source,end] of tape.nodes)if(end>now+.08)source.stop(now+.08)
     tape=null
   }
+  // The same knocks at either tape speed, including their reversed decay.
+  function tapeTrial(reverse,fast){
+    if(!ac||hidden||muted)return
+    const n=Math.ceil(ac.sampleRate*1.65)
+    const b=ac.createBuffer(1,n,ac.sampleRate),samples=b.getChannelData(0)
+    for(let i=0;i<n;i++)samples[i]=(Math.random()-.5)*.032
+    for(const [at,f] of [[.09,310],[.38,310],[.91,870]]){
+      for(let i=Math.ceil(at*ac.sampleRate);i<n;i++){
+        const u=i/ac.sampleRate-at
+        samples[i]+=Math.exp(-u*(f===870?7:16))*(.21*Math.sin(6.283*f*u)+.08*Math.sin(6.283*f*2.7*u)+.16*(Math.random()-.5))
+      }
+    }
+    if(!reverse)samples.reverse()
+    const source=ac.createBufferSource()
+    source.buffer=b;source.playbackRate.value=fast?1:.5;source.connect(props);source.start()
+    return ()=>source.stop()
+  }
   function playTape(){
     eject()
     if(!ac||hidden||muted)return
@@ -748,6 +765,14 @@ const sound = (() => {
     if(['paper','key','door','locked','knock','splash','reel','signal'].includes(name))
       duckUntil=Math.max(duckUntil,ac.currentTime+(name==='splash'||name==='reel'?3.7:1.55));
     switch (name) {
+      case 'radioHiss':
+        hit(1980,1450,1.4,.28*strength,side,.04,0,.62)
+        break
+      case 'spoon':
+        hit(1480,1350,.15,.097*strength,side)
+        hit(2640,2500,.09,.042*strength,side)
+        hit(360,145,.08,.059*strength,side,.003,0,2)
+        break
       case 'relay':
         hit(1260,427,.062,.16*strength,side,.002,0,1.9)
         hit(218,146,.07,.058*strength,side,.002,.023)
@@ -1525,5 +1550,5 @@ const sound = (() => {
       far = air > .5 ? rnd(18, 38) : rnd(10, 23);
     }
   }
-  return { bridgeSong, prepareScore, found:n=>duet?.find(n), cue:(...args)=>duet?.cue(...args), story:(stage,d,k)=>duet?.story(stage,d,k), enabled, unlock, settings, update, step, fx, muteForTab, playTape,eject,tapeTime };
+  return { bridgeSong, prepareScore, found:n=>duet?.find(n), cue:(...args)=>duet?.cue(...args), story:(stage,d,k)=>duet?.story(stage,d,k), enabled, unlock, settings, update, step, fx, muteForTab, tapeTrial, playTape,eject,tapeTime };
 })();

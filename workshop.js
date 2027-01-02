@@ -66,13 +66,17 @@ const workshop=(()=>{
    ${[0,120,240].map(a=>`<path transform="rotate(${a})" d="M-9 0L-6 -50H6L9 0" fill="#b09a78"/>`).join('')}
    <circle r="15" fill="#d2bb92"/><circle r="5" fill="#171414"/></g></g>`
    return face(`${spool(81,46)}${spool(299,19)}
-   <text x="190" y="34">ЛЕНТА</text><text x="190" y="55">← 19,05</text>
+   <g transform="rotate(-8 80 46)"><rect x="43" y="32" width="76" height="23" fill="#d2c19a"/><text x="81" y="49" fill="#282322">19 см/с</text></g>
+   <path d="M37 67L39 104" stroke="#b23120" stroke-width="8"/>
+   <path d="M148 32v16q0 11 12 11h60q12 0 12-11V32" stroke="#746153" stroke-width="4" fill="none"/>
+   <rect x="177" y="40" width="26" height="16" stroke="#aaa287" fill="none"/>
    <text x="190" y="89" fill="#f2dfa7">${s.reverse?'◀':'▶'} ${s.fast?'19,05':'9,53'}</text>
    <rect x="164" y="113" width="52" height="29" rx="5" fill="#191713" stroke="#ba9968"/>
    ${[105,275].map(x=>`<circle cx="${x}" cy="131" r="11" fill="#797264" stroke="#dec69d"/><circle cx="${x}" cy="131" r="4" fill="#201e1a"/>`).join('')}
-   <path d="M35 65${s.thread?['Q40 142 105 143','Q160 146 190 143','L275 143Q319 143 318 65'].slice(0,s.thread).join(' '):'L40 100'}" fill="none" stroke="#e1a25b" stroke-width="3"/>
+   <path d="M94 132q10 20 22 0M264 132q10 20 22 0M164 140h52" stroke="#211610" stroke-width="5" fill="none"/>
+   <path d="M35 65${s.thread?['Q40 142 105 143','Q160 146 190 143','L275 143Q346 143 345 65'].slice(0,s.thread).join(' '):'L40 100'}" fill="none" stroke="#e1a25b" stroke-width="3"/>
    <text x="105" y="167">I</text><text x="190" y="167">ГОЛОВКА</text><text x="275" y="167">II</text>`,
-   s.thread<3?[['left','Ролик I'],['head','Головка'],['right','Ролик II']]:[['reverse',s.reverse?'Вперёд':'Реверс'],['speed','Скорость'],['play','Пуск'],['reset','Снять ленту']])
+   s.thread<3?[['left','Ролик I'],['head','Головка'],['right','Ролик II']]:[['reverse',s.reverse?'Вперёд':'Реверс'],['speed','Скорость'],['play','Пуск'],['reset','Снять ленту']])+'<p class="tapePencil">На коробке карандашом. «Снова записал с конца. Начало искать у красного ракорда».</p>'
   },
   move(s,a){
    s.running=false
@@ -85,31 +89,40 @@ const workshop=(()=>{
    else if(a==='play'){
     if(s.reverse&&s.fast){sound.fx('reel');return true}
     s.running=true
-    s.msg=!s.fast?'Низкий гул. Удары тянутся один за другим.':'Сперва звон, потом удар. Будто всё задом наперёд.'
-    sound.fx(s.fast?'scanner':'breath',s.reverse?-.35:.35,.45)
+    s.msg=(s.fast?'':'Глухой, растянутый звук. ')+(s.reverse?'Два удара. Долгий звон.':'Звон нарастает и вдруг обрывается. Следом два глухих хлопка.')
    }
    sound.fx('click')
    return false
   },
   mount(s){
    if(!s.running)return ()=>{}
-   let n=0
-   const id=setInterval(()=>{
-    sound.fx('click',(s.reverse?-1:1)*(n/8-.5),.32)
-    if(++n===9){clearInterval(id);s.running=false}
-   },s.fast?200:400)
-   return ()=>{clearInterval(id);s.running=false}
+   const stop=sound.tapeTrial?.(s.reverse,s.fast)
+   return ()=>{stop?.();s.running=false}
   }
  }
  const bunker={
   start:()=>({lines:[true,true,true],reserve:false,tripped:false}),
   view(s){
    const rows=['СВЕТ','ВЕНТИЛЯЦИЯ','ЛЕСТНИЦА']
-   return face(`${s.tripped?'<circle cx="96" cy="97" r="44" opacity="0" fill="#ffe2aa"><animate attributeName="opacity" values=".9;0" dur=".36s"/></circle>':''}<text x="99" y="28">ВСТАВКА · 6 А</text><text x="279" y="28" fill="${s.tripped?'#ff8b67':'#e3c991'}">${s.tripped?'ОТСЕЧКА':'ВВОД ОТКЛ.'}</text>
-   <path d="M45 51V146M45 51H175M45 146H175M45 97H84l6 -6m12 13l6 -7H175" stroke="#bf9254" stroke-width="3" fill="none"/>
-   <circle cx="96" cy="97" r="14" fill="#150e09" opacity=".8"/><path d="M84 94l9 5 -4 -9m17 11l-6 -8" stroke="#d87a43" fill="none"/>
-   <path d="M60 97V74H130V97" stroke="${s.reserve?'#ffd88a':'#928572'}" stroke-dasharray="${s.reserve?'none':'4 4'}" fill="none" stroke-width="2"/>
-   ${rows.map((name,i)=>`<g transform="translate(175 ${51+i*46})"><circle r="4"/><path d="M0 0L29 ${s.lines[i]?0:-18}" stroke="#f4d390" stroke-width="4"/><circle cx="30" r="4"/><text x="102" y="5">${name}</text><text x="169" y="5">3А</text></g>`).join('')}`,
+   const load=s.lines.filter(Boolean).length*3
+   const amps=s.tripped?0:s.reserve?load:0
+   const angle=amps*14-63
+   const hot=s.reserve&&!s.tripped?'#fbce72':'#948265'
+   return face(`<rect x="13" y="12" width="354" height="160" fill="#c7b991" rx="4"/>
+   <g fill="#382e21" font-size="14"><text x="70" y="31">ВСТАВКА 6 А</text>
+   <path d="M22 131V46H53M77 46H141V149" stroke="#382e21" stroke-width="3" fill="none"/>
+   <path d="M51 46l9 -5 -4 10m23 -5 -9 5 4 -11" stroke="#73331d" fill="none" stroke-width="3"/>
+   <circle cx="65" cy="46" r="13" fill="#20150c" opacity=".58"/>
+   <path d="M36 46V69H97V46" stroke="${s.reserve?'#a2491c':'#635e50'}" stroke-width="3" stroke-dasharray="${s.reserve?'none':'5 5'}" fill="none"/>
+   <text x="67" y="85">РЕЗЕРВ</text>
+   <path d="M32 153A49 49 0 0 1 120 153" fill="none" stroke="#322a1b" stroke-width="2"/>
+   <path d="M94 130Q110 135 120 153" stroke="#af3124" stroke-width="5" fill="none"/>
+   <text x="38" y="142">0</text><text x="61" y="122">3</text><text x="91" y="122">6</text><text x="118" y="141">9</text>
+   <path d="M76 164V128" stroke="#942518" stroke-width="3" transform="rotate(${angle} 76 164)"/>
+   <text x="253" y="31">${s.tripped?'ОТСЕЧКА':'НАГРУЗКА · '+amps+' А'}</text>
+   ${rows.map((name,i)=>`<g transform="translate(141 ${50+49*i})"><path d="M0 0H24L54 ${s.lines[i]?0:-18}M54 0H73" stroke="#463725" stroke-width="3" fill="none"/>
+    <circle cx="54" r="5" fill="${s.lines[i]?hot:'#392719'}" stroke="#34261a"/><text x="132" y="5">${name}</text><text x="205" y="5">3А</text></g>`).join('')}</g>
+   ${s.tripped?'<circle cx="65" cy="46" r="38" opacity="0" fill="#ffe2aa"><animate attributeName="opacity" values=".9;0" dur=".36s"/></circle>':''}`,
    [...rows.map((name,i)=>['line'+(i+1),name+' '+(s.lines[i]?'●':'○')]),['reserve','Резерв '+(s.reserve?'●':'○')],['power','Подать ток']])
   },
   move(s,a){
@@ -118,12 +131,12 @@ const workshop=(()=>{
    else if(a==='reserve')s.reserve=!s.reserve
    else if(a==='power'){
     if(s.lines[0]&&!s.lines[1]&&s.lines[2]&&s.reserve){sound.fx('relay');return true}
-    s.msg=s.lines[1]?'Хлопок. От второй линии пахнет гарью.':!s.reserve?'Автомат выбило. На основной шине копоть.':'Стрелка дрогнула. Цепь освещения разомкнута.'
+    s.msg=!s.reserve?'Стрелка на нуле. На основной шине копоть.':s.lines[1]?'Хлопок. От вентиляции пахнет гарью.':'За дверью по-прежнему темно.'
     Object.assign(s,this.start(),{tripped:true})
     sound.fx('locked');return false
    }else return false
    s.tripped=false
-   s.msg=s.reserve?'Замкнулась резервная перемычка.':'Под стеклом чернеет оплавленный провод.'
+   s.msg=!s.reserve?'Под стеклом чернеет оплавленный провод.':s.lines.every(Boolean)?'Стрелка ушла за красную черту.':'Замкнулась резервная перемычка.'
    sound.fx('click')
    return false
   },

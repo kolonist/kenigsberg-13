@@ -798,6 +798,10 @@ var {propModel,propHeight}=(()=>{
       else m.tri(a,b,c,k,f);
     }
     if(part==='fixed')return;
+    if(part==='rim'){
+      const [x,y,z]=item.offset,k=item.scale
+      m.glint((.204-x)*k,(-.061-y)*k,(.086-z)*k)
+    }
     if(id==='film'&&print){
       const [x,y,z]=item.offset,k=item.scale
       print(m,(u,v)=>[((u-.5)*.892-x)*k,(.023-y)*k,((v-.5)*.596-.035-z)*k])

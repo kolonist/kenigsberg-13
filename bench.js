@@ -1,14 +1,55 @@
 'use strict'
 function toolKey(a,label){return button('tool-'+a,label)}
+// A read-only copy of evidence available at this instrument. Keep the actual
+// controls mounted so that wheels, canvas listeners and local selections survive.
+const references=(()=>{
+ const sources={
+  bunker:['bunker'],lab:['lab','cellar','reelSlip'],church:['church','boat'],
+  sky:['lens','orbit','lab+'],hell:['veil','bone'],bell:['whiskers'],
+  backprint:['cellar+','mirror'],reverseLab:['lab+','mirror'],seat:['seatStrip','plaza+']
+ }
+ let docs=[],previous
+ function buttonFor(id,extra=[]){
+  const ids=errands[id]?[id,errands[id][0]]:sources[id]||[]
+  docs=ids.filter(k=>memory.found.includes(k)).map(k=>archive[k]).concat(extra)
+  return docs.length?button('tool-notes','Свериться с записями'):''
+ }
+ function open(){
+  if(previous||!docs.length||!panel.querySelector('[data-act="tool-notes"]'))return
+  const root=panel.firstElementChild
+  previous={root,page,index:activeIndex,top:panel.scrollTop}
+  if(page==='workbench')bench.pause()
+  root.hidden=true
+  page='references'
+  panel.insertAdjacentHTML('beforeend','<section class="referenceSheets"><div class="foot">'+button('back','Вернуться')+'</div>'+
+   docs.map(([title,place,type,body])=>'<article><small>'+place+' · '+type+'</small><h3>'+title+'</h3><p>'+body+'</p></article>').join('')+'</section>')
+  panel.scrollTop=0;selectIndex(0);sound.fx('paper')
+ }
+ function close(){
+  if(!previous)return
+  const {root,page:from,index,top}=previous
+  previous=null
+  panel.querySelector('.referenceSheets').remove()
+  root.hidden=false;page=from
+  if(page==='workbench')bench.continueWork()
+  selectIndex(index);panel.scrollTop=top
+ }
+ return {buttonFor,open,close}
+})()
+
 // Only the serializable instrument settings travel with the walk.
 const bench=(()=>{
  let active,unmount
  function clear(){unmount?.();unmount=null}
  function draw(index=0){
   const {tool,title,state}=active
-  simple('workbench',title,'<div class="workface">'+tool.view(state)+'</div><p role="status" id="reading"></p><div class="foot">'+back+'</div>')
+  simple('workbench',title,'<div class="workface">'+tool.view(state)+'</div><p role="status" id="reading"></p><div class="foot">'+references.buttonFor(active.id)+back+'</div>')
   $('reading').textContent=state.msg||''
   selectIndex(Math.min(index,Math.max(0,panel.querySelectorAll('.workface button').length-1)))
+  continueWork()
+ }
+ function continueWork(){
+  const {tool,state}=active
   if(panel.querySelector('.workface'))unmount=tool.mount?.(state,()=>{clear();draw(activeIndex)})
  }
  function open(id,title,done,cancel=resume){
@@ -27,9 +68,10 @@ const bench=(()=>{
    active=null;delete memory.work[id];done()
   }else{
    write(saveKey,memory);draw(activeIndex)
+   if(id==='lecture'&&state.marks===15)panel.querySelector('.drawerC')?.scrollIntoView?.({block:'nearest'})
   }
  }
- return {open,command}
+ return {open,command,pause:clear,continueWork}
 })()
 
 ;(()=>{
@@ -92,13 +134,19 @@ const bench=(()=>{
   }
  }
  const slots=[[217,62],[218,138],[141,62],[141,138]]
+ const followsGroove=s=>['','2','2,0','2,0,3'].includes(s.path.join())
  workshop.hell={
   start:()=>({path:[]}),
   view(s){
    return face(`<circle cx="180" cy="100" r="83" fill="#774c35" stroke="#c19d69" stroke-width="6"/>
-    <path d="M73 87L141 62L217 62L141 138" stroke="#c88f69" stroke-width="7" fill="none"/>
+    <path d="M149 93Q181 70 203 89L193 96L205 113L186 111L177 123L153 110Z" fill="#a16e49" stroke="#54311f" stroke-width="4"/>
+    <path d="M73 87L141 62L217 62L141 138" stroke="#40251d" stroke-width="10" fill="none"/>
+    <path d="M73 87L141 62L217 62" stroke="#d7a278" stroke-width="6" fill="none"/>
+    <path d="M217 62L141 138" stroke="#bf906f" stroke-width="4"/>
     ${slots.map(([x,y],i)=>`<ellipse cx="${x}" cy="${y}" rx="15" ry="9" stroke="#d7a673" fill="#261512"/><text x="${x}" y="${y+5}" font-size="14">${i+1}</text>`).join('')}
-    <polyline points="39,98 73,87 ${s.path.map(i=>slots[i].join(',')).join(' ')}" fill="none" stroke="#ff473a" stroke-width="4"/>`,slots.map((_,i)=>toolKey('slot'+i,''+(i+1))).join('')+toolKey('undo','Вытянуть нить')+toolKey('press','Затянуть'))
+    <path d="M134 56q-15 -19 -22 -12m22 13q-19 -14 -28 -6" stroke="#f8efda" stroke-width="3" fill="none"/>
+    <path d="M135 145q-16 9 -3 13q11 0 3 -13l12 10" stroke="#3c2018" stroke-width="5" fill="none"/>
+    <polyline points="39,98 73,87 ${s.path.map(i=>slots[i].join(',')).join(' ')}" fill="none" stroke="${followsGroove(s)?'#ffedd2':'#ff8b67'}" stroke-width="4"/>`,slots.map((_,i)=>toolKey('slot'+i,''+(i+1))).join('')+toolKey('undo','Вытянуть нить')+toolKey('press','Затянуть'))
   },
   move(s,a){
    if(a==='undo')s.path.pop()
@@ -106,7 +154,7 @@ const bench=(()=>{
    if(a==='press'){
     if(s.path.join()==='2,0,3')return true
     s.path=[];s.msg='Нить соскользнула с печати.';sound.fx('signal',0,.23)
-   }else s.msg=''
+   }else s.msg=followsGroove(s)?'':'Нитка натянулась поверх резьбы. Под ней зазор.'
   }
  }
 })()

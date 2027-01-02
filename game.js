@@ -19397,7 +19397,7 @@ function createGame(){
   }
   const itinerary=trip?entry('trip-notes',count,'Обратный билет','Европа · '+(memory.europa?.length||0)+' / 4'):''
   const score=memory.score?entry('score',list.length+1,'Проба № 13','Школа искусств · Ноты'):''
-  const pages=list.map((id,i)=>entry('read-'+id,list.length-i,archive[id][0],archive[id][1])).join('')
+  const pages=list.map((id,i)=>entry('read-'+id,list.length-i,archive[id][0],archive[id][1]+(mirrorNotes[id]&&memory.found.includes('mirror')&&!memory.found.includes(mirrorNotes[id][0])?' · ◠ XIII':''))).join('')
   const tools=scene==='play'?button('bag','Сумка')+(memory.chart?button('map','Карта'):''):''
   // Ink study of the cathedral across the river, drawn on the flyleaf.
   const skyline='<svg viewBox="0 0 360 170" aria-hidden="true">'+
@@ -19419,7 +19419,8 @@ function createGame(){
   const list=bookPages(),i=list.indexOf(id)
   if(i<0)return
   const [title,place,type,body]=archive[id],glass=mirrorNotes[id]
-  const transcript=glass&&memory.found.includes(glass[0])?'<p class="translation">'+glass[1]+'</p>':''
+  const transcript=!glass?'':memory.found.includes(glass[0])?'<p class="translation">'+glass[1]+'</p>':
+    '<div class="glassNote"><b>'+glass[1]+'</b></div>'+(memory.found.includes('mirror')?'<p class="silverPencil">На полях такой же скол, как на серебряной оправе. И те же тринадцать зарубок.</p>':'')
   const flip=id==='boat'?'<button class="reversePaper" data-act="reverse-paper">Перевернуть афишу　·　R</button>':''
   const turn=(n,dir,label)=>list[n]?'<button data-turn="'+dir+'" data-act="read-'+list[n]+'" aria-label="'+label+'">'+(n>i?'←':'→')+'</button>':'<span></span>'
   returnPage='book';bookMark=id;sound.fx('paper')
@@ -20117,7 +20118,7 @@ function createGame(){
        '<h2>Замок на тросе</h2><div class="seatPrint"><small>Э К Р А Н</small>'+rows+'</div>'+
        '<div class="rowFilm">'+hallPhoto.frames.join('　 /　 ')+'</div>'+
        '<nav class="wheels">'+wheels+'</nav><output>Нажимайте на цифры, чтобы повернуть колёсики.</output>'+
-       '<nav class="release">'+button('openSeat','Снять трос')+button('back','Отойти')+'</nav></section>')
+       '<nav class="release">'+button('openSeat','Снять трос')+button('back','Отойти')+references.buttonFor('seat')+'</nav></section>')
      return
    }
    if(memory.screened)return
@@ -21242,6 +21243,8 @@ function createGame(){
   }catch(e){console.error(e);busy=false;endPreview();$('replayList').before('Не удалось открыть сцену. Попробуйте ещё раз.')}
  }
  function command(a){
+  if(page==='references')return
+  if(a==='tool-notes'){references.open();return}
   if(page==='workbench'&&(a==='leave-work'||a.startsWith('tool-'))){bench.command(a);return}
   if(a==='draw-addresses')return !reading&&showInk()
   if(a==='map'&&reading&&freshInk.length){

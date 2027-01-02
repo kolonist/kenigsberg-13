@@ -90,8 +90,21 @@ const negatives=(()=>{
        const g=c.getContext('2d')
        g.drawImage(frames[i],0,0,c.width,c.height)
        if(c.dataset.overlay!==undefined){
+         const dx=c.dataset.x*21,dy=c.dataset.y*21
+         g.save()
          g.globalAlpha=.5
-         g.drawImage(frames[c.dataset.overlay],c.dataset.x*21,c.dataset.y*21,c.width,c.height)
+         g.drawImage(frames[c.dataset.overlay],dx,dy,c.width,c.height)
+         g.restore()
+         // Keep both pairs visible even at the full five-step displacement.
+         g.beginPath()
+         for(const x of [128,c.width-128]){
+           for(const [u,v] of [[x,c.height/2],[x+dx,c.height/2+dy]]){
+             g.moveTo(u-16,v);g.lineTo(u+16,v)
+             g.moveTo(u,v-16);g.lineTo(u,v+16)
+           }
+         }
+         g.lineWidth=10;g.strokeStyle='#191510';g.stroke()
+         g.lineWidth=5;g.strokeStyle='#fff3ce';g.stroke()
        }
      }
      if(pair.length!==2)return
