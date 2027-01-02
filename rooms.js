@@ -4849,7 +4849,8 @@ function makeRoom(m,id,items={},saved={}){
       for(const [u,v] of [[0,0],[1,0],[1,1],[0,0],[1,1],[0,1]])
         m.point([x+(u-.5)*.954,.388+v*1.89,z],0xffffff,275,v,u);
       light(x,2.28,z+.52,2.14,0x99ecff,0);
-      observe([x,1.56,z+.058],0,[x,1.584,z,.99,.14,-.12],
+      // E is on the visitor side of the handle guard. The insert stays on the glass.
+      observe([x,1.56,marketBack+.741+1.483/2+.02],0,[x,1.584,z,.99,.14,-.12],
         'Приглядеться к инею','С моей стороны стекло сухое. Ладони отпечатались изнутри.','glass');
     }
     function foodCourt(){
@@ -5444,9 +5445,8 @@ function makeRoom(m,id,items={},saved={}){
     gallery={deck,upper,extra,onStairs,
       pavilion(x,z,y,pad=0){
         if(y<0||onStairs(x,z,y))return false;
-        // The supermarket starts under its sign. The parking escalator
-        // cuts through the middle of the opening.
-        if(y===0&&z<=-50+pad)return true;
+        // Victoria and the parking escalator share the gallery camera.
+        if(y===0&&z<=-50)return false;
         if(y===2*deck&&x>W-pad&&z>=-16)return true;
         return shops.some(b=>y===b.y&&x*b.side>W-pad&&z>b.n&&z<b.s);
       },top:12*deck,
@@ -5795,7 +5795,7 @@ function makeRoom(m,id,items={},saved={}){
     sign(3.417,.923,2.363,1.044,.141,'ДОКУМЕНТЫ','#d5dce1','#243953',0,'enamel');
     wall(4.486,2.52,.47,.36,1.2);
     telephone(4.486,1.104,2.084,0x8e3330,true);
-    spot('handset',4.486,2.391,[4.474,.654,2.622]);
+    spot('handset',4.486,2.391,[4.474,.654,2.622]).focus=[4.474,.654,2.71];
     spot('intercom',2.117,2.364,[2.117,1.24,2.243]);
     b(2.117,1.323,2.116,.271,.418,.133,0x525b65,10);
     for(let j=0;j<6;j++)face(2.117,1.316+.026*j,2.186,.184,.011,black);

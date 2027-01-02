@@ -96,7 +96,7 @@ function actionVisible(room,p,q,X,H,Z,ax,ay,az,fov,aspect,follow=false){
  if(q.viewCos&&x*q.nx+z*q.nz> -q.viewCos*hypot(x,y,z))return false
  if(q.upright&&x*q.nx+z*q.nz>-.045)return false
  if(!framedPoint(x,y,z,ax,ay,az,fov,aspect))return false
- // In a fixed composition Ilya may cover the object without hiding E.
+ // Shoulder clearance is for composing the follow view only. It never vetoes E.
  if(follow){
    // The static ray mesh does not contain Ilya or the door panels.
    const t=((p.x-X)*x+(p.z-Z)*z)/(x*x+z*z)
@@ -7921,7 +7921,7 @@ shiphome:`[
 [2,[-21,-18,66,70],[-18,-15,66,69,70],[-15,-10,70],[-10,-5,70],[-5,2,66,3,69,70],[2,8,66,3,69],[8,10,66,3],[10,28,66],[28,33,7],[33,44,7,8]],
 [3,[-21,-14,66,69,70],[-14,-10,70],[-10,-6,70],[-6,-5,70],[-5,-3,66,3,69,70],[-3,2,66,3,70],[2,5,66,3],[5,7,66,3,69],[7,10,66,3],[10,28,66],[28,31,7,9],[31,33,7],[33,44,7,8]],
 [4,[-21,-14,66,69,70],[-14,-11,70],[-11,-6,70],[-6,-5,66,3,69,70],[-5,2,66,3,70],[2,12,66,3],[12,16,66,3,4],[16,28,66,4],[28,32,7,9],[32,33,7],[33,44,7,8]],
-[5,[-21,-13,66,69,70],[-13,-11,70],[-11,-7,70],[-7,-6,66,3,69,70],[-6,2,66,3,70],[2,12,66,3],[12,16,66,3,4],[16,28,66,4],[28,33,7,9],[33,34,7],[34,41,7,8],[41,44,8]],
+[5,[-21,-13,66,69,70],[-13,-11,70],[-11,-6,70],[-6,2,66,3,70],[2,12,66,3],[12,16,66,3,4],[16,28,66,4],[28,33,7,9],[33,34,7],[34,41,7,8],[41,44,8]],
 [6,[-21,-17,66,69,70],[-17,-12,69,70],[-12,-7,70],[-7,-5,70],[-5,-4,69,3,70],[-4,2,3,69,70],[2,4,3],[4,12,66,3],[12,17,66,3,4],[17,28,66,4],[28,34,7,9],[34,40,7,8],[40,44,8]],
 [7,[-20,-17,66,69,70],[-17,-12,69,70],[-12,-7,70],[-7,-5,70],[-5,2,3,69,70],[2,4,3],[4,12,66,3],[12,17,66,3,4],[17,28,66,4],[28,35,7,9],[35,39,7,8],[39,44,8]],
 [8,[-19,-17,66,69,70],[-17,-12,69,70],[-12,-7,70],[-7,-6,70],[-6,1,3,69,70],[1,2,3,69],[2,4,3],[4,12,66,3],[12,18,66,3,4],[18,28,66,4],[28,31,9],[31,35,7,9],[35,36,7,8,9],[36,38,7,8],[38,44,8]],
@@ -8012,7 +8012,7 @@ shiphome:`[
 [2,[-21,-18,6],[-18,-15,22,6,23],[-15,-10,6],[-10,-8,6,5],[-8,-5,5],[-5,2,22,3,5,23],[2,8,22,3,23],[8,10,22,3],[10,28,22],[28,35,7],[35,37,7,9],[37,39,8,7],[39,44,8]],
 [3,[-21,-14,22,6,23],[-14,-13,6],[-13,-8,6,5],[-8,-5,5],[-5,-3,22,3,5,23],[-3,2,22,3,5],[2,5,22,3],[5,7,22,3,23],[7,10,22,3],[10,28,22],[28,31,9],[31,37,7,9],[37,38,8,7,9],[38,44,8]],
 [4,[-21,-14,22,6,23],[-14,-13,6],[-13,-9,6,5],[-9,-6,5],[-6,2,22,3,5],[2,6,22,3],[6,14,22,3,4],[14,28,22,4],[28,31,9],[31,36,7,9],[36,38,8,7,9],[38,44,8]],
-[5,[-21,-13,22,6,23],[-13,-12,6],[-12,-10,6,5],[-10,-7,5],[-7,-6,22,3,5,23],[-6,2,22,3,5],[2,6,22,3],[6,13,22,3,4],[13,28,22,4],[28,32,9],[32,36,7,9],[36,37,8,7,9],[37,44,8]],
+[5,[-21,-13,22,6,23],[-13,-12,6],[-12,-10,6,5],[-10,-6,5],[-6,2,22,3,5],[2,6,22,3],[6,13,22,3,4],[13,28,22,4],[28,32,9],[32,36,7,9],[36,37,8,7,9],[37,44,8]],
 [6,[-21,-17,22,6,23],[-17,-12,23,6],[-12,-11,6],[-11,-10,6,5],[-10,-5,5],[-5,2,3,5],[2,4,3],[4,7,22,3],[7,12,22,3,4],[12,28,22,4],[28,33,9],[33,35,7,9],[35,36,8,7,9],[36,37,8,9],[37,44,8]],
 [7,[-20,-17,22,6,23],[-17,-12,23,6],[-12,-11,6],[-11,-10,6,5],[-10,-5,5],[-5,2,3,5],[2,4,3],[4,7,22,3],[7,12,22,3,4],[12,28,22,4],[28,33,9],[33,34,7,9],[34,36,8,7,9],[36,37,8,9],[37,44,8]],
 [8,[-19,-17,22,6,23],[-17,-12,23,6],[-12,-11,6],[-11,-10,6,5],[-10,-6,5],[-6,1,3,5],[1,4,3],[4,8,22,3],[8,11,22,3,4],[11,28,22,4],[28,34,9],[34,35,8,7,9],[35,37,8,9],[37,44,8]],
@@ -21482,13 +21482,14 @@ function createGame(){
    // The collision index already covers the full length of the camera
    // arm. Test the eye and the actor independently, excluding the contact
    // surface of the object itself and the reserved moving swing arc.
-   const trim=s.id==='Качели'?1.42:s.kind==='pickup'||s.kind==='battery'||s.kind==='glass'?.61:s.faces?.71:s.kind==='paper'||s.kind==='notice'?.64:.34
+   const trim=s.id==='Качели'?1.65:s.kind==='pickup'||s.kind==='battery'||s.kind==='glass'?.61:s.faces?.71:s.kind==='paper'||s.kind==='notice'?.64:.34
    const walls=city.nearby(P.x,P.z)
    function blocked(X,Y,Z){
      const u=X-x,v=Y-y,w=Z-z,t=trim/hypot(u,v,w)
      for(const b of walls){
        if(b.winch&&memory.winch||b.latePass||b.rescue&&memory.gangway||b.openRail&&!memory.gangway)continue
-       const base=b[5]??b.ground??0
+       // The floating landing is over a metre below the quay.
+       const base=b[5]??(s.id==='Причал № 2'&&b.segment?wharf.level(b[0],b[1]):null)??b.ground??0
        if(base+b[4]<min(Y,y)||base>max(Y,y))continue
        let dx=u,dz=w,ox=b[0]-x,oz=b[1]-z,r=b[2]/2,l=b[3]/2
        // An open leaf at the quay occupies only a diagonal of its box.
@@ -21523,7 +21524,7 @@ function createGame(){
  }
  let approaching=null
  function inCamera(q){
-   return actionVisible(inside,P,q,...cam,look[0]-cam[0],look[1]-cam[1],look[2]-cam[2],cam.fov,innerWidth/innerHeight,!cam.plan)
+   return actionVisible(inside,P,q,...cam,look[0]-cam[0],look[1]-cam[1],look[2]-cam[2],cam.fov,innerWidth/innerHeight)
  }
  function nearest(){
    let near=2.06,door=null,range=6,noteRank=Infinity,sideDoor=null
@@ -22561,7 +22562,7 @@ function createGame(){
    const previous=cam,aim=look
    cam=[x+dx*d,o.floor+o.h,z+dz*d]
    cam.fov=1.43
-   const centring=1-smooth((hypot(o.lead,o.ahead)/d-.43)/.48)
+   const centring=1-smooth((hypot(o.lead,o.ahead)/d-.54)/.48)
    look=[x+mix(o.lead*centring,-dx*.72,close),o.floor+mix(o.lift,1.31,close),z+mix(o.ahead*centring,-dz*.72,close)]
    // Smooth the direction separately. A sudden change of focus must
    // not start at full pan speed or reverse the pan in a single frame.
@@ -22661,6 +22662,11 @@ function createGame(){
         dest[1]=mix(dest[1],min(3.21,dest[1]),limit)
       }
       traceLens(dest,dt)
+      // When the boom folds against masonry the usual lead looks past a pickup.
+      const close=smooth(reach*2.7)*(1-smooth((hypot(dest[0]-P.x,dest[2]-P.z)-1)/1.8))
+      focus[0]-=sin(a)*close
+      focus[2]+=cos(a)*close
+      focus[1]-=.5*close
     }
    }
    if(inside)return indoorCamera(dest,focus,dt)
