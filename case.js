@@ -458,9 +458,20 @@ const collection={
    })
    return {count,max,rows}
  },
- screen(m,verse=false){
+ messages(max){
+   return new Map([
+     [5,  {text:'Find your way',line:'Пять… Что это за числа?'}],
+     [13, {text:'Unlock the secret',line:'Уже тринадцать. А второе число то же.'}],
+     [42, {text:'This is the Answer<br>But what is the Question?',line:'Сорок два… И на что это ответ?'}],
+     [69, {text:'I know what you did<br>last Summer',line:'Прошлым летом?.. Кто это пишет?'}],
+     [77, {text:'New Hope',line:'Две семёрки. Повезёт, что ли?'}],
+     [101,{text:'You are not Alone',line:'Здесь ещё кто-то есть?'}],
+     [max,{text:'There is no Escape',line:'Теперь оба числа одинаковые…'}]
+   ])
+ },
+ screen(m,message=null){
    const {count,max}=this.totals(m)
-   const value=(verse?13:count)+' / '+max
+   const value=(message?.count??count)+' / '+max
    // Five columns per glyph, low bit at the top of the LCD.
    const glyphs=[[62,81,73,69,62],[0,66,127,64,0],[66,97,81,73,70],[33,65,69,75,49],
      [24,20,18,127,16],[39,69,69,69,57],[60,74,73,73,48],[1,113,9,5,3],
@@ -476,7 +487,7 @@ const collection={
    }
    return '<div class="mobilePhone"><div class="lcd">'+
      '<div class="lcdStatus" aria-hidden="true"><i></i><b></b></div>'+
-     (verse?'<span>Пока тринадцать бьют часы,<br>Сложи осколки янтаря.<br>В них запечатаны голоса.<br>Последний голос — твой.</span>':'')+
+     (message?'<span lang="en">'+message.text+'</span>':'')+
      '<strong>'+value+'</strong><svg aria-hidden="true" viewBox="0 0 '+(x-1)+' 7"><path fill="currentColor" d="'+path+'"/></svg></div></div>'
  },
  open(m){

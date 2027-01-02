@@ -95,8 +95,12 @@ function replayCatalogue(city){
   ['Три удара',crossed],['Вода в трубке',{found:['boat']}],['Переход между таксофонами',{lines:[from[2],to[2]]}]
  ])calls(name,{pose:[from[0],from[1]+1,0],call:from,to:state.lines?.length===2?to:null,state:{lines:[from[2]],...state}})
  const signs=section('Находки и отголоски')
+ const {max}=collection.totals({})
+ for(const [count,message] of collection.messages(max)){
+   signs('Мобильник · '+count,{special:'mobile',script:{count,...message}})
+ }
  for(const [special,name,pose] of [
-  ['mobile','Тринадцатая находка'],['glass','Зеркальное письмо'],
+  ['glass','Зеркальное письмо'],
   ['gust','Зонт над мостом',[5,11,1.57]],['gulls','Улов',[41,61,-.58]],
   ['keeper','Снеговик',[114,71,1.4]],['scope','Перископ',[-363,18,3]],
   ['road','Шум дороги'],['checkout','У кассы'],['station','У перрона']

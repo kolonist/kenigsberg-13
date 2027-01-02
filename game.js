@@ -19978,9 +19978,10 @@ function createGame(){
    if(id==='mobile'){
      if(cue(1.95)){
        const display=$('handheld')
-       display.innerHTML=collection.screen(memory,true)
+       display.innerHTML=collection.screen(memory,q.script)
        display.hidden=false
      }
+     if(cue(2.55))say(q.script.line,Infinity)
      return
    }
    if(id==='keeper'){
@@ -20018,13 +20019,16 @@ function createGame(){
    if(busy||take||preview||gallery||page!=='world'||scene!=='play')return
    if(checked!==saveRevision){
      checked=saveRevision
-     const {count}=collection.totals(memory)
+     const {count,max:total}=collection.totals(memory)
      if(count>heardCount)sound.found(count)
      heardCount=count
-     if(count===13&&!memory.mobileRead){
-       memory.mobileRead=true
+     // Older walks only recorded the call at thirteen.
+     const last=memory.mobileAt??(memory.mobileRead?13:0)
+     const message=count>last&&collection.messages(total).get(count)
+     if(message){
+       memory.mobileAt=count
        write(saveKey,memory)
-       special('mobile');return true
+       special('mobile',{count,...message});return true
      }
    }
    if(!room&&memory.broadcast){
