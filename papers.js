@@ -133,7 +133,7 @@ function paperArt(id,canvas) {
             path('M-51 225Q-47 192 -20 188Q-49 123 -3 115Q38 110 25 185L56 225Z','#201d1b');
             ln(R,11,-29,182,-4,190,27,178);
           }
-          text(['II','IV','VII'][j],y+3,47,W,'i',113,0);
+          text(hallPhoto.frames[j],y+3,47,W,'i',113,0);
           ln(C,1.1,-74,y+37,73,y+31);
         }
       });
@@ -215,7 +215,7 @@ function paperArt(id,canvas) {
       path('M171 308Q93 279 57 354Q35 400 74 405M97 301Q32 263 49 220M158 323Q137 404 202 394',C,4)
       disc(135,265,14,C);disc(132,265,9,K);disc(129,261,3,W)
       text('В РЫНДУ БИТЬ ОДИН РАЗ',464,29,W)
-      text('Повторный удар означает обед',513,21,C,'g')
+      text('За эхом не повторять',513,21,C,'g')
       at(283,559,-.13,()=>text('Поздно.',0,31,'#ffb656','i',167,0));break
     case 'shaving':
       page('#efe1bd');frame(R);frame(R,1,23)
@@ -992,7 +992,7 @@ function paperView(id,foot='',atSource=false) {
       if(id==='console')tapeTransport(canvas)
     }
   },0);
-  const exhibit=id==='police'?'<button type="button" class="recorder" data-act="recorder" aria-label="Запись с моста. Пауза или продолжение"><video src="exhibit.mp4?v=3917c6fbca84e2d9" muted autoplay playsinline loop></video><span>Ⅱ　·　R</span></button>':'';
+  const exhibit=id==='police'?'<button type="button" class="recorder" data-act="recorder" aria-label="Запись с моста. Пауза или продолжение"><video src="exhibit.mp4?v=00fec5f8fd013dca" muted autoplay playsinline loop></video><span>Ⅱ　·　R</span></button>':'';
   const tape=id==='console'?'<button type="button" class="tapeReplay" data-act="recorder" aria-label="Перемотать и воспроизвести с начала">↺　·　R</button>':''
   return '<article class="paperArt '+mode+'"><div class="paperImage"><canvas width="720" height="1080" data-paper="'+id+'" aria-label="'+type+' — '+title+'"></canvas>'+exhibit+tape+'</div>'+
     '<div class="paperWords"><div class="paperMeta"><strong>'+type+'</strong><span>'+place+'</span></div><h3>'+title+'</h3>'+

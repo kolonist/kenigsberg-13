@@ -303,11 +303,16 @@ function evidence(gpu){
    const rest=memory.pocket.filter(id=>id!==obj)
    if(rest.length)simple('pair',objectName(obj),'<p>С чем сопоставить?</p><nav>'+rest.map(id=>button('pair-'+id,objectName(id))).join('')+back+'</nav>')
  }
- function connect(){
+ function connect(aligned=false){
    if(!other||!memory.pocket.includes(obj)||!memory.pocket.includes(other))return
    const hint=$('pairNote'),kind=relicPair([obj,other])
    const now=performance.now()*.001
    if(contact&&now-contact<1.6)return
+   if(kind!=='lost'&&!aligned){
+     const restore=()=>show(obj,'bag',other)
+     bench.open(kind,objectName(obj)+' · '+objectName(other),()=>{restore();connect(true)},restore)
+     return
+   }
    contact=now;resonance=kind
    if(kind==='lost'){
      sound.fx('click');hint.textContent='Шорох пропал. Похоже, они друг друга не слышат.';return

@@ -70,17 +70,53 @@ const negatives=(()=>{
    for(let i=0;i<4100;i++)box(-134+rand()*266,-78+rand()*140,1+rand()*4,1.6,0,i%2?'#eeece814':'#01010126')
    c.restore()
  }
- function study(w,minute){
-   const frames=shots.map(([,right],i)=>`<div data-choice="${i}" class="${w.includes(i)?'picked':''}"><canvas width="336" height="224"></canvas><span>0${i+1}</span> ${minute(i)}<small>${right?'справа':'слева'}</small></div>`).join('')
-   const compare=[0,1].map(n=>`<canvas width="720" height="480" data-print="${w[n]??(w[0]===1?0:n)}"></canvas>`).join('')
-   return `<div class="study"><div class="compare">${compare}</div><div class="contacts">${frames}</div></div>`
+ function study(w){
+   const frames=shots.map((_,i)=>`<div data-choice="${i}" class="${w.includes(i)?'picked':''}"><canvas width="336" height="224"></canvas><span>0${i+1}</span></div>`).join('')
+   const compare=w.length===4?
+     `<canvas width="960" height="640" data-print="${w[0]}" data-overlay="${w[1]}" data-x="${w[2]}" data-y="${w[3]}"></canvas>`:
+     [0,1].map(n=>`<canvas width="720" height="480" data-print="${w[n]??(w[0]===1?0:n)}"></canvas>`).join('')
+   return `<div class="study"><style>
+    .film .study .compare{display:flex;justify-content:center;align-items:center}
+    .film .study .compare canvas{width:min(48%,42vh);touch-action:none;cursor:zoom-in}
+    .film .study .compare canvas:only-child{width:min(100%,42vh);cursor:default}
+   </style><div class="compare">${compare}</div>${w.length===4?'':`<div class="contacts">${frames}</div>`}</div>`
  }
  function paint(drawing){
    load().then(({frames})=>{
      if(!drawing.isConnected)return
+     const pair=drawing.querySelectorAll('[data-print]')
      for(const c of drawing.querySelectorAll('canvas')){
        const i=+(c.dataset.print??c.parentElement.dataset.choice)
-       c.getContext('2d').drawImage(frames[i],0,0,c.width,c.height)
+       const g=c.getContext('2d')
+       g.drawImage(frames[i],0,0,c.width,c.height)
+       if(c.dataset.overlay!==undefined){
+         g.globalAlpha=.5
+         g.drawImage(frames[c.dataset.overlay],c.dataset.x*21,c.dataset.y*21,c.width,c.height)
+       }
+     }
+     if(pair.length!==2)return
+     // Both lenses track the same point on the source negatives, including
+     // near the edge where the glass has to sit further inside the frame.
+     function lens(e){
+       const box=e.currentTarget.getBoundingClientRect()
+       const u=Math.min(1,Math.max(0,(e.clientX-box.left)/box.width))
+       const v=Math.min(1,Math.max(0,(e.clientY-box.top)/box.height))
+       for(const c of pair){
+         const g=c.getContext('2d'),image=frames[c.dataset.print]
+         const x=Math.min(576,Math.max(144,u*720)),y=Math.min(336,Math.max(144,v*480))
+         g.drawImage(image,0,0,720,480)
+         g.save()
+         g.beginPath();g.arc(x,y,134,0,2*Math.PI)
+         g.lineWidth=19;g.strokeStyle='#251a14';g.stroke()
+         g.lineWidth=7;g.strokeStyle='#e3ba80';g.stroke()
+         g.clip();g.fillStyle='#160f08';g.fillRect(0,0,720,480)
+         g.drawImage(image,x-u*2160,y-v*1440,2160,1440)
+         g.restore()
+       }
+     }
+     for(const c of pair){
+       c.onpointerdown=e=>{c.setPointerCapture(e.pointerId);lens(e)}
+       c.onpointermove=e=>{if(c.hasPointerCapture(e.pointerId))lens(e)}
      }
    }).catch(()=>{drawing.textContent='Не удалось загрузить фотографии. Откройте конверт ещё раз.';pending=null})
  }

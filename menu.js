@@ -75,10 +75,10 @@ function weather(t,dt){
  }
 }
 function selectIndex(i){
- let list=Array.from((panel.hidden?home:panel).querySelectorAll('nav button, .foot button,.booklist button'))
+ let list=Array.from((panel.hidden?home:panel).querySelectorAll('nav button, .workface button, .foot button,.booklist button'))
  activeIndex=(i+list.length)%list.length||0
  list.forEach((b,j)=>b.classList.toggle('chosen',j==activeIndex))
- if(page==='replays'||page==='tools'||page=='book'||page==='directory'||page==='bag'||page==='tenant')list[activeIndex]?.scrollIntoView({block:'nearest'})
+ if(page==='workbench'||page==='replays'||page==='tools'||page=='book'||page==='directory'||page==='bag'||page==='tenant')list[activeIndex]?.scrollIntoView({block:'nearest'})
  return list[activeIndex]
 }
 function overlay(id,html){
@@ -112,6 +112,7 @@ function resume(){
  game?.stop()
 }
 function goBack(){
+ if(page==='workbench'){game.command('leave-work');return}
  if(page==='read')sound.eject()
  if(['read','exhibit','cloakNote','doorSlip'].includes(page)&&game?.command('draw-addresses'))return
  if(page=='home')return
@@ -199,7 +200,7 @@ function loadScript(name){
  }))
  return scripts.get(name)
 }
-const assets=['render','actor','car','phone','landmarks','district','elevations','terrain','viaduct','gallery','wharf','pregolya','entrances','university','market','office','frontages','facades','exchange','leninsky','october','north','fish','port','centre','pond','south','uptown','island','east','square','westend','lowbank','midway','yards','streets','sidewalks','frost','gardens','wreck','routes','city','case','streetlife','courtlife','sculpture','props','inventory','papers','negatives','tenants','darkroom','mechanisms','last','map','game']
+const assets=['render','actor','car','phone','landmarks','district','elevations','terrain','viaduct','gallery','wharf','pregolya','entrances','university','market','office','frontages','facades','exchange','leninsky','october','north','fish','port','centre','pond','south','uptown','island','east','square','westend','lowbank','midway','yards','streets','sidewalks','frost','gardens','wreck','routes','city','case','streetlife','courtlife','sculpture','props','inventory','papers','negatives','tenants','darkroom','mechanisms','last','map','workshop','craft','bench','game']
 // file:// can block web fonts and taint the shared WebGL texture canvas.
 // If the optional bundle is missing, keep the system font and generated tiles.
 const graphics=location.protocol==='file:'
@@ -280,6 +281,11 @@ function action(act){
 document.addEventListener('pointermove',e=>{
  if(e.pointerType==='touch'||e.buttons)return
  const item=e.target.closest('nav button')
+ if(item&&page==='workbench'){
+   const i=[...panel.querySelectorAll('.workface button')].indexOf(item)
+   if(i>=0&&i!==activeIndex)selectIndex(i)
+   return
+ }
  if(item&&!item.classList.contains('chosen')){selectIndex([...item.parentNode.children].indexOf(item));sound.fx('select')}
 })
 document.addEventListener('click',e=>{let b=e.target.closest('[data-act]');if(b)action(b.dataset.act)})
@@ -335,7 +341,7 @@ document.addEventListener('keydown',e=>{
     else if(d&&activeIndex<18)d=d>0&&activeIndex>=9?19-activeIndex:activeIndex<9&&d<0?-1-activeIndex:d*9
     else if(d<0)d=9-activeIndex
   }
-  if(page==='tenant'||page==='valves'){
+  if(page==='tenant'||page==='valves'||page==='workbench'){
     if(['ArrowRight','KeyD'].includes(k))d=1
     if(['ArrowLeft','KeyA'].includes(k))d=-1
     if(/^(Digit|Numpad)\d$/.test(k)){

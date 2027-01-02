@@ -35,7 +35,7 @@ const nightShift=(()=>{
    title:'Между поездами',paper:'Конверт из фотолаборатории',place:'Контактная печать',fx:'shutter',
    letter:'«Фотографировал их на Южном, пока ждали поезд на Балтийск. Девушка просила убрать прохожего. Я его вырезал. Утром он опять был на снимке. А на стекле лупы остался след маленькой ладони».',
    hint:'На конверте карандашом обведены часы и чемодан. В проходе бумага протёрта ластиком.',
-   task:'Найдите два негатива с одинаковым временем и положением чемодана. Совместите их на просвет.',
+   task:'Выберите два кадра. Ведите лупу по снимкам, чтобы сравнить часы и багаж. Совместите негативы на просвет.',
    finish:'На просвет исчезают вокзал, пара, чемодан. Остаётся только мальчик. Он тянет отца за рукав.\n\nНа обороте штамп лаборатории. «Заказ № 13. Снять повторно. В кадре на одного больше».'
   }
  }
@@ -49,7 +49,10 @@ const nightShift=(()=>{
    return addresses[k.home]+', кв. '+k.number
  }
  const number=()=>ids.map(id=>keepsakes[id].digit).join('')
- const marks=()=>ids.map(id=>memory.tenants?.[id]?.stamp?keepsakes[id].digit:'·').join(' ')
+ const stamps=()=>[...new Set([...(memory.stampOrder||[]),...(memory.items||[]),...ids])]
+   .filter(id=>ids.includes(id)&&memory.tenants?.[id]?.stamp)
+ const marks=()=>stamps().map(id=>'<span style="white-space:nowrap"><small style="display:inline;font-size:.7em">'+ (ids.indexOf(id)+1)+'</small> <b>'+keepsakes[id].digit+'</b></span>').join('　')
+ const log=()=>stamps().length?'<p class="stampLog">Ночная смена · пластинки<br>'+marks()+'</p>':''
  const line='Ночная смена'
  let current='',fromBag=false,digits='',failed=false
  const entry=(id,title,sub)=>slipButton('tenant-'+id,title,sub)
@@ -61,8 +64,8 @@ const nightShift=(()=>{
  }
  function stamp(id){
    if(!done(id)||!keepsakes[id])return
-   if(!state(id).stamp){state(id).stamp=true;write(saveKey,memory)}
-   $('pairNote').textContent=`На обороте две цифры. Мелкая — ${ids.indexOf(id)+1}, крупная — ${keepsakes[id].digit}. На листке в сумке проступает номер  ${marks()}`
+   if(!state(id).stamp){memory.stampOrder=[...stamps(),id];state(id).stamp=true;write(saveKey,memory)}
+   $('pairNote').textContent=`На обороте две цифры. Мелкая — ${ids.indexOf(id)+1}, крупная — ${keepsakes[id].digit}.`
  }
  const body=text=>text.split('\n\n').map(s=>`<p>${s}</p>`).join('')
  function sheet(heading,title,text,controls){
@@ -77,7 +80,7 @@ const nightShift=(()=>{
    let text=s.letter?t.letter:'В прихожей у двери что-то приколото к стене.'
    if(done(id))text+='\n\n'+t.finish+'\n\nВ сумке — '+keepsakes[id].title.toLowerCase()+'.'
    else text+='\n\n'+(s.letter?t.hint+' ':'')+`В дальней комнате у окна — ${t.place.toLowerCase()}.`
-   if(s.stamp)text+='\n\nОтметки на обороте   '+marks()
+   if(s.stamp)text+='\n\nЛатунные пластинки   '+marks()
    sheet(address(id)+'  /  '+t.paper,t.title,text,button('back',inBag?'В сумку':byWindow?'Отойти':'Сложить листок'))
  }
  function station(id){
@@ -114,7 +117,7 @@ const nightShift=(()=>{
    if(memory.nightReply){
      sheet('Городская АТС  /  '+number(),line,(dial?'':connection+'\n\n')+replies[memory.nightReply]+'\n\nЗа стеклом гаснут окна. Одно остаётся гореть. На занавеске проступает тень телефонной будки.',button('back',dial?'Положить трубку':'В сумку'))
    }else if(!dial){
-     sheet('Городская АТС',line,'На каждой вещи латунная пластинка. Две цифры, одна совсем мелкая. Мелкие, кажется, не повторяются.\n\n<code class="nightNumber">'+marks().replaceAll('·','_')+'</code>',button('back','В сумку'))
+     sheet('Городская АТС',line,'На каждой вещи латунная пластинка. Две цифры, одна совсем мелкая. Мелкие, кажется, не повторяются.\n\n<code class="nightNumber">'+marks()+'</code>',button('back','В сумку'))
    }else if(digits===number()){
      sheet('Соединение установлено  /  06:13',line,connection,button('tenant-speak','«Я здесь»')+button('tenant-tap','Постучать по трубке'))
    }else{
@@ -166,10 +169,14 @@ const nightShift=(()=>{
  }
  function render(message='',index=0){
    const t=stories[current],p=puzzles[current],w=state(current).work
-   const keys=p.keys.map((k,i)=>button('tenant-'+i,k)).join('')
+   const adjusting=current==='film'&&w.length===4
+   const keys=p.keys.map((k,i)=>{
+     if(current==='film'&&(adjusting?i<5:i>5))return ''
+     return button('tenant-'+i,adjusting&&i===5?'Печать':k)
+   }).join('')
    const content=`<article class="shift bench ${current}"><header>${address(current)}  /  ${t.place}</header>
      <h2>${t.title}</h2><p>${t.task}</p>
-     ${current==='film'?negatives.study(w,minute):`<svg class="study" viewBox="0 0 540 210" role="img" aria-label="${p.status(w)}">${p.draw(w)}
+     ${current==='film'?negatives.study(w):`<svg class="study" viewBox="0 0 540 210" role="img" aria-label="${p.status(w)}">${p.draw(w)}
        <g pointer-events="none">
          <defs>
            <radialGradient id="rim"><stop offset=".54" stop-color="#110b03" stop-opacity="0"/><stop offset="1" stop-color="#110b03" stop-opacity=".35"/></radialGradient>
@@ -190,7 +197,7 @@ const nightShift=(()=>{
      const hit=e.target.closest('[data-choice]')
      if(hit)action('tenant-'+hit.dataset.choice)
    }
-   selectIndex(index)
+   selectIndex(adjusting?Math.max(0,index-5):index)
  }
 
  // Each drawing is regenerated only when a control changes. Text also
@@ -211,7 +218,6 @@ const nightShift=(()=>{
  const wires=[6,9,20,22,1]
  const cells=n=>[82+n%6*75,29+Math.floor(n/6)*50]
  const shots=negatives.shots
- const minute=i=>'06:'+String(shots[i][0]).padStart(2,'0')
  const match=(i,j)=>shots[i][0]===shots[j][0]&&shots[i][1]===shots[j][1]
  function targets(w){
    const area=(i,x,y,b=60,h=60)=>`<rect data-choice="${i}" x="${x-b/2}" y="${y-h/2}" width="${b}" height="${h}" fill="transparent"/>`
@@ -305,17 +311,28 @@ const nightShift=(()=>{
      `<g transform="translate(${cells(w.at(-1))})"><path d="M0 -21 19 -3 0 23 -19 -3Z" fill="#d64f3c" stroke="#fff0cf" stroke-width="2"/><path d="M0 -20 0 22 -18 -3 18 -3Z" fill="#ffda98"/></g>`
   },
   film:{
-   keys:['1','2','3','4','5','Совместить'],sound:'shutter',start:()=>[],
+   keys:['1','2','3','4','5','Совместить','←','→','↑','↓'],sound:'shutter',start:()=>[],
    move(w,i){
-     if(i===5){
+     if(w.length===4){
+       if(i===5){
+         if(w[2]||w[3])return 'На отпечатке всё двоится.'
+         w.splice(2,2,'print')
+       }else if(i>=6){
+         const axis=i<8?2:3
+         w[axis]=Math.max(-5,Math.min(5,w[axis]+(i%2?1:-1)))
+       }
+     }else if(i===5){
        if(w.length!==2)return 'Сначала нужны два кадра.'
-       if(match(...w))w.push('print')
-       else return shots[w[0]][0]!==shots[w[1]][0]?'У часов двоятся стрелки. Кадры сняты в разные минуты.':'Остаются два чемодана. Ищу другой кадр.'
-     }else if(w.includes(i))w.splice(w.indexOf(i),1)
-     else{if(w.length===2)w.shift();w.push(i)}
+       if(match(...w))w.push(2,-1)
+       else return shots[w[0]][0]!==shots[w[1]][0]?'У часов двоятся стрелки. Кадры сняты в разные минуты.':'На просвет видны два чемодана.'
+     }else if(i<5){
+       if(w.includes(i))w.splice(w.indexOf(i),1)
+       else{if(w.length===2)w.shift();w.push(i)}
+     }
    },
    won:w=>w[2]==='print',
-   status:w=>w.length?w.map(i=>`№ ${i+1}  ·  ${minute(i)}  ·  багаж ${shots[i][1]?'справа':'слева'}`).join('   /   '):'Пять кадров. По краям ещё пахнет уксусом.',
+   status:w=>w.length===4?(w[2]||w[3]?'Стрелки сдвигают верхний негатив.':'Контуры совпали.') :
+     w.length?w.map(i=>'№ 0'+(i+1)).join('   /   '):'Пять кадров. По краям ещё пахнет уксусом.',
   }
  }
  // A solved puzzle leaves something visible in the flat when Ilya returns.
@@ -347,7 +364,7 @@ const nightShift=(()=>{
    }
    m.at()
  }
- return {station,read,entries,stamp,close,command,full,trace}
+ return {station,read,entries,stamp,log,close,command,full,trace}
 })()
 
 // Separate from the exchange, its five stamps and the main case.

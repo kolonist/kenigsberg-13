@@ -245,12 +245,12 @@ function passageLock(id,complete){
   '<path d="M3 22 Q22 0 41 22 Q22 44 3 22Z"/><circle cx="22" cy="22" r="7"/><path d="M22 19V25"/>'
  ]
  const icon=i=>'<svg width="44" height="44" viewBox="0 0 44 44" fill="none" stroke="currentColor" stroke-width="2.7" stroke-linejoin="round" stroke-linecap="round">'+glyph[i]+'</svg>'
- const key=[0,2,1,0],combination=[],dials=[0,0,0]
+ const imprint=[0,1,2,0],key=[...imprint].reverse(),combination=[],dials=[0,0,0]
  const help=vault?'На латуни выбито «КБ». У первой лунки вмятина.':'Шестерёнка цепляет соседнюю справа. За третьей — обломанный вал. На каждой по четыре деления.'
  const buttons=[0,1,2].map(i=>'<button aria-label="'+(vault?['Волны','Колокол','Глаз'][i]:'Шестерня '+(i+1))+'" data-act="dial-'+i+'">'+(vault?icon(i):['I','II','III'][i])+'</button>').join('')
  const hint=vault?'Свериться с оттиском':'Свериться с перфокартой'
  // The notebook can be consulted without dropping a half-entered sequence.
- // Do not lay out the answer until a reader explicitly opens the relevant page.
+ // Keep the impression in paper order. Only the pocket mirror flips it back.
  const clue=seen?'<button class="consult" data-act="dial-look" aria-expanded="false">'+hint+'</button><div class="fold" hidden></div>':memo
  const strip=[2,1,3].map((n,i)=>'<svg viewBox="0 0 42 60" aria-label="'+n+'"><text x="21" y="13" text-anchor="middle" fill="currentColor" font-size="16">'+['I','II','III'][i]+'</text>'+Array.from({length:n},(_,j)=>'<circle cx="21" cy="'+(51-j*14)+'" r="5" fill="#362d23" stroke="#ddc9ae"/>').join('')+'</svg>').join('')
  overlay('passage','<article class="comb '+(vault?'vault':'ward')+'"><small>'+cabinets[id].title+'</small><h2>'+title+'</h2><div class="plungers"><div class="rotor"><nav>'+buttons+'</nav></div><div class="grooves" aria-live="polite"></div></div><div class="clue">'+clue+'</div><p id="response" role="status">'+help+'</p><div class="foot">'+button('dial-reset','Сброс')+button('back','Отойти')+'</div></article>')
@@ -259,12 +259,26 @@ function passageLock(id,complete){
  show()
  return action=>{
   const k=action.slice(5)
+  if(k==='glass'&&vault&&seen&&memory.found.includes('mirror')){
+   const glass=panel.querySelector('[data-act="dial-glass"]')
+   if(!glass)return
+   const reflected=panel.querySelector('.fold').classList.toggle('reflected')
+   glass.textContent=reflected?'Убрать зеркальце':'Поднести зеркальце'
+   glass.setAttribute('aria-pressed',String(reflected))
+   sound.fx('click');return
+  }
   if(k==='look'&&seen){
    const fold=panel.querySelector('.fold'),link=panel.querySelector('.consult')
    if(fold.hidden){
-     fold.innerHTML=vault?key.map(icon).join('')+'<b>КБ ·</b>':strip;fold.hidden=false
+     fold.innerHTML=vault?imprint.map(icon).join('')+'<b>КБ ·</b>':strip;fold.hidden=false
+     if(vault&&memory.found.includes('mirror'))
+       fold.insertAdjacentHTML('afterend','<button class="consult" data-act="dial-glass" aria-pressed="false">Поднести зеркальце</button>')
      link.textContent='Убрать в блокнот'
-   }else{fold.hidden=true;fold.innerHTML='';link.textContent=hint}
+   }else{
+     panel.querySelector('[data-act="dial-glass"]')?.remove()
+     fold.classList.remove('reflected')
+     fold.hidden=true;fold.innerHTML='';link.textContent=hint
+   }
    link.setAttribute('aria-expanded',String(!fold.hidden))
    sound.fx('paper');return
   }
@@ -286,7 +300,7 @@ function passageLock(id,complete){
   }
   if(vault&&combination.length===4){
     sound.fx('locked')
-    line.textContent=seen&&combination.join('')===[...key].reverse().join('')?
+    line.textContent=seen&&combination.join('')===imprint.join('')?
       'Странно… Даже буквы на бумаге смотрят не в ту сторону.':
       'Что-то скребёт за кладкой. Кнопки отскочили.'
   }

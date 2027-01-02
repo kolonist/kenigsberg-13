@@ -1188,11 +1188,18 @@ const sound = (() => {
           hit(f*1.6,f*2.7,.08,.043,side,.01,d+.054)
         }
         break;
+      case 'brassStroke':
+        for(const [f,n] of [[728,.087],[1105,.051],[1942,.062]])hit(f,f*.93,1.3,n,-.24,.006)
+        break
+      case 'hullReply':
+        for(let i=0;i<strength;i++)hit(146,102,1.35,.17,.48,.06,.24+.63*i)
+        break
       case 'ship':
         // First the small brass bell. A much larger one answers through the fog.
         for (const [f,n] of [[728,.087],[1105,.051],[1942,.062],[2778,.031]]) {
           hit(f,f*.93,2.1,n,-.24,.006);
           hit(f*.162,f*.145,4.76,n*.91,.72,.26,2.62);
+          if(tone==='double')hit(f*.162,f*.145,3.8,n,.72,.12,3.28)
         }
         hit(340,76,1.3,.14,-.28,.003,0,1.65);
         hit(180,67,3.8,.12,.45,.69,2.46,2.4);

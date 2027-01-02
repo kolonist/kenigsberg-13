@@ -19407,7 +19407,7 @@ function createGame(){
    Array.from({length:7},(_,i)=>'<path d="M'+(157+i*17)+' 126V94m3 25v-16l4 -7 4 7v16zm4 -21v21m-5 4h12m-14 4h15"/>').join('')+
    Array.from({length:26},(_,i)=>'<path opacity=".5" d="M'+(147+i*4)+' 59l14 21"/>').join('')+'</svg>'
   overlay('book','<article class="book"><div class="flyleaf"><h2>Блокнот</h2>'+skyline+'<em>Калининград</em><time>1 января　·　06:13</time></div>'+
-    '<div class="indexLeaf"><header class="count">Записи · '+count+'</header><div class="booklist">'+itinerary+score+pages+(count?'':'<p>Пока ни одной записи.</p>')+
+    '<div class="indexLeaf"><header class="count">Записи · '+count+'</header><div class="booklist">'+itinerary+score+nightShift.log()+pages+(count||nightShift.log()?'':'<p>Пока ни одной записи.</p>')+
     '</div><footer>'+tools+button('back','Закрыть')+'</footer></div></article>')
   if(bookMark){
     const i=list.indexOf(bookMark)
@@ -20106,12 +20106,12 @@ function createGame(){
      tumblers=[0,0,0]
      const rows=hallPhoto.bare.map((bare,j)=>{
        const seats=Array.from({length:13},(_,k)=>'<i class="'+(j===5&&k===12?'coat':bare.includes(k+1)?'dry':'')+'"></i>').join('')
-       return '<div class="'+(hallPhoto.rows.includes(j+1)?'marked':'')+'"><b>'+(j+1)+'</b>'+seats+'</div>'
+       return '<div><b>'+(j+1)+'</b>'+seats+'</div>'
      }).join('')
      const wheels=tumblers.map((_,j)=>'<button data-act="wheelSeat-'+j+'" aria-label="Разряд '+(j+1)+'"><span>0</span></button>').join('')
      overlay('errand','<section class="panel seatCode"><small>КАРО　 /　 ЗАЛ 6　 ·　 МЕСТО 13</small>'+
        '<h2>Замок на тросе</h2><div class="seatPrint"><small>Э К Р А Н</small>'+rows+'</div>'+
-       '<div class="rowFilm">Ⅱ　 /　 Ⅳ　 /　 Ⅶ</div>'+
+       '<div class="rowFilm">'+hallPhoto.frames.join('　 /　 ')+'</div>'+
        '<nav class="wheels">'+wheels+'</nav><output>Нажимайте на цифры, чтобы повернуть колёсики.</output>'+
        '<nav class="release">'+button('openSeat','Снять трос')+button('back','Отойти')+'</nav></section>')
      return
@@ -20753,13 +20753,30 @@ function createGame(){
     lights.unshift([8.87,1.42,-11.25,1.61,0xfab768])
    }
  }
- function ringBell(feed=false){
-   const repeat=bellTime>=0
-   bellTime=time;sound.fx('ship')
-   if(!repeat){
+ function supper(){
+   resume()
+   if(memory.items.includes('sprat')){
+     simple('supper','Причал № 2','<p>В сумке звякнула банка. Под катером расходятся круги.</p><nav>'+
+       navigation([['feed','Покормить сома'],['bell','Только ударить в рынду']])+back+'</nav>')
+   }else ringBell()
+ }
+ function answerBell(){
+   if(memory.bellAnswered||memory.items.includes('watch')){supper();return}
+   if(!memory.work?.bell){
+     bellTime=time
+     sound.fx('ship',0,1,'double')
+     ;(memory.work??={}).bell=workshop.bell.start()
+     write(saveKey,memory)
      say(memory.items.includes('key')?'На ключе выбито название этого катера.':'На верёвке вмятина. Здесь что-то висело.',2.5)
      return
    }
+   if(time-bellTime<3.6)return
+   bench.open('bell','Причал № 2',()=>{
+     memory.bellAnswered=true;write(saveKey,memory);supper()
+   })
+ }
+ function ringBell(feed=false){
+   bellTime=time;sound.fx('ship')
    const line=feed?'Держи, усатый. С Новым годом.':
      memory.items.includes('watch')?'Всё, усатый. Больше нет.':
      memory.items.includes('sprat')?'Чуешь, что у меня в сумке?':
@@ -20984,7 +21001,11 @@ function createGame(){
        say(errandObservations[room],4)
        return
      }
-     simple('errand',quest[1],'<p>'+quest[2]+'</p><nav>'+navigation(quest[3].map((answer,i)=>['attempt-'+i,answer]))+'</nav>'+back)
+     bench.open(room,quest[1],()=>{
+       const saved=record(id)
+       insert(room,{},()=>readItem(id,'world',saved))
+       if(room==='redroom')take.t=8.05
+     })
      return
    }
    if(kind==='monitor'){
@@ -21059,11 +21080,7 @@ function createGame(){
    else if(kind=='phone')directory(city.phones.find(p=>p[2]==id))
    else if(kind=='final')readItem('console','world')
    else if(kind==='yard'&&id==='Причал № 2'){
-     if(time-bellTime<5)return
-     if(bellTime>=0&&memory.items.includes('sprat')){
-       simple('supper','Причал № 2','<p>В сумке звякнула банка. Под катером расходятся круги.</p><nav>'+
-         navigation([['feed','Ударить в рынду и покормить сома'],['bell','Только ударить в рынду']])+back+'</nav>')
-     }else ringBell()
+     answerBell()
    }
    else if(kind==='yard'&&id==='Качели'){
      pinAddress('school')
@@ -21221,6 +21238,7 @@ function createGame(){
   }catch(e){console.error(e);busy=false;endPreview();$('replayList').before('Не удалось открыть сцену. Попробуйте ещё раз.')}
  }
  function command(a){
+  if(page==='workbench'&&(a==='leave-work'||a.startsWith('tool-'))){bench.command(a);return}
   if(a==='draw-addresses')return !reading&&showInk()
   if(a==='map'&&reading&&freshInk.length){
     endReading()
@@ -21278,13 +21296,16 @@ function createGame(){
     const id=a.slice(7),note=mirrorNotes[id]
     if(!note||!memory.found.includes(id)||!memory.found.includes('mirror'))return
     const [clueId,line]=note
-    const first=!memory.glassRead
-    memory.glassRead=true
-    record(clueId)
-    if(first){
-      write(saveKey,memory);resume();special('glass',line)
-      take.after=clueId
-    }else readItem(clueId,'world')
+    if(memory.found.includes(clueId)){readItem(clueId,'world');return}
+    bench.open(clueId,'Карманное зеркальце',()=>{
+      const first=!memory.glassRead
+      memory.glassRead=true
+      record(clueId)
+      if(first){
+        write(saveKey,memory);resume();special('glass',line)
+        take.after=clueId
+      }else readItem(clueId,'world')
+    },()=>readItem(id,'world'))
     return
   }
   if(take?.id==='lastLine'){
@@ -21308,18 +21329,6 @@ function createGame(){
   }
   if(page==='valves'&&a.startsWith('wheel-')){waterworks.turn(+a.slice(6),inside.spots.find(s=>s.id==='valves'),startWater);return}
   if(a.startsWith('tenant-')){nightShift.command(a,insert);return}
-  if(page==='errand'&&a.startsWith('attempt-')){
-    const quest=errands[room]
-    resume()
-    if(+a.slice(8)!==quest[4]){
-      sound.fx('locked')
-      say('Не вышло.',1.6)
-    }else{
-      const id=room+'+',saved=record(id)
-      insert(room,{},()=>readItem(id,'world',saved))
-    }
-    return
-  }
   if(page==='piano'&&a==='peek-score'&&memory.score){
     const sheet=$('pianoScore'),toggle=panel.querySelector('[data-act="peek-score"]')
     if(!sheet.hasChildNodes())sheet.innerHTML=pairLabels
@@ -21393,9 +21402,11 @@ function createGame(){
     if(!socket||id!==socket[2]||!remaining().includes(id)){
       $('rejection').textContent='Не подходит. Здесь другой след.';sound.fx('locked');return
     }
-    if(!memory.slots.includes(room))memory.slots.push(room)
-    write(saveKey,memory);sound.cue('open',9)
-    insert(room,{},room==='church'?()=>transition('cellar'):()=>say(socket[3]));return
+    bench.open(room,socket[0],()=>{
+      if(!memory.slots.includes(room))memory.slots.push(room)
+      write(saveKey,memory);sound.cue('open',9)
+      insert(room,{},room==='church'?()=>transition('cellar'):()=>say(socket[3]))
+    });return
   }
   if(a=='skip'&&scene=='intro')skipIntro()
   if(a==='skip'&&scene==='monitor'&&timer>.32){endMonitor();return}
@@ -21446,7 +21457,12 @@ function createGame(){
    else if(kind==='glass')h=1.18
    else if(kind==='battery')h=1.09
    else if(id==='plate')h=.92
-   else if(id==='whiskers')h=1.06
+   else if(id==='whiskers'){
+     // Aim at the printed face, not the post behind the solid board.
+     const face=wharf.local(P.x,P.z)[1]<-.126?-.189:-.063
+     const [u,v]=wharf.at(2.26,face)
+     return {x:u,y:1.055,z:v}
+   }
    else if(kind==='winch'){
      // Probe the clamps and step as well as the switch behind the driver's shoulder.
      if(P.z<z)return
@@ -21643,7 +21659,7 @@ function createGame(){
     if(target.kind==='return')label=crossings[target.id].back
     if(target.kind==='overlook')label=target.fleet?'Посмотреть на корабли':'Посмотреть на остров'
     if(target.kind==='notice'&&flyers.includes(target.id))label=target.id==='shaving'?'Посмотреть меню':'Прочесть листок'
-    if(target.id==='Причал № 2')label=bellTime<0?'Ударить в рынду':time-bellTime<5?'Прислушаться…':'Ударить ещё раз'
+    if(target.id==='Причал № 2')label=memory.work?.bell?(time-bellTime<3.6?'Прислушаться…':'Ударить ещё раз'):'Ударить в рынду'
     if(target.kind==='detail')label=({bunker:'Открыть папку',cellar:'Снять оттиск',hospital:'Рассмотреть перфокарту'})[room]||label
     if(target.kind=='relic')label='Открыть тайник'
     if(target.kind=='pickup')label=target.id==='sprat'?'Рассмотреть банку':'Рассмотреть предмет'
@@ -21944,7 +21960,7 @@ function createGame(){
     }
    }
    weatherZone=pier!==null?'quayside':deck!==null?'exposed':viaduct.ceiling(P.x,P.z)>P.y+1.6&&viaduct.contains(P.x,P.z)?'arch':'street'
-   if(time-bellTime>=2.83&&time-bellTime-dt<2.83)say('Ответили… Из-под моста.',3.1)
+   if(memory.work?.bell&&time-bellTime>=2.83&&time-bellTime-dt<2.83)say('Ответили… Два удара из-под моста.',3.1)
    if(time-scarfAt<14){
     const n=floor((time-scarfAt-.74)/.276)
     if(n>=0&&n<schoolSteps.length&&n!==scarfTick){
