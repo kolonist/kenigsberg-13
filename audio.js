@@ -416,11 +416,52 @@ const sound = (() => {
     }
     active=wanted
   }
+  // Keep the score clock running silently. The song belongs to the walk,
+  // independent of room changes, indoor filters and score crossfades.
+  let backing, effects, vocal, song, upcoming, retryAt=0
+  function bridgeSong(onStart){
+    if(!enabled()||!music||song||ac.currentTime<retryAt)return
+    // Fetch on approach. Decode only on entry, then release on completion.
+    if(!upcoming)upcoming=(async()=>{
+      const src=url.protocol==='file:'?(await graphics).way:recording('way.mp3')
+      const response=await fetch(src)
+      if(!response.ok)throw Error(response.statusText)
+      return response.arrayBuffer()
+    })().catch(err=>{
+      upcoming=null
+      retryAt=ac.currentTime+5
+      console.warn('A Little Way In',err)
+      return null
+    })
+    if(!onStart)return
+    const node=song=ac.createBufferSource()
+    upcoming.then(bytes=>{
+      if(node!==song)return
+      if(!bytes)throw Error('Missing recording')
+      return ac.decodeAudioData(bytes)
+    }).then(buffer=>{
+      if(node!==song)return
+      upcoming=null
+      node.buffer=buffer
+      node.connect(vocal)
+      node.onended=()=>{if(song===node){song=null;mix()}}
+      node.start()
+      mix()
+      onStart()
+    }).catch(err=>{
+      if(node===song){song=upcoming=null;retryAt=ac.currentTime+5;mix()}
+      console.warn('A Little Way In',err)
+    })
+  }
   function mix() {
     if (!ac) return;
     target(main.gain, hidden || muted ? 0 : volume, .028);
     const [base, , wet, , cutoff] = spaces[scene] || spaces.street;
     const level = base;
+    const playing=!!song?.buffer&&music>0
+    target(backing.gain,playing?0:1,playing?.09:.52)
+    target(effects.gain,playing?.7:1,.12)
+    target(vocal.gain,music*.78,.04)
     duet.mix();
     target(score.gain, level * music, .42);
     target(scoreFilter.frequency, cutoff, .35);
@@ -444,14 +485,17 @@ const sound = (() => {
       limiter.attack.value = .003;
       limiter.release.value = .21;
       limiter.connect(main);
-      score = gain(limiter);
+      backing=gain(limiter,1)
+      effects=gain(limiter,1)
+      vocal=gain(limiter)
+      score = gain(backing);
       scoreFilter = filter('lowpass', 16000, -.5);
       scoreFilter.connect(score);
-      field = gain(limiter);
-      props = gain(limiter, 1);
-      reflections = gain(limiter);
+      field = gain(effects);
+      props = gain(effects, 1);
+      reflections = gain(effects);
       roomResponse();
-      duet=players(limiter);
+      duet=players(backing);
       if(url.protocol!=='file:')fetch(recording('line.mp3'))
         .then(res=>res.arrayBuffer()).then(buf=>ac.decodeAudioData(buf))
         .then(buf=>scream=buf).catch(()=>console.warn('Запись таксофона недоступна'));
@@ -1400,6 +1444,10 @@ const sound = (() => {
   }
   function update(dt, next, radio, room) {
     if (scene !== next) {
+      if(next==='menu'&&song){
+        if(song.buffer)song.stop()
+        song=upcoming=null
+      }
       scene = next;
       far = rnd(7, 17);
       tick = 0;
@@ -1416,20 +1464,21 @@ const sound = (() => {
     if (tick > 0) return;
     tick = .065;
     const [, exposure, , hum] = spaces[scene] || spaces.street;
-    const air = exposure;
+    const ambient=!(song?.buffer&&music>0)
+    const air = ambient?exposure:0;
     const gust = .46 + .25 * Math.sin(elapsed * .34) + .21 * Math.sin(elapsed * .79);
     target(windL.level, air * (.13 + .21 * gust), .31);
     target(windR.level, air * (.057 + .084 * gust), .24);
     target(windR.freq, 196 + 226 * gust, .39);
-    target(vent.level, hum ? (.39 + .061 * Math.sin(elapsed * 1.37)) * Math.sqrt(136 / hum) : 0, .48);
+    target(vent.level, ambient&&hum ? (.39 + .061 * Math.sin(elapsed * 1.37)) * Math.sqrt(136 / hum) : 0, .48);
     target(vent.freq, hum || 145, .33);
     const quiet = ['menu', 'pause', 'study', 'lock', 'intro'].includes(scene);
     const signal = quiet ? 0 : sat(radio);
     receiver(signal,.07+.93*sat((ac.currentTime-duckUntil)*1.3+1));
     if (!quiet && far <= 0) {
-      if (!muted && signal < .53) distant();
+      if (ambient && !muted && signal < .53) distant();
       far = air > .5 ? rnd(18, 38) : rnd(10, 23);
     }
   }
-  return { prepareScore, found:n=>duet?.find(n), cue:(...args)=>duet?.cue(...args), story:(stage,d,k)=>duet?.story(stage,d,k), enabled, unlock, settings, update, step, fx, muteForTab, playTape,eject,tapeTime };
+  return { bridgeSong, prepareScore, found:n=>duet?.find(n), cue:(...args)=>duet?.cue(...args), story:(stage,d,k)=>duet?.story(stage,d,k), enabled, unlock, settings, update, step, fx, muteForTab, playTape,eject,tapeTime };
 })();

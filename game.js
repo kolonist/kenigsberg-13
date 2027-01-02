@@ -21902,6 +21902,10 @@ function createGame(){
   if(reaction){reaction.t+=dt/2.5;if(reaction.t>=1)reaction=null}
   if(!room){
    const deck=viaduct.height(P.x,P.z,P.y),pier=wharf.level(P.x,P.z)
+   if(!preview&&!events.has('bridgeSong')&&viaduct.contains(P.x,P.z,28)){
+     const enter=viaduct.songEntry(P.x,P.z,P.y,deck)
+     sound.bridgeSong(enter?()=>events.add('bridgeSong'):null)
+   }
    if(!memory.houseSeen&&dist(-51,-221)<49&&inSight('house')){
      memory.houseSeen=true;write(saveKey,memory);sound.fx('scree',-.3,.5)
      direct('house',-51,-221,'Что за чёрт… Дом Советов? Его же снесли!',5.65)

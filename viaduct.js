@@ -46,6 +46,10 @@ const viaduct=(()=>{
   if(v<N||v>L||u>F)return null
   return u<=W?level(v)+(u>6.04?.176:0):stairsAt(u,abs(v-T))
  }
+ // Both road ends and all four island stairways. Exclude the walk below.
+ function songEntry(x,z,y,deck){
+  return deck!==null&&(contains(x,z)||y>=H/2)
+ }
  function height(x,z,prevY=0){
   const h=topAt(x,z)
   // Height is continuous on the stair stringer. The visual treads differ
@@ -521,5 +525,5 @@ const viaduct=(()=>{
      lightAt(-.651,d,4.52,10*spark,0x88ceff)
    }
  }
- return {railEnd,wireAnchor,replayStart,replay,build,height,tread,topAt,ceiling,contains,road,stairs,lens,boundLens,canopy,overlook}
+ return {songEntry,railEnd,wireAnchor,replayStart,replay,build,height,tread,topAt,ceiling,contains,road,stairs,lens,boundLens,canopy,overlook}
 })()
