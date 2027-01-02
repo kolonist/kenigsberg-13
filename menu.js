@@ -40,6 +40,28 @@ function updateVolumeButton(){
  button.setAttribute('aria-label',button.title)
 }
 sound.onstatechange=updateVolumeButton
+const fullscreenRoot=document.documentElement
+const isFullscreen=()=>!!(document.fullscreenElement||document.webkitFullscreenElement)
+function updateFullscreenButton(){
+ const button=$('fullscreen'),full=isFullscreen()
+ button.classList.toggle('full',full)
+ button.title=i18n.text(full?'Выйти из полноэкранного режима':'На весь экран')
+ button.setAttribute('aria-label',button.title)
+}
+async function toggleFullscreen(){
+ try{
+  if(isFullscreen())
+   await (document.exitFullscreen||document.webkitExitFullscreen).call(document)
+  else await (fullscreenRoot.requestFullscreen||fullscreenRoot.webkitRequestFullscreen).call(fullscreenRoot)
+ }catch{
+  // The browser can deny a request or exit before the second click.
+  updateFullscreenButton()
+ }
+}
+$('fullscreen').hidden=!(document.fullscreenEnabled??document.webkitFullscreenEnabled)
+document.addEventListener('fullscreenchange',updateFullscreenButton)
+document.addEventListener('webkitfullscreenchange',updateFullscreenButton)
+updateFullscreenButton()
 function applySound(){
  sound.settings(+pref.volume,+pref.music,pref.muted)
  updateVolumeButton()
@@ -99,7 +121,7 @@ function mainMenu(){
  ...(memory.phone?[['continue','Продолжить']]:hasProgress()?[['continue','Вернуться к машине']]:[]),
  ['new','Новая прогулка'],...(memory.found.length||memory.score?[['book','Блокнот']]:[]),['controls','Управление'],['settings','Настройки'],
  ...(unlocked?[['trial','Режим разработчика']]:[])
- ]);i18n.render(home);splash.hidden=$('utils').hidden=false;$('cinema').hidden=$('hud').hidden=true;$('captions').textContent=''
+ ]);i18n.render(home);splash.hidden=false;$('cinema').hidden=$('hud').hidden=true;$('captions').textContent=''
  selectIndex(0)
 }
 function pause(){
@@ -110,7 +132,7 @@ function pause(){
 function resume(){
  if(page==='read')panel.innerHTML=''
  fpsMeter.reset()
- page='world';panel.hidden=true;$('hud').hidden=scene!=='play';splash.hidden=$('utils').hidden=true
+ page='world';panel.hidden=true;$('hud').hidden=scene!=='play';splash.hidden=true
  game?.stop()
 }
 function goBack(){
@@ -238,7 +260,6 @@ async function start(fresh,trial=false){
  }catch(e){problem(e)}
 }
 function action(act){
- if(busy)return
  // Decide before unlock() can turn a silent first click into a mute.
  if(act==='mute'){
   pref.muted=sound.enabled()
@@ -252,6 +273,8 @@ function action(act){
   updateVolumeButton()
   return
  }
+ if(act==='full'){toggleFullscreen();return}
+ if(busy)return
  sound.unlock()
  updateVolumeButton()
  if(!['interact','read'].includes(act))sound.fx('click')
@@ -275,10 +298,6 @@ function action(act){
  case 'back':goBack();break
  case 'home':mainMenu();break
  case 'quit':simple('quit','Выйти в меню?','<p>Находки и записи сохранятся. Продолжить можно будет только с последнего звонка из таксофона.</p><nav>'+navigation([['resume','Остаться'],['home','Выйти в меню']])+'</nav>');break
- case 'full':
-  if(document.fullscreenElement)document.exitFullscreen()
-  else if(document.documentElement.requestFullscreen)document.documentElement.requestFullscreen().catch(()=>{})
-  break
  case 'book':if(!game){preheat().then(()=>{game=createGame();game.book()}).catch(problem)}else game.book();break
  default:game?.command(act)
  }
@@ -293,7 +312,13 @@ document.addEventListener('pointermove',e=>{
  }
  if(item&&!item.classList.contains('chosen')){selectIndex([...item.parentNode.children].indexOf(item));sound.fx('select')}
 })
-document.addEventListener('click',e=>{let b=e.target.closest('[data-act]');if(b)action(b.dataset.act)})
+document.addEventListener('click',e=>{
+ const b=e.target.closest('[data-act]')
+ if(!b)return
+ // A pointer click must leave Space and Enter available to the walk.
+ if(e.detail&&b.closest('#utils'))b.blur()
+ action(b.dataset.act)
+})
 document.addEventListener('input',e=>{
  const k=e.target.dataset.set
  if(!k)return
@@ -304,6 +329,7 @@ document.addEventListener('input',e=>{
    write(saveKey+'.sound',pref)
    i18n.refresh()
    updateVolumeButton()
+   updateFullscreenButton()
    fpsMeter.reset()
    game?.command('language')
    if(scene==='menu')mainMenu()
@@ -329,7 +355,7 @@ document.addEventListener('keydown',e=>{
  if(page==='tools'&&k==='KeyM'){e.preventDefault();action('map');return}
  if(e.target.matches('select,input')&&k!='Escape')return
  if(k=='Tab')return
- if(page!='world'&&e.target.offsetWidth&&(k=='Enter'||k=='Space')&&e.target.matches('button:focus-visible'))return
+ if((k==='Enter'||k==='Space')&&e.target.offsetWidth&&e.target.matches('button:focus-visible')&&(page!=='world'||e.target.closest('#utils')))return
  if(k=='Escape'||k=='KeyM'&&page=='map'||k=='KeyJ'&&page=='book'||k=='KeyI'&&page=='bag'){
   e.preventDefault();if(page!='world')goBack();else if(scene=='play')pause();else game?.command('skip');return
  }
@@ -447,6 +473,5 @@ async function listen(){
 }
 window.addEventListener('hashchange',()=>listen().catch(()=>{}))
 listen().catch(()=>{})
-if(!document.documentElement.requestFullscreen)$('utils').lastElementChild.hidden=true
 setTimeout(()=>preheat().catch(()=>{}),950)
 

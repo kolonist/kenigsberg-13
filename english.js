@@ -6,6 +6,7 @@ const englishText = {
   "Пропустить": "Skip",
   "Пробел": "Space",
   "На весь экран": "Full screen",
+  "Выйти из полноэкранного режима": "Exit full screen",
   "Убрать указатель": "Hide street index",
   "Улица, площадь или мост": "Street, square or bridge",
   "Название на карте": "Name on map",
