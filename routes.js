@@ -281,13 +281,13 @@ function passageLock(id,complete){
   }
   show()
   if(vault?combination.join('')===key.join(''):dials.join('')==='213'){
-    if(!seen){line.textContent=vault?'Щёлкнуло… Без печати не повернуть.':'Щёлкнуло. Из паза выдвинулись штифты. Здесь должна быть перфокарта.';return}
+    if(!seen){line.textContent=vault?'Щёлкнуло… Без печати не повернуть.':'Щёлкнуло. Из паза выдвинулись три тонких штифта. И тут же ушли обратно.';return}
     complete();return
   }
   if(vault&&combination.length===4){
     sound.fx('locked')
     line.textContent=seen&&combination.join('')===[...key].reverse().join('')?
-      'Оттиск… Если глядеть на бумагу с оборота, буквы встанут на место.':
+      'Странно… Даже буквы на бумаге смотрят не в ту сторону.':
       'Что-то скребёт за кладкой. Кнопки отскочили.'
   }
   else line.textContent=help

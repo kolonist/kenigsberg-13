@@ -234,7 +234,7 @@ function evidence(gpu){
   const choice=get?button('take-'+id,'Взять'):other?button('connect','Сблизить')+button('compare','Сменить предмет'):
     (pairable?button('compare','Сопоставить'):'')+(extra?button('read-'+id,'Прочитать запись'):'')
   overlay('inspect','<article class="exam"><p class="examTop">'+(get?'Осмотр предмета':keepsakes[id]?'Ночная смена  ·  В сумке':mode==='gift'?'Со дна Преголи  ·  В сумке':other?'На одной частоте':'В сумке')+'</p>'+
-   '<h2>'+title+'</h2><div class="turntable" aria-label="Вращение предмета"></div><footer><div class="examHelp">Тянуть — повернуть &nbsp; · &nbsp; колесо — приблизить</div><p id="pairNote" aria-live="polite">'+(other?'В наушнике шорох. А если поднести их друг к другу?':note(id))+'</p><nav>'+
+   '<h2>'+title+'</h2><div class="turntable" aria-label="Вращение предмета"></div><footer><div class="examHelp">Тянуть — повернуть &nbsp; · &nbsp; колесо — приблизить</div><p id="pairNote" aria-live="polite">'+(other?'Шорох стал громче. Они будто слышат друг друга.':note(id))+'</p><nav>'+
    choice+button('flip','Перевернуть')+(other?'':button('zoom','Приблизить'))+button('back',get?'Оставить':mode==='gift'||mode==='tenant'?'Закрыть':'Назад')+'</nav></footer></article>')
   const pad=panel.querySelector('.turntable')
   pad.onpointerdown=e=>{drag=[e.clientX,e.clientY];spin=false;pad.setPointerCapture(e.pointerId)}
@@ -369,7 +369,7 @@ function bag(){
  const list=['mobile',...remaining()],{papers,notes}=filesInBag()
  const kind=relicPair(memory.pocket)
  const signal=memory.pocket.length>1?({
-  lost:'Вещи в сумке постукивают. Надо их сопоставить.',
+  lost:'В сумке что-то постукивает. Я ведь стою на месте…',
   hell:'От узла и печати слышны шаги. ',
   sky:'В линзе горят окна. '
  })[memory.heardPair===kind?kind:'lost']:''

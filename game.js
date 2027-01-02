@@ -19348,7 +19348,7 @@ function createGame(){
    clue(()=>memory.found.push(id))
    sound.cue('nave',6)
    {
-    const line=id==='reelSlip'&&!memory.items.includes('reel')?['Это только расшифровка. А плёнка за первой дверью справа, если идти от входа под арками.']:reflection(id,memory.found)
+    const line=id==='reelSlip'&&!memory.items.includes('reel')?['Это только расшифровка… А где сама запись?']:reflection(id,memory.found)
     if(line)thought={line,until:time+11}
    }
    if(!write(saveKey,memory))return false
@@ -20049,7 +20049,7 @@ function createGame(){
    const use=ready&&!notes
    const text=memory.found.includes('claimCheck')?'Квитанция в сумке. На ней лишний снимок.':
      notes?'«Париж», 1 этаж. Пульт на шкафчиках со стороны эскалатора.':
-     ready?'Начни с пустого крючка. На снимках — направление, на часах — длина каждого хода.':'Четыре отметки для выдачи. Перепишу в блокнот, где искать остальные.'
+     ready?'Четыре отметки. И у каждой свой почерк.':'Четыре отметки для выдачи. Перепишу в блокнот, где искать остальные.'
    tripKeys=[]
    overlay(notes?'tripNotes':'errand','<article class="claimBoard"><header>Европа　 ·　 Бюро находок</header>'+
      '<h2>Обратный билет</h2><div class="tripLog">'+log+'</div>'+
@@ -20067,7 +20067,7 @@ function createGame(){
    const out=panel.querySelector('output')
    if(a==='trip-issue'){
      if(tripKeys.length<4){
-       out.textContent='Нужны четыре номера. Начальный крючок и три остановки.'
+       out.textContent='Четыре окошка. Одно за другим.'
        return
      }
      const miss=returnTrip.route().findIndex((n,i)=>tripKeys[i]!==n)
@@ -20078,13 +20078,13 @@ function createGame(){
        return
      }
      sound.fx('locked')
-     out.textContent=miss===0?'Начни с кружка. Где в «Берлине» остался такой же след?':
-       'Сбой на ходу № '+miss+'. Читай снимки от кружка вверх, часы — слева направо. Считай промежутки между кнопками.'
+     out.textContent=miss===0?'Короткий гудок. Даже первая лампочка не загорелась.':
+       'Что-то щёлкнуло внутри. Последняя лампочка погасла.'
      tripKeys.length=miss
    }else{
      if(a==='trip-undo')tripKeys.pop()
      else if(tripKeys.length<4)tripKeys.push(+a.slice(5))
-     out.textContent=tripKeys.length===4?'Маршрут набран. Нажми «Выдать».':'От кружка по снимкам. Каждая красная стрелка отсчитывает свой ход.'
+     out.textContent=tripKeys.length===4?'Все четыре окошка светятся.':'Внутри переставляются шестерёнки.'
    }
    stampTrip()
  }
@@ -20099,7 +20099,7 @@ function createGame(){
      return
    }
    if(!memory.found.includes('plaza+')){
-     say('Кресло стянуто тросом. Нужен билет… Проверю кассы у входа в кинотеатр.',5)
+     say('Кресло стянуто тросом… Странно. Остальные-то свободны.',5)
      sound.fx('locked');return
    }
    if(!memory.seatOpen){
@@ -20111,7 +20111,7 @@ function createGame(){
      const wheels=tumblers.map((_,j)=>'<button data-act="wheelSeat-'+j+'" aria-label="Разряд '+(j+1)+'"><span>0</span></button>').join('')
      overlay('errand','<section class="panel seatCode"><small>КАРО　 /　 ЗАЛ 6　 ·　 МЕСТО 13</small>'+
        '<h2>Замок на тросе</h2><div class="seatPrint"><small>Э К Р А Н</small>'+rows+'</div>'+
-       '<div class="rowFilm">Ⅱ　 /　 Ⅳ　 /　 Ⅶ</div><p>«Считай спинки без снега. Начни от экрана».</p>'+
+       '<div class="rowFilm">Ⅱ　 /　 Ⅳ　 /　 Ⅶ</div>'+
        '<nav class="wheels">'+wheels+'</nav><output>Нажимайте на цифры, чтобы повернуть колёсики.</output>'+
        '<nav class="release">'+button('openSeat','Снять трос')+button('back','Отойти')+'</nav></section>')
      return
@@ -20136,7 +20136,7 @@ function createGame(){
      sound.fx('click',.3*(i-1),.6)
    }else if(!hallPhoto.rows.every((row,i)=>hallPhoto.bare[row-1].length===tumblers[i])){
      sound.fx('locked')
-     panel.querySelector('output').textContent='Трос натянут. Каждому кадру нужна одна цифра. Считай тёмные кресла в этом ряду.'
+     panel.querySelector('output').textContent='Не вышло. Трос даже не дрогнул.'
    }else{
      releaseSeat()
    }
@@ -20981,7 +20981,7 @@ function createGame(){
      if(!quest||memory.found.includes(id)){readItem(id,'world');return}
      if(!memory.found.includes(quest[0])){
        sound.fx('locked')
-       say(memory.found.includes(room)?'Нужна зацепка. Перечитаю «'+archive[room][0]+'».':'Без подсказки не разобраться. Поищу поблизости.',4)
+       say(errandObservations[room],4)
        return
      }
      simple('errand',quest[1],'<p>'+quest[2]+'</p><nav>'+navigation(quest[3].map((answer,i)=>['attempt-'+i,answer]))+'</nav>'+back)
@@ -21075,12 +21075,11 @@ function createGame(){
    else if(kind=='yard')study(target,({'Шкаф на причале':'Мокрая полка. Пахнет речной тиной.','Котельная':'Стрелка зашкалила. А труба холодная.','Проезд без номера':'На бирке номер станции. Последние цифры потёрты.'})[id],4)
    else if(kind==='blocked'&&id==='river'&&target.x<0){
      sound.fx('smallstep',cos(P.a)*.73)
-     say('Детские следы между автобусом и перилами. Я пролезу.',3.5)
+     say('Детские следы… Совсем у перил.',3.5)
    }
    else if(kind=='locked'||kind=='blocked'){
      sound.fx('locked')
-     const line=id==='river'?(target.x<0?'У восточных перил можно протиснуться.':
-       P.z< -80.6?'Лебёдка… Пульт, похоже, с той стороны. Может, удастся сдвинуть автобус.':'От оси тянется трос. На днище жёлтый пульт.'):
+     const line=id==='river'?(P.z< -80.6?'Лебёдка… Пульт, похоже, с той стороны. Может, удастся сдвинуть автобус.':'От оси тянется трос. На днище жёлтый пульт.'):
        id==='bus'?'Стёкла целы. Как выбрались пассажиры?':'Край осыпается. Я даже дна не вижу.'
      say(kind==='locked'?'Заперто с обратной стороны.':line,4.4)
    }else readItem(id||room+(kind=='detail'?'+':''),'world')
@@ -21314,7 +21313,7 @@ function createGame(){
     resume()
     if(+a.slice(8)!==quest[4]){
       sound.fx('locked')
-      say('Не вышло. Что там было в записи «'+archive[quest[0]][0]+'»?',3.1)
+      say('Не вышло.',1.6)
     }else{
       const id=room+'+',saved=record(id)
       insert(room,{},()=>readItem(id,'world',saved))
@@ -21932,7 +21931,7 @@ function createGame(){
     for(const [x,z,id] of city.phones)if(dist(x,z)<19){
       events.add('islandLine')
       sound.fx('ring',sin(Math.atan2(x-P.x,P.z-z)-P.a)*.94,.76)
-      say('Таксофон. По номеру из письма можно сразу вернуться на остров Канта.',4.3)
+      say('Этот звонок… Точно такой же я слышал на острове.',4.3)
       if(!memory.marks.some(m=>m.kind==='phone'&&m.id===id)){
        const phoneMark={x,z,id,kind:'phone'}
        memory.marks.push(phoneMark);charted.add(markID(phoneMark));write(saveKey,memory)
