@@ -54,8 +54,9 @@ function roomAction(s){
  if(s.leaf)return null
  if(s.action)return s.action
  if(!s.pos||['enter','exit','gallery','leaf','locked'].includes(s.kind))return null
+ const tabletop=s.tabletop||s.kind==='pickup'||!!keepsakes[s.souvenir]
  const [x,h,z]=s.focus||s.pos,a=s.yaw||0
- return s.action={x,display:s.display,viewCos:s.viewCos,y:h+(s.y||0),z,nx:sin(a),nz:cos(a),read:s.read,wide:s.kind==='detail'||s.kind==='exhibit'||s.kind==='story'&&posted(s.id)||s.read,
+ return s.action={x,tabletop,display:s.display,viewCos:s.viewCos,y:h+(s.y||0),z,nx:sin(a),nz:cos(a),read:s.read,wide:s.kind==='detail'||s.kind==='exhibit'||s.kind==='story'&&posted(s.id)||s.read,
    upright:s.tenant||s.read||s.kind==='story'&&posted(s.id)||['detail','slip','score','exhibit','cloak','locker','monitor','down'].includes(s.kind)}
 }
 // Both sides work. A point above the handle stays visible even when the
@@ -71,12 +72,14 @@ function doorAction(s,p){
 }
 function reachable(room,p,q){
  const dx=p.x-q.x,dz=p.z-q.z,d=hypot(dx,dz)
- if(dx*q.nx+dz*q.nz<(q.upright?.015:-.18)||d>(q.read?4.1:2.14))return false
+ if((!q.tabletop&&dx*q.nx+dz*q.nz<(q.upright?.015:-.18))||d>(q.read?4.1:2.14))return false
  // A short reach across the near edge is fine. A chair or another
  // counter between the actor and the object isn't part of that reach.
  if(!q.read){
    for(const [x,z,w,l,h,b=0] of room.nearby?.(p.x,p.z)||room.walls){
      if(b>p.y+1.36||b+h<p.y+.68)continue
+     // Only the low surface directly under a loose object can be reached over.
+     if(q.tabletop&&b+h<=q.y+.08&&abs(x-q.x)<=w/2&&abs(z-q.z)<=l/2)continue
      const a=(x-w/2-q.x)/(dx||1e-8),c=(x+w/2-q.x)/(dx||1e-8)
      const u=(z-l/2-q.z)/(dz||1e-8),v=(z+l/2-q.z)/(dz||1e-8)
      if(max(.78/d,min(a,c),min(u,v))<min(1,max(a,c),max(u,v)))return false
@@ -21513,6 +21516,9 @@ function createGame(){
      return false
    }
    if(blocked(P.x,P.y+1.6,P.z)||blocked(...cam))return false
+   // The car body can cover its own contact point. At the driver's door
+   // the side, frame and both clear rays already establish access.
+   if(s.id==='car'&&hypot(P.x-x,P.z-z)<1.25)return true
    if(q.half){
      const samples=[]
      for(const u of [-q.half,0,q.half])for(const v of [-.36,0,.4])samples.push(x+u,y+v,z,.035)
@@ -21537,6 +21543,10 @@ function createGame(){
    target=null;signal=0
    for(let s of (inside||city).spots){
     let r=distanceTo(s)
+    if(inside&&s.tabletop){
+      const q=roomAction(s)
+      r=min(r,hypot(P.x-q.x,P.z-q.z))
+    }
     if(r>10||removed(s,room))continue
     if(r<5.3&&inside?.visible&&!inside.visible(P,s))continue
     if(s.kind==='leaf'){
@@ -21612,10 +21622,17 @@ function createGame(){
       rank-=.42*max(0,facing)+(facing>.15&&s===previousTarget?.085:0)
       if(s===previousTarget&&s.tenant&&rank<2.06)noteRank=rank
     }
+    // Keep an acquired action through a small step at the range boundary.
+    // Side, obstruction and framing checks still apply on every frame.
+    if(s===previousTarget&&!s.tenant)rank-=clamp(rank-1.94,0,.12)
     if(rank>=near)continue
     if(inside){
       const q=roomAction(s)
-      if(q&&!reachable(inside,P,q))continue
+      if(q){
+        if(!reachable(inside,P,q))continue
+        if(!cam)camera(0)
+        if(!inCamera(q))continue
+      }
     }else if(streetObjects.has(s.kind)){
       if(!cam)camera(0)
       if(!streetClear(s,streetPoint(s)))continue
@@ -21630,7 +21647,7 @@ function createGame(){
      if(across>.32&&reachable(inside,P,q)&&inCamera(q))
        target=previousTarget
    }
-   if(inside&&target?.action){
+   if(inside&&target?.leaf){
      if(!cam)camera(0)
      if(!inCamera(target.action))target=null
    }

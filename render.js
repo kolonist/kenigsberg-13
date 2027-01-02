@@ -862,6 +862,8 @@ class FrameMesh extends Mesh{
    this.order??=new Uint32Array(98304)
    this.shades??=[];this.glows??=[]
    this.shades.length=this.glows.length=this.count=this.cursor=0
+   this.plainTriangles()
+   this.actorStart=this.count
    return this
  }
  reserveOrder(n){
@@ -1776,7 +1778,11 @@ function renderer(canvas){
      float pixel=max(.00001,dot(v-eye,front)*2./(size.y*fov));
      // Keep the core legible at low resolution and in distant fixed shots.
      // The whole card stays at the depth of the item, including the halo.
-     float radiusPx=clamp(min(size.x,size.y)*.026,11.,24.);
+     // Vary the rays, halo and scale. The pale core stays lit at the trough.
+     // Use the attachment point so adjacent items shimmer out of phase.
+     float pulse=.5+.5*sin(3.9*t+dot(pos,vec3(2.7,1.3,4.1)));
+     c*=.77+.68*pulse*pulse;
+     float radiusPx=clamp(min(size.x,size.y)*.026,11.,24.)*(1.+.11*pulse);
      v+=(uvw.x*rightV+uvw.y*upV)*clamp(.14,radiusPx*pixel,1.35*radiusPx*pixel);
    }else v+=(uvw.x*rightV+uvw.y*upV)*radius-front*.11;
  }
@@ -3396,6 +3402,7 @@ function renderer(canvas){
   const data=m.indexed||m.packed||m.disposable?a:scratch
   buff.indexed=!!(m.indexed||m.order&&m.packed)
   buff.bounds=m.bounds
+  buff.actorStart=m.indexed?m.actorStart:null
   Object.assign(buff,m.indexed?m.finishOrder():m.packed||packMesh(a,data))
   buff.cars=m.cars;buff.dynamic=m instanceof FrameMesh&&!m.interior||!!previous
   gl.bindBuffer(gl.ARRAY_BUFFER,buff.buf)
@@ -3588,7 +3595,7 @@ function renderer(canvas){
  function inSight(id,points,cam,look,time,prompt=false){
    let s=sights.get(id)
    if(!s){
-     s={query:gl.createQuery(),since:null}
+     s={query:gl.createQuery(),since:null,prompt}
      sights.set(id,s)
    }
    s.points=points
@@ -3608,9 +3615,10 @@ function renderer(canvas){
    s.since??=s.time
    return time-s.since>=.09
  }
- function testSights(use,cam,look,time){
+ function testSights(use,cam,look,time,prompt){
    let testing=false
    for(const [id,s] of sights){
+     if(s.prompt!==prompt)continue
      if(!s.points){gl.deleteQuery(s.query);sights.delete(id);continue}
      if(!s.pending){
        if(!testing){
@@ -3626,7 +3634,7 @@ function renderer(canvas){
      }
      s.points=null
    }
-   if(testing){gl.colorMask(true,true,true,true);gl.depthMask(true)}
+   if(testing){gl.colorMask(true,true,true,true);gl.depthMask(true);gl.useProgram(city.p)}
  }
  function draw(buffers,cam,look,player,time,inside,lights,opts){
   if(opts.room)mapRoom(buffers[0])
@@ -3732,7 +3740,16 @@ function renderer(canvas){
     gl.bindVertexArray(room.vao)
     gl.drawElements(gl.TRIANGLES,room.indices,gl.UNSIGNED_INT,0)
   }
-  for(let i=reuse?1:0;i<buffers.length;i++)batch(buffers[i],buffers[i].n,0)
+  // Sample action depth after props but before the driver's opaque triangles.
+  // Scripted first looks below still require the complete rendered view.
+  const live=buffers[buffers.length-1]
+  const split=sights.size&&live.actorStart!=null&&Array.from(sights.values()).some(s=>s.prompt)
+  for(let i=reuse?1:0;i<buffers.length;i++){
+    const b=buffers[i]
+    batch(b,split&&b===live?b.actorStart:b.n,0)
+  }
+  if(sights.size)testSights(use,cam,look,time,true)
+  if(split)batch(live,live.n-live.actorStart,live.actorStart)
   if(opts.horizon){
    const {mesh,sight}=opts.horizon
    gl.uniform1f(city.u.visibility,sight)
@@ -3741,7 +3758,7 @@ function renderer(canvas){
   }
   if(opts.exposure){gl.bindVertexArray(null);drawExposure(opts.exposure,use)}
   if(opts.contact){gl.bindVertexArray(null);drawFilm(opts.contact,use)}
-  if(sights.size)testSights(use,cam,look,time)
+  if(sights.size)testSights(use,cam,look,time,false)
   // The sky triangle is at far depth. Shade only uncovered pixels.
   gl.bindVertexArray(null);use(sky);gl.drawArrays(gl.TRIANGLES,0,3)
   use(city)

@@ -1327,6 +1327,7 @@ function makeRoom(m,id,items={},saved={}){
       b(x-.25,y+.009,z+.18,.016,.018,.23,brass,10);
     }
     const page=spot('note',x,z+.21,[x+(journal?.144:0),y+(journal?.056:.026),z+.174])
+    page.tabletop=true
     looseSheet(start,page,page.pos)
     if(id==='cellar'){
       b(x-.638,y+.156,z,.562,.32,.31,iron,23);
@@ -1723,6 +1724,7 @@ function makeRoom(m,id,items={},saved={}){
           face(u,h,v,.247,.304,cream,14)
           face(u,h+.144,v+.003,.062,.025,0xb9975a)
         }else flat(u,h,v,.267,.33,cream,14,1,1,.09)
+        p.tabletop=!pinned
         looseSheet(start,p,[u,base+h+.011,v+(pinned?.01:0)])
       }
       return p
@@ -3056,7 +3058,8 @@ function makeRoom(m,id,items={},saved={}){
         if(id==='redroom')inspect(x+.31,Z+.48,'На столе засвеченные полоски. В боковой комнате горит красный фонарь.').study=[x+.31,.89,Z,1.03,.86];
         else{
           const sheet=find(x+.31,Z+.48,true)
-          if(id==='postbox'||id==='shiphome')looseSheet(start,sheet,[x+.378,base+.856,Z+.048])
+          sheet.tabletop=id==='postbox'||id==='shiphome'
+          if(sheet.tabletop)looseSheet(start,sheet,[x+.378,base+.856,Z+.048])
         }
       }
       if(kind!=='clocks'&&kind!=='film')radiatorWindow(x,N,Math.min(w-1.06,2.113));
